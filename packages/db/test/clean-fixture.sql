@@ -42,10 +42,15 @@ insert into c_template.order_attribution (order_id, channel, platform, campaign_
   ('o7', null, null, null, 'none', 'direct'),
   ('o8', null, null, null, 'none', 'direct');
 
-insert into c_template.ad_daily (platform, campaign_id, ad_id, date, spend_paise, impressions, clicks, platform_orders, platform_revenue_paise, impression_share_lost_budget) values
-  ('meta', 'm1', 'a1', '2026-11-02', 300000, 10000, 200, 3, 2500000, null),
-  ('google', 'g1', 'b1', '2026-11-03', 100000, 5000, 100, 1.5, 300000, 0.22),
-  ('meta', 'm1', 'a1', '2026-10-31', 90000, 3000, 60, 1, 400000, null);
+insert into c_template.ad_daily (platform, campaign_id, ad_id, date, spend_paise, impressions, reach, clicks, platform_orders, platform_revenue_paise, impression_share_lost_budget) values
+  ('meta', 'm1', 'a1', '2026-11-02', 300000, 10000, 8000, 200, 3, 2500000, null),
+  ('google', 'g1', 'b1', '2026-11-03', 100000, 5000, null, 100, 1.5, 300000, 0.22),
+  ('meta', 'm1', 'a1', '2026-10-31', 90000, 3000, 2500, 60, 1, 400000, null);
+
+insert into c_template.social_posts (post_id, channel, scheduled_at, published_at, reach, clicks) values
+  ('s1', 'instagram', '2026-11-10T04:00:00Z', '2026-11-10T04:00:00Z', 1200, 30),
+  ('s2', 'instagram', '2026-10-31T18:00:00Z', '2026-10-31T18:00:00Z', 900, 20),
+  ('s3', 'instagram', '2026-12-02T04:00:00Z', null, null, null);
 
 insert into c_template.messaging_daily (channel, campaign_ref, date, sent, delivered, opened, clicked, orders, revenue_paise, cost_paise) values
   ('whatsapp', 'wa1', '2026-11-04', 500, 480, null, 60, 1, 150000, 40000);

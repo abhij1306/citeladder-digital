@@ -1,0 +1,35 @@
+import { LIMITS } from "@citeladder/core";
+import { getTableColumns, sql, type SQL } from "drizzle-orm";
+import type { PgTable } from "drizzle-orm/pg-core";
+import { z } from "zod";
+
+export const providerId = z.union([z.number().int().nonnegative(), z.string().min(1)]).transform(String);
+
+export const rupeesToPaise = z
+  .union([z.number(), z.string().regex(/^-?\d+(\.\d+)?$/)])
+  .transform((value) => Math.round(Number(value) * 100))
+  .pipe(z.number().int().nonnegative());
+
+export const instant = z.iso.datetime({ offset: true }).transform((value) => new Date(value));
+
+export const isoDay = z.iso.date();
+
+export function withinBytes(value: string | null, limit: number): string | null {
+  return value !== null && Buffer.byteLength(value, "utf8") <= limit ? value : null;
+}
+
+export function isBoundedId(value: string): boolean {
+  return Buffer.byteLength(value, "utf8") <= LIMITS.externalIdBytes;
+}
+
+export function excludedSet(table: PgTable, keys: readonly string[]): Record<string, SQL> {
+  return Object.fromEntries(
+    Object.entries(getTableColumns(table))
+      .filter(([key]) => !keys.includes(key))
+      .map(([key, column]) => [key, sql.raw(`excluded."${column.name}"`)]),
+  );
+}
+
+export function lastByKey<T>(rows: readonly T[], keyOf: (row: T) => string): T[] {
+  return [...new Map(rows.map((row) => [keyOf(row), row])).values()];
+}

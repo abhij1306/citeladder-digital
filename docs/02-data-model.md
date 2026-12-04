@@ -53,6 +53,8 @@ As built (PR-05): clean tables are Drizzle definitions in `packages/db/src/clean
 
 As built (PR-06): `packages/ingest` writes `raw_<client>.<source>_raw__stream_<stream>` tables with Airbyte's raw columns (record in `_airbyte_data`), through one `Ingestor` (`ingest({ clientId, target: 'shopify' | 'ads' })`) chosen by `INGEST_MODE` (`fixture` | `airbyte`). Streams and rules are in `docs/decisions.md`.
 
+As built (PR-06b): `services/worker` runs the schedules below per client (queues `ingest` and `pipeline`, `GET /health` on `HEALTH_PORT`); `refresh` fills the clean tables from the raw streams, `match_orders` writes `order_attribution` with the rules below, `pull_engines` loads demo engine data until the adapters land. `ad_daily` has a nullable `reach` (Meta). Details in `docs/decisions.md`.
+
 ## Ingestion schedules (worker, Asia/Kolkata)
 
 | Job | Schedule | Lookback | Notes |

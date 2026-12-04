@@ -122,6 +122,35 @@ describe("demo_home_textiles generator", () => {
     expect(Math.round(growth * 100)).toBe(18);
   });
 
+  it("has the November WhatsApp and email engine stats", () => {
+    const november = demo.messaging.filter((row) => inNovember(row.date));
+    const totals = (channel: string) => {
+      const rows = november.filter((row) => row.channel === channel);
+      return {
+        sent: sum(rows, (row) => row.sent),
+        clicked: sum(rows, (row) => row.clicked),
+        orders: sum(rows, (row) => row.orders),
+        revenuePaise: sum(rows, (row) => row.revenuePaise),
+        costPaise: sum(rows, (row) => row.costPaise),
+      };
+    };
+    expect(totals("whatsapp")).toEqual({
+      sent: 5_200,
+      clicked: 1_900,
+      orders: 31,
+      revenuePaise: 7_100_000,
+      costPaise: 640_000,
+    });
+    expect(totals("email")).toEqual({
+      sent: 18_400,
+      clicked: 1_050,
+      orders: 24,
+      revenuePaise: 5_200_000,
+      costPaise: 0,
+    });
+    expect(new Set(demo.messaging.map((row) => row.date.slice(0, 7))).size).toBe(13);
+  });
+
   it("covers 13 months of orders and ad history", () => {
     const months = new Set(dataset.shopify.orders.map((order) => order.createdAt.slice(0, 7)));
     expect([...months].toSorted()).toHaveLength(13);
@@ -151,7 +180,7 @@ describe("demo_home_textiles generator", () => {
     expect(people.every((person) => (person.consentUpdatedAt === null) === neverAsked(person))).toBe(true);
   });
 
-  it("has the nine products with MRPs, ZOLA at 3 in stock and 18% returns", () => {
+  it("has the nine products with MRPs, ZOLA at 3 in stock and the Products return rates", () => {
     const products = dataset.shopify.products;
     expect(products.map((product) => product.variants[0]?.pricePaise)).toEqual(
       [12_999, 12_999, 12_999, 2_499, 1_999, 11_999, 1_799, 10_999, 12_999].map((rupees) => rupees * 100),
@@ -161,19 +190,29 @@ describe("demo_home_textiles generator", () => {
     const window = dataset.shopify.orders.filter(
       (order) => order.createdAt >= "2026-09-02" && order.createdAt < "2026-12-01" && order.cancelledAt === null,
     );
-    const lines = window.flatMap((order) =>
-      order.lines
-        .filter((line) => line.productId === zola?.id)
-        .map((line) => ({
-          sold: line.quantity,
-          returned: sum(
-            order.refunds.flatMap((refund) => refund.lines.filter((entry) => entry.lineItemId === line.id)),
-            (entry) => entry.quantity,
-          ),
-        })),
-    );
-    expect(Math.round((sum(lines, (line) => line.returned) / sum(lines, (line) => line.sold)) * 100)).toBe(18);
+    const returnPercent = (productId: string) => {
+      const lines = window.flatMap((order) =>
+        order.lines
+          .filter((line) => line.productId === productId)
+          .map((line) => ({
+            sold: line.quantity,
+            returned: sum(
+              order.refunds.flatMap((refund) => refund.lines.filter((entry) => entry.lineItemId === line.id)),
+              (entry) => entry.quantity,
+            ),
+          })),
+      );
+      return Math.round((sum(lines, (line) => line.returned) / sum(lines, (line) => line.sold)) * 100);
+    };
+    expect(products.map((product) => returnPercent(product.id))).toEqual([4, 3, 5, 2, 3, 6, 7, 12, 18]);
     expect(demo.costSheet).toHaveLength(9);
+  });
+
+  it("publishes Instagram posts three times a week with 62K reach and 840 clicks in November", () => {
+    const november = demo.socialPosts.filter((post) => inNovember(post.publishedAt));
+    expect(november).toHaveLength(13);
+    expect(sum(november, (post) => post.reach)).toBe(62_000);
+    expect(sum(november, (post) => post.clicks)).toBe(840);
   });
 
   it("has the six creatives with the fatigue curve on Gifting reel v2", () => {

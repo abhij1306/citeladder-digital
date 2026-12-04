@@ -14,16 +14,21 @@ import {
   META_REACH_NOVEMBER,
   MONTH_FACTORS,
   NOVEMBER_BUCKETS,
+  NOVEMBER_MESSAGING,
   PRODUCTS,
   RETURNS_WINDOW,
   SEARCH_TERMS,
   SEGMENTS,
+  SOCIAL_NOVEMBER,
+  SOCIAL_POST_MINUTES,
+  SOCIAL_POST_WEEKDAYS,
   TOPICS,
   type BucketSpec,
   type CampaignSpec,
   type CreativeCurve,
   type DemoCampaign,
   type DemoSegment,
+  type MessagingSpec,
 } from "./demo-spec.ts";
 import { createRng, shuffle, splitInt, type Rng } from "./rng.ts";
 
@@ -32,6 +37,30 @@ export type DemoData = {
   readonly campaigns: readonly DemoCampaign[];
   readonly costSheet: readonly { readonly sku: string; readonly costPaise: number }[];
   readonly segments: readonly DemoSegment[];
+  readonly messaging: readonly DemoMessagingDay[];
+  readonly socialPosts: readonly DemoSocialPost[];
+};
+
+export type DemoSocialPost = {
+  readonly postId: string;
+  readonly channel: "instagram";
+  readonly scheduledAt: string;
+  readonly publishedAt: string;
+  readonly reach: number;
+  readonly clicks: number;
+};
+
+export type DemoMessagingDay = {
+  readonly channel: MessagingSpec["channel"];
+  readonly campaignRef: string;
+  readonly date: string;
+  readonly sent: number;
+  readonly delivered: number;
+  readonly opened: number;
+  readonly clicked: number;
+  readonly orders: number;
+  readonly revenuePaise: number;
+  readonly costPaise: number;
 };
 
 type Dataset = MockDataset;
@@ -61,6 +90,8 @@ const DAY_MS = 86_400_000;
 const IST_MS = 330 * 60_000;
 const NOVEMBER = DEMO_MONTHS.length - 1;
 const CANCELLED_IN_NOVEMBER = 4;
+const MAX_FULL_RETURNS = 31;
+const MAX_BULK_QTY = 13;
 const GOOGLE_CHANNEL_TYPES = new Map<string, "SHOPPING" | "SEARCH" | "VIDEO">([
   ["SHOPPING", "SHOPPING"],
   ["SEARCH", "SEARCH"],
@@ -158,11 +189,14 @@ function cancelledDrafts(rng: Rng): Draft[] {
   }));
 }
 
-function bestReturns(sold: number, rate: number): { readonly full: number; readonly half: number } {
-  const options = Array.from({ length: 121 }, (_, index) => ({ full: index % 11, half: Math.floor(index / 11) }));
-  const error = (option: { full: number; half: number }) => {
-    const returned = option.full + option.half;
-    const units = sold + option.full + 2 * option.half;
+function bestReturns(sold: number, rate: number): { readonly full: number; readonly bulk: number } {
+  const options = Array.from({ length: MAX_FULL_RETURNS * MAX_BULK_QTY }, (_, index) => ({
+    full: index % MAX_FULL_RETURNS,
+    bulk: Math.floor(index / MAX_FULL_RETURNS),
+  }));
+  const error = (option: { full: number; bulk: number }) => {
+    const returned = option.full + (option.bulk > 0 ? 1 : 0);
+    const units = sold + option.full + option.bulk;
     return units === 0 ? 1 : Math.abs(returned / units - rate);
   };
   return options.reduce((best, option) => (error(option) < error(best) - 1e-9 ? option : best));
@@ -175,7 +209,7 @@ function returnDrafts(base: readonly Draft[]): Draft[] {
     const sold = base
       .filter((draft) => draft.product === index && draft.at >= from && draft.at < to)
       .reduce((sum, draft) => sum + draft.qty, 0);
-    const { full, half } = bestReturns(sold, product.returnRate);
+    const { full, bulk } = bestReturns(sold, product.returnRate);
     const make = (qty: number, n: number): Draft => ({
       at: istMs("2026-09-05", 600 + index * 7 + n * 1_440),
       bucket: bucketOf("direct"),
@@ -185,10 +219,7 @@ function returnDrafts(base: readonly Draft[]): Draft[] {
       refundQty: 1,
       status: qty === 1 ? "refunded" : "partially_refunded",
     });
-    return [
-      ...Array.from({ length: full }, (_, n) => make(1, n)),
-      ...Array.from({ length: half }, (_, n) => make(2, full + n)),
-    ];
+    return [...Array.from({ length: full }, (_, n) => make(1, n)), ...(bulk > 0 ? [make(bulk, full)] : [])];
   });
 }
 
@@ -639,7 +670,58 @@ export function generateDemo(seed: number = DEMO_SEED): DemoData {
       ...adCampaigns("google", GOOGLE_CAMPAIGNS),
       ...ENGINE_CAMPAIGNS,
     ],
-    costSheet: PRODUCTS.map((product, index) => ({ sku: skuOf(index), costPaise: product.cost * PAISE })),
+    costSheet: PRODUCTS.map((product, index) => ({ sku: skuOf(index), costPaise: Math.round(product.cost * PAISE) })),
     segments: SEGMENTS,
+    messaging: messagingDays(),
+    socialPosts: socialPosts(),
   };
+}
+
+function messagingDays(): DemoMessagingDay[] {
+  return DEMO_MONTHS.flatMap((month, index) => {
+    const days = daysOf(month);
+    const even = days.map(() => 1);
+    return NOVEMBER_MESSAGING.flatMap((spec) => {
+      const split = (value: number) => splitInt(scaled(value, index), even);
+      const sent = split(spec.sent);
+      const delivered = split(spec.delivered);
+      const opened = split(spec.opened);
+      const clicked = split(spec.clicked);
+      const orders = split(spec.orders);
+      const revenue = split(spec.rupees);
+      const cost = split(spec.costRupees);
+      return days.map((date, day) => ({
+        channel: spec.channel,
+        campaignRef: spec.campaignRef,
+        date,
+        sent: at(sent, day),
+        delivered: at(delivered, day),
+        opened: at(opened, day),
+        clicked: at(clicked, day),
+        orders: at(orders, day),
+        revenuePaise: at(revenue, day) * PAISE,
+        costPaise: at(cost, day) * PAISE,
+      }));
+    });
+  });
+}
+
+function socialPosts(): DemoSocialPost[] {
+  return DEMO_MONTHS.flatMap((month, index) => {
+    const days = daysOf(month).filter((day) => SOCIAL_POST_WEEKDAYS.includes(new Date(`${day}T00:00:00Z`).getUTCDay()));
+    const shape = days.map((_, day) => 3 + (day % 4));
+    const reach = splitInt(scaled(SOCIAL_NOVEMBER.reach, index), shape);
+    const clicks = splitInt(scaled(SOCIAL_NOVEMBER.clicks, index), shape);
+    return days.map((day, post) => {
+      const published = toIst(istMs(day, SOCIAL_POST_MINUTES));
+      return {
+        postId: `ig_${day.replaceAll("-", "")}`,
+        channel: "instagram" as const,
+        scheduledAt: published,
+        publishedAt: published,
+        reach: at(reach, post),
+        clicks: at(clicks, post),
+      };
+    });
+  });
 }

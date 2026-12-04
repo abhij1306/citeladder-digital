@@ -49,7 +49,7 @@ export const PRODUCTS: readonly ProductSpec[] = [
     handle: "zig-zag-wreath-green-king",
     type: bedCovers,
     mrp: 12_999,
-    cost: 6_000,
+    cost: 4_202.23,
     stock: 42,
     weight: 14,
     returnRate: 0.04,
@@ -59,7 +59,7 @@ export const PRODUCTS: readonly ProductSpec[] = [
     handle: "waseme-nutmeg-rosy-brown-king",
     type: bedCovers,
     mrp: 12_999,
-    cost: 6_364,
+    cost: 3_789.76,
     stock: 35,
     weight: 11,
     returnRate: 0.03,
@@ -69,7 +69,7 @@ export const PRODUCTS: readonly ProductSpec[] = [
     handle: "zig-zag-kelp-brown-king",
     type: bedCovers,
     mrp: 12_999,
-    cost: 7_000,
+    cost: 4_806.29,
     stock: 28,
     weight: 9,
     returnRate: 0.05,
@@ -79,7 +79,7 @@ export const PRODUCTS: readonly ProductSpec[] = [
     handle: "baby-blanket-soft-toy-gift-set",
     type: "Baby gift sets",
     mrp: 2_499,
-    cost: 1_430,
+    cost: 1_075.23,
     stock: 210,
     weight: 86,
     returnRate: 0.02,
@@ -89,7 +89,7 @@ export const PRODUCTS: readonly ProductSpec[] = [
     handle: "cushion-cover-set-of-5",
     type: "Cushion covers",
     mrp: 1_999,
-    cost: 1_122,
+    cost: 746.55,
     stock: 160,
     weight: 74,
     returnRate: 0.03,
@@ -99,7 +99,7 @@ export const PRODUCTS: readonly ProductSpec[] = [
     handle: "cecilia-ivory-embroidered-king",
     type: bedCovers,
     mrp: 11_999,
-    cost: 7_417,
+    cost: 4_544.73,
     stock: 19,
     weight: 6,
     returnRate: 0.06,
@@ -109,7 +109,7 @@ export const PRODUCTS: readonly ProductSpec[] = [
     handle: "knitted-cotton-ac-blanket-double",
     type: "AC blankets",
     mrp: 1_799,
-    cost: 1_135,
+    cost: 898.02,
     stock: 340,
     weight: 52,
     returnRate: 0.07,
@@ -119,7 +119,7 @@ export const PRODUCTS: readonly ProductSpec[] = [
     handle: "pathway-monument-grey-king",
     type: bedCovers,
     mrp: 10_999,
-    cost: 7_667,
+    cost: 5_945.87,
     stock: 24,
     weight: 3,
     returnRate: 0.12,
@@ -129,7 +129,7 @@ export const PRODUCTS: readonly ProductSpec[] = [
     handle: "zola-natural-melange-king",
     type: bedCovers,
     mrp: 12_999,
-    cost: 9_850,
+    cost: 7_569.97,
     stock: 3,
     weight: 2,
     returnRate: 0.18,
@@ -580,5 +580,57 @@ export const SEGMENTS: readonly DemoSegment[] = [
     waReachable: 700,
     adAudienceRef: null,
     flows: [],
+  },
+];
+
+export const SOCIAL_NOVEMBER = { reach: 62_000, clicks: 840 } as const;
+export const SOCIAL_POST_WEEKDAYS: readonly number[] = [1, 3, 5];
+export const SOCIAL_POST_MINUTES = 19 * 60;
+
+export type MessagingSpec = {
+  readonly channel: "whatsapp" | "email";
+  readonly campaignRef: string;
+  readonly sent: number;
+  readonly delivered: number;
+  readonly opened: number;
+  readonly clicked: number;
+  readonly orders: number;
+  readonly rupees: number;
+  readonly costRupees: number;
+};
+
+export const NOVEMBER_MESSAGING: readonly MessagingSpec[] = [
+  {
+    channel: "whatsapp",
+    campaignRef: "wa_abandoned_checkout",
+    sent: 5_200,
+    delivered: 5_060,
+    opened: 4_150,
+    clicked: 1_900,
+    orders: 31,
+    rupees: 71_000,
+    costRupees: 6_400,
+  },
+  {
+    channel: "email",
+    campaignRef: "email_welcome_series",
+    sent: 6_400,
+    delivered: 6_270,
+    opened: 2_880,
+    clicked: 600,
+    orders: 15,
+    rupees: 31_000,
+    costRupees: 0,
+  },
+  {
+    channel: "email",
+    campaignRef: "email_weekend_sale",
+    sent: 12_000,
+    delivered: 11_760,
+    opened: 4_320,
+    clicked: 450,
+    orders: 9,
+    rupees: 21_000,
+    costRupees: 0,
   },
 ];
