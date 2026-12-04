@@ -27,7 +27,7 @@ env_value() {
   if [[ -n "${!name:-}" ]]; then
     printf '%s' "${!name}"
   elif [[ -f "$root/.env" ]]; then
-    sed -n "s/^${name}=//p" "$root/.env" | tail -n 1
+    sed -n "s/^${name}=//p" "$root/.env" | tail -n 1 | sed "s/^\"\(.*\)\"$/\1/; s/^'\(.*\)'$/\1/"
   fi
 }
 

@@ -55,18 +55,18 @@ describe("pinned images", () => {
   });
 });
 
-describe.skipIf(!dockerAvailable)("dev compose profiles", () => {
-  const all = composeConfig(["core", ...engineProfiles]);
+const allServices = () => composeConfig(["core", ...engineProfiles]).services;
 
+describe.skipIf(!dockerAvailable)("dev compose profiles", () => {
   it("uses only images pinned in versions.env", () => {
     const pinned = new Set(pinnedImages().values());
-    for (const [name, service] of Object.entries(all.services)) {
+    for (const [name, service] of Object.entries(allServices())) {
       expect(pinned.has(service.image), name).toBe(true);
     }
   });
 
   it("gives every long-running service a healthcheck and restart policy", () => {
-    const longRunning = Object.entries(all.services).filter(([, s]) => s.restart !== "no");
+    const longRunning = Object.entries(allServices()).filter(([, s]) => s.restart !== "no");
     expect(longRunning.length).toBeGreaterThan(10);
     for (const [name, service] of longRunning) {
       expect(service.restart, name).toBe("unless-stopped");
@@ -75,7 +75,7 @@ describe.skipIf(!dockerAvailable)("dev compose profiles", () => {
   });
 
   it("publishes ports on localhost only", () => {
-    for (const [name, service] of Object.entries(all.services)) {
+    for (const [name, service] of Object.entries(allServices())) {
       for (const port of service.ports ?? []) expect(port.host_ip, name).toBe("127.0.0.1");
     }
   });

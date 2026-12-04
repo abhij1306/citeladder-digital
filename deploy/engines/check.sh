@@ -32,7 +32,7 @@ env_file="$work/engines.env"
 
 for name in DEV_LISTMONK_PORT DEV_N8N_PORT DEV_TWENTY_PORT DEV_CHATWOOT_PORT DEV_POSTIZ_PORT DEV_METABASE_PORT; do
   value="${!name:-}"
-  if [[ -z "$value" && -f "$root/.env" ]]; then value="$(sed -n "s/^${name}=//p" "$root/.env" | tail -n 1)"; fi
+  if [[ -z "$value" && -f "$root/.env" ]]; then value="$(sed -n "s/^${name}=//p" "$root/.env" | tail -n 1 | tr -d "\"'")"; fi
   if [[ -n "$value" ]]; then printf '%s=%s\n' "$name" "$value" >>"$env_file"; fi
 done
 

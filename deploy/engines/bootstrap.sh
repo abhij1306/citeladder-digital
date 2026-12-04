@@ -65,7 +65,8 @@ log() { printf '[%s] %s\n' "$1" "$2"; }
 die() { printf '[%s] error: %s\n' "$1" "$2" >&2; exit 1; }
 
 file_value() {
-  sed -n "s/^$1=//p" "$env_file" | tail -n 1
+  local name="$1"
+  sed -n "s/^${name}=//p" "$env_file" | tail -n 1 | sed "s/^\"\(.*\)\"$/\1/; s/^'\(.*\)'$/\1/"
 }
 
 setting() {
@@ -90,9 +91,11 @@ store() {
 }
 
 suffix() {
-  printf '%s' "$1" | tr 'a-z-' 'A-Z_'
+  local slug="$1"
+  printf '%s' "$slug" | tr 'a-z-' 'A-Z_'
 }
 
+json=(-H 'Content-Type: application/json')
 response=""
 status=""
 
@@ -109,7 +112,8 @@ ok() {
 }
 
 expect() {
-  ok || die "$1" "$2 returned HTTP $status: ${response:0:300}"
+  local engine="$1" step="$2"
+  ok || die "$engine" "$step returned HTTP $status: ${response:0:300}"
 }
 
 admin_user="$(setting ENGINE_ADMIN_USER citeladder)"
@@ -144,7 +148,7 @@ listmonk_admin() {
     expect listmonk "delete stale API user"
   fi
   body="$(jq -nc '{username: "citeladder-api", name: "CiteLadder API", type: "api", status: "enabled", user_role_id: 1}')"
-  call POST "$listmonk_url/api/users" -b "$jar" -H 'Content-Type: application/json' -d "$body"
+  call POST "$listmonk_url/api/users" -b "$jar" "${json[@]}" -d "$body"
   expect listmonk "create API user"
   rm -f "$jar"
   store LISTMONK_API_USER citeladder-api
@@ -161,7 +165,7 @@ listmonk_client() {
     return
   fi
   body="$(jq -nc --arg n "$slug" --arg t "$tag" '{name: $n, type: "private", optin: "single", tags: [$t]}')"
-  call POST "$listmonk_url/api/lists" -H "$(listmonk_auth)" -H 'Content-Type: application/json' -d "$body"
+  call POST "$listmonk_url/api/lists" -H "$(listmonk_auth)" "${json[@]}" -d "$body"
   expect listmonk "create list"
   log listmonk "list for $slug created"
 }
@@ -175,18 +179,18 @@ n8n_admin() {
   call GET "$n8n_url/rest/settings"
   expect n8n "read settings"
   if [[ "$(jq -r '.data.userManagement.showSetupOnFirstLoad' <<<"$response")" == true ]]; then
-    call POST "$n8n_url/rest/owner/setup" -c "$jar" -H 'Content-Type: application/json' -d "$body"
+    call POST "$n8n_url/rest/owner/setup" -c "$jar" "${json[@]}" -d "$body"
     expect n8n "owner setup"
     log n8n "owner created"
   fi
   body="$(jq -nc --arg e "$admin_email" --arg p "$admin_password" '{emailOrLdapLoginId: $e, password: $p}')"
-  call POST "$n8n_url/rest/login" -c "$jar" -b "$jar" -H 'Content-Type: application/json' -d "$body"
+  call POST "$n8n_url/rest/login" -c "$jar" -b "$jar" "${json[@]}" -d "$body"
   expect n8n "login"
   call GET "$n8n_url/rest/api-keys/scopes" -b "$jar"
   expect n8n "read API key scopes"
   scopes="$(jq -c '.data' <<<"$response")"
   body="$(jq -nc --argjson s "$scopes" --arg l "citeladder-$(date -u +%Y%m%d%H%M%S)" '{label: $l, scopes: $s, expiresAt: null}')"
-  call POST "$n8n_url/rest/api-keys" -b "$jar" -H 'Content-Type: application/json' -d "$body"
+  call POST "$n8n_url/rest/api-keys" -b "$jar" "${json[@]}" -d "$body"
   expect n8n "create API key"
   rm -f "$jar"
   store N8N_API_KEY "$(jq -r '.data.rawApiKey' <<<"$response")"
@@ -201,7 +205,7 @@ n8n_client() {
     log n8n "tag for $slug exists"
     return
   fi
-  call POST "$n8n_url/api/v1/tags" -H "X-N8N-API-KEY: $(file_value N8N_API_KEY)" -H 'Content-Type: application/json' \
+  call POST "$n8n_url/api/v1/tags" -H "X-N8N-API-KEY: $(file_value N8N_API_KEY)" "${json[@]}" \
     -d "$(jq -nc --arg t "$tag" '{name: $t}')"
   expect n8n "create tag"
   log n8n "tag for $slug created"
@@ -210,7 +214,7 @@ n8n_client() {
 twenty_graphql() {
   local token="$1" query="$2" variables="$3" auth=()
   if [[ -n "$token" ]]; then auth=(-H "Authorization: Bearer $token"); fi
-  call POST "$twenty_url/metadata" "${auth[@]}" -H 'Content-Type: application/json' \
+  call POST "$twenty_url/metadata" "${auth[@]}" "${json[@]}" \
     -d "$(jq -nc --arg q "$query" --argjson v "$variables" '{query: $q, variables: $v}')"
   expect twenty "graphql"
   if [[ "$(jq 'has("errors")' <<<"$response")" == true ]]; then
@@ -227,7 +231,7 @@ twenty_sign_in() {
 }
 
 twenty_admin() {
-  call POST "$twenty_url/metadata" -H 'Content-Type: application/json' \
+  call POST "$twenty_url/metadata" "${json[@]}" \
     -d "$(jq -nc --argjson v "$(twenty_credentials)" '{query: "mutation($email: String!, $password: String!) { signIn(email: $email, password: $password) { tokens { accessOrWorkspaceAgnosticToken { token } } } }", variables: $v}')"
   if ok && [[ "$(jq 'has("errors")' <<<"$response")" == false ]]; then
     log twenty "admin user exists"
@@ -257,7 +261,7 @@ twenty_client() {
   twenty_graphql "" "mutation(\$t: String!, \$o: String!) { getAuthTokensFromLoginToken(loginToken: \$t, origin: \$o) { tokens { accessOrWorkspaceAgnosticToken { token } } } }" \
     "$(jq -nc --arg t "$login_token" --arg o "${origin%/}" '{t: $t, o: $o}')"
   token="$(jq -r '.data.getAuthTokensFromLoginToken.tokens.accessOrWorkspaceAgnosticToken.token' <<<"$response")"
-  call POST "$twenty_url/metadata" -H "Authorization: Bearer $token" -H 'Content-Type: application/json' \
+  call POST "$twenty_url/metadata" -H "Authorization: Bearer $token" "${json[@]}" \
     -d "$(jq -nc --arg q "mutation { activateWorkspace(data: { displayName: \"$slug\" }) { id } }" '{query: $q}')"
   twenty_graphql "$token" '{ getRoles { id label } }' '{}'
   role_id="$(jq -r '.data.getRoles[] | select(.label == "Admin") | .id' <<<"$response")"
@@ -285,7 +289,7 @@ chatwoot_admin() {
     log chatwoot "admin user exists"
   else
     body="$(jq -nc --arg e "$admin_email" --arg p "$admin_password" '{name: "CiteLadder", email: $e, password: $p}')"
-    call POST "$chatwoot_url/platform/api/v1/users" -H "api_access_token: $token" -H 'Content-Type: application/json' -d "$body"
+    call POST "$chatwoot_url/platform/api/v1/users" -H "api_access_token: $token" "${json[@]}" -d "$body"
     expect chatwoot "create admin user"
     log chatwoot "admin user created"
   fi
@@ -301,12 +305,12 @@ chatwoot_client() {
   expect chatwoot "read admin user"
   account_id="$(jq -r --arg n "$slug" '[.accounts[] | select(.name == $n) | .id][0] // empty' <<<"$response")"
   if [[ -z "$account_id" ]]; then
-    call POST "$chatwoot_url/platform/api/v1/accounts" -H "api_access_token: $token" -H 'Content-Type: application/json' \
+    call POST "$chatwoot_url/platform/api/v1/accounts" -H "api_access_token: $token" "${json[@]}" \
       -d "$(jq -nc --arg n "$slug" '{name: $n}')"
     expect chatwoot "create account"
     account_id="$(jq -r '.id' <<<"$response")"
     call POST "$chatwoot_url/platform/api/v1/accounts/$account_id/account_users" -H "api_access_token: $token" \
-      -H 'Content-Type: application/json' -d "$(jq -nc --argjson u "$user_id" '{user_id: $u, role: "administrator"}')"
+      "${json[@]}" -d "$(jq -nc --argjson u "$user_id" '{user_id: $u, role: "administrator"}')"
     expect chatwoot "add admin to account"
     log chatwoot "account for $slug created"
   else
@@ -326,12 +330,12 @@ postiz_client() {
   email="${admin_email%@*}+$slug@${admin_email#*@}"
   headers="$(mktemp)"
   body="$(jq -nc --arg e "$email" --arg p "$admin_password" '{email: $e, password: $p, provider: "LOCAL"}')"
-  call POST "$postiz_url/api/auth/login" -D "$headers" -H 'Content-Type: application/json' -d "$body"
+  call POST "$postiz_url/api/auth/login" -D "$headers" "${json[@]}" -d "$body"
   if ok; then
     log postiz "organisation for $slug exists"
   else
     body="$(jq -nc --arg e "$email" --arg p "$admin_password" --arg c "$slug" '{email: $e, password: $p, company: $c, provider: "LOCAL"}')"
-    call POST "$postiz_url/api/auth/register" -D "$headers" -H 'Content-Type: application/json' -d "$body"
+    call POST "$postiz_url/api/auth/register" -D "$headers" "${json[@]}" -d "$body"
     expect postiz "register organisation"
     log postiz "organisation for $slug created"
   fi
@@ -351,12 +355,12 @@ metabase_session() {
   if [[ "$(jq -r '."has-user-setup"' <<<"$response")" != true ]]; then
     body="$(jq -nc --arg t "$setup_token" --arg e "$admin_email" --arg p "$admin_password" \
       '{token: $t, user: {email: $e, password: $p, first_name: "CiteLadder", last_name: "Admin", site_name: "CiteLadder"}, prefs: {site_name: "CiteLadder", allow_tracking: false}}')"
-    call POST "$metabase_url/api/setup" -H 'Content-Type: application/json' -d "$body"
+    call POST "$metabase_url/api/setup" "${json[@]}" -d "$body"
     expect metabase "setup"
     log metabase "admin user created" >&2
   else
     body="$(jq -nc --arg e "$admin_email" --arg p "$admin_password" '{username: $e, password: $p}')"
-    call POST "$metabase_url/api/session" -H 'Content-Type: application/json' -d "$body"
+    call POST "$metabase_url/api/session" "${json[@]}" -d "$body"
     expect metabase "login"
   fi
   jq -r '.id' <<<"$response"
@@ -369,7 +373,7 @@ metabase_admin() {
     session="$(metabase_session)"
     [[ -n "$session" ]] || die metabase "no session"
     body="$(jq -nc --arg n "citeladder-$(date -u +%Y%m%d%H%M%S)" '{name: $n, group_id: 2}')"
-    call POST "$metabase_url/api/api-key" -H "X-Metabase-Session: $session" -H 'Content-Type: application/json' -d "$body"
+    call POST "$metabase_url/api/api-key" -H "X-Metabase-Session: $session" "${json[@]}" -d "$body"
     expect metabase "create API key"
     store METABASE_API_KEY "$(jq -r '.unmasked_key' <<<"$response")"
     log metabase "API key created"
@@ -388,7 +392,7 @@ metabase_admin() {
     --arg u "$(setting METABASE_WAREHOUSE_USER "$(setting POSTGRES_USER postgres)")" \
     --arg p "$(setting METABASE_WAREHOUSE_PASSWORD "$(setting POSTGRES_PASSWORD postgres)")" \
     '{engine: "postgres", name: "warehouse", details: {host: $h, port: 5432, dbname: $d, user: $u, password: $p}}')"
-  call POST "$metabase_url/api/database" -H "x-api-key: $(file_value METABASE_API_KEY)" -H 'Content-Type: application/json' -d "$body"
+  call POST "$metabase_url/api/database" -H "x-api-key: $(file_value METABASE_API_KEY)" "${json[@]}" -d "$body"
   expect metabase "add warehouse connection"
   log metabase "warehouse connection added"
 }
@@ -401,7 +405,7 @@ metabase_client() {
     log metabase "collection for $slug exists"
     return
   fi
-  call POST "$metabase_url/api/collection" -H "x-api-key: $(file_value METABASE_API_KEY)" -H 'Content-Type: application/json' \
+  call POST "$metabase_url/api/collection" -H "x-api-key: $(file_value METABASE_API_KEY)" "${json[@]}" \
     -d "$(jq -nc --arg n "$name" '{name: $n}')"
   expect metabase "create collection"
   log metabase "collection for $slug created"
