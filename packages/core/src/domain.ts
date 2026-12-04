@@ -88,6 +88,7 @@ export const CHECK_KEYS = [
   "lifecycle_gaps",
   "budget_anomalies",
   "incrementality_plan",
+  "competitor_ads",
 ] as const;
 export type CheckKey = (typeof CHECK_KEYS)[number];
 

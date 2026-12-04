@@ -18,6 +18,7 @@ import {
 } from "@citeladder/ui";
 import type { LucideIcon } from "lucide-react";
 import {
+  Binoculars,
   House,
   Image,
   Megaphone,
@@ -56,6 +57,7 @@ const groups: readonly { readonly label: string; readonly sections: readonly Sec
       { kind: "page", path: "revenue", label: "Revenue truth", icon: Receipt },
       { kind: "page", path: "products", label: "Products", icon: Package },
       { kind: "page", path: "creatives", label: "Creatives", icon: Image },
+      { kind: "page", path: "competitor-ads", label: "Competitor ads", icon: Binoculars },
       { kind: "external", href: "https://citeladder.com", label: "AI visibility", icon: Sparkles },
     ],
   },

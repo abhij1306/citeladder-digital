@@ -2,11 +2,19 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { localAssetStore } from "@citeladder/adapters/asset-store";
-import { competitorAdAssetRef, createClient, upsertCompetitors } from "@citeladder/db";
+import { rulesTagger } from "@citeladder/agent-runtime";
+import {
+  captureCompetitorAd,
+  competitorAdAssetRef,
+  competitorAdsBoard,
+  competitorIdsByName,
+  createClient,
+  upsertCompetitors,
+} from "@citeladder/db";
 import { testDatabaseUrl } from "@citeladder/db/testing";
 import { demoCompetitorData } from "@citeladder/mocks-server/competitors";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { clientScopedId, seedDemoCompetitors } from "./competitors.ts";
+import { clientScopedId, seedDemoCompetitors, tagCompetitorAd } from "./competitors.ts";
 import { createDemoClient, type DemoClient } from "./test-support.ts";
 
 const adminUrl = testDatabaseUrl();
@@ -68,5 +76,62 @@ describe.skipIf(adminUrl === undefined)("demo competitor ads seed", () => {
     expect(seeded).toEqual({ competitors: 4, ads: 40, checks: data.checks.length });
     const demoAd = clientScopedId(demo.clientId, data.ads[0]?.id ?? "");
     expect(await competitorAdAssetRef(db, { clientId: other, adId: demoAd })).toBeNull();
+  });
+
+  it("reads the board with checks newest first and the check's thresholds, and the agents' view shows only this client's ads", async () => {
+    const board = await competitorAdsBoard(demo.database.db, { clientId: demo.clientId, today: "2026-11-30" });
+    expect(board.asOf).toBe("2026-11-30");
+    expect(board.competitors.map((row) => row.name)).toEqual([
+      "Cosy Weave",
+      "Little Nest Store",
+      "Rival Linen Co",
+      "Softloom Home",
+    ]);
+    expect(board.ads).toHaveLength(40);
+    expect(board.thresholds["long_runner_days"]).toBe(30);
+    const checked = board.ads.find((ad) => ad.checks.length > 1);
+    expect(checked?.checks[0]?.at.getTime()).toBeGreaterThan(checked?.checks[1]?.at.getTime() ?? 0);
+
+    const sql = demo.database.db.$client;
+    const counts = await sql.begin(async (tx) => {
+      await tx.unsafe(`set local role "agent_ro_${demo.clientId}"; set local search_path to "c_${demo.clientId}"`);
+      return tx.unsafe(
+        "select count(*)::int as ads, count(*) filter (where status = 'running' and days_running >= 30)::int as long_runners from competitor_ads",
+      );
+    });
+    expect(counts).toEqual([{ ads: 40, long_runners: 8 }]);
+  });
+
+  it("tags a newly captured ad once, from its copy, for its own client only", async () => {
+    const db = demo.database.db;
+    const competitorId = (await competitorIdsByName(db, demo.clientId)).get("Cosy Weave") ?? "";
+    const adId = await captureCompetitorAd(db, {
+      clientId: demo.clientId,
+      capture: {
+        competitorId,
+        adUrl: "https://www.facebook.com/ads/library/?id=990000000001",
+        platform: "instagram",
+        format: "image",
+        startDate: "2026-11-20",
+        copyText: "Rated 4.9 by verified buyers: blankets at flat 25% off.",
+        landingUrl: null,
+      },
+      assetRef: null,
+      userId: "6b0d6c1e-9b1f-4c55-8f3e-2a8d4f1c7e90",
+      at: new Date("2026-11-30T06:00:00Z"),
+    });
+    const scope = { db, tagger: rulesTagger };
+    expect(await tagCompetitorAd(scope, { clientId: "someone_else", adId })).toEqual({
+      skipped: "ad missing or already tagged",
+    });
+    expect(await tagCompetitorAd(scope, { clientId: demo.clientId, adId })).toEqual({ tagged: "rules", angles: 2 });
+    expect(await tagCompetitorAd(scope, { clientId: demo.clientId, adId })).toEqual({
+      skipped: "ad missing or already tagged",
+    });
+    const board = await competitorAdsBoard(db, { clientId: demo.clientId, today: "2026-11-30" });
+    expect(board.ads.find((ad) => ad.id === adId)?.tags).toMatchObject({
+      angles: ["price", "social_proof"],
+      offer: "flat 25% off",
+    });
   });
 });

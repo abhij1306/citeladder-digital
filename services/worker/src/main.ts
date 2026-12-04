@@ -1,4 +1,4 @@
-import { createRuntime, mcpServerUrls, runtimeEnvSchema } from "@citeladder/agent-runtime";
+import { adTaggerFromEnv, createRuntime, mcpServerUrls, runtimeEnvSchema } from "@citeladder/agent-runtime";
 import { catalogFakeScripts, catalogSkillScripts, loadCatalog, loadSkillCatalog, skillRows } from "@citeladder/agents";
 import { createLogger, DEMO_CLIENT_SLUG, inrPerUsdFromEnv, QUEUE_PREFIX } from "@citeladder/core";
 import { connect, schema, syncSkills } from "@citeladder/db";
@@ -52,6 +52,7 @@ const workers = createWorkers(
       toolUrls: mcpServerUrls(process.env),
       staleAfterMs: runtimeEnvSchema.parse(process.env).AGENT_MAX_RUN_SECONDS * 1_000 + STALE_RUN_MARGIN_MS,
     },
+    tagger: adTaggerFromEnv(process.env),
     engineFixtures: config.ingestMode === "fixture" ? demoOnly : () => null,
     messagingSources: messagingSourcesFromEnv(engineEnv, { fetch, logger, now: () => new Date() }),
     crmSocialSources: crmSocialSourcesFromEnv(engineEnv, {

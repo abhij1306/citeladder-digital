@@ -43,6 +43,13 @@ function sameOrigin(request: Request): boolean {
   return URL.canParse(origin) && new URL(origin).host === host;
 }
 
+export async function readForm(request: Request): Promise<Parsed<FormData>> {
+  const form = request.headers.get("content-type")?.split(";")[0]?.trim() === "multipart/form-data";
+  if (!form || !sameOrigin(request)) return { kind: "denied", response: problem("forbidden") };
+  const data = await request.formData().catch(() => null);
+  return data === null ? { kind: "denied", response: problem("invalid") } : { kind: "parsed", data };
+}
+
 export async function readJson<S extends z.ZodType>(request: Request, schema: S): Promise<Parsed<z.output<S>>> {
   const json = request.headers.get("content-type")?.split(";")[0]?.trim() === "application/json";
   if (!json || !sameOrigin(request)) return { kind: "denied", response: problem("forbidden") };

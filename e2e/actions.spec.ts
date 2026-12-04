@@ -74,7 +74,7 @@ test.describe("Actions on the demo client", () => {
     await signIn(page);
     await page.goto(`/c/${demo}/actions`);
     await expect(page.getByRole("heading", { level: 1, name: "Actions" })).toBeVisible();
-    await expect(page.getByRole("banner").getByText(/Last run .* IST · 9 checks · Sample data/)).toBeVisible();
+    await expect(page.getByRole("banner").getByText(/Last run .* IST · 10 checks · Sample data/)).toBeVisible();
     await expect(page.getByRole("tab", { name: "To review (12)" })).toHaveAttribute("aria-selected", "true");
     await expect(page.getByRole("banner").getByRole("button", { name: "Run checks now" })).toBeVisible();
     expect(await figures(page)).toEqual([

@@ -1,4 +1,4 @@
-import type { AgentRuntime } from "@citeladder/agent-runtime";
+import { rulesTagger, type AgentRuntime } from "@citeladder/agent-runtime";
 import { createLogger, DEFAULT_INR_PER_USD } from "@citeladder/core";
 import { createClient } from "@citeladder/db";
 import { createTestDatabase, type TestDatabase } from "@citeladder/db/testing";
@@ -51,6 +51,7 @@ export function demoDeps(demo: DemoClient, agents: AgentDeps = NO_AGENTS): Omit<
     ingestor: createFixtureIngestor(demo.database.db, fixtureFor),
     tracking: { kind: "fixture" },
     agents,
+    tagger: rulesTagger,
     engineFixtures: fixtureFor,
     messagingSources: () => [],
     crmSocialSources: () => NO_CRM_SOCIAL,
