@@ -53,11 +53,16 @@ test.describe("connections and agents on the demo client", () => {
       ["Incrementality plan", "Quarterly"],
     ] as const;
     for (const [index, [name, schedule]] of expected.entries()) {
-      const row = agents(page).getByRole("row").nth(index + 1);
+      const row = agents(page)
+        .getByRole("row")
+        .nth(index + 1);
       await expect(row).toContainText(name);
       await expect(row).toContainText(schedule);
     }
     await expect(agentRow(page, "Revenue truth")).toContainText("Ad platforms, Shopify orders");
+    await expect(agentRow(page, "Revenue truth")).toContainText(/\d+ [A-Z][a-z]{2}\s*1\s*0 of 1\s*\$0\.00/);
+    await expect(agentRow(page, "Feed and listing audit")).toContainText(/2\s*0 of 2\s*\$0\.00/);
+    await expect(agentRow(page, "Creative fatigue")).toContainText(/2\s*0 of 2/);
     await expect(agentRow(page, "Revenue truth").getByRole("switch", { name: "Revenue truth" })).toBeChecked();
     await expectNoAxeViolations(page);
     await page.screenshot({ path: `${shots}/settings-light.png`, fullPage: true });
