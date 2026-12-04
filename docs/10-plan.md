@@ -106,8 +106,9 @@ One PR per row, in order; a PR starts when the PRs it depends on are merged. Up 
 | PR-03 | `pr/03-ui-package` | T005 | frontend | PR-01 |
 | PR-04 | `pr/04-mock-apis` | T010 part 1: core, Shopify, GA4, CiteLadder | data | PR-01 |
 | PR-04b | `pr/04b-mock-ads-apis` | T010 part 2: Google Ads, Meta, WhatsApp | data | PR-04 |
-| PR-05 | `pr/05-demo-data-views` | T011, T012 | data | PR-02, PR-04, PR-04b |
-| PR-06 | `pr/06-ingest-worker` | T013, T014, T015 | backend (+ data, qa) | PR-05 |
+| PR-05 | `pr/05-demo-data-views` | T012 (T011 moved to PR-05b) | data | PR-02 |
+| PR-05b | `pr/05b-demo-generator` | T011 | data | PR-04b |
+| PR-06 | `pr/06-ingest-worker` | T013, T014, T015 | backend (+ data, qa) | PR-05, PR-05b |
 | PR-07 | `pr/07-mcp-servers` | T020, T021 | ai | PR-05 |
 | PR-08 | `pr/08-runtime` | T022, T023 | ai | PR-07 |
 | PR-09 | `pr/09-checks-a` | T024: revenue_truth, profit_by_product, feed_audit, paid_vs_ai_answers, creative_fatigue | ai | PR-08 |

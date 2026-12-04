@@ -1,0 +1,109 @@
+import { readFileSync, readdirSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { clientSlugSchema } from "@citeladder/core";
+import { sql } from "drizzle-orm";
+import { z } from "zod";
+import { CLEAN_TEMPLATE_SCHEMA, cleanTables, type CleanTables } from "./clean-schema.ts";
+import type { Database } from "./connection.ts";
+import { cleanMigrations, clients } from "./schema.ts";
+
+type Executor = Pick<Database, "execute">;
+
+export type CleanMigration = { readonly tag: string; readonly statements: readonly string[] };
+export type CleanView = { readonly name: string; readonly statement: string };
+
+const CLEAN_FOLDER = fileURLToPath(new URL("../clean/migrations/", import.meta.url));
+const VIEWS_FOLDER = fileURLToPath(new URL("../views/", import.meta.url));
+const TEMPLATE_NAME = new RegExp(`\\b${CLEAN_TEMPLATE_SCHEMA}\\b`, "g");
+const VIEW_FILE = /^\d+_([a-z0-9_]+)\.sql$/;
+
+const journalSchema = z.object({ entries: z.array(z.object({ tag: z.string().min(1) })) });
+const tagRowSchema = z.object({ tag: z.string() });
+
+export function cleanSchemaName(slug: string): string {
+  return `c_${clientSlugSchema.parse(slug)}`;
+}
+
+export function cleanTablesFor(slug: string): CleanTables {
+  return cleanTables(cleanSchemaName(slug));
+}
+
+export function cleanMigrationList(): readonly CleanMigration[] {
+  const journal = journalSchema.parse(JSON.parse(readFileSync(`${CLEAN_FOLDER}meta/_journal.json`, "utf8")));
+  return journal.entries.map(({ tag }) => ({
+    tag,
+    statements: readFileSync(`${CLEAN_FOLDER}${tag}.sql`, "utf8")
+      .split("--> statement-breakpoint")
+      .map((statement) => statement.trim())
+      .filter((statement) => statement !== ""),
+  }));
+}
+
+export function cleanViewList(): readonly CleanView[] {
+  return readdirSync(VIEWS_FOLDER)
+    .toSorted()
+    .flatMap((file) => {
+      const name = VIEW_FILE.exec(file)?.[1];
+      return name === undefined ? [] : [{ name, statement: readFileSync(`${VIEWS_FOLDER}${file}`, "utf8") }];
+    });
+}
+
+function forSchema(statement: string, schemaName: string): string {
+  return statement.replace(TEMPLATE_NAME, schemaName);
+}
+
+async function runInOrder(tx: Executor, statements: readonly string[]): Promise<void> {
+  for (const statement of statements) await tx.execute(sql.raw(statement));
+}
+
+async function appliedTags(tx: Executor, slug: string): Promise<ReadonlySet<string>> {
+  const rows = await tx.execute(
+    sql`select ${cleanMigrations.tag} as tag from ${cleanMigrations} where ${cleanMigrations.clientId} = ${slug}`,
+  );
+  return new Set(rows.map((row) => tagRowSchema.parse(row).tag));
+}
+
+export async function applyCleanSchema(tx: Executor, slug: string): Promise<readonly string[]> {
+  const schemaName = cleanSchemaName(slug);
+  const done = await appliedTags(tx, slug);
+  const pending = cleanMigrationList().filter((migration) => !done.has(migration.tag));
+  await runInOrder(
+    tx,
+    pending.flatMap((migration) => migration.statements.map((statement) => forSchema(statement, schemaName))),
+  );
+  if (pending.length > 0) {
+    await tx.execute(
+      sql`insert into ${cleanMigrations} (client_id, tag) values ${sql.join(
+        pending.map((migration) => sql`(${slug}, ${migration.tag})`),
+        sql`, `,
+      )}`,
+    );
+  }
+  const views = cleanViewList();
+  const schema = sql.identifier(schemaName);
+  await runInOrder(
+    tx,
+    views
+      .toReversed()
+      .flatMap(({ name }) => [
+        `drop view if exists "${schemaName}"."${name}" cascade`,
+        `drop function if exists "${schemaName}"."${name}" cascade`,
+      ]),
+  );
+  await runInOrder(
+    tx,
+    views.map(({ statement }) => forSchema(statement, schemaName)),
+  );
+  await tx.execute(sql`grant select on all tables in schema ${schema} to ${sql.identifier(`agent_ro_${slug}`)}`);
+  return pending.map((migration) => migration.tag);
+}
+
+const clientRowSchema = z.object({ id: z.string() });
+
+export async function migrateClientSchemasInOrder(db: Database): Promise<void> {
+  const rows = await db.execute(sql`select ${clients.id} as id from ${clients} order by ${clients.id}`);
+  for (const row of rows) {
+    const { id } = clientRowSchema.parse(row);
+    await db.transaction((tx) => applyCleanSchema(tx, id));
+  }
+}
