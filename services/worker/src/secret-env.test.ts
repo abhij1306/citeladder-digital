@@ -14,6 +14,8 @@ describe("token import lines", () => {
       'LISTMONK_API_TOKEN="tok"',
       "LISTMONK_BASE_URL=http://127.0.0.1:9000",
       "TWENTY_API_KEY_DEMO=abc=def",
+      "TWENTY_APP_SECRET=engine-signing-key",
+      "CHATWOOT_SECRET_KEY_BASE=engine-signing-key",
       "META_ACCESS_TOKEN_DEMO=",
       "DATABASE_URL=postgres://x",
       "APP_ENCRYPTION_KEY=k",
@@ -38,16 +40,18 @@ describe.skipIf(adminUrl === undefined)("stored secrets in the worker environmen
     const put = (name: string, value: string) => putSecret(database.db, { box, name, value, actor: "test" });
     await put("META_ACCESS_TOKEN_DEMO", "stored-token");
     await put("DATABASE_URL_OVERRIDE", "postgres://attacker");
+    await put("LISTMONK_API_TOKEN", "stored-listmonk");
   });
 
   afterAll(async () => {
     await database.close();
   });
 
-  it("overlays stored platform tokens on the environment and never other names", async () => {
-    const env = { APP_ENCRYPTION_KEY: KEY, META_ACCESS_TOKEN_DEMO: "old-env-token", DATABASE_URL: "postgres://real" };
+  it("fills missing platform tokens from the store, keeps set ones and never other names", async () => {
+    const env = { APP_ENCRYPTION_KEY: KEY, LISTMONK_API_TOKEN: "env-listmonk", DATABASE_URL: "postgres://real" };
     const merged = await withStoredSecrets(database.db, { env, logger });
     expect(merged["META_ACCESS_TOKEN_DEMO"]).toBe("stored-token");
+    expect(merged["LISTMONK_API_TOKEN"]).toBe("env-listmonk");
     expect(merged["DATABASE_URL"]).toBe("postgres://real");
     expect(merged).not.toHaveProperty("DATABASE_URL_OVERRIDE");
   });

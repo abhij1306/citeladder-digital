@@ -10,9 +10,7 @@ const usage = "usage: secrets.ts put <NAME> (value on stdin) | import (NAME=valu
 const nameSchema = z.string().regex(STORED_SECRET_PATTERN, "not a platform or engine token name");
 
 type Command =
-  | { readonly kind: "put"; readonly name: string }
-  | { readonly kind: "import" }
-  | { readonly kind: "list" };
+  { readonly kind: "put"; readonly name: string } | { readonly kind: "import" } | { readonly kind: "list" };
 
 function parseCommand(args: readonly string[]): Command {
   const [verb, name] = args;

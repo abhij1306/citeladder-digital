@@ -29,7 +29,8 @@ extensions_for() {
 
 ensure_role() {
   local name="$1" password="$2"
-  psql -v ON_ERROR_STOP=1 -q -v role="$name" -v password="$password" <<'SQL'
+  ENGINE_ROLE_PASSWORD="$password" psql -v ON_ERROR_STOP=1 -q -v role="$name" <<'SQL'
+\getenv password ENGINE_ROLE_PASSWORD
 SELECT format('CREATE ROLE %I LOGIN', :'role') WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = :'role') \gexec
 ALTER ROLE :"role" WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD :'password';
 ALTER DATABASE :"role" OWNER TO :"role";
@@ -80,7 +81,7 @@ BEGIN
   END LOOP;
   FOR item IN
     SELECT t.oid::regtype AS type_name FROM pg_type t JOIN pg_namespace n ON n.oid = t.typnamespace
-    WHERE t.typowner = 'postgres'::regrole AND t.typtype IN ('e', 'd', 'c', 'r', 'm')
+    WHERE t.typowner = 'postgres'::regrole AND t.typtype IN ('e', 'd', 'c', 'r')
       AND (t.typtype <> 'c' OR (SELECT c.relkind FROM pg_class c WHERE c.oid = t.typrelid) = 'c')
       AND n.nspname !~ '^pg_' AND n.nspname <> 'information_schema'
       AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.classid = 'pg_type'::regclass AND d.objid = t.oid AND d.deptype = 'e')

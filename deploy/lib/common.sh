@@ -63,11 +63,16 @@ ensure_engine_db_passwords() {
 }
 
 store_platform_tokens() {
-  local root="$1" env_file="$2"
+  local root="$1" env_file="$2" sealed changed
   [[ ",$(env_get "$env_file" COMPOSE_PROFILES)," == *,worker,* ]] || return 0
   log "sealing engine and platform tokens into the encrypted store"
-  { grep -E "^(${CITELADDER_TOKEN_PREFIXES})_" "$env_file" || true; } |
-    bash "$root/deploy/apps.sh" exec worker node src/bin/secrets.ts import
+  sealed="$({ grep -E "^(${CITELADDER_TOKEN_PREFIXES})_" "$env_file" || true; } |
+    bash "$root/deploy/apps.sh" exec worker node src/bin/secrets.ts import)"
+  changed="$(grep -cE ' (created|rotated)$' <<<"$sealed" || true)"
+  if ((changed > 0)); then
+    log "restarting the worker to load $changed new or rotated tokens"
+    bash "$root/deploy/apps.sh" restart worker
+  fi
 }
 
 app_profiles() {

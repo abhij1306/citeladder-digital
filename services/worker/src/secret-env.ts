@@ -2,7 +2,7 @@ import type { Logger } from "@citeladder/core";
 import { loadSecrets, secretBox, type Database, type SecretBox } from "@citeladder/db";
 
 export const STORED_SECRET_PATTERN =
-  /^(META|GOOGLE_ADS|SHOPIFY|GA4|LISTMONK|CHATWOOT|N8N|TWENTY|POSTIZ|WHATSAPP)_([A-Z0-9]+_)*(TOKEN|API_KEY|API_USER|SECRET|PASSWORD)(_[A-Z0-9]+)*$/;
+  /^(META|GOOGLE_ADS|SHOPIFY|GA4|LISTMONK|CHATWOOT|N8N|TWENTY|POSTIZ|WHATSAPP)_([A-Z0-9]+_)*(TOKEN|API_KEY|API_USER|CLIENT_SECRET)(_[A-Z0-9]+)*$/;
 
 export function boxFromEnv(env: NodeJS.ProcessEnv): SecretBox | null {
   const key = env["APP_ENCRYPTION_KEY"]?.trim() ?? "";
@@ -27,8 +27,13 @@ export async function withStoredSecrets(
       names: stored.unreadable.join(","),
     });
   }
+  const fromEnv = usable.filter(([name]) => (input.env[name]?.trim() ?? "") !== "").map(([name]) => name);
+  if (fromEnv.length > 0) {
+    input.logger.warn("the environment overrides stored tokens", { names: fromEnv.join(",") });
+  }
   input.logger.info("stored secrets loaded", { loaded: usable.length, ignored, unreadable: stored.unreadable.length });
-  return { ...input.env, ...Object.fromEntries(usable) };
+  const unset = usable.filter(([name]) => !fromEnv.includes(name));
+  return { ...input.env, ...Object.fromEntries(unset) };
 }
 
 function unquoted(value: string): string {

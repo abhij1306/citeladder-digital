@@ -264,6 +264,7 @@ export type EmailConsentCheck = {
 type Audience = { readonly kind: "read"; readonly emails: readonly string[] } | { readonly kind: "too_large" };
 
 async function audienceEmails(cfg: ListmonkConfig, listIds: readonly number[]): Promise<Audience> {
+  if (listIds.length === 0) return { kind: "read", emails: [] };
   const size = LIMITS.listmonkSubscribersPerPage;
   const lists = new Set(listIds);
   let total = 0;
