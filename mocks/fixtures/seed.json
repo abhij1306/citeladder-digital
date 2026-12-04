@@ -1,0 +1,409 @@
+{
+  "currency": "INR",
+  "timeZone": "Asia/Kolkata",
+  "accounts": {
+    "shopifyShop": "demo-home-textiles.myshopify.com",
+    "ga4PropertyId": "300000001",
+    "citeladderProjectId": "demo_home_textiles"
+  },
+  "shopify": {
+    "locationId": "7100000001",
+    "products": [
+      {
+        "id": "8000000001",
+        "title": "Melange knitted king bed cover set (6 pcs)",
+        "handle": "melange-king-bed-cover-set",
+        "productType": "Bed cover sets",
+        "status": "active",
+        "createdAt": "2026-01-10T04:30:00Z",
+        "imageUrl": "https://cdn.example.invalid/products/melange-king.jpg",
+        "variants": [
+          {
+            "id": "8100000001",
+            "title": "King",
+            "sku": "BCS-MEL-K",
+            "pricePaise": 1299900,
+            "compareAtPricePaise": null,
+            "inventoryItemId": "8200000001",
+            "available": 3
+          }
+        ]
+      },
+      {
+        "id": "8000000002",
+        "title": "Cotton cushion covers (set of 5)",
+        "handle": "cotton-cushion-covers-5",
+        "productType": "Cushion covers",
+        "status": "active",
+        "createdAt": "2026-02-01T04:30:00Z",
+        "imageUrl": "https://cdn.example.invalid/products/cushion-5.jpg",
+        "variants": [
+          {
+            "id": "8100000002",
+            "title": "16 x 16",
+            "sku": "CC-COT-16",
+            "pricePaise": 149900,
+            "compareAtPricePaise": 199900,
+            "inventoryItemId": "8200000002",
+            "available": 120
+          }
+        ]
+      }
+    ],
+    "customers": [
+      {
+        "id": "7000010001",
+        "firstName": "Customer",
+        "lastName": "10001",
+        "email": "customer10001@example.invalid",
+        "phone": "+919000010001",
+        "city": "Pune",
+        "createdAt": "2026-03-02T06:00:00Z",
+        "emailConsent": "subscribed",
+        "smsConsent": "subscribed",
+        "consentUpdatedAt": "2026-03-02T06:00:00Z"
+      },
+      {
+        "id": "7000010002",
+        "firstName": "Customer",
+        "lastName": "10002",
+        "email": "customer10002@example.invalid",
+        "phone": null,
+        "city": "Bengaluru",
+        "createdAt": "2026-06-15T06:00:00Z",
+        "emailConsent": "not_subscribed",
+        "smsConsent": "not_subscribed",
+        "consentUpdatedAt": null
+      },
+      {
+        "id": "7000010003",
+        "firstName": "Customer",
+        "lastName": "10003",
+        "email": null,
+        "phone": "+919000010003",
+        "city": null,
+        "createdAt": "2026-11-03T06:00:00Z",
+        "emailConsent": "not_subscribed",
+        "smsConsent": "subscribed",
+        "consentUpdatedAt": "2026-11-03T06:00:00Z"
+      }
+    ],
+    "orders": [
+      {
+        "id": "6000000001",
+        "number": 1001,
+        "createdAt": "2026-11-02T08:15:00Z",
+        "cancelledAt": null,
+        "closedAt": "2026-11-08T10:00:00Z",
+        "financialStatus": "paid",
+        "customerId": "7000010001",
+        "checkoutToken": "ck-0001",
+        "sourceName": "web",
+        "landingSite": "/products/melange-king-bed-cover-set?utm_source=facebook&utm_medium=paid_social&utm_campaign=bedcover_nov",
+        "referringSite": "https://l.facebook.com/",
+        "discountCodes": [],
+        "lines": [
+          {
+            "id": "9100000001",
+            "productId": "8000000001",
+            "variantId": "8100000001",
+            "title": "Melange knitted king bed cover set (6 pcs)",
+            "sku": "BCS-MEL-K",
+            "quantity": 1,
+            "pricePaise": 1299900
+          }
+        ],
+        "refunds": []
+      },
+      {
+        "id": "6000000002",
+        "number": 1002,
+        "createdAt": "2026-11-02T11:40:00Z",
+        "cancelledAt": null,
+        "closedAt": null,
+        "financialStatus": "paid",
+        "customerId": "7000010002",
+        "checkoutToken": "ck-0002",
+        "sourceName": "web",
+        "landingSite": "/collections/cushion-covers",
+        "referringSite": "https://www.google.com/",
+        "discountCodes": [
+          {
+            "code": "GOOGLE10",
+            "amountPaise": 29980,
+            "type": "percentage"
+          }
+        ],
+        "lines": [
+          {
+            "id": "9100000002",
+            "productId": "8000000002",
+            "variantId": "8100000002",
+            "title": "Cotton cushion covers (set of 5)",
+            "sku": "CC-COT-16",
+            "quantity": 2,
+            "pricePaise": 149900
+          }
+        ],
+        "refunds": []
+      },
+      {
+        "id": "6000000003",
+        "number": 1003,
+        "createdAt": "2026-11-03T05:05:00Z",
+        "cancelledAt": null,
+        "closedAt": null,
+        "financialStatus": "partially_refunded",
+        "customerId": "7000010003",
+        "checkoutToken": "ck-0003",
+        "sourceName": "web",
+        "landingSite": "/",
+        "referringSite": "https://chatgpt.com/",
+        "discountCodes": [],
+        "lines": [
+          {
+            "id": "9100000003",
+            "productId": "8000000001",
+            "variantId": "8100000001",
+            "title": "Melange knitted king bed cover set (6 pcs)",
+            "sku": "BCS-MEL-K",
+            "quantity": 1,
+            "pricePaise": 1299900
+          },
+          {
+            "id": "9100000004",
+            "productId": "8000000002",
+            "variantId": "8100000002",
+            "title": "Cotton cushion covers (set of 5)",
+            "sku": "CC-COT-16",
+            "quantity": 1,
+            "pricePaise": 149900
+          }
+        ],
+        "refunds": [
+          {
+            "id": "9200000001",
+            "createdAt": "2026-11-10T09:00:00Z",
+            "lines": [
+              {
+                "lineItemId": "9100000004",
+                "quantity": 1,
+                "subtotalPaise": 149900
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "6000000004",
+        "number": 1004,
+        "createdAt": "2026-11-03T12:00:00Z",
+        "cancelledAt": "2026-11-03T15:00:00Z",
+        "closedAt": "2026-11-03T15:00:00Z",
+        "financialStatus": "voided",
+        "customerId": "7000010001",
+        "checkoutToken": null,
+        "sourceName": "web",
+        "landingSite": "/products/cotton-cushion-covers-5",
+        "referringSite": null,
+        "discountCodes": [],
+        "lines": [
+          {
+            "id": "9100000005",
+            "productId": "8000000002",
+            "variantId": "8100000002",
+            "title": "Cotton cushion covers (set of 5)",
+            "sku": "CC-COT-16",
+            "quantity": 1,
+            "pricePaise": 149900
+          }
+        ],
+        "refunds": []
+      }
+    ]
+  },
+  "ga4": {
+    "daily": [
+      {
+        "date": "2026-11-02",
+        "sessionSource": "chatgpt.com",
+        "sessionMedium": "referral",
+        "landingPage": "/",
+        "sessions": 14,
+        "ecommercePurchases": 1
+      },
+      {
+        "date": "2026-11-02",
+        "sessionSource": "perplexity.ai",
+        "sessionMedium": "referral",
+        "landingPage": "/collections/bed-cover-sets",
+        "sessions": 5,
+        "ecommercePurchases": 0
+      },
+      {
+        "date": "2026-11-02",
+        "sessionSource": "google",
+        "sessionMedium": "organic",
+        "landingPage": "/",
+        "sessions": 220,
+        "ecommercePurchases": 3
+      },
+      {
+        "date": "2026-11-02",
+        "sessionSource": "facebook",
+        "sessionMedium": "paid_social",
+        "landingPage": "/products/melange-king-bed-cover-set",
+        "sessions": 310,
+        "ecommercePurchases": 2
+      },
+      {
+        "date": "2026-11-03",
+        "sessionSource": "chatgpt.com",
+        "sessionMedium": "referral",
+        "landingPage": "/",
+        "sessions": 14,
+        "ecommercePurchases": 1
+      },
+      {
+        "date": "2026-11-03",
+        "sessionSource": "perplexity.ai",
+        "sessionMedium": "referral",
+        "landingPage": "/collections/bed-cover-sets",
+        "sessions": 5,
+        "ecommercePurchases": 0
+      },
+      {
+        "date": "2026-11-03",
+        "sessionSource": "google",
+        "sessionMedium": "organic",
+        "landingPage": "/",
+        "sessions": 220,
+        "ecommercePurchases": 3
+      },
+      {
+        "date": "2026-11-03",
+        "sessionSource": "facebook",
+        "sessionMedium": "paid_social",
+        "landingPage": "/products/melange-king-bed-cover-set",
+        "sessions": 310,
+        "ecommercePurchases": 2
+      }
+    ]
+  },
+  "citeladder": {
+    "runs": [
+      {
+        "runId": "run_2026_11_23",
+        "week": "2026-11-23",
+        "topics": [
+          {
+            "topic": "bed cover sets",
+            "mentionRate": 0.4,
+            "ownedCitationRate": 0.24,
+            "topCompetitor": "Rival Linen Co",
+            "competitorRate": 0.6
+          },
+          {
+            "topic": "cushion covers",
+            "mentionRate": 0.2,
+            "ownedCitationRate": 0.08,
+            "topCompetitor": "Rival Linen Co",
+            "competitorRate": 0.5
+          },
+          {
+            "topic": "baby gift sets",
+            "mentionRate": 0.2,
+            "ownedCitationRate": 0.08,
+            "topCompetitor": "Little Nest Store",
+            "competitorRate": 0.4
+          },
+          {
+            "topic": "ac blankets",
+            "mentionRate": 0.08,
+            "ownedCitationRate": 0.0,
+            "topCompetitor": "Cosy Weave",
+            "competitorRate": 0.55
+          }
+        ],
+        "sources": [
+          {
+            "topic": "bed cover sets",
+            "url": "https://shop.example.invalid/products/melange-king-bed-cover-set",
+            "domain": "shop.example.invalid",
+            "owned": true,
+            "citations": 3
+          }
+        ],
+        "objections": [
+          {
+            "objection": "Does the colour fade after washing?",
+            "pages": 4,
+            "exampleUrls": ["https://forum.example.invalid/t/1"]
+          }
+        ]
+      },
+      {
+        "runId": "run_2026_11_30",
+        "week": "2026-11-30",
+        "topics": [
+          {
+            "topic": "bed cover sets",
+            "mentionRate": 0.5,
+            "ownedCitationRate": 0.3,
+            "topCompetitor": "Rival Linen Co",
+            "competitorRate": 0.6
+          },
+          {
+            "topic": "cushion covers",
+            "mentionRate": 0.25,
+            "ownedCitationRate": 0.1,
+            "topCompetitor": "Rival Linen Co",
+            "competitorRate": 0.5
+          },
+          {
+            "topic": "baby gift sets",
+            "mentionRate": 0.25,
+            "ownedCitationRate": 0.1,
+            "topCompetitor": "Little Nest Store",
+            "competitorRate": 0.4
+          },
+          {
+            "topic": "ac blankets",
+            "mentionRate": 0.1,
+            "ownedCitationRate": 0.0,
+            "topCompetitor": "Cosy Weave",
+            "competitorRate": 0.55
+          }
+        ],
+        "sources": [
+          {
+            "topic": "bed cover sets",
+            "url": "https://shop.example.invalid/products/melange-king-bed-cover-set",
+            "domain": "shop.example.invalid",
+            "owned": true,
+            "citations": 5
+          },
+          {
+            "topic": "cushion covers",
+            "url": "https://reviews.example.invalid/best-cushion-covers",
+            "domain": "reviews.example.invalid",
+            "owned": false,
+            "citations": 7
+          }
+        ],
+        "objections": [
+          {
+            "objection": "Does the colour fade after washing?",
+            "pages": 6,
+            "exampleUrls": ["https://forum.example.invalid/t/1", "https://reviews.example.invalid/r/2"]
+          },
+          {
+            "objection": "Is the fabric too warm for summer?",
+            "pages": 3,
+            "exampleUrls": ["https://forum.example.invalid/t/7"]
+          }
+        ]
+      }
+    ]
+  }
+}

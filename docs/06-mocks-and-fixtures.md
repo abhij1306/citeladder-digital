@@ -19,6 +19,20 @@ One service, path-prefixed per platform, stateful in memory with a reset endpoin
 
 Writes to mocks (budget changes, pauses, sends) are recorded and queryable at `/_admin/log` so tests can assert execution happened.
 
+### What is implemented
+
+Data lives in one typed dataset (`mocks/server/src/dataset.ts`, zod-parsed; money in paise, dates ISO) and each route renders the platform's real response shape from it. The seed fixture is `mocks/fixtures/seed.json`; the demo generator plugs in as another dataset: `createStore({ datasets, scenarios, scenario })`, or `MOCKS_SCENARIO` for the server.
+
+| Path | Real API | Notes |
+| --- | --- | --- |
+| `/shopify/admin/api/:version/{orders,orders/count,products,customers,inventory_levels,webhooks}.json`, `DELETE …/webhooks/:id.json` | Shopify Admin REST 2026-10 | `X-Shopify-Access-Token`; `status`, `created_at_min/max`, `updated_at_min`, `since_id`, `ids`, `limit` (≤ 250); `Link` header with opaque `page_info` |
+| `/ga4/:version/properties/:id:runReport` | GA4 Data API v1beta | Bearer; one date range (`YYYY-MM-DD`, `today`, `yesterday`, `NdaysAgo`); dimensions `date`, `sessionSource`, `sessionMedium`, `sessionSourceMedium`, `landingPage`; metrics `sessions`, `ecommercePurchases` |
+| `/citeladder/v1/projects/:projectId/{visibility,sources,objections}` | CiteLadder (no public REST; shape mirrors `visibility_weekly`) | Bearer; `week=YYYY-MM-DD` (latest run by default), `sources?topic=` |
+| `/_admin/reset`, `/_admin/log?prefix=`, `GET /_admin/scenario`, `POST /_admin/scenario/:name` | — | Scenarios: `default`, `empty`, `throttled` (each platform prefix answers 429 once) |
+| `POST /_admin/emit/shopify` `{ topic, order_id }` | Shopify webhooks | Posts the order or checkout payload to every registered webhook for the topic, signed with `X-Shopify-Hmac-Sha256` (`MOCKS_SHOPIFY_WEBHOOK_SECRET`) |
+
+Google Ads, Meta and WhatsApp Cloud follow in PR-04b (see `docs/decisions.md`).
+
 ## Demo client and data generator
 
 `mocks/fixtures/generate.ts` builds deterministic data (seeded RNG) for client **`demo_home_textiles`**: an Indian D2C home-textiles brand (bed cover sets, cushion covers, AC blankets, baby gift sets). Use the numbers in `docs/design/mockups/` as the November 2026 targets so every screen matches the mockup:
