@@ -51,7 +51,7 @@ export type MockStore = {
   readonly reset: () => void;
 };
 
-export const PLATFORM_PREFIXES = ["/shopify", "/ga4", "/citeladder"] as const;
+export const PLATFORM_PREFIXES = ["/shopify", "/google-ads", "/meta", "/whatsapp", "/ga4", "/citeladder"] as const;
 
 const FIRST_ID = 900_000_001;
 

@@ -3,7 +3,10 @@ import { guard, type Platform } from "./platform.ts";
 import { adminRoutes, type AdminOptions } from "./routes/admin.ts";
 import { citeladderPlatform, citeladderRoutes } from "./routes/citeladder.ts";
 import { ga4Platform, ga4Routes } from "./routes/ga4.ts";
+import { googleAdsPlatform, googleAdsRoutes } from "./routes/google-ads.ts";
+import { metaPlatform, metaRoutes } from "./routes/meta.ts";
 import { shopifyPlatform, shopifyRoutes } from "./routes/shopify.ts";
+import { whatsappPlatform, whatsappRoutes } from "./routes/whatsapp.ts";
 import { createStore, type MockStore } from "./store.ts";
 
 export type AppOptions = Partial<AdminOptions>;
@@ -26,6 +29,9 @@ export function createApp(store: MockStore = createStore(), options: AppOptions 
 
   const platforms: readonly [Platform, Hono][] = [
     [shopifyPlatform, shopifyRoutes(store)],
+    [googleAdsPlatform, googleAdsRoutes(store)],
+    [metaPlatform, metaRoutes(store)],
+    [whatsappPlatform, whatsappRoutes(store)],
     [ga4Platform, ga4Routes(store)],
     [citeladderPlatform, citeladderRoutes(store)],
   ];

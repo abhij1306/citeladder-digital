@@ -3,6 +3,11 @@
   "timeZone": "Asia/Kolkata",
   "accounts": {
     "shopifyShop": "demo-home-textiles.myshopify.com",
+    "googleAdsCustomerId": "1234567890",
+    "metaAdAccountId": "100000000001",
+    "whatsappBusinessAccountId": "200000000001",
+    "whatsappPhoneNumberId": "200000000002",
+    "whatsappDisplayPhoneNumber": "+91 90000 00000",
     "ga4PropertyId": "300000001",
     "citeladderProjectId": "demo_home_textiles"
   },
@@ -219,6 +224,294 @@
           }
         ],
         "refunds": []
+      }
+    ]
+  },
+  "googleAds": {
+    "campaigns": [
+      {
+        "id": "5000000001",
+        "name": "Search - Cushion covers",
+        "status": "ENABLED",
+        "channelType": "SEARCH",
+        "dailyBudgetPaise": 150000
+      },
+      {
+        "id": "5000000002",
+        "name": "PMax - Bed cover sets",
+        "status": "ENABLED",
+        "channelType": "PERFORMANCE_MAX",
+        "dailyBudgetPaise": 300000
+      }
+    ],
+    "ads": [
+      {
+        "id": "5100000001",
+        "adGroupId": "5200000001",
+        "campaignId": "5000000001",
+        "name": "Cushion covers RSA",
+        "status": "ENABLED"
+      },
+      {
+        "id": "5100000002",
+        "adGroupId": "5200000002",
+        "campaignId": "5000000002",
+        "name": "Bed cover sets asset group",
+        "status": "ENABLED"
+      }
+    ],
+    "adDaily": [
+      {
+        "adId": "5100000001",
+        "date": "2026-11-02",
+        "spendPaise": 142000,
+        "impressions": 5200,
+        "clicks": 160,
+        "conversions": 2.0,
+        "conversionsValuePaise": 299800
+      },
+      {
+        "adId": "5100000001",
+        "date": "2026-11-03",
+        "spendPaise": 150000,
+        "impressions": 5400,
+        "clicks": 171,
+        "conversions": 1.0,
+        "conversionsValuePaise": 149900
+      },
+      {
+        "adId": "5100000002",
+        "date": "2026-11-02",
+        "spendPaise": 298000,
+        "impressions": 12000,
+        "clicks": 210,
+        "conversions": 1.5,
+        "conversionsValuePaise": 1949850
+      },
+      {
+        "adId": "5100000002",
+        "date": "2026-11-03",
+        "spendPaise": 300000,
+        "impressions": 11800,
+        "clicks": 205,
+        "conversions": 0.0,
+        "conversionsValuePaise": 0
+      }
+    ],
+    "campaignDaily": [
+      {
+        "campaignId": "5000000001",
+        "date": "2026-11-02",
+        "budgetLostImpressionShare": 0.22
+      },
+      {
+        "campaignId": "5000000001",
+        "date": "2026-11-03",
+        "budgetLostImpressionShare": 0.26
+      }
+    ],
+    "searchTerms": [
+      {
+        "campaignId": "5000000001",
+        "adGroupId": "5200000001",
+        "date": "2026-11-02",
+        "searchTerm": "cotton cushion covers set of 5",
+        "status": "NONE",
+        "impressions": 900,
+        "clicks": 41,
+        "spendPaise": 36000,
+        "conversions": 1.0
+      },
+      {
+        "campaignId": "5000000001",
+        "adGroupId": "5200000001",
+        "date": "2026-11-03",
+        "searchTerm": "cushion covers 16x16",
+        "status": "ADDED",
+        "impressions": 1300,
+        "clicks": 52,
+        "spendPaise": 45000,
+        "conversions": 0.0
+      }
+    ]
+  },
+  "meta": {
+    "campaigns": [
+      {
+        "id": "120000000001",
+        "name": "Bed cover sets - Sales",
+        "objective": "OUTCOME_SALES",
+        "status": "ACTIVE",
+        "dailyBudgetPaise": 500000,
+        "createdTime": "2026-09-01T04:30:00Z"
+      },
+      {
+        "id": "120000000002",
+        "name": "Retargeting - Cart",
+        "objective": "OUTCOME_SALES",
+        "status": "ACTIVE",
+        "dailyBudgetPaise": null,
+        "createdTime": "2026-09-15T04:30:00Z"
+      }
+    ],
+    "adsets": [
+      {
+        "id": "120000000101",
+        "campaignId": "120000000001",
+        "name": "Broad - Women 25-45",
+        "status": "ACTIVE",
+        "dailyBudgetPaise": null,
+        "optimizationGoal": "OFFSITE_CONVERSIONS"
+      },
+      {
+        "id": "120000000102",
+        "campaignId": "120000000002",
+        "name": "Cart abandoners 7d",
+        "status": "ACTIVE",
+        "dailyBudgetPaise": 150000,
+        "optimizationGoal": "OFFSITE_CONVERSIONS"
+      }
+    ],
+    "ads": [
+      {
+        "id": "120000000201",
+        "adsetId": "120000000101",
+        "campaignId": "120000000001",
+        "creativeId": "120000000301",
+        "name": "Melange set - carousel",
+        "status": "ACTIVE",
+        "createdTime": "2026-09-01T05:00:00Z"
+      },
+      {
+        "id": "120000000202",
+        "adsetId": "120000000101",
+        "campaignId": "120000000001",
+        "creativeId": "120000000302",
+        "name": "Melange set - reel",
+        "status": "ACTIVE",
+        "createdTime": "2026-09-20T05:00:00Z"
+      },
+      {
+        "id": "120000000203",
+        "adsetId": "120000000102",
+        "campaignId": "120000000002",
+        "creativeId": "120000000303",
+        "name": "Cart reminder - static",
+        "status": "ACTIVE",
+        "createdTime": "2026-09-15T05:00:00Z"
+      }
+    ],
+    "creatives": [
+      {
+        "id": "120000000301",
+        "name": "Melange carousel",
+        "objectType": "SHARE",
+        "title": "Knitted king bed cover set",
+        "body": "Six pieces, one calm bedroom.",
+        "thumbnailUrl": "https://cdn.example.invalid/products/c-301.jpg"
+      },
+      {
+        "id": "120000000302",
+        "name": "Melange reel",
+        "objectType": "VIDEO",
+        "title": "Bedroom in 15 seconds",
+        "body": "Watch the set come together.",
+        "thumbnailUrl": "https://cdn.example.invalid/products/c-302.jpg"
+      },
+      {
+        "id": "120000000303",
+        "name": "Cart reminder",
+        "objectType": "PHOTO",
+        "title": "Still thinking it over?",
+        "body": "Your bed cover set is waiting.",
+        "thumbnailUrl": "https://cdn.example.invalid/products/c-303.jpg"
+      }
+    ],
+    "insights": [
+      {
+        "adId": "120000000201",
+        "date": "2026-11-02",
+        "spendPaise": 210000,
+        "impressions": 18000,
+        "reach": 15000,
+        "clicks": 270,
+        "purchases": 2,
+        "purchaseValuePaise": 2599800
+      },
+      {
+        "adId": "120000000201",
+        "date": "2026-11-03",
+        "spendPaise": 205000,
+        "impressions": 17500,
+        "reach": 14800,
+        "clicks": 240,
+        "purchases": 1,
+        "purchaseValuePaise": 1299900
+      },
+      {
+        "adId": "120000000202",
+        "date": "2026-11-02",
+        "spendPaise": 95000,
+        "impressions": 9000,
+        "reach": 8200,
+        "clicks": 150,
+        "purchases": 1,
+        "purchaseValuePaise": 1299900
+      },
+      {
+        "adId": "120000000203",
+        "date": "2026-11-02",
+        "spendPaise": 60000,
+        "impressions": 4000,
+        "reach": 2100,
+        "clicks": 80,
+        "purchases": 0,
+        "purchaseValuePaise": 0
+      }
+    ],
+    "customAudiences": [
+      {
+        "id": "120000000401",
+        "name": "Buyers - last 180 days",
+        "description": "Shopify buyers, hashed",
+        "subtype": "CUSTOM",
+        "approximateCount": 1000
+      }
+    ]
+  },
+  "whatsapp": {
+    "templates": [
+      {
+        "id": "400000000001",
+        "name": "abandoned_checkout_reminder",
+        "language": "en",
+        "category": "MARKETING",
+        "status": "APPROVED",
+        "bodyText": "Hi {{1}}, your cart is waiting. Complete your order here: {{2}}"
+      },
+      {
+        "id": "400000000002",
+        "name": "order_confirmation",
+        "language": "en",
+        "category": "UTILITY",
+        "status": "APPROVED",
+        "bodyText": "Thanks for your order {{1}}. We will share tracking soon."
+      },
+      {
+        "id": "400000000003",
+        "name": "festive_offer",
+        "language": "en",
+        "category": "MARKETING",
+        "status": "REJECTED",
+        "bodyText": "Flat {{1}} off this week."
+      },
+      {
+        "id": "400000000004",
+        "name": "win_back_offer",
+        "language": "hi",
+        "category": "MARKETING",
+        "status": "PENDING",
+        "bodyText": "{{1}}, aapke liye ek naya offer."
       }
     ]
   },

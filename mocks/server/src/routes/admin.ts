@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import type { MockStore } from "../store.ts";
 import { signWebhook, WEBHOOK_TOPICS, webhookPayload } from "./shopify.ts";
+import { statusWebhook } from "./whatsapp.ts";
 
 export type Deliver = (request: Request) => Promise<Response>;
 
@@ -12,6 +13,12 @@ type Delivery =
   | { readonly address: string; readonly kind: "unreachable" };
 
 const shopifyEmit = z.object({ topic: z.enum(WEBHOOK_TOPICS), order_id: z.string().regex(/^\d+$/) });
+
+const whatsappEmit = z.object({
+  message_id: z.string().min(1),
+  status: z.enum(["sent", "delivered", "read", "failed"]),
+  callback_url: z.url(),
+});
 
 async function post(deliver: Deliver, request: Request): Promise<Delivery> {
   try {
@@ -71,6 +78,20 @@ export function adminRoutes(store: MockStore, options: AdminOptions) {
       ),
     );
     return c.json({ delivered });
+  });
+
+  app.post("/emit/whatsapp", async (c) => {
+    const parsed = whatsappEmit.safeParse(await c.req.json<unknown>().catch(() => null));
+    if (!parsed.success) return c.json({ error: "invalid_request" }, 400);
+    const { data, messages } = store.state();
+    const message = messages.find((entry) => entry.id === parsed.data.message_id);
+    if (message === undefined) return c.json({ error: "unknown_message" }, 404);
+    const body = JSON.stringify(statusWebhook(data, { message, status: parsed.data.status, at: store.now() }));
+    const delivery = await post(
+      options.deliver,
+      new Request(parsed.data.callback_url, { method: "POST", body, headers: { "content-type": "application/json" } }),
+    );
+    return c.json({ delivered: [delivery] });
   });
 
   return app;
