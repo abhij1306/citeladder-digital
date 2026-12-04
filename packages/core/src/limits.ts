@@ -22,4 +22,8 @@ export const LIMITS = {
   auditLogRows: 50,
   adminListRows: 500,
   toolRows: 50,
+  engineListPages: 1_000,
+  engineIdsPerRequest: 50,
+  engineLookbackDays: 7,
+  testSendRecipients: 5,
 } as const;

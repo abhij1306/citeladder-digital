@@ -24,6 +24,7 @@ export function demoDeps(demo: DemoClient): Omit<JobDeps, "enqueue"> {
     db: demo.database.db,
     ingestor: createFixtureIngestor(demo.database.db, fixtureFor),
     engineFixtures: fixtureFor,
+    messagingSources: () => [],
     contactKeySecret: TEST_CONTACT_SECRET,
     logger: createLogger("worker-test", () => undefined),
     now: () => TEST_NOW,
