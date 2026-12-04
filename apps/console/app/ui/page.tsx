@@ -39,7 +39,7 @@ import {
   TabsTrigger,
   type BadgeTone,
 } from "@citeladder/ui";
-import { ClaimedChart, type ChannelClaim } from "./claimed-chart";
+import { ClaimedChart, type ChannelClaim } from "@/components/claimed-chart";
 
 export const metadata: Metadata = { title: "UI kit" };
 

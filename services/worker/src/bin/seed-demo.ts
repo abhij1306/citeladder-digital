@@ -1,9 +1,18 @@
-import { mcpServerUrls, type AgentRuntime } from "@citeladder/agent-runtime";
+import type { AddressInfo } from "node:net";
+import { createActionsServer, loadMeasurementQueryIds } from "@citeladder/actions-mcp";
+import { createFakeRuntime } from "@citeladder/agent-runtime";
+import { catalogFakeScripts, loadCatalog, MEASUREMENT_QUERIES_DIR } from "@citeladder/agents";
 import { createLogger, DEMO_CLIENT_SLUG } from "@citeladder/core";
 import { connect, databaseUrlFromEnv, schema } from "@citeladder/db";
 import { createFixtureIngestor } from "@citeladder/ingest";
+import { listenMcp } from "@citeladder/mcp-host";
+import { createApp } from "@citeladder/mocks-server";
 import { demoData } from "@citeladder/mocks-server/airbyte";
+import { createWarehouse, createWarehouseServer } from "@citeladder/warehouse-mcp";
+import { serve, type ServerType } from "@hono/node-server";
+import { randomBytes } from "node:crypto";
 import { z } from "zod";
+import type { AgentDeps } from "../agents/run.ts";
 import { NO_CRM_SOCIAL } from "../crm-social.ts";
 import { MISSING_CLIENT, runJob, type JobDeps, type JobName } from "../jobs.ts";
 
@@ -19,6 +28,8 @@ const DEMO_CONNECTIONS = [
   { kind: "postiz", externalRef: "demo-organisation", method: "engine", scopes: ["publish"] },
 ] as const satisfies readonly Omit<typeof schema.connections.$inferInsert, "clientId">[];
 const SEED_JOBS: readonly JobName[] = ["ingest_shopify", "ingest_ads", "pull_engines", "refresh", "match_orders"];
+const HOST = "127.0.0.1";
+const AGENT_RUN_LIMIT_MS = 10 * 60_000;
 
 const configuredSecret = process.env["CONTACT_KEY_SECRET"]?.trim();
 const secret = z
@@ -27,28 +38,89 @@ const secret = z
   .default(DEMO_ONLY_SECRET)
   .parse(configuredSecret === "" ? undefined : configuredSecret);
 const logger = createLogger("worker:seed-demo");
-const { db, close } = connect(databaseUrlFromEnv());
-const SEED_RUNTIME: AgentRuntime = {
-  kind: "fake",
-  runCheck: () => Promise.reject(new Error("the demo seed runs no agents")),
-};
+const databaseUrl = databaseUrlFromEnv();
+const { db, close } = connect(databaseUrl);
 const fixtureFor = (clientId: string) => (clientId === DEMO_CLIENT_SLUG ? demoData() : null);
-const deps: JobDeps = {
-  db,
-  ingestor: createFixtureIngestor(db, fixtureFor),
-  tracking: { kind: "fixture" },
-  agents: { runtime: SEED_RUNTIME, catalog: new Map(), toolUrls: mcpServerUrls(process.env), staleAfterMs: 60_000 },
-  engineFixtures: fixtureFor,
-  messagingSources: () => [],
-  crmSocialSources: () => NO_CRM_SOCIAL,
-  contactKeySecret: secret,
-  enqueue: () => Promise.resolve(),
-  followUp: () => Promise.resolve(),
-  logger,
-  now: () => new Date(),
-};
+const runSecret = randomBytes(32).toString("hex");
 
+function origin(server: ServerType): string {
+  const address = server.address();
+  if (address === null || typeof address === "string") throw new Error("MCP server is not listening");
+  return `http://${HOST}:${(address satisfies AddressInfo).port}`;
+}
+
+function stop(server: ServerType): Promise<void> {
+  return new Promise((resolve) => server.close(() => resolve()));
+}
+
+type Closers = (() => Promise<void>)[];
+
+async function listenMocks(closers: Closers): Promise<string> {
+  const mocksApp = createApp();
+  const scenario = await mocksApp.request("/_admin/scenario/demo", { method: "POST" });
+  if (!scenario.ok) throw new Error(`mocks scenario switch answered ${scenario.status}`);
+  const mocks = await new Promise<ServerType>((resolve) => {
+    const server = serve({ fetch: mocksApp.fetch, port: 0, hostname: HOST }, () => resolve(server));
+  });
+  closers.push(() => stop(mocks));
+  return origin(mocks);
+}
+
+async function localAgents(closers: Closers): Promise<AgentDeps> {
+  const warehouse = createWarehouse({ url: databaseUrl, logger });
+  closers.push(() => warehouse.close());
+  const [queryIds, catalog] = await Promise.all([loadMeasurementQueryIds(MEASUREMENT_QUERIES_DIR), loadCatalog()]);
+  const mocksOrigin = await listenMocks(closers);
+  const listen = async (factory: Parameters<typeof listenMcp>[0]["factory"]) => {
+    const server = await listenMcp({ secret: runSecret, logger, port: 0, host: HOST, factory });
+    closers.push(() => stop(server));
+    return `${origin(server)}/mcp`;
+  };
+  const actions = await listen((run) => createActionsServer({ db, queryIds }, run));
+  const warehouseUrl = await listen((run) => createWarehouseServer(warehouse, run));
+  return {
+    runtime: createFakeRuntime({
+      secret: runSecret,
+      scripts: catalogFakeScripts(catalog, (clientId) => clientId === DEMO_CLIENT_SLUG),
+    }),
+    catalog,
+    staleAfterMs: AGENT_RUN_LIMIT_MS,
+    toolUrls: {
+      actions,
+      warehouse: warehouseUrl,
+      google_ads: `${mocksOrigin}/mcp/google-ads`,
+      meta_ads: `${mocksOrigin}/mcp/meta-ads`,
+      ga4: `${mocksOrigin}/mcp/ga4`,
+      citeladder: `${mocksOrigin}/mcp/citeladder`,
+    },
+  };
+}
+
+function seedDeps(agents: AgentDeps): JobDeps {
+  const deps: JobDeps = {
+    db,
+    ingestor: createFixtureIngestor(db, fixtureFor),
+    tracking: { kind: "fixture" },
+    agents,
+    engineFixtures: fixtureFor,
+    messagingSources: () => [],
+    crmSocialSources: () => NO_CRM_SOCIAL,
+    contactKeySecret: secret,
+    enqueue: () => Promise.resolve(),
+    followUp: async (job) => {
+      if (job.name === "agent_run") {
+        await runJob(deps, { name: job.name, id: job.jobId, payload: job.payload, retried: false });
+      }
+    },
+    logger,
+    now: () => new Date(),
+  };
+  return deps;
+}
+
+const closers: Closers = [];
 try {
+  const deps = seedDeps(await localAgents(closers));
   await SEED_JOBS.reduce<Promise<unknown>>(
     (previous, name) =>
       previous
@@ -74,10 +146,11 @@ try {
       target: [schema.connections.clientId, schema.connections.kind, schema.connections.externalRef],
       set: { state: "healthy", lastSyncAt: syncedAt, lastError: null },
     });
-  logger.info("demo client data loaded", { clientId: DEMO_CLIENT_SLUG });
+  logger.info("demo client data and agent runs loaded", { clientId: DEMO_CLIENT_SLUG });
 } catch (error) {
   logger.error("demo seed failed", { error: error instanceof Error ? error.message : String(error) });
   process.exitCode = 1;
 } finally {
+  await Promise.allSettled(closers.map((closeOne) => closeOne()));
   await close();
 }

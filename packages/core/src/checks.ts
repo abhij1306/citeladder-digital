@@ -73,3 +73,15 @@ export const CHECK_DEFAULTS: Readonly<Record<CheckKey, CheckDefaults>> = {
 export function thresholdsFor(checkKey: CheckKey, stored: Thresholds): Thresholds {
   return { ...CHECK_DEFAULTS[checkKey].thresholds, ...stored };
 }
+
+export const CHECK_NAMES: Readonly<Record<CheckKey, string>> = {
+  revenue_truth: "Revenue truth",
+  profit_by_product: "Profit by product",
+  feed_audit: "Feed and listing audit",
+  paid_vs_ai_answers: "Paid vs AI answers",
+  creative_fatigue: "Creative fatigue",
+  customer_voice_copy: "Customer voice to copy",
+  lifecycle_gaps: "Lifecycle gaps",
+  budget_anomalies: "Budget pacing and anomalies",
+  incrementality_plan: "Incrementality plan",
+};

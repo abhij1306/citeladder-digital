@@ -37,11 +37,11 @@ test.describe("shell, dev sign-in and admin", () => {
     await expect(switcher(page, demo.name)).toBeVisible();
     await expect(page.getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "page");
     await expect(page.getByRole("link", { name: /^Actions/ })).toHaveAttribute("href", `/c/${demo.id}/actions`);
-    await expect(page.getByText(demo.id, { exact: true })).toBeVisible();
+    await expect(page.getByText("Attributed revenue")).toBeVisible();
     await expectNoAxeViolations(page);
-    await page.getByRole("link", { name: "Revenue truth" }).click();
+    await page.getByRole("link", { name: "Products" }).click();
     await expect(page.getByRole("heading", { name: "This page is not in the Console yet" })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Revenue truth" })).toHaveAttribute("aria-current", "page");
+    await expect(page.getByRole("link", { name: "Products" })).toHaveAttribute("aria-current", "page");
   });
 
   test("an admin creates a client, with in-app validation and an audit entry", async ({ page }) => {
@@ -123,7 +123,7 @@ test.describe("shell in the dark theme", () => {
   test("renders the shell and admin with no axe violations", async ({ page }) => {
     await signIn(page);
     await expectNoAxeViolations(page);
-    await page.screenshot({ path: `${shots}/home-dark.png` });
+    await page.screenshot({ path: `${shots}/shell-dark.png` });
     await page.goto("/admin");
     await page.getByRole("tab", { name: /^Users/ }).click();
     await expect(page.getByRole("row").filter({ hasText: "admin@cube27.local" })).toContainText("You");
