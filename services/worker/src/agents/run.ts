@@ -7,15 +7,7 @@ import {
   type RunResult,
 } from "@citeladder/agent-runtime";
 import { checkContextSchema, DECLINE_REASONS_SHOWN, renderInstructions, type Catalog } from "@citeladder/agents";
-import {
-  CHECK_KEYS,
-  clientSlugSchema,
-  LIMITS,
-  PRIORITIES,
-  thresholdsFor,
-  type CheckKey,
-  type Logger,
-} from "@citeladder/core";
+import { LIMITS, PRIORITIES, thresholdsFor, type AgentRunPayload, type CheckKey, type Logger } from "@citeladder/core";
 import { schema, type Database } from "@citeladder/db";
 import { and, count, desc, eq, lt, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -35,9 +27,6 @@ export type AgentRunScope = {
   readonly logger: Logger;
   readonly now: () => Date;
 };
-
-export const agentRunPayloadSchema = z.object({ clientId: clientSlugSchema, checkKey: z.enum(CHECK_KEYS) });
-export type AgentRunPayload = z.infer<typeof agentRunPayloadSchema>;
 
 type RunCounts = Readonly<Record<string, number | string>>;
 type CheckOf = { readonly clientId: string; readonly checkKey: CheckKey };
@@ -199,6 +188,7 @@ export async function runAgentCheck(scope: AgentRunScope, job: AgentRunPayload):
       as_of: asOf,
       timezone: timeZone,
       decline_reasons: reasons,
+      ...(job.request === undefined ? {} : { request: job.request }),
     }),
   };
   const runId = await startRunOnce(scope, job);

@@ -3,8 +3,8 @@
   "description": "Meta catalog sells the Cecilia set ₹1,000 below the site, and 80 product pages lack dated Offer prices",
   "as_of": "2026-12-01",
   "fixture": [
-    "insert into products (product_id, title, handle, mrp_paise, cost_paise, stock, status) values ('9000000003', 'Cecilia Ivory embroidered king bed cover set (4 pcs)', 'cecilia-ivory-embroidered-king', 1199900, 741700, 19, 'active')",
-    "insert into feed_issues (source, item_ref, issue, detail, first_seen, last_seen) values ('meta_catalog', '9000000003', 'price_mismatch', 'catalog_paise=1099900', '2026-11-28T00:30:00Z', '2026-11-30T00:30:00Z')",
+    "insert into products (product_id, title, handle, mrp_paise, cost_paise, stock, status) values ('8000000106', 'Cecilia Ivory embroidered king bed cover set (4 pcs)', 'cecilia-ivory-embroidered-king', 1199900, 741700, 19, 'active')",
+    "insert into feed_issues (source, item_ref, issue, detail, first_seen, last_seen) values ('meta_catalog', '8000000106', 'price_mismatch', 'catalog_paise=1099900', '2026-11-28T00:30:00Z', '2026-11-30T00:30:00Z')",
     "insert into feed_issues (source, item_ref, issue, detail, first_seen, last_seen) select 'site', 'https://shop.example.invalid/products/item-' || g, 'offer_missing', 'Offer has no priceValidUntil', '2026-11-10T00:30:00Z', '2026-11-30T00:30:00Z' from generate_series(1, 80) g",
     "insert into campaigns (platform, campaign_id, name, status, utm_campaign) values ('meta', '120000001001', 'AC blankets, summer prospecting', 'ACTIVE', 'ac_blankets_summer_prospecting')",
     "insert into ad_daily (platform, campaign_id, ad_id, date, spend_paise, impressions, clicks, platform_orders, platform_revenue_paise) select 'meta', '120000001001', '120000003001', date '2026-11-23' + g, 250000, 9000, 120, 4, 720000 from generate_series(1, 7) g"
@@ -64,7 +64,7 @@
           "rows": 1,
           "snapshot": [
             {
-              "product_id": "9000000003",
+              "product_id": "8000000106",
               "title": "Cecilia Ivory embroidered king bed cover set (4 pcs)",
               "site_paise": "1199900",
               "source": "meta_catalog",
@@ -77,7 +77,7 @@
       "proposal": {
         "type": "fix_price",
         "executor": "manual_other",
-        "product_id": "9000000003",
+        "product_id": "8000000106",
         "current_paise": 1099900,
         "target_paise": 1199900
       },
@@ -87,10 +87,10 @@
         "query_id": "open_feed_issues",
         "params": {
           "issue": "price_mismatch",
-          "item_refs": ["9000000003"]
+          "item_refs": ["8000000106"]
         }
       },
-      "fingerprint": "feed_audit:fix_price:9000000003"
+      "fingerprint": "feed_audit:fix_price:8000000106"
     },
     {
       "title": "Add dated price data to 80 product pages",
@@ -141,5 +141,5 @@
       "fingerprint": "feed_audit:fix_listing:offer_missing"
     }
   ],
-  "expected_fingerprints": ["feed_audit:fix_listing:offer_missing", "feed_audit:fix_price:9000000003"]
+  "expected_fingerprints": ["feed_audit:fix_listing:offer_missing", "feed_audit:fix_price:8000000106"]
 }

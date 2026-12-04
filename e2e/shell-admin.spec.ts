@@ -40,7 +40,7 @@ test.describe("shell, dev sign-in and admin", () => {
     await expect(page.getByText("Attributed revenue")).toBeVisible();
     await expectNoAxeViolations(page);
     await page.getByRole("link", { name: "Products" }).click();
-    await expect(page.getByRole("heading", { name: "This page is not in the Console yet" })).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`/c/${demo.id}/products$`));
     await expect(page.getByRole("link", { name: "Products" })).toHaveAttribute("aria-current", "page");
   });
 

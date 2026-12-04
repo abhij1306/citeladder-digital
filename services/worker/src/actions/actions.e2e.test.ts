@@ -475,11 +475,11 @@ describe.skipIf(adminUrl === undefined)("Action execution and measurement on the
   it("aborts a pause without any Meta write when the ad no longer exists as proposed", async () => {
     clock = new Date("2026-11-08T06:30:00Z");
     await mocks.request("/_admin/scenario/demo", { method: "POST" });
-    const raw = await scenarioAction("profit_by_product", "profit_by_product:pause_ads:9000000006");
+    const raw = await scenarioAction("profit_by_product", "profit_by_product:pause_ads:8000000109");
     const proposal = { ...z.object({ proposal: z.record(z.string(), z.unknown()) }).parse(raw).proposal };
     const actionId = await approved("profit_by_product", {
       ...raw,
-      fingerprint: "profit_by_product:pause_ads:9000000006:gone",
+      fingerprint: "profit_by_product:pause_ads:8000000109:gone",
       proposal: { ...proposal, targets: ["meta:120000009999"] },
     });
     await sweep();

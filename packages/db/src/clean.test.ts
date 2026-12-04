@@ -217,13 +217,21 @@ describe.skipIf(adminUrl === undefined)("clean schema and views", () => {
     ]);
   });
 
-  it("returns weekly CTR per creative with impressions in the window", async () => {
+  it("returns weekly impressions and clicks per creative with impressions in the window", async () => {
     expect(
       await rowsOf(
-        `select creative_id, spend_paise, impressions, clicks, weekly_ctr from "c_${a}".v_creative_health('2026-12-01', 3)`,
+        `select creative_id, spend_paise, impressions, clicks, weekly_impressions, weekly_clicks
+        from "c_${a}".v_creative_health('2026-12-01', 3)`,
       ),
     ).toEqual([
-      { creative_id: "cr1", spend_paise: 30_000, impressions: 3_000, clicks: 45, weekly_ctr: [0.02, 0.015, 0.01] },
+      {
+        creative_id: "cr1",
+        spend_paise: 30_000,
+        impressions: 3_000,
+        clicks: 45,
+        weekly_impressions: [1000, 1000, 1000],
+        weekly_clicks: [20, 15, 10],
+      },
     ]);
   });
 
