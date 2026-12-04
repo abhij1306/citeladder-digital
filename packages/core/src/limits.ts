@@ -52,4 +52,6 @@ export const LIMITS = {
   flowRows: 100,
   flowStepRows: 2_000,
   segmentCityChars: 80,
+  connectionRows: 100,
+  agentStatsDays: 30,
 } as const;

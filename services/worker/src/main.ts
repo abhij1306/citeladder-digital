@@ -1,6 +1,6 @@
 import { createRuntime, mcpServerUrls, runtimeEnvSchema } from "@citeladder/agent-runtime";
 import { catalogFakeScripts, loadCatalog } from "@citeladder/agents";
-import { createLogger, DEMO_CLIENT_SLUG } from "@citeladder/core";
+import { createLogger, DEMO_CLIENT_SLUG, QUEUE_PREFIX } from "@citeladder/core";
 import { connect, schema } from "@citeladder/db";
 import { createFixtureIngestor, syncTrackingFromEnv } from "@citeladder/ingest";
 import { demoData } from "@citeladder/mocks-server/airbyte";
@@ -28,7 +28,7 @@ const runtime = createRuntime({
 
 const settings = {
   connection: { url: config.redisUrl, maxRetriesPerRequest: null },
-  prefix: "citeladder",
+  prefix: QUEUE_PREFIX,
   attempts: 3,
   backoffMs: 30_000,
 };
