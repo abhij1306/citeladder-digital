@@ -45,4 +45,9 @@ export const LIMITS = {
   budgetShiftDaysPerMonth: 30,
   measureMinChangePct: 5,
   executionAttempts: 3,
+  contactRows: 50,
+  segmentRows: 200,
+  flowRows: 100,
+  flowStepRows: 2_000,
+  segmentCityChars: 80,
 } as const;

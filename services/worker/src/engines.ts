@@ -7,7 +7,7 @@ import type { DemoData } from "@citeladder/mocks-server/airbyte";
 import { RAW_BATCH } from "@citeladder/ingest";
 import { excludedSet } from "./refresh/values.ts";
 
-export type EngineFixture = Pick<DemoData, "campaigns" | "segments" | "messaging" | "socialPosts">;
+export type EngineFixture = Pick<DemoData, "campaigns" | "segments" | "messaging" | "socialPosts" | "flows">;
 export type EngineFixtureSource = (clientId: string) => EngineFixture | null;
 
 export type MessagingSource = {

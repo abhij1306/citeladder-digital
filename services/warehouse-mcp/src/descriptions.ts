@@ -21,6 +21,7 @@ export const DESCRIPTIONS: Readonly<Record<string, string>> = {
   messaging_daily:
     "Daily email and WhatsApp campaign results: sent, delivered, opened, clicked, orders, revenue, cost.",
   flow_steps_daily: "Daily automation flow step results: entered, completed, orders, revenue.",
+  flows: "Automation flows in n8n: name, template, on/off and editable params (wait seconds, offer code, discount).",
   social_posts: "Organic social posts with schedule, publish time, reach and clicks.",
   feed_issues: "Open product feed and listing issues by source and item.",
   visibility_weekly: "Weekly AI-answer and search visibility per topic, with the top competitor.",

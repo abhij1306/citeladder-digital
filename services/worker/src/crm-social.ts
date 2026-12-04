@@ -1,18 +1,21 @@
-import type { FlowStepDay } from "@citeladder/adapters/n8n";
+import type { FlowStepDay, FlowSummary } from "@citeladder/adapters/n8n";
 import type { SocialPostRecord } from "@citeladder/adapters/postiz";
 import type { ContactRecord, CrmRecord, SegmentRecord } from "@citeladder/adapters/twenty";
 import type { Logger } from "@citeladder/core";
 import type { CleanTables, Database } from "@citeladder/db";
 import { RAW_BATCH } from "@citeladder/ingest";
-import { sql } from "drizzle-orm";
+import { notInArray, sql } from "drizzle-orm";
 import { newestConsentSet } from "./consent.ts";
 import { excludedSet, isBoundedId, lastByKey } from "./refresh/values.ts";
 
 export type CrmSocialSource = {
   readonly contacts: (() => AsyncIterable<CrmRecord>) | null;
   readonly social: ((since: Date) => AsyncIterable<SocialPostRecord>) | null;
-  readonly flows: ((since: Date) => AsyncIterable<FlowStepDay>) | null;
+  readonly flows: ((since: Date) => AsyncIterable<FlowRecord>) | null;
 };
+export type FlowListed = FlowSummary & { readonly kind: "flow" };
+export type FlowListing = { readonly kind: "flows"; readonly flows: readonly FlowSummary[] };
+export type FlowRecord = FlowStepDay | FlowListing;
 export type CrmSocialSources = (client: { readonly clientId: string; readonly timeZone: string }) => CrmSocialSource;
 
 export type CrmSocialResult =
@@ -26,6 +29,17 @@ export type CrmSocialResult =
     };
 
 export const NO_CRM_SOCIAL: CrmSocialSource = { contacts: null, social: null, flows: null };
+
+async function* replay<T>(items: Promise<readonly T[]>): AsyncGenerator<T> {
+  for (const item of await items) yield item;
+}
+
+export function fixtureCrmSocial(records: readonly (FlowStepDay | FlowListed)[]): CrmSocialSource {
+  if (records.length === 0) return NO_CRM_SOCIAL;
+  const listing: FlowListing = { kind: "flows", flows: records.filter((record) => record.kind === "flow") };
+  const steps = records.filter((record): record is FlowStepDay => record.kind !== "flow");
+  return { ...NO_CRM_SOCIAL, flows: () => replay(Promise.resolve<readonly FlowRecord[]>([listing, ...steps])) };
+}
 
 async function writeContacts(db: Database, tables: CleanTables, rows: readonly ContactRecord[]): Promise<void> {
   if (rows.length === 0) return;
@@ -156,13 +170,45 @@ async function syncSocial(
   return unique.length;
 }
 
+async function writeFlows(db: Database, tables: CleanTables, listed: readonly FlowSummary[]): Promise<void> {
+  const rows = lastByKey(
+    listed.filter((flow) => isBoundedId(flow.flowRef) && isBoundedId(flow.workflowId)),
+    (flow) => flow.flowRef,
+  );
+  if (rows.length === 0) {
+    await db.delete(tables.flows);
+    return;
+  }
+  await db
+    .insert(tables.flows)
+    .values(
+      rows.map((flow) => ({
+        flowRef: flow.flowRef,
+        workflowId: flow.workflowId,
+        name: flow.name,
+        template: flow.template,
+        active: flow.active,
+        params: flow.params,
+        syncedAt: new Date(),
+      })),
+    )
+    .onConflictDoUpdate({ target: tables.flows.flowRef, set: excludedSet(tables.flows, ["flowRef"]) });
+  await db.delete(tables.flows).where(
+    notInArray(
+      tables.flows.flowRef,
+      rows.map((flow) => flow.flowRef),
+    ),
+  );
+}
+
 async function syncFlowSteps(
   db: Database,
-  input: { readonly tables: CleanTables; readonly pull: () => AsyncIterable<FlowStepDay> },
+  input: { readonly tables: CleanTables; readonly pull: () => AsyncIterable<FlowRecord> },
 ): Promise<number> {
   const rows: FlowStepDay[] = [];
-  for await (const day of input.pull()) {
-    if (isBoundedId(day.flowRef) && isBoundedId(day.stepRef)) rows.push(day);
+  for await (const record of input.pull()) {
+    if (record.kind === "flows") await writeFlows(db, input.tables, record.flows);
+    else if (isBoundedId(record.flowRef) && isBoundedId(record.stepRef)) rows.push(record);
   }
   const unique = lastByKey(rows, (row) => `${row.flowRef}\u0000${row.stepRef}\u0000${row.date}`);
   const table = input.tables.flowStepsDaily;
