@@ -1,0 +1,18 @@
+{
+  "source": "google_ads",
+  "configuration": {
+    "sourceType": "google-ads",
+    "customer_id": "{{google_customer_id}}",
+    "credentials": {
+      "developer_token": "{{google_developer_token}}",
+      "client_id": "{{google_client_id}}",
+      "client_secret": "{{google_client_secret}}",
+      "refresh_token": "{{google_refresh_token}}"
+    },
+    "start_date": "{{start_date}}"
+  },
+  "streams": [
+    { "name": "campaign", "syncMode": "incremental_append" },
+    { "name": "ad_group_ad", "syncMode": "incremental_append" }
+  ]
+}

@@ -137,6 +137,18 @@ keep_or() {
   env_set "$env_file" "$name" "${value:-$fallback}"
 }
 
+ingest_mode() {
+  local key
+  [[ "$(env_get "$env_file" INGEST_MODE)" == airbyte ]] || return 0
+  for key in AIRBYTE_API_BASE AIRBYTE_CLIENT_ID AIRBYTE_CLIENT_SECRET AIRBYTE_CONNECTIONS; do
+    if [[ -z "$(env_get "$env_file" "$key")" ]]; then
+      warn "INGEST_MODE=airbyte needs $key; the worker keeps the fixture loader until it is set (deploy/airbyte/README.md)"
+      env_set "$env_file" INGEST_MODE fixture
+      return 0
+    fi
+  done
+}
+
 write_settings() {
   local domain engines key runtime
   install -d -m 700 "$dir"
@@ -159,6 +171,8 @@ write_settings() {
   ask BACKUP_S3_BUCKET "Backup bucket name" optional
   ask BACKUP_S3_ACCESS_KEY_ID "Backup bucket access key id" optional
   ask BACKUP_S3_SECRET_ACCESS_KEY "Backup bucket secret access key" secret
+  ask BACKUP_S3_REGION "Backup bucket region (empty: us-east-1)" optional
+  ask SLACK_WEBHOOK_URL "Slack incoming webhook URL for alerts (empty: no alerts)" secret
 
   for key in POSTGRES_PASSWORD REDIS_PASSWORD APP_ENCRYPTION_KEY CONTACT_KEY_SECRET MCP_RUN_TOKEN_SECRET N8N_ENCRYPTION_KEY TWENTY_APP_SECRET POSTIZ_JWT_SECRET; do
     keep_secret "$key" "$(random_hex 32)"
@@ -176,6 +190,14 @@ write_settings() {
   if [[ -z "$runtime" && -n "$config" ]]; then runtime="$(env_get "$config" AGENT_RUNTIME)"; fi
   if [[ -z "$runtime" && -n "$(env_get "$env_file" ANTHROPIC_API_KEY)" ]]; then runtime=managed; fi
   env_set "$env_file" AGENT_RUNTIME "${runtime:-fake}"
+  for key in BACKUP_S3_PREFIX BACKUP_KEEP_DAYS BACKUP_LOCAL_DIR AIRBYTE_API_BASE AIRBYTE_CLIENT_ID AIRBYTE_WORKSPACE_ID \
+    AIRBYTE_CONNECTIONS AIRBYTE_LINK_ADDRESS; do
+    keep_or "$key" ""
+  done
+  keep_secret AIRBYTE_CLIENT_SECRET ""
+  keep_or AIRBYTE_LINK_PORT 55432
+  keep_or INGEST_MODE fixture
+  ingest_mode
   keep_or COMPOSE_PROJECT_NAME citeladder
   keep_or WAIT_TIMEOUT 1800
   keep_or EXTRA_CA_FILE ""
@@ -233,23 +255,22 @@ listmonk_smtp() {
 
 optional_parts() {
   if [[ "$with_airbyte" == true ]]; then
-    if [[ -f "$root/deploy/airbyte/install-airbyte.sh" ]]; then
-      bash "$root/deploy/airbyte/install-airbyte.sh" --non-interactive
-    else
-      warn "deploy/airbyte/install-airbyte.sh is not in this checkout yet; Airbyte was not installed"
-    fi
+    bash "$root/deploy/airbyte/install-airbyte.sh" --non-interactive --dir "$dir"
   fi
-  if [[ -f "$root/deploy/backup/install-timer.sh" ]]; then
-    CITELADDER_DIR="$dir" bash "$root/deploy/backup/install-timer.sh" --non-interactive
+  bash "$root/deploy/monitoring/provision.sh" --non-interactive --dir "$dir" ||
+    warn "Uptime Kuma was not provisioned; re-run deploy/monitoring/provision.sh"
+  if [[ $EUID -eq 0 ]]; then
+    bash "$root/deploy/backup/install-timer.sh" --non-interactive --dir "$dir"
   else
-    warn "deploy/backup/install-timer.sh is not in this checkout yet; no backup timer installed"
+    warn "not root: no backup timers installed; run sudo deploy/backup/install-timer.sh --dir $dir"
   fi
 }
 
 summary() {
-  local domain site sites
+  local domain site sites engines
   domain="$(env_get "$env_file" BASE_DOMAIN)"
-  IFS=, read -r -a sites <<<"console,$(env_get "$env_file" ENGINES)"
+  engines="$(env_get "$env_file" ENGINES)"
+  IFS=, read -r -a sites <<<"console${engines:+,$engines},status"
   log "CiteLadder Digital is running. Settings: $env_file"
   for site in "${sites[@]}"; do printf '    https://%s.%s\n' "$site" "$domain"; done
   if [[ -z "$(env_get "$env_file" CLOUDFLARE_TUNNEL_TOKEN)" ]]; then

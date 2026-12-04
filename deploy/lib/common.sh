@@ -85,6 +85,18 @@ validate_engines() {
   done
 }
 
+slack_alert() {
+  local env_file="$1" text="$2" url
+  url="${SLACK_WEBHOOK_URL:-$(env_get "$env_file" SLACK_WEBHOOK_URL)}"
+  if [[ -z "$url" ]]; then
+    warn "SLACK_WEBHOOK_URL is not set; alert not sent: $text"
+    return 0
+  fi
+  jq -cn --arg text "$text" '{text: $text}' |
+    curl -fsS --max-time 20 -X POST -H 'Content-Type: application/json' --data-binary @- "$url" >/dev/null ||
+    warn "could not post the Slack alert: $text"
+}
+
 app_version() {
   local root="$1" sha
   sha="$(git -C "$root" rev-parse --short=12 HEAD 2>/dev/null || true)"
