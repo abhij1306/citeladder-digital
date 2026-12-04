@@ -55,6 +55,8 @@ jobs:
       - run: pnpm test
       - run: pnpm eval
       - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm db:migrate
+      - run: pnpm db:seed
       - run: pnpm test:e2e
       - name: Validate compose files
         run: |
@@ -62,5 +64,5 @@ jobs:
       - name: Shellcheck
         run: |
           shopt -s nullglob
-          files=(deploy/*.sh scripts/*.sh)
+          files=(deploy/*.sh deploy/*/*.sh scripts/*.sh)
           if [ ${#files[@]} -gt 0 ]; then shellcheck "${files[@]}"; fi

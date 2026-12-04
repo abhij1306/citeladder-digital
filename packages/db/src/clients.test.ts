@@ -39,10 +39,12 @@ describe.skipIf(adminUrl === undefined)("database core", () => {
     probe = postgres(database.url, { max: 1, onnotice: () => undefined });
     await createClient(database.db, { client: { slug: slug("a"), name: "Client A" }, actor: "test" });
     await createClient(database.db, { client: { slug: slug("b"), name: "Client B" }, actor: "test" });
-    await database.db.execute(sql.raw(`create table "c_${slug("a")}".orders (order_id text primary key)`));
-    await database.db.execute(sql.raw(`create table "c_${slug("b")}".orders (order_id text primary key)`));
     await database.db.execute(sql.raw(`create table "raw_${slug("a")}".orders (id bigint)`));
-    await database.db.execute(sql.raw(`insert into "c_${slug("b")}".orders values ('b-1')`));
+    await database.db.execute(
+      sql.raw(
+        `insert into "c_${slug("b")}".orders (order_id, created_at, total_paise, financial_status) values ('b-1', now(), 0, 'paid')`,
+      ),
+    );
   });
 
   afterAll(async () => {
@@ -126,7 +128,12 @@ describe.skipIf(adminUrl === undefined)("database core", () => {
   });
 
   it("denies the agent role any write in its own clean schema", async () => {
-    expect(await readAs(`agent_ro_${slug("a")}`, `insert into "c_${slug("a")}".orders values ('x')`)).toEqual({
+    expect(
+      await readAs(
+        `agent_ro_${slug("a")}`,
+        `insert into "c_${slug("a")}".segments (segment_id, name) values ('x', 'x')`,
+      ),
+    ).toEqual({
       denied: PERMISSION_DENIED,
     });
   });

@@ -6,3 +6,4 @@ playwright-report/
 test-results/
 *.md
 packages/db/migrations
+packages/db/clean/migrations

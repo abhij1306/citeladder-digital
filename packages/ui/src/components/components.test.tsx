@@ -1,7 +1,9 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { Home } from "lucide-react";
 import { afterEach, describe, expect, it } from "vitest";
+import type { ReactNode } from "react";
 import {
+  Absence,
   AiSummary,
   Badge,
   Button,
@@ -9,7 +11,9 @@ import {
   Delta,
   EmptyState,
   ErrorState,
+  Field,
   KpiRow,
+  PageFrame,
   PageHeader,
   Sidebar,
   SidebarGroup,
@@ -224,5 +228,58 @@ describe("Chart card", () => {
     expect(screen.getByRole("heading", { level: 2, name: "Claimed vs matched revenue" })).toBeDefined();
     expect(screen.getByText("Meta ads claimed ₹2.9L; ₹2.1L matched Shopify.").tagName).toBe("FIGCAPTION");
     expect(screen.getByText("₹4.8L")).toBeDefined();
+  });
+});
+
+describe("form fields, absence and the page frame", () => {
+  it("links a field's error and help to its input and marks it invalid", () => {
+    render(<Field id="slug" name="slug" label="Client ID" help="Used in links." error="Use lower-case letters." />);
+    const input = screen.getByLabelText("Client ID");
+    expect(input.getAttribute("aria-invalid")).toBe("true");
+    expect(input.getAttribute("aria-describedby")).toBe("slug-error slug-help");
+    expect(screen.getByText("Use lower-case letters.").id).toBe("slug-error");
+  });
+
+  it("keeps its own help and error ids when a caller adds a description", () => {
+    render(<Field id="email" label="Email" error="Enter an email." aria-describedby="email-note" />);
+    expect(screen.getByLabelText("Email").getAttribute("aria-describedby")).toBe("email-error email-note");
+  });
+
+  it("leaves a valid field unmarked", () => {
+    render(<Field id="name" name="name" label="Name" />);
+    const input = screen.getByLabelText("Name");
+    expect(input.hasAttribute("aria-invalid")).toBe(false);
+    expect(input.hasAttribute("aria-describedby")).toBe(false);
+  });
+
+  it("renders an absent value as a dash with its reason for assistive technology", () => {
+    render(<Absence reason="not_connected" />);
+    expect(screen.getByText("not connected").className).toContain("sr-only");
+    expect(screen.getByTitle("not connected").textContent).toBe("—not connected");
+  });
+
+  it("names a busy page frame's main region and centres reading pages", () => {
+    render(
+      <PageFrame width="reading" busy label="Loading admin" header={<PageHeader title="Admin" />}>
+        <p>Body</p>
+      </PageFrame>,
+    );
+    const main = screen.getByRole("main", { name: "Loading admin" });
+    expect(main.getAttribute("aria-busy")).toBe("true");
+    expect(main.firstElementChild?.className).toContain("max-w-[1040px]");
+  });
+
+  it("renders a sidebar item through a custom link component", () => {
+    function FakeLink(props: Readonly<{ href: string; children?: ReactNode }>) {
+      return <a data-router="yes" {...props} />;
+    }
+    render(
+      <ul>
+        <SidebarItem as={FakeLink} href="/c/demo" icon={Home} label="Home" current />
+      </ul>,
+    );
+    const link = screen.getByRole("link", { name: "Home" });
+    expect(link.getAttribute("data-router")).toBe("yes");
+    expect(link.getAttribute("aria-current")).toBe("page");
   });
 });

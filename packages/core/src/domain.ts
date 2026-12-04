@@ -92,3 +92,31 @@ export const CHECK_KEYS = [
 export type CheckKey = (typeof CHECK_KEYS)[number];
 
 export const SYSTEM_ACTOR = "system";
+
+export const AD_PLATFORMS = ["meta", "google"] as const;
+export type AdPlatform = (typeof AD_PLATFORMS)[number];
+
+export const PLATFORMS = ["meta", "google", "whatsapp", "email", "social"] as const;
+export type Platform = (typeof PLATFORMS)[number];
+
+export const CHANNELS = ["meta_ads", "google_ads", "whatsapp", "email", "social"] as const;
+export type Channel = (typeof CHANNELS)[number];
+
+export const MESSAGING_CHANNELS = ["email", "whatsapp"] as const;
+export type MessagingChannel = (typeof MESSAGING_CHANNELS)[number];
+
+export const MATCH_METHODS = ["coupon", "utm", "none"] as const;
+export type MatchMethod = (typeof MATCH_METHODS)[number];
+
+export const LANDING_SOURCES = [
+  "direct",
+  "organic",
+  "referral",
+  "ai_assistant",
+  "email",
+  "whatsapp",
+  "social",
+] as const;
+export type LandingSource = (typeof LANDING_SOURCES)[number];
+
+export const CONTACT_KEY_PATTERN = /^[0-9a-f]{64}$/;
