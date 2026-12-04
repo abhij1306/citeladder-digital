@@ -40,6 +40,20 @@ function Result({ sent, clientId }: Readonly<{ sent: Sent; clientId: string }>) 
           Brief requested. The creative fatigue agent is drafting it; it appears in Actions to review when the run ends.
         </Text>
       );
+    case "running":
+      return (
+        <Text as="p" role="status" className="m-0">
+          The creative fatigue agent is already running for this client. Its Actions appear to review when the run ends;
+          ask again after that if no brief is among them.
+        </Text>
+      );
+    case "disabled":
+      return (
+        <Text as="p" role="alert" className="m-0 text-negative">
+          The creative fatigue check is turned off for this client, so no brief can be drafted. Turn it on in
+          Connections and agents first.
+        </Text>
+      );
     case "unavailable":
       return (
         <Text as="p" role="alert" className="m-0 text-negative">
@@ -67,7 +81,7 @@ function BriefRequest({ clientId }: Readonly<{ clientId: string }>) {
     setSent(await requestBrief(clientId));
     setBusy(false);
   };
-  const done = sent !== null && (sent.kind === "open" || sent.kind === "requested");
+  const done = sent !== null && (sent.kind === "open" || sent.kind === "requested" || sent.kind === "running");
   return (
     <div className="flex flex-col gap-4">
       {sent === null ? null : <Result sent={sent} clientId={clientId} />}

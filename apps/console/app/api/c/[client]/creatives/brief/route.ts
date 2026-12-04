@@ -1,4 +1,4 @@
-import { openCreativeBrief, schema } from "@citeladder/db";
+import { creativeBriefState, schema, type BriefState } from "@citeladder/db";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { enqueueAgentRun } from "@/lib/agent-queue";
@@ -15,14 +15,28 @@ async function requestBrief(clientId: string): Promise<BriefOutcome> {
   return queued.kind === "queued" ? { kind: "requested" } : { kind: "unavailable" };
 }
 
+async function outcomeOf(state: BriefState, clientId: string): Promise<BriefOutcome> {
+  switch (state.kind) {
+    case "open":
+    case "disabled":
+    case "running":
+      return state;
+    case "ready":
+      return requestBrief(clientId);
+    default: {
+      const unreachable: never = state;
+      return unreachable;
+    }
+  }
+}
+
 export async function POST(request: Request, context: RouteContext<"/api/c/[client]/creatives/brief">) {
   const scoped = await clientRequest((await context.params).client);
   if (scoped.kind === "denied") return scoped.response;
   const body = await readJson(request, z.object({}).strict());
   if (body.kind === "denied") return body.response;
   const { db, client, user } = scoped.scope;
-  const open = await openCreativeBrief(db, client.id);
-  const outcome: BriefOutcome = open === null ? await requestBrief(client.id) : { kind: "open", actionId: open };
+  const outcome = await outcomeOf(await creativeBriefState(db, client.id), client.id);
   await db.insert(schema.auditLog).values({
     actor: user.email,
     verb: "creative_brief.request",

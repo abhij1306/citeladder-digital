@@ -60,4 +60,13 @@ describe("creatives view", () => {
     expect(view.cards[2]?.ctr).toEqual({ kind: "absent", reason: "not_measured" });
     expect(view.cards[2]?.bars).toEqual([null, 0.18, null]);
   });
+
+  it("keeps creatives without a name as separate cards", () => {
+    const unnamed = {
+      ...data,
+      rows: [creative({ ref: "meta:7", name: " " }), creative({ ref: "meta:8", name: "" })],
+      actions: [],
+    };
+    expect(creativesView(unnamed, { clientId: "demo", timeZone: "Asia/Kolkata" }).cards).toHaveLength(2);
+  });
 });

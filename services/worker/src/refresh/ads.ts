@@ -176,37 +176,46 @@ async function upsertAdDaily(scope: RefreshScope, rows: readonly (typeof scope.t
     });
 }
 
+const CREATIVE_ROWS_PER_INSERT = 2_000;
+
+function nameOr(name: string | null | undefined, id: string): string {
+  const trimmed = name?.trim();
+  return trimmed === undefined || trimmed === "" ? id : trimmed;
+}
+
 async function refreshCreatives(scope: RefreshScope, links: readonly CreativeLink[]): Promise<void> {
   const valid = links.filter((link) => isBoundedId(link.adId) && isBoundedId(link.creativeId));
   if (valid.length === 0) return;
   const { creatives, creativeDaily, adDaily } = scope.tables;
-  await scope.db
-    .insert(creatives)
-    .values(
-      lastByKey(valid, (link) => `${link.platform}|${link.creativeId}`).map((link) => ({
-        platform: link.platform,
-        creativeId: link.creativeId,
-        name: link.name,
-        format: formatWord(link.kind),
-        channel: link.platform === "meta" ? ("meta_ads" as const) : ("google_ads" as const),
-      })),
-    )
-    .onConflictDoUpdate({
-      target: [creatives.platform, creatives.creativeId],
-      set: excludedSet(creatives, ["platform", "creativeId", "firstSeen", "assetUrl"]),
-    });
-  const pairs = sql.join(
-    lastByKey(valid, (link) => `${link.platform}|${link.adId}`).map(
-      (link) => sql`(${link.platform}, ${link.adId}, ${link.creativeId})`,
-    ),
-    sql`, `,
+  const rows = lastByKey(valid, (link) => `${link.platform}|${link.creativeId}`).map((link) => ({
+    platform: link.platform,
+    creativeId: link.creativeId,
+    name: link.name,
+    format: formatWord(link.kind),
+    channel: link.platform === "meta" ? ("meta_ads" as const) : ("google_ads" as const),
+  }));
+  for (let start = 0; start < rows.length; start += CREATIVE_ROWS_PER_INSERT) {
+    await scope.db
+      .insert(creatives)
+      .values(rows.slice(start, start + CREATIVE_ROWS_PER_INSERT))
+      .onConflictDoUpdate({
+        target: [creatives.platform, creatives.creativeId],
+        set: excludedSet(creatives, ["platform", "creativeId", "firstSeen", "assetUrl"]),
+      });
+  }
+  const pairs = JSON.stringify(
+    lastByKey(valid, (link) => `${link.platform}|${link.adId}`).map((link) => ({
+      platform: link.platform,
+      ad_id: link.adId,
+      creative_id: link.creativeId,
+    })),
   );
   await scope.db.execute(sql`
     insert into ${creativeDaily} (platform, creative_id, date, spend_paise, impressions, clicks, ctr)
     select d.platform, m.creative_id, d.date, sum(d.spend_paise), sum(d.impressions), sum(d.clicks),
       least(1, sum(d.clicks)::double precision / nullif(sum(d.impressions), 0))
     from ${adDaily} d
-    join (values ${pairs}) as m (platform, ad_id, creative_id) on m.platform = d.platform and m.ad_id = d.ad_id
+    join jsonb_to_recordset(${pairs}::jsonb) as m (platform text, ad_id text, creative_id text) on m.platform = d.platform and m.ad_id = d.ad_id
     group by d.platform, m.creative_id, d.date
     on conflict (platform, creative_id, date) do update set spend_paise = excluded.spend_paise,
       impressions = excluded.impressions, clicks = excluded.clicks, ctr = excluded.ctr`);
@@ -265,7 +274,7 @@ async function refreshMeta(scope: RefreshScope): Promise<RawRead> {
           platform: "meta" as const,
           adId: ad.id,
           creativeId: ad.creative.id,
-          name: creative?.name ?? ad.creative.id,
+          name: nameOr(creative?.name, ad.creative.id),
           kind: creative?.object_type ?? null,
         },
       ];
@@ -307,7 +316,7 @@ async function refreshGoogle(scope: RefreshScope): Promise<RawRead> {
     const parsed = parseAll(rows, googleAdSchema);
     for (const row of parsed) {
       const adId = row["ad_group_ad.ad.id"];
-      const name = row["ad_group_ad.ad.name"] ?? adId;
+      const name = nameOr(row["ad_group_ad.ad.name"], adId);
       links.set(adId, {
         platform: "google",
         adId,

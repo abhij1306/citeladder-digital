@@ -3,7 +3,7 @@ import {
   cleanTablesFor,
   createClient,
   creativesData,
-  openCreativeBrief,
+  creativeBriefState,
   productCosts,
   productsData,
   schema,
@@ -138,7 +138,10 @@ describe.skipIf(adminUrl === undefined)("Products and Creatives reads on the dem
     expect(creatives.actions).toEqual([
       expect.objectContaining({ type: "creative_brief", creative: "meta:120000004001" }),
     ]);
-    expect(await openCreativeBrief(demo.database.db, demo.clientId)).toBe(creatives.actions[0]?.id);
+    expect(await creativeBriefState(demo.database.db, demo.clientId)).toEqual({
+      kind: "open",
+      actionId: creatives.actions[0]?.id,
+    });
   });
 
   it("reads nothing of the demo client through another client", async () => {
@@ -147,10 +150,14 @@ describe.skipIf(adminUrl === undefined)("Products and Creatives reads on the dem
     const [products, creatives, brief] = await Promise.all([
       productsData(demo.database.db, { clientId: otherId, timeZone: TZ, period: NOVEMBER }),
       creativesData(demo.database.db, otherId),
-      openCreativeBrief(demo.database.db, otherId),
+      creativeBriefState(demo.database.db, otherId),
     ]);
     expect(products).toMatchObject({ hasProducts: false, rows: [], actions: [], summary: null });
     expect(creatives).toMatchObject({ hasCreatives: false, windowEnd: null, rows: [], actions: [] });
-    expect(brief).toBeNull();
+    expect(brief).toEqual({ kind: "ready" });
+    await demo.database.db.insert(schema.agentRuns).values({ clientId: otherId, checkKey: "creative_fatigue" });
+    expect(await creativeBriefState(demo.database.db, otherId)).toEqual({ kind: "running" });
+    await demo.database.db.update(schema.checks).set({ enabled: false }).where(eq(schema.checks.clientId, otherId));
+    expect(await creativeBriefState(demo.database.db, otherId)).toEqual({ kind: "disabled" });
   });
 });

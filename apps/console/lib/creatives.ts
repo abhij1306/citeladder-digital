@@ -101,7 +101,8 @@ export function creativesView(
 ): CreativesView {
   const groups = new Map<string, CreativeHealth[]>();
   for (const row of data.rows) {
-    const key = row.name.trim().toLowerCase();
+    const name = row.name.trim().toLowerCase();
+    const key = name === "" ? `ref:${row.ref}` : `name:${name}`;
     groups.set(key, [...(groups.get(key) ?? []), row]);
   }
   const lastDay = data.windowEnd === null ? null : addDays(data.windowEnd, -1);

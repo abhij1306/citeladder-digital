@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { Database } from "./connection.ts";
 import { cleanObject, latestSummary, type CheckSummary } from "./insights.ts";
 import { storedThresholds } from "./products.ts";
-import { actions } from "./schema.ts";
+import { actions, agentRuns, checks } from "./schema.ts";
 
 const int = z.coerce.number().int();
 const counts = z.array(int);
@@ -86,7 +86,13 @@ export async function creativesData(db: Database, clientId: string): Promise<Cre
   };
 }
 
-export async function openCreativeBrief(db: Database, clientId: string): Promise<string | null> {
+export type BriefState =
+  | { readonly kind: "open"; readonly actionId: string }
+  | { readonly kind: "disabled" }
+  | { readonly kind: "running" }
+  | { readonly kind: "ready" };
+
+async function openCreativeBrief(db: Database, clientId: string): Promise<string | null> {
   const [row] = await db
     .select({ id: actions.id })
     .from(actions)
@@ -100,4 +106,22 @@ export async function openCreativeBrief(db: Database, clientId: string): Promise
     .orderBy(desc(actions.createdAt))
     .limit(1);
   return row?.id ?? null;
+}
+
+async function fatigueCheck(db: Database, clientId: string): Promise<{ enabled: boolean; running: boolean }> {
+  const [row] = await db
+    .select({
+      enabled: checks.enabled,
+      running: sql<boolean>`exists (select 1 from ${agentRuns} where ${agentRuns.clientId} = ${clientId} and ${agentRuns.checkKey} = 'creative_fatigue' and ${agentRuns.status} = 'running')`,
+    })
+    .from(checks)
+    .where(and(eq(checks.clientId, clientId), eq(checks.checkKey, "creative_fatigue")));
+  return { enabled: row?.enabled === true, running: row?.running === true };
+}
+
+export async function creativeBriefState(db: Database, clientId: string): Promise<BriefState> {
+  const [open, check] = await Promise.all([openCreativeBrief(db, clientId), fatigueCheck(db, clientId)]);
+  if (open !== null) return { kind: "open", actionId: open };
+  if (!check.enabled) return { kind: "disabled" };
+  return check.running ? { kind: "running" } : { kind: "ready" };
 }
