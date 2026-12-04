@@ -21,8 +21,10 @@ export type ConnectionRow = {
   readonly lastError: string | null;
 };
 
-export async function clientConnections(db: Database, clientId: string): Promise<ConnectionRow[]> {
-  return db
+export type ConnectionList = { readonly rows: readonly ConnectionRow[]; readonly truncated: boolean };
+
+export async function clientConnections(db: Database, clientId: string): Promise<ConnectionList> {
+  const rows = await db
     .select({
       id: connections.id,
       kind: connections.kind,
@@ -34,7 +36,8 @@ export async function clientConnections(db: Database, clientId: string): Promise
     .from(connections)
     .where(eq(connections.clientId, clientId))
     .orderBy(asc(connections.kind), asc(connections.externalRef))
-    .limit(LIMITS.connectionRows);
+    .limit(LIMITS.connectionRows + 1);
+  return { rows: rows.slice(0, LIMITS.connectionRows), truncated: rows.length > LIMITS.connectionRows };
 }
 
 export type NewConnection = {

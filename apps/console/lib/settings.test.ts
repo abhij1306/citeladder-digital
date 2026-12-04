@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { AGENT_RUN_JOB, CHECK_DEFAULTS, CHECK_KEYS, manualRunJobId } from "@citeladder/core";
 import { Queue } from "bullmq";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { queueRuns } from "./agent-queue";
 import {
   CHECK_INFO,
@@ -59,13 +59,26 @@ describe("agent schedules and costs as marketers read them", () => {
 });
 
 const redisUrl = process.env["REDIS_URL"];
+const at = new Date("2026-12-04T06:30:20Z");
+
+describe("run now without a queue answer", () => {
+  it("reports the queue as unavailable when it refuses the jobs", async () => {
+    const refusing = { addBulk: () => Promise.reject(new Error("connection refused")) };
+    expect(await queueRuns(refusing, { clientId: "demo_home_textiles", checks: ["revenue_truth"], at })).toBe(
+      "unavailable",
+    );
+  });
+});
 
 describe.skipIf(redisUrl === undefined || redisUrl === "")("run now on the agents queue", () => {
-  const queue = new Queue(`agents-test-${randomBytes(4).toString("hex")}`, {
-    connection: { url: redisUrl ?? "" },
-    prefix: "citeladder-test",
+  let queue: Queue;
+
+  beforeAll(() => {
+    queue = new Queue(`agents-test-${randomBytes(4).toString("hex")}`, {
+      connection: { url: redisUrl ?? "" },
+      prefix: "citeladder-test",
+    });
   });
-  const at = new Date("2026-12-04T06:30:20Z");
 
   afterAll(async () => {
     await queue.obliterate({ force: true });
@@ -80,12 +93,5 @@ describe.skipIf(redisUrl === undefined || redisUrl === "")("run now on the agent
     expect(job?.name).toBe(AGENT_RUN_JOB);
     expect(job?.data).toEqual({ clientId: "demo_home_textiles", checkKey: "revenue_truth" });
     expect(await queue.getJobCounts("wait")).toEqual({ wait: 2 });
-  });
-
-  it("reports the queue as unavailable when it refuses the job", async () => {
-    const refusing = { add: () => Promise.reject(new Error("connection refused")) };
-    expect(await queueRuns(refusing, { clientId: "demo_home_textiles", checks: ["revenue_truth"], at })).toBe(
-      "unavailable",
-    );
   });
 });

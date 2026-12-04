@@ -25,5 +25,5 @@ export async function POST(request: Request, context: RouteContext<"/api/c/[clie
     target: `client:${client.id}`,
     payload: { checks, outcome },
   });
-  return outcome === "queued" ? NextResponse.json({ queued: checks }, { status: 202 }) : problem("unavailable");
+  return outcome === "queued" ? NextResponse.json({ queued: checks }, { status: 202 }) : problem(outcome);
 }

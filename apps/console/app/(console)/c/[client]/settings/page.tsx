@@ -1,5 +1,5 @@
 import { CHECK_KEYS, LIMITS, localDate, zonedMidnight } from "@citeladder/core";
-import { agentBoard, clientConnections, type AgentRow, type ConnectionRow } from "@citeladder/db";
+import { agentBoard, clientConnections, type AgentRow, type ConnectionList, type ConnectionRow } from "@citeladder/db";
 import {
   Badge,
   Card,
@@ -42,6 +42,12 @@ const STATE_TONE: Readonly<Record<ConnectionRow["state"], BadgeTone>> = {
 };
 
 const DAY_MS = 86_400_000;
+
+function connectionsMeta(list: ConnectionList, timeZone: string): string | undefined {
+  if (list.rows.length === 0) return undefined;
+  const zone = `Times in ${timeZone}`;
+  return list.truncated ? `First ${LIMITS.connectionRows} shown · ${zone}` : zone;
+}
 const SOURCE_ORDER = Object.keys(CONNECTION_INFO);
 const sourceRank = (row: ConnectionRow) => SOURCE_ORDER.indexOf(row.kind);
 
@@ -146,16 +152,16 @@ export default async function SettingsPage({ params }: Readonly<PageProps<"/c/[c
         <CardHeader
           titleId="connections-title"
           title="Data connections"
-          meta={connections.length === 0 ? undefined : `Times in ${client.timezone}`}
+          meta={connectionsMeta(connections, client.timezone)}
         />
-        {connections.length === 0 ? (
+        {connections.rows.length === 0 ? (
           <EmptyState title="No connections yet">
             Add the client&apos;s store and ad accounts with Add connection. Each one turns healthy after its first
             sync.
           </EmptyState>
         ) : (
           <CardFlush>
-            <ConnectionsTable rows={connections} timeZone={client.timezone} />
+            <ConnectionsTable rows={connections.rows} timeZone={client.timezone} />
           </CardFlush>
         )}
       </Card>

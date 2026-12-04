@@ -130,8 +130,9 @@ describe.skipIf(adminUrl === undefined)("connections and agents board", () => {
     };
     expect(await addConnection(database.db, input)).toBe("created");
     expect(await addConnection(database.db, input)).toBe("exists");
-    const rows = await clientConnections(database.db, mine);
-    expect(rows).toEqual([expect.objectContaining({ kind: "shopify", state: "off", lastSyncAt: null })]);
-    expect(await clientConnections(database.db, other)).toEqual([]);
+    const listed = await clientConnections(database.db, mine);
+    expect(listed.rows).toEqual([expect.objectContaining({ kind: "shopify", state: "off", lastSyncAt: null })]);
+    expect(listed.truncated).toBe(false);
+    expect(await clientConnections(database.db, other)).toEqual({ rows: [], truncated: false });
   });
 });

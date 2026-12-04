@@ -117,16 +117,15 @@ export function AgentsCard({
         title="Agents"
         meta="Claude via Managed Agents · read-only data access · every Action needs approval"
       />
+      <Text as="p" role="status" className={cn("m-0 px-4", notice?.tone === "done" ? "pt-2" : "sr-only")}>
+        {notice?.tone === "done" ? notice.text : null}
+      </Text>
       <Text
         as="p"
-        role={notice?.tone === "problem" ? "alert" : "status"}
-        className={cn(
-          "m-0 px-4",
-          notice === undefined ? "sr-only" : "pt-2",
-          notice?.tone === "problem" && "text-negative",
-        )}
+        role="alert"
+        className={cn("m-0 px-4 text-negative", notice?.tone === "problem" ? "pt-2" : "sr-only")}
       >
-        {notice?.text}
+        {notice?.tone === "problem" ? notice.text : null}
       </Text>
       <CardFlush>
         <Table minWidth={980}>

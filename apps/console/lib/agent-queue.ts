@@ -1,4 +1,11 @@
-import { AGENT_QUEUE, AGENT_RUN_JOB, manualRunJobId, QUEUE_PREFIX, type CheckKey } from "@citeladder/core";
+import {
+  AGENT_QUEUE,
+  AGENT_RUN_JOB,
+  createLogger,
+  manualRunJobId,
+  QUEUE_PREFIX,
+  type CheckKey,
+} from "@citeladder/core";
 import { Queue } from "bullmq";
 import { z } from "zod";
 
@@ -6,48 +13,54 @@ const envSchema = z.object({ REDIS_URL: z.url({ protocol: /^rediss?$/ }) });
 const QUEUE_ANSWER_MS = 5_000;
 const KEEP_DONE_SECONDS = 7 * 86_400;
 const KEEP_FAILED_SECONDS = 30 * 86_400;
+const logger = createLogger("console:agent-queue");
 
-export type RunQueue = Pick<Queue, "add">;
+export type RunQueue = Pick<Queue, "addBulk">;
 export type RunRequest = { readonly clientId: string; readonly checks: readonly CheckKey[]; readonly at: Date };
+export type QueueOutcome = "queued" | "unavailable" | "unconfirmed";
 
 const holder = globalThis as typeof globalThis & { citeladderAgentQueue?: Queue };
+
+function createQueue(url: string): Queue {
+  const queue = new Queue(AGENT_QUEUE, {
+    connection: { url, maxRetriesPerRequest: 1, connectTimeout: QUEUE_ANSWER_MS },
+    prefix: QUEUE_PREFIX,
+  });
+  queue.on("error", (error: Error) => logger.error("agent queue error", { error: error.message }));
+  return queue;
+}
 
 export function agentQueue(env: NodeJS.ProcessEnv): RunQueue | undefined {
   const parsed = envSchema.safeParse(env);
   if (!parsed.success) return undefined;
-  holder.citeladderAgentQueue ??= new Queue(AGENT_QUEUE, {
-    connection: { url: parsed.data.REDIS_URL, maxRetriesPerRequest: 1, connectTimeout: QUEUE_ANSWER_MS },
-    prefix: QUEUE_PREFIX,
-  });
+  holder.citeladderAgentQueue ??= createQueue(parsed.data.REDIS_URL);
   return holder.citeladderAgentQueue;
 }
 
-function within<T>(work: Promise<T>, ms: number): Promise<T> {
+const TIMED_OUT = Symbol("timed out");
+
+function within<T>(work: Promise<T>, ms: number): Promise<T | typeof TIMED_OUT> {
   return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error("queue did not answer")), ms);
+    const timer = setTimeout(() => resolve(TIMED_OUT), ms);
     work.then(resolve, reject).finally(() => clearTimeout(timer));
   });
 }
 
-export async function queueRuns(queue: RunQueue, request: RunRequest): Promise<"queued" | "unavailable"> {
-  const adds = Promise.all(
-    request.checks.map((checkKey) =>
-      queue.add(
-        AGENT_RUN_JOB,
-        { clientId: request.clientId, checkKey },
-        {
-          jobId: manualRunJobId({ clientId: request.clientId, checkKey, at: request.at }),
-          attempts: 1,
-          removeOnComplete: { age: KEEP_DONE_SECONDS },
-          removeOnFail: { age: KEEP_FAILED_SECONDS },
-        },
-      ),
-    ),
-  );
+export async function queueRuns(queue: RunQueue, request: RunRequest): Promise<QueueOutcome> {
+  const jobs = request.checks.map((checkKey) => ({
+    name: AGENT_RUN_JOB,
+    data: { clientId: request.clientId, checkKey },
+    opts: {
+      jobId: manualRunJobId({ clientId: request.clientId, checkKey, at: request.at }),
+      attempts: 1,
+      removeOnComplete: { age: KEEP_DONE_SECONDS },
+      removeOnFail: { age: KEEP_FAILED_SECONDS },
+    },
+  }));
   try {
-    await within(adds, QUEUE_ANSWER_MS);
-    return "queued";
-  } catch {
+    return (await within(queue.addBulk(jobs), QUEUE_ANSWER_MS)) === TIMED_OUT ? "unconfirmed" : "queued";
+  } catch (error) {
+    logger.warn("agent runs not queued", { error: error instanceof Error ? error.message : String(error) });
     return "unavailable";
   }
 }

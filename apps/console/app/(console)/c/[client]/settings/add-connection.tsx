@@ -109,7 +109,11 @@ function Wizard({ clientId, done, setBusy }: WizardProps) {
                 value={option}
                 label={CONNECTION_INFO[option].source}
                 checked={kind === option}
-                onChange={() => setKind(option)}
+                onChange={() => {
+                  setKind(option);
+                  setRef("");
+                  setRefError(undefined);
+                }}
               />
             ))}
           </div>

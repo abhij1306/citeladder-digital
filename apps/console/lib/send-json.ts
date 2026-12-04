@@ -7,6 +7,7 @@ export const PROBLEM_CODES = [
   "conflict",
   "not_found",
   "unavailable",
+  "unconfirmed",
 ] as const;
 export type ProblemCode = (typeof PROBLEM_CODES)[number];
 
@@ -26,6 +27,7 @@ const refusals: Record<ProblemCode, string> = {
   conflict: "This change conflicts with the current data. Reload the page and try again.",
   not_found: "This item no longer exists. Reload the page.",
   unavailable: "The job queue did not answer, so nothing was queued. Try again in a minute.",
+  unconfirmed: "The job queue did not confirm in time. Check Last run in a minute before trying again.",
 };
 
 export function failureText(failure: SendFailure): string {
