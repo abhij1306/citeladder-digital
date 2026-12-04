@@ -58,7 +58,7 @@ jobs:
       - run: pnpm test:e2e
       - name: Validate compose files
         run: |
-          for f in deploy/compose.*.yaml; do [ -f "$f" ] && docker compose -f "$f" config -q; done
+          for f in deploy/compose.*.yaml; do [ -f "$f" ] && docker compose --env-file deploy/versions.env -f "$f" config -q; done
       - name: Shellcheck
         run: |
           shopt -s nullglob

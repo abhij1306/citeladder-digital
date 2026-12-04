@@ -6,7 +6,18 @@ import ts from "typescript";
 const ROOTS = ["apps", "services", "packages", "mocks", "scripts"];
 const CODE = /\.(ts|tsx|js|jsx|mjs|cjs)$/;
 const SQL = /\.sql$/;
-const SKIP_DIRS = new Set(["node_modules", ".next", "dist", "build", "coverage", ".turbo", "migrations", "generated", "playwright-report", "test-results"]);
+const SKIP_DIRS = new Set([
+  "node_modules",
+  ".next",
+  "dist",
+  "build",
+  "coverage",
+  ".turbo",
+  "migrations",
+  "generated",
+  "playwright-report",
+  "test-results",
+]);
 const SKIP_FILES = [/\.d\.ts$/, /\.gen\.(ts|tsx|js)$/, /next-env\.d\.ts$/];
 const ALLOWED_COMMENT = [
   /^\/\/\s*@ts-expect-error\s+\S/,
@@ -36,8 +47,21 @@ function lineOf(text, pos) {
   return text.slice(0, pos).split("\n").length;
 }
 
+function hookNameOf(node) {
+  if (ts.isIdentifier(node)) return node.text;
+  if (ts.isElementAccessExpression(node) && ts.isStringLiteralLike(node.argumentExpression))
+    return node.argumentExpression.text;
+  return undefined;
+}
+
+function scriptKindOf(file) {
+  if (file.endsWith("x")) return ts.ScriptKind.TSX;
+  if (file.endsWith(".ts")) return ts.ScriptKind.TS;
+  return ts.ScriptKind.JS;
+}
+
 function codeFindings(file, rel, text) {
-  const kind = file.endsWith("x") ? ts.ScriptKind.TSX : file.endsWith(".ts") ? ts.ScriptKind.TS : ts.ScriptKind.JS;
+  const kind = scriptKindOf(file);
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, kind);
   const findings = [];
   const seen = new Set();
@@ -55,10 +79,10 @@ function codeFindings(file, rel, text) {
   const visit = (node) => {
     checkComments(ts.getLeadingCommentRanges(text, node.pos));
     checkComments(ts.getTrailingCommentRanges(text, node.end));
-    if (ts.isIdentifier(node)) {
-      if (node.text === "useEffect") report(node.getStart(source), "useEffect is not allowed");
-      if (node.text === "useLayoutEffect" && rel !== LAYOUT_EFFECT_HOME) report(node.getStart(source), `useLayoutEffect only in ${LAYOUT_EFFECT_HOME}`);
-    }
+    const name = hookNameOf(node);
+    if (name === "useEffect") report(node.getStart(source), "useEffect is not allowed");
+    if (name === "useLayoutEffect" && rel !== LAYOUT_EFFECT_HOME)
+      report(node.getStart(source), `useLayoutEffect only in ${LAYOUT_EFFECT_HOME}`);
     for (const child of node.getChildren(source)) visit(child);
   };
   visit(source);
@@ -83,7 +107,10 @@ const findings = files.flatMap((file) => {
 });
 
 if (findings.length > 0) {
-  process.stderr.write(`${findings.join("\n")}\n\ncheck:policy failed: ${findings.length} finding(s). See docs/engineering-guidelines.md.\n`);
-  process.exit(1);
+  process.stderr.write(
+    `${findings.join("\n")}\n\ncheck:policy failed: ${findings.length} finding(s). See docs/engineering-guidelines.md.\n`,
+  );
+  process.exitCode = 1;
+} else {
+  process.stdout.write(`check:policy ok (${files.length} files)\n`);
 }
-process.stdout.write(`check:policy ok (${files.length} files)\n`);

@@ -1,0 +1,66 @@
+name: citeladder-dev
+
+services:
+  postgres:
+    profiles: [core]
+    image: ${POSTGRES_IMAGE:?set in deploy/versions.env}
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-citeladder}
+    ports:
+      - "127.0.0.1:${DEV_POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    profiles: [core]
+    image: ${REDIS_IMAGE:?set in deploy/versions.env}
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "127.0.0.1:${DEV_REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  mocks:
+    profiles: [core]
+    image: ${NODE_IMAGE:?set in deploy/versions.env}
+    restart: unless-stopped
+    init: true
+    user: node
+    working_dir: /app/mocks/server
+    command: ["node", "src/main.ts"]
+    environment:
+      MOCKS_PORT: "4010"
+      MOCKS_HOST: 0.0.0.0
+    ports:
+      - "127.0.0.1:${DEV_MOCKS_PORT:-4010}:4010"
+    volumes:
+      - ..:/app:ro
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:4010/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  postgres-data:
+  redis-data:
