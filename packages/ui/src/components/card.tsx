@@ -23,7 +23,7 @@ export function CardHeader({ title, meta, actions, titleId, className }: Readonl
   return (
     <header className={cn("flex min-h-8 min-w-0 items-center gap-3 px-4 pt-4", className)}>
       <div className="flex min-w-0 flex-1 items-baseline gap-2">
-        <Text as="h2" id={titleId} variant="heading" className="min-w-0 truncate">
+        <Text as="h2" id={titleId} variant="heading" className="max-w-full min-w-0 shrink-0 truncate">
           {title}
         </Text>
         {meta === undefined ? null : (

@@ -203,7 +203,16 @@ async function* pull(cfg: ChatwootConfig, since: Date): AsyncGenerator<Messaging
   const whatsapp = all.filter((campaign) => inboxes.has(campaign.inbox.id));
   for (const campaign of whatsapp) {
     const status = campaignState(campaign, inboxes.get(campaign.inbox.id), now);
-    yield { kind: "campaign", channel: "whatsapp", campaignId: String(campaign.id), name: campaign.title, status };
+    const scheduledAt = campaign.scheduled_at ?? null;
+    yield {
+      kind: "campaign",
+      channel: "whatsapp",
+      campaignId: String(campaign.id),
+      name: campaign.title,
+      status,
+      scheduledAt: scheduledAt === null ? null : new Date(scheduledAt * 1_000).toISOString(),
+      audience: null,
+    };
   }
   const started = whatsapp.filter((row) => hasStarted(row, now));
   const perCampaign = await Promise.all(

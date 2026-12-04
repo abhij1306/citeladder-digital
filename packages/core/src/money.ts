@@ -58,6 +58,10 @@ export function formatCompact(value: number): string {
   return `${sign}${text}${THOUSAND.suffix}`;
 }
 
+export function formatInrCell(paise: number): string {
+  return Math.round(Math.abs(paise) / PAISE_PER_RUPEE) >= LAKH.size ? formatInrCompact(paise) : formatInr(paise);
+}
+
 export function formatInrCompact(paise: number): string {
   const body = formatCompact(Math.abs(paise) / PAISE_PER_RUPEE);
   return signed(body === "0" ? 0 : paise, body);

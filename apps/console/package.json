@@ -10,6 +10,7 @@
     "typecheck": "next typegen && tsc -p tsconfig.json"
   },
   "dependencies": {
+    "@citeladder/adapters": "workspace:*",
     "@citeladder/core": "workspace:*",
     "@citeladder/db": "workspace:*",
     "@citeladder/ui": "workspace:*",

@@ -44,6 +44,9 @@ importers:
 
   apps/console:
     dependencies:
+      '@citeladder/adapters':
+        specifier: workspace:*
+        version: link:../../packages/adapters
       '@citeladder/core':
         specifier: workspace:*
         version: link:../../packages/core
