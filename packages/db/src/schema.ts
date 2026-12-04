@@ -13,6 +13,7 @@ import {
   CONNECTION_KINDS,
   CONNECTION_STATES,
   DEFAULT_CURRENCY,
+  DEFAULT_SKILL_DAILY_CAP_PAISE,
   DEFAULT_TIMEZONE,
   FB_PAGE_ID_PATTERN,
   IG_HANDLE_PATTERN,
@@ -20,9 +21,15 @@ import {
   LIMITS,
   OPEN_ACTION_STATUSES,
   PRIORITIES,
+  OPEN_SKILL_RUN_STATUSES,
   RUN_STATUSES,
+  SKILL_KEY_PATTERN,
+  SKILL_RUN_STATUSES,
   USER_ROLES,
   type CompetitorAdTags,
+  type SkillInputs,
+  type SkillInputValues,
+  type SkillReport,
 } from "@citeladder/core";
 import { sql } from "drizzle-orm";
 import {
@@ -56,9 +63,13 @@ export const clients = core.table(
     currency: text("currency").notNull().default(DEFAULT_CURRENCY),
     timezone: text("timezone").notNull().default(DEFAULT_TIMEZONE),
     active: boolean("active").notNull().default(true),
+    skillDailyCapPaise: bigint("skill_daily_cap_paise", { mode: "number" })
+      .notNull()
+      .default(DEFAULT_SKILL_DAILY_CAP_PAISE),
     createdAt: createdAt(),
   },
   (t) => [
+    check("clients_skill_cap_nonnegative", sql.raw(`"skill_daily_cap_paise" >= 0`)),
     check("clients_id_slug", sql.raw(`"${t.id.name}" ~ ${literal(CLIENT_SLUG_PATTERN.source)}`)),
     check("clients_currency_inr", oneOf(t.currency, [DEFAULT_CURRENCY])),
     check("clients_name_length", sql.raw(`char_length("${t.name.name}") between 1 and ${LIMITS.clientNameChars}`)),
@@ -165,6 +176,70 @@ export const agentRuns = core.table(
   ],
 );
 
+export const skills = core.table(
+  "skills",
+  {
+    skillKey: text("skill_key").primaryKey(),
+    title: text("title").notNull(),
+    description: text("description").notNull(),
+    checkKey: text("check_key", { enum: CHECK_KEYS }).notNull(),
+    inputsSchema: jsonb("inputs_schema").$type<SkillInputs>().notNull(),
+    enabled: boolean("enabled").notNull().default(true),
+    tokenBudget: integer("token_budget").notNull(),
+    version: integer("version").notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check("skills_key", sql.raw(`"${t.skillKey.name}" ~ ${literal(SKILL_KEY_PATTERN.source)}`)),
+    check("skills_check_key", oneOf(t.checkKey, CHECK_KEYS)),
+    check("skills_title_length", sql.raw(`char_length("title") between 1 and ${LIMITS.skillTitleChars}`)),
+    check(
+      "skills_description_length",
+      sql.raw(`char_length("description") between 1 and ${LIMITS.skillDescriptionChars}`),
+    ),
+    check("skills_token_budget", sql.raw(`"token_budget" > 0`)),
+    check("skills_version", sql.raw(`"version" > 0`)),
+    check("skills_inputs_object", sql.raw(`jsonb_typeof("inputs_schema") = 'object'`)),
+  ],
+);
+
+export const skillRuns = core.table(
+  "skill_runs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    clientId: text("client_id")
+      .notNull()
+      .references(() => clients.id),
+    skillKey: text("skill_key")
+      .notNull()
+      .references(() => skills.skillKey),
+    inputs: jsonb("inputs").$type<SkillInputValues>().notNull(),
+    startedBy: uuid("started_by")
+      .notNull()
+      .references(() => users.id),
+    status: text("status", { enum: SKILL_RUN_STATUSES }).notNull().default("queued"),
+    startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+    tokensIn: integer("tokens_in").notNull().default(0),
+    tokensOut: integer("tokens_out").notNull().default(0),
+    costUsdMicros: bigint("cost_usd_micros", { mode: "number" }).notNull().default(0),
+    report: jsonb("report").$type<SkillReport>(),
+    reportMd: text("report_md"),
+    error: text("error"),
+  },
+  (t) => [
+    unique("skill_runs_client_id").on(t.clientId, t.id),
+    index("skill_runs_client_started").on(t.clientId, t.startedAt.desc()),
+    index("skill_runs_client_skill_started").on(t.clientId, t.skillKey, t.startedAt.desc()),
+    uniqueIndex("skill_runs_one_open").on(t.clientId, t.skillKey).where(oneOf(t.status, OPEN_SKILL_RUN_STATUSES)),
+    check("skill_runs_status", oneOf(t.status, SKILL_RUN_STATUSES)),
+    check("skill_runs_finished_when_done", sql.raw(`("status" in ('queued', 'running')) = ("finished_at" is null)`)),
+    check("skill_runs_counts", sql.raw(`"tokens_in" >= 0 and "tokens_out" >= 0 and "cost_usd_micros" >= 0`)),
+    check("skill_runs_inputs_object", sql.raw(`jsonb_typeof("inputs") = 'object'`)),
+    check("skill_runs_error_length", sql.raw(`char_length("error") <= ${LIMITS.externalTextBytes}`)),
+  ],
+);
+
 export const actions = core.table(
   "actions",
   {
@@ -172,6 +247,7 @@ export const actions = core.table(
     clientId: text("client_id").notNull(),
     checkKey: text("check_key", { enum: CHECK_KEYS }).notNull(),
     runId: uuid("run_id"),
+    skillRunId: uuid("skill_run_id"),
     title: text("title").notNull(),
     priority: text("priority", { enum: PRIORITIES }).notNull(),
     estImpactPaiseMonth: bigint("est_impact_paise_month", { mode: "number" }),
@@ -200,6 +276,13 @@ export const actions = core.table(
       columns: [t.clientId, t.runId],
       foreignColumns: [agentRuns.clientId, agentRuns.id],
     }),
+    foreignKey({
+      name: "actions_skill_run_fk",
+      columns: [t.clientId, t.skillRunId],
+      foreignColumns: [skillRuns.clientId, skillRuns.id],
+    }),
+    check("actions_one_raiser", sql.raw(`"run_id" is null or "skill_run_id" is null`)),
+    index("actions_client_skill_run").on(t.clientId, t.skillRunId),
     index("actions_client_status_created").on(t.clientId, t.status, t.createdAt.desc()),
     uniqueIndex("actions_open_fingerprint").on(t.clientId, t.fingerprint).where(oneOf(t.status, OPEN_ACTION_STATUSES)),
     check("actions_status", oneOf(t.status, ACTION_STATUSES)),

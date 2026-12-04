@@ -143,6 +143,8 @@ function campaignRefs(proposal: z.output<typeof proposalSchema>): string[] {
       return [...proposal.targets];
     case "bid_change":
       return [proposal.target];
+    case "add_negative":
+      return [proposal.campaign];
     default:
       return [];
   }

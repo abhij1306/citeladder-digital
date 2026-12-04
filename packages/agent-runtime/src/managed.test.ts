@@ -194,6 +194,51 @@ describe("ManagedAgentsRuntime", () => {
     expect(api.find("POST", /^\/v1\/vaults\/vlt_\w+\/archive$/)).toHaveLength(1);
   });
 
+  it("runs a skill with only its listed tools enabled and returns the agent's last message as the report", async () => {
+    const report = '{"answer":"done","findings":[],"caveats":[]}';
+    const api = fakeApi({
+      events: [
+        { type: "agent.message", content: [{ type: "text", text: "Reading the data." }] },
+        modelRequest(100, 20),
+        { type: "agent.message", content: [{ type: "text", text: report }] },
+        { type: "agent.message", content: [] },
+        END_TURN,
+      ],
+    });
+    const run = input();
+    const result = await runtimeFor(api).runSkill({
+      clientId: run.clientId,
+      runId: run.runId,
+      skillKey: "search_term_waste",
+      instructions: "Find wasted search terms.",
+      tools: run.tools,
+      allowedTools: ["sql.query", "actions.create"],
+      tokenBudget: 100_000,
+      maxRunSeconds: 600,
+      context: { inputs: { period_days: 30 } },
+    });
+
+    expect(result).toMatchObject({ status: "ok", finalText: report });
+    const [agent] = api.find("POST", /^\/v1\/agents$/);
+    expect(agent?.body).toMatchObject({
+      name: expect.stringMatching(/^citeladder-skill_search_term_waste-[0-9a-f]{8}$/),
+      tools: [
+        {
+          mcp_server_name: "actions",
+          default_config: { enabled: false },
+          configs: [{ name: "actions.create", enabled: true }],
+        },
+        {
+          mcp_server_name: "warehouse",
+          default_config: { enabled: false },
+          configs: [{ name: "sql.query", enabled: true }],
+        },
+      ],
+    });
+    const [kickoff] = api.find("POST", /^\/v1\/sessions\/sesn_1\/events$/);
+    expect(JSON.stringify(kickoff?.body)).toContain("only the report JSON object");
+  });
+
   it("creates the environment and the check's agent once across runs", async () => {
     const api = fakeApi();
     const runtime = runtimeFor(api);
@@ -207,7 +252,7 @@ describe("ManagedAgentsRuntime", () => {
   it("reuses the agent with the same tool configuration and keeps one agent per configuration", async () => {
     const run = input();
     const definition = agentDefinition({
-      checkKey: run.checkKey,
+      agentKey: run.checkKey,
       tools: run.tools,
       model: "claude-sonnet-5-5",
       namePrefix: "citeladder",

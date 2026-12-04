@@ -30,6 +30,7 @@ export function editableFields(proposal: Proposal): readonly EditableField[] {
 
 const MARKETER_TYPES: ReadonlySet<Proposal["type"]> = new Set([
   "bid_change",
+  "add_negative",
   "copy_change",
   "content_brief",
   "creative_brief",

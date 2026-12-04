@@ -2,9 +2,16 @@ import type { AddressInfo } from "node:net";
 import { createActionsServer, loadMeasurementQueryIds } from "@citeladder/actions-mcp";
 import { assetStoreFromEnv } from "@citeladder/adapters/asset-store";
 import { createFakeRuntime } from "@citeladder/agent-runtime";
-import { catalogFakeScripts, loadCatalog, MEASUREMENT_QUERIES_DIR } from "@citeladder/agents";
-import { createLogger, DEMO_CLIENT_SLUG } from "@citeladder/core";
-import { connect, databaseUrlFromEnv, schema } from "@citeladder/db";
+import {
+  catalogFakeScripts,
+  catalogSkillScripts,
+  loadCatalog,
+  loadSkillCatalog,
+  MEASUREMENT_QUERIES_DIR,
+  skillRows,
+} from "@citeladder/agents";
+import { createLogger, DEMO_CLIENT_SLUG, inrPerUsdFromEnv } from "@citeladder/core";
+import { connect, databaseUrlFromEnv, schema, syncSkills } from "@citeladder/db";
 import { createFixtureIngestor } from "@citeladder/ingest";
 import { listenMcp } from "@citeladder/mcp-host";
 import { createApp } from "@citeladder/mocks-server";
@@ -73,7 +80,12 @@ async function listenMocks(closers: Closers): Promise<string> {
 async function localAgents(closers: Closers): Promise<AgentDeps> {
   const warehouse = createWarehouse({ url: databaseUrl, logger });
   closers.push(() => warehouse.close());
-  const [queryIds, catalog] = await Promise.all([loadMeasurementQueryIds(MEASUREMENT_QUERIES_DIR), loadCatalog()]);
+  const [queryIds, catalog, skills] = await Promise.all([
+    loadMeasurementQueryIds(MEASUREMENT_QUERIES_DIR),
+    loadCatalog(),
+    loadSkillCatalog(),
+  ]);
+  await syncSkills(db, skillRows(skills));
   const mocksOrigin = await listenMocks(closers);
   const listen = async (factory: Parameters<typeof listenMcp>[0]["factory"]) => {
     const server = await listenMcp({ secret: runSecret, logger, port: 0, host: HOST, factory });
@@ -86,8 +98,11 @@ async function localAgents(closers: Closers): Promise<AgentDeps> {
     runtime: createFakeRuntime({
       secret: runSecret,
       scripts: catalogFakeScripts(catalog, (clientId) => clientId === DEMO_CLIENT_SLUG),
+      skillScripts: catalogSkillScripts(skills, (clientId) => clientId === DEMO_CLIENT_SLUG),
     }),
     catalog,
+    skills,
+    inrPerUsd: inrPerUsdFromEnv(process.env),
     staleAfterMs: AGENT_RUN_LIMIT_MS,
     toolUrls: {
       actions,

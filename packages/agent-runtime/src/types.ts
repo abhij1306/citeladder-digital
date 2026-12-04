@@ -1,4 +1,4 @@
-import { CHECK_KEYS, clientSlugSchema } from "@citeladder/core";
+import { CHECK_KEYS, clientSlugSchema, LIMITS, skillKeySchema } from "@citeladder/core";
 import { signRunToken } from "@citeladder/mcp-host";
 import { z } from "zod";
 
@@ -11,10 +11,9 @@ export const toolBindingSchema = z.object({
 });
 export type ToolBinding = z.infer<typeof toolBindingSchema>;
 
-export const runCheckInputSchema = z.object({
+const runInputShape = {
   clientId: clientSlugSchema,
   runId: z.uuid(),
-  checkKey: z.enum(CHECK_KEYS),
   instructions: z.string().trim().min(1),
   tools: z
     .array(toolBindingSchema)
@@ -22,8 +21,19 @@ export const runCheckInputSchema = z.object({
     .refine((tools) => new Set(tools.map((tool) => tool.server)).size === tools.length, "each server is bound once"),
   tokenBudget: z.number().int().positive(),
   context: z.record(z.string(), z.unknown()),
-});
+};
+
+export const runCheckInputSchema = z.object({ ...runInputShape, checkKey: z.enum(CHECK_KEYS) });
 export type RunCheckInput = z.infer<typeof runCheckInputSchema>;
+
+export const runSkillInputSchema = z.object({
+  ...runInputShape,
+  skillKey: skillKeySchema,
+  allowedTools: z.array(z.string().min(1)).min(1),
+  maxRunSeconds: z.number().int().positive().max(LIMITS.skillRunSeconds),
+});
+export type RunSkillInput = z.infer<typeof runSkillInputSchema>;
+export type RunInput = Pick<RunCheckInput, "clientId" | "runId" | "tools">;
 
 export type RunUsage = {
   readonly tokensIn: number;
@@ -37,9 +47,12 @@ export type RunResult =
   | (RunUsage & { readonly status: "budget_stopped" })
   | (RunUsage & { readonly status: "failed"; readonly error: string });
 
+export type SkillRunResult = RunResult & { readonly finalText: string | null };
+
 export type AgentRuntime = {
   readonly kind: "fake" | "managed";
   readonly runCheck: (input: RunCheckInput) => Promise<RunResult>;
+  readonly runSkill: (input: RunSkillInput) => Promise<SkillRunResult>;
 };
 
 export const DEFAULT_RUN_TOKEN_TTL_SECONDS = 3_600;
@@ -50,12 +63,12 @@ export type RunTokenOptions = {
   readonly nowMs: number;
 };
 
-export function mintRunToken(input: Pick<RunCheckInput, "clientId" | "runId">, options: RunTokenOptions): string {
+export function mintRunToken(input: Pick<RunInput, "clientId" | "runId">, options: RunTokenOptions): string {
   const expiresAt = Math.floor(options.nowMs / 1000) + options.ttlSeconds;
   return signRunToken({ clientId: input.clientId, runId: input.runId, expiresAt }, options.secret);
 }
 
-export function bindingFor(input: RunCheckInput, server: McpServerName): ToolBinding | undefined {
+export function bindingFor(input: RunInput, server: McpServerName): ToolBinding | undefined {
   return input.tools.find((tool) => tool.server === server);
 }
 

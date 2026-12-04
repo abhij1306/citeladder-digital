@@ -10,6 +10,7 @@ export const PROPOSAL_TYPES = [
   "fix_price",
   "content_brief",
   "bid_change",
+  "add_negative",
   "retire_creative",
   "creative_brief",
   "create_flow",
@@ -107,6 +108,12 @@ export const proposalSchema = z.discriminatedUnion("type", [
       .min(LIMITS.bidChangePctMin)
       .max(LIMITS.bidChangePctMax)
       .refine((value) => value !== 0, "change_pct must not be 0"),
+  }),
+  z.object({
+    type: z.literal("add_negative"),
+    executor: z.literal("manual_google"),
+    campaign: ref,
+    terms: z.array(ref).min(1).max(LIMITS.proposalTargets),
   }),
   z.object({
     type: z.literal("retire_creative"),
