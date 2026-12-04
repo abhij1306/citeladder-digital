@@ -70,7 +70,7 @@ a{color:#111;text-decoration:none}a:hover{text-decoration:underline}
       <section class="card">
         <div style="display: flex; align-items: center; margin-bottom: 10px">
           <h2 style="margin: 0; font-size: 16px; line-height: 24px; font-weight: 500">This week</h2>
-          <span style="margin-left: auto; font-size: 12px; color: #6b6b6b">1–7 Dec 2026</span>
+          <span style="margin-left: auto; font-size: 12px; color: #6b6b6b">30 Nov – 6 Dec 2026</span>
         </div>
         <div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px">
           <sc-for list="{{days}}" as="d" hint-placeholder-count="7">
@@ -119,13 +119,13 @@ class Component extends DCLogic {
     const r = (name, ch, status, aud, spend, clicks, orders, rev) => ({ name, ch, status, aud, spend, clicks, orders, rev, cls: status === 'Live' ? 'live' : 'tag' });
     return {
       days: [
-        { label: 'Mon 1', items: [{ ch: 'Social', t: 'Reel: cushion cover styling' }] },
-        { label: 'Tue 2', items: [{ ch: 'Email', t: 'Baby gift sets launch' }] },
-        { label: 'Wed 3', items: [{ ch: 'WhatsApp', t: 'Winter throws, repeat buyers' }] },
-        { label: 'Thu 4', items: [{ ch: 'Social', t: 'Carousel: bed cover sets' }] },
-        { label: 'Fri 5', items: [{ ch: 'Ads', t: 'Meta: gifting audiences on' }] },
-        { label: 'Sat 6', items: [{ ch: 'Email', t: 'Weekend sale reminder' }] },
-        { label: 'Sun 7', items: [] }
+        { label: 'Mon 30', items: [{ ch: 'Social', t: 'Reel: cushion cover styling' }] },
+        { label: 'Tue 1', items: [{ ch: 'Email', t: 'Baby gift sets launch' }] },
+        { label: 'Wed 2', items: [{ ch: 'WhatsApp', t: 'Winter throws, repeat buyers' }] },
+        { label: 'Thu 3', items: [{ ch: 'Social', t: 'Carousel: bed cover sets' }] },
+        { label: 'Fri 4', items: [{ ch: 'Ads', t: 'Meta: gifting audiences on' }] },
+        { label: 'Sat 5', items: [{ ch: 'Email', t: 'Weekend sale reminder' }] },
+        { label: 'Sun 6', items: [] }
       ],
       rows: [
         r('Abandoned checkout flow', 'Flow · WhatsApp, email', 'Live', 'Checkout started, no order', '₹2,100', '1,140', '58', '₹1.9L'),
