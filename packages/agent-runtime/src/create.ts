@@ -16,14 +16,20 @@ const optionalText = z
   .optional()
   .transform((value) => (value === undefined || value.trim() === "" ? undefined : value.trim()));
 
+function blankAsUnset<T extends z.ZodType>(schema: T) {
+  return z.preprocess((value) => (typeof value === "string" && value.trim() === "" ? undefined : value), schema);
+}
+
 export const runtimeEnvSchema = z.object({
   AGENT_RUNTIME: optionalText.pipe(z.enum(["managed", "sdk", "fake"]).optional()),
   ANTHROPIC_API_KEY: optionalText,
   MCP_RUN_TOKEN_SECRET: z.string().min(RUN_TOKEN_SECRET_MIN_BYTES),
-  AGENT_MODEL: z.string().min(1).default(DEFAULT_AGENT_MODEL),
+  AGENT_MODEL: optionalText.pipe(z.string().default(DEFAULT_AGENT_MODEL)),
   AGENT_ENVIRONMENT_ID: optionalText,
-  AGENT_MAX_RUN_SECONDS: z.coerce.number().int().positive().default(DEFAULT_MAX_RUN_SECONDS),
-  AGENT_USD_PER_MILLION_TOKENS_CAP: z.coerce.number().positive().default(DEFAULT_USD_PER_MILLION_TOKENS_CAP),
+  AGENT_MAX_RUN_SECONDS: blankAsUnset(z.coerce.number().int().positive().default(DEFAULT_MAX_RUN_SECONDS)),
+  AGENT_USD_PER_MILLION_TOKENS_CAP: blankAsUnset(
+    z.coerce.number().positive().default(DEFAULT_USD_PER_MILLION_TOKENS_CAP),
+  ),
 });
 export type RuntimeEnv = z.infer<typeof runtimeEnvSchema>;
 
@@ -61,10 +67,7 @@ export function createRuntime(options: CreateRuntimeOptions): AgentRuntime {
   });
 }
 
-const optionalPort = z.preprocess(
-  (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
-  z.coerce.number().int().positive().optional(),
-);
+const optionalPort = blankAsUnset(z.coerce.number().int().positive().optional());
 
 const urlEnvSchema = z.object({
   ACTIONS_MCP_URL: optionalText.pipe(z.url().optional()),
@@ -79,9 +82,13 @@ const urlEnvSchema = z.object({
   CITELADDER_MCP_URL: optionalText.pipe(z.url().optional()),
 });
 
+function withTrailingSlash(url: string): string {
+  return url.endsWith("/") ? url : `${url}/`;
+}
+
 export function mcpServerUrls(rawEnv: Readonly<Record<string, string | undefined>>): Record<McpServerName, string> {
   const env = urlEnvSchema.parse(rawEnv);
-  const mock = (path: string) => `${env.MOCKS_BASE_URL.replace(/\/+$/, "")}/mcp/${path}`;
+  const mock = (path: string) => new URL(`mcp/${path}`, withTrailingSlash(env.MOCKS_BASE_URL)).href;
   return {
     actions:
       env.ACTIONS_MCP_URL ?? `http://localhost:${env.ACTIONS_MCP_PORT ?? env.HEALTH_PORT ?? DEFAULT_MCP_PORT}/mcp`,

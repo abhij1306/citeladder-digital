@@ -120,15 +120,28 @@ export function createFakeRuntime(options: FakeRuntimeOptions): FakeRuntime {
       return result.isError === true;
     };
 
-    try {
-      for (const step of script.calls) {
-        if (await call(step.server, step.tool, step.arguments)) {
-          return { status: "failed", error: `scripted call ${step.tool} returned an error`, ...usage() };
-        }
-        if (run.tokensIn + run.tokensOut > input.tokenBudget) return { status: "budget_stopped", ...usage() };
+    const steps = [
+      ...script.calls.map((step) => ({ ...step, read: true })),
+      ...script.actions.map((action) => ({
+        server: "actions" as const,
+        tool: "actions.create",
+        arguments: action,
+        read: false,
+      })),
+    ];
+    const runStepsInScriptOrder = async (index: number): Promise<RunResult> => {
+      const step = steps[index];
+      if (step === undefined) return { status: "ok", ...usage() };
+      const failedCall = await call(step.server, step.tool, step.arguments);
+      if (failedCall && step.read) {
+        return { status: "failed", error: `scripted call ${step.tool} returned an error`, ...usage() };
       }
-      for (const action of script.actions) await call("actions", "actions.create", action);
-      return { status: "ok", ...usage() };
+      if (run.tokensIn + run.tokensOut > input.tokenBudget) return { status: "budget_stopped", ...usage() };
+      return runStepsInScriptOrder(index + 1);
+    };
+
+    try {
+      return await runStepsInScriptOrder(0);
     } catch (error) {
       return { status: "failed", error: errorMessage(error), ...usage() };
     } finally {

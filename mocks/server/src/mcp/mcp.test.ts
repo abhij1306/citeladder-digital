@@ -67,7 +67,11 @@ describe("mock MCP servers", () => {
   it("totals Google Ads campaigns and averages lost impression share", async () => {
     const performance = await call("google-ads", "google_ads.campaign_performance", NOVEMBER);
     expect(performance.isError).toBeFalsy();
-    expect(performance.structuredContent).toMatchObject({ window: NOVEMBER, count: seed.googleAds.campaigns.length });
+    expect(performance.structuredContent).toMatchObject({
+      window: NOVEMBER,
+      total_rows: seed.googleAds.campaigns.length,
+      truncated: false,
+    });
     const spend = sumBy(
       (performance.structuredContent as { campaigns: { spend_paise: number }[] }).campaigns,
       (row) => row.spend_paise,
@@ -77,7 +81,7 @@ describe("mock MCP servers", () => {
     const share = await call("google-ads", "google_ads.impression_share", { ...NOVEMBER, campaign_id: "5000000001" });
     expect(share.structuredContent).toMatchObject({
       campaigns: [{ campaign_id: "5000000001", lost_budget: 0.24, days_measured: 2 }],
-      count: 1,
+      total_rows: 1,
     });
 
     const terms = await call("google-ads", "google_ads.search_terms", { ...NOVEMBER, limit: 1 });
@@ -106,8 +110,8 @@ describe("mock MCP servers", () => {
   });
 
   it("reads the latest CiteLadder run unless a week is named", async () => {
-    const visibility = await call("citeladder", "citeladder.visibility", {});
-    expect(visibility.structuredContent).toMatchObject({ week: "2026-11-30" });
+    const visibility = await call("citeladder", "citeladder.visibility", { limit: 1 });
+    expect(visibility.structuredContent).toMatchObject({ week: "2026-11-30", total_rows: 4, truncated: true });
     const sources = await call("citeladder", "citeladder.sources", { week: "2026-11-23" });
     expect(sources.structuredContent).toMatchObject({ week: "2026-11-23" });
     const objections = await call("citeladder", "citeladder.objections", {});

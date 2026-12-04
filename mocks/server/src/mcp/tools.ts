@@ -52,7 +52,9 @@ function groupBy<T>(rows: readonly T[], key: (row: T) => string): ReadonlyMap<st
   const groups = new Map<string, T[]>();
   for (const row of rows) {
     const id = key(row);
-    groups.set(id, [...(groups.get(id) ?? []), row]);
+    const group = groups.get(id);
+    if (group === undefined) groups.set(id, [row]);
+    else group.push(row);
   }
   return groups;
 }
@@ -80,11 +82,11 @@ function registerGoogleAds(server: McpServer, data: MockDataset): void {
     {
       description:
         "Google Ads totals per campaign over a window: status, channel, daily budget, spend, impressions, clicks, platform-claimed conversions and conversion value. Money in paise.",
-      inputSchema: windowInput,
+      inputSchema: windowInput.extend({ limit: limitField }),
       annotations: READ_ONLY,
     },
-    withWindow((window) => {
-      const daily = groupBy(ads.adDaily.filter(inWindow(window)), (row) => campaignOf.get(row.adId) ?? "");
+    withWindow((input) => {
+      const daily = groupBy(ads.adDaily.filter(inWindow(input)), (row) => campaignOf.get(row.adId) ?? "");
       const campaigns = ads.campaigns.map((campaign) => {
         const rows = daily.get(campaign.id) ?? [];
         return {
@@ -100,7 +102,8 @@ function registerGoogleAds(server: McpServer, data: MockDataset): void {
           conversions_value_paise: sumBy(rows, (row) => row.conversionsValuePaise),
         };
       });
-      return { campaigns, count: campaigns.length };
+      const page = capped(campaigns, input.limit);
+      return { campaigns: page.rows, total_rows: page.total_rows, truncated: page.truncated };
     }),
   );
 
@@ -109,7 +112,7 @@ function registerGoogleAds(server: McpServer, data: MockDataset): void {
     {
       description:
         "Average search impression share lost to budget (0 to 1) per campaign over a window, with the number of days measured. null means no day was measured.",
-      inputSchema: windowInput.extend({ campaign_id: z.string().optional() }),
+      inputSchema: windowInput.extend({ campaign_id: z.string().optional(), limit: limitField }),
       annotations: READ_ONLY,
     },
     withWindow((input) => {
@@ -128,7 +131,8 @@ function registerGoogleAds(server: McpServer, data: MockDataset): void {
             days_measured: rows.length,
           };
         });
-      return { campaigns, count: campaigns.length };
+      const page = capped(campaigns, input.limit);
+      return { campaigns: page.rows, total_rows: page.total_rows, truncated: page.truncated };
     }),
   );
 
@@ -169,11 +173,11 @@ function registerMetaAds(server: McpServer, data: MockDataset): void {
     {
       description:
         "Meta totals per campaign over a window: status, objective, daily budget (campaign, else the sum of its ad sets), spend, impressions, clicks, platform-claimed purchases and purchase value. Money in paise.",
-      inputSchema: windowInput,
+      inputSchema: windowInput.extend({ limit: limitField }),
       annotations: READ_ONLY,
     },
-    withWindow((window) => {
-      const insights = groupBy(meta.insights.filter(inWindow(window)), (row) => adById.get(row.adId)?.campaignId ?? "");
+    withWindow((input) => {
+      const insights = groupBy(meta.insights.filter(inWindow(input)), (row) => adById.get(row.adId)?.campaignId ?? "");
       const campaigns = meta.campaigns.map((campaign) => {
         const rows = insights.get(campaign.id) ?? [];
         const adsetBudgets = meta.adsets.filter((adset) => adset.campaignId === campaign.id);
@@ -190,7 +194,8 @@ function registerMetaAds(server: McpServer, data: MockDataset): void {
           purchase_value_paise: sumBy(rows, (row) => row.purchaseValuePaise),
         };
       });
-      return { campaigns, count: campaigns.length };
+      const page = capped(campaigns, input.limit);
+      return { campaigns: page.rows, total_rows: page.total_rows, truncated: page.truncated };
     }),
   );
 
@@ -251,9 +256,15 @@ function registerGa4(server: McpServer, data: MockDataset): void {
       annotations: READ_ONLY,
     },
     withWindow((input) => {
-      const groups = groupBy(daily.filter(inWindow(input)), (row) => `${row.sessionSource} / ${row.sessionMedium}`);
+      const groups = groupBy(daily.filter(inWindow(input)), (row) =>
+        JSON.stringify([row.sessionSource, row.sessionMedium]),
+      );
       const sources = [...groups.entries()]
-        .map(([sourceMedium, group]) => ({ source_medium: sourceMedium, ...totals(group) }))
+        .map(([, group]) => ({
+          source: group[0]?.sessionSource,
+          medium: group[0]?.sessionMedium,
+          ...totals(group),
+        }))
         .toSorted((a, b) => b.sessions - a.sessions);
       const page = capped(sources, input.limit);
       return { sources: page.rows, total_rows: page.total_rows, truncated: page.truncated };
@@ -287,7 +298,9 @@ function registerCiteladder(server: McpServer, data: MockDataset): void {
     (input: T): CallToolResult => {
       const run = input.week === undefined ? runs[0] : runs.find((entry) => entry.week === input.week);
       if (run === undefined)
-        return failure(`no completed CiteLadder run${input.week === undefined ? "" : ` for week ${input.week}`}`);
+        return failure(
+          input.week === undefined ? "no completed CiteLadder run" : `no CiteLadder run for week ${input.week}`,
+        );
       return result({ run_id: run.runId, week: run.week, ...handler(run, input) });
     };
 
@@ -296,18 +309,20 @@ function registerCiteladder(server: McpServer, data: MockDataset): void {
     {
       description:
         "AI-answer visibility per topic for one weekly run: how often answers mention the brand, cite the brand's own pages, and the top competitor's rate (0 to 1).",
-      inputSchema: z.object({ week: weekField }),
+      inputSchema: z.object({ week: weekField, limit: limitField }),
       annotations: READ_ONLY,
     },
-    withRun((run) => ({
-      topics: run.topics.map((topic) => ({
+    withRun((run, input) => {
+      const topics = run.topics.map((topic) => ({
         topic: topic.topic,
         mention_rate: topic.mentionRate,
         owned_citation_rate: topic.ownedCitationRate,
         top_competitor: topic.topCompetitor,
         competitor_rate: topic.competitorRate,
-      })),
-    })),
+      }));
+      const page = capped(topics, input.limit);
+      return { topics: page.rows, total_rows: page.total_rows, truncated: page.truncated };
+    }),
   );
 
   server.registerTool(
@@ -338,16 +353,18 @@ function registerCiteladder(server: McpServer, data: MockDataset): void {
     {
       description:
         "Buyer objections found in AI answers for one weekly run, with how many pages raise each and example URLs.",
-      inputSchema: z.object({ week: weekField }),
+      inputSchema: z.object({ week: weekField, limit: limitField }),
       annotations: READ_ONLY,
     },
-    withRun((run) => ({
-      objections: run.objections.map((objection) => ({
+    withRun((run, input) => {
+      const objections = run.objections.map((objection) => ({
         objection: objection.objection,
         pages: objection.pages,
         example_urls: objection.exampleUrls.slice(0, LIMITS.toolRows),
-      })),
-    })),
+      }));
+      const page = capped(objections, input.limit);
+      return { objections: page.rows, total_rows: page.total_rows, truncated: page.truncated };
+    }),
   );
 }
 

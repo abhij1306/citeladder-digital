@@ -25,7 +25,12 @@ describe.skipIf(apiKey === "" || publicMocks === "")("@live ManagedAgentsRuntime
         checkKey: "paid_vs_ai_answers",
         instructions:
           "Smoke test. Call citeladder.visibility once with no arguments, then end your turn. Make no other calls.",
-        tools: [{ server: "citeladder", url: `${publicMocks.replace(/\/+$/, "")}/mcp/citeladder` }],
+        tools: [
+          {
+            server: "citeladder",
+            url: new URL("mcp/citeladder", publicMocks.endsWith("/") ? publicMocks : `${publicMocks}/`).href,
+          },
+        ],
         tokenBudget: 30_000,
         context: { purpose: "smoke test" },
       });
