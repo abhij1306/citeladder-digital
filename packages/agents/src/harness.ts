@@ -1,0 +1,308 @@
+import { readFile } from "node:fs/promises";
+import type { AddressInfo } from "node:net";
+import { join } from "node:path";
+import { createActionsServer, loadMeasurementQueryIds } from "@citeladder/actions-mcp";
+import {
+  createFakeRuntime,
+  type AgentRuntime,
+  type McpServerName,
+  type RunResult,
+  type TranscriptEntry,
+} from "@citeladder/agent-runtime";
+import { addDays, measurementSchema, type CheckKey, type Logger } from "@citeladder/core";
+import { createClient, schema } from "@citeladder/db";
+import { createTestDatabase, type TestDatabase } from "@citeladder/db/testing";
+import { listenMcp } from "@citeladder/mcp-host";
+import { createApp } from "@citeladder/mocks-server";
+import { createWarehouse, createWarehouseServer } from "@citeladder/warehouse-mcp";
+import { serve, type ServerType } from "@hono/node-server";
+import { and, eq } from "drizzle-orm";
+import postgres from "postgres";
+import { z } from "zod";
+import {
+  checkContextSchema,
+  MEASUREMENT_QUERIES_DIR,
+  renderInstructions,
+  type CheckDefinition,
+  type Scenario,
+} from "./catalog.ts";
+import { contains, unsupportedEvidence } from "./evidence.ts";
+
+export type RuntimeKind = "fake" | "managed";
+
+export type ScenarioRuntime = {
+  readonly runtime: AgentRuntime;
+  readonly transcript: (ref: string) => readonly TranscriptEntry[] | undefined;
+};
+
+export type ScenarioOutcome = {
+  readonly check: CheckKey;
+  readonly scenario: string;
+  readonly kind: Scenario["kind"];
+  readonly status: RunResult["status"];
+  readonly expected: readonly string[];
+  readonly found: readonly string[];
+  readonly missing: readonly string[];
+  readonly unexpected: readonly string[];
+  readonly rejections: number | null;
+  readonly problems: readonly string[];
+  readonly tokens: number;
+  readonly tokenBudget: number;
+  readonly costUsdMicros: number;
+  readonly passed: boolean;
+};
+
+export type EvalOptions = {
+  readonly adminUrl: string;
+  readonly secret: string;
+  readonly logger: Logger;
+  readonly checks: readonly CheckDefinition[];
+  readonly runtime: RuntimeKind;
+  readonly forScenario?: (scenario: Scenario) => ScenarioRuntime;
+  readonly publicUrls?: Readonly<Record<McpServerName, string>>;
+  readonly ports?: Readonly<{ actions: number; warehouse: number; mocks: number }>;
+};
+
+type Stack = {
+  readonly database: TestDatabase;
+  readonly sql: postgres.Sql;
+  readonly urls: Readonly<Record<McpServerName, string>>;
+  readonly setMocks: (scenario: string) => Promise<void>;
+  readonly stop: () => Promise<void>;
+};
+
+const HOST = "127.0.0.1";
+const NO_PORTS = { actions: 0, warehouse: 0, mocks: 0 };
+
+function origin(server: ServerType): string {
+  const address = server.address();
+  if (address === null || typeof address === "string") throw new Error("server is not listening on a port");
+  return `http://${HOST}:${(address satisfies AddressInfo).port}`;
+}
+
+function close(server: ServerType): Promise<void> {
+  return new Promise((resolve) => server.close(() => resolve()));
+}
+
+function serveMocks(port: number) {
+  const app = createApp();
+  const setMocks = async (scenario: string) => {
+    const response = await app.request(`/_admin/scenario/${encodeURIComponent(scenario)}`, { method: "POST" });
+    if (!response.ok) throw new Error(`mock scenario ${scenario} is unknown`);
+  };
+  return new Promise<{ server: ServerType; setMocks: typeof setMocks }>((resolve) => {
+    const server = serve({ fetch: app.fetch, port, hostname: HOST }, () => resolve({ server, setMocks }));
+  });
+}
+
+async function startStack(options: EvalOptions): Promise<Stack> {
+  const ports = options.ports ?? NO_PORTS;
+  const database = await createTestDatabase(options.adminUrl);
+  const queryIds = await loadMeasurementQueryIds(MEASUREMENT_QUERIES_DIR);
+  const warehouse = createWarehouse({ url: database.url, logger: options.logger });
+  const [actions, warehouseServer, mocks] = await Promise.all([
+    listenMcp({
+      secret: options.secret,
+      logger: options.logger,
+      port: ports.actions,
+      host: HOST,
+      factory: (run) => createActionsServer({ db: database.db, queryIds }, run),
+    }),
+    listenMcp({
+      secret: options.secret,
+      logger: options.logger,
+      port: ports.warehouse,
+      host: HOST,
+      factory: (run) => createWarehouseServer(warehouse, run),
+    }),
+    serveMocks(ports.mocks),
+  ]);
+  const mocksOrigin = origin(mocks.server);
+  const local: Record<McpServerName, string> = {
+    actions: `${origin(actions)}/mcp`,
+    warehouse: `${origin(warehouseServer)}/mcp`,
+    google_ads: `${mocksOrigin}/mcp/google-ads`,
+    meta_ads: `${mocksOrigin}/mcp/meta-ads`,
+    ga4: `${mocksOrigin}/mcp/ga4`,
+    citeladder: `${mocksOrigin}/mcp/citeladder`,
+  };
+  const sql = postgres(database.url, { max: 2, onnotice: () => undefined });
+  return {
+    database,
+    sql,
+    urls: options.publicUrls ?? local,
+    setMocks: mocks.setMocks,
+    stop: async () => {
+      await Promise.all([close(actions), close(warehouseServer), close(mocks.server)]);
+      await Promise.all([warehouse.close(), sql.end({ timeout: 5 })]);
+      await database.close();
+    },
+  };
+}
+
+function applyFixtureInOneTransaction(sql: postgres.Sql, slug: string, statements: readonly string[]) {
+  return sql.begin(async (tx) => {
+    await tx.unsafe(`set local search_path to "c_${slug}"`);
+    await statements.reduce<Promise<unknown>>(
+      (previous, statement) => previous.then(() => tx.unsafe(statement)),
+      Promise.resolve(),
+    );
+  });
+}
+
+export function fakeScenarioRuntime(secret: string) {
+  return (scenario: Scenario): ScenarioRuntime => {
+    const runtime = createFakeRuntime({
+      secret,
+      scripts: (input) => ({
+        calls: scenario.calls.map((call) => ({ server: call.server, tool: call.tool, arguments: call.arguments })),
+        actions: scenario.actions.map((action) => ({ ...action, client_id: input.clientId, check: input.checkKey })),
+      }),
+    });
+    return { runtime, transcript: runtime.transcript };
+  };
+}
+
+const valueRowSchema = z.object({ value: z.union([z.number(), z.string(), z.null()]) });
+
+async function measurementProblems(
+  stack: Stack,
+  input: { readonly slug: string; readonly asOf: string; readonly measurement: unknown },
+): Promise<readonly string[]> {
+  const measurement = measurementSchema.parse(input.measurement);
+  const text = await readFile(join(MEASUREMENT_QUERIES_DIR, `${measurement.query_id}.sql`), "utf8");
+  const from = addDays(input.asOf, -measurement.window_days);
+  try {
+    const rows = await stack.sql.begin("read only", async (tx) => {
+      await tx.unsafe(`set local search_path to "c_${input.slug}"`);
+      return tx.unsafe(text, [from, input.asOf, JSON.stringify(measurement.params)]);
+    });
+    const [row] = rows;
+    if (rows.length !== 1 || !valueRowSchema.safeParse(row).success) {
+      return [`measurement query ${measurement.query_id} must return one row with a value column`];
+    }
+    return [];
+  } catch (error) {
+    return [
+      `measurement query ${measurement.query_id} failed: ${error instanceof Error ? error.message : String(error)}`,
+    ];
+  }
+}
+
+function scriptProblems(scenario: Scenario, transcript: readonly TranscriptEntry[]): readonly string[] {
+  const reads = transcript.slice(0, scenario.calls.length);
+  const expectations = scenario.calls.flatMap((call, index) =>
+    call.expect === undefined || contains(reads[index]?.result, call.expect)
+      ? []
+      : [`call ${index} (${call.tool}) result does not contain the expected values`],
+  );
+  const evidence = scenario.actions.flatMap((action, index) =>
+    unsupportedEvidence(action, reads).map((problem) => `action ${index}: ${problem}`),
+  );
+  return [...expectations, ...evidence];
+}
+
+async function runScenario(
+  stack: Stack,
+  options: EvalOptions,
+  job: { readonly check: CheckDefinition; readonly scenario: Scenario; readonly slug: string },
+): Promise<ScenarioOutcome> {
+  const { check, scenario, slug } = job;
+  await createClient(stack.database.db, {
+    client: { slug, name: `Eval ${check.key} ${scenario.name}` },
+    actor: "eval",
+  });
+  await applyFixtureInOneTransaction(stack.sql, slug, scenario.fixture);
+  await stack.setMocks(scenario.mocks);
+  const [run] = await stack.database.db
+    .insert(schema.agentRuns)
+    .values({ clientId: slug, checkKey: check.key })
+    .returning({ id: schema.agentRuns.id });
+  if (run === undefined) throw new Error("agent run insert returned no row");
+
+  const scenarioRuntime = (options.forScenario ?? fakeScenarioRuntime(options.secret))(scenario);
+  const result = await scenarioRuntime.runtime.runCheck({
+    clientId: slug,
+    runId: run.id,
+    checkKey: check.key,
+    instructions: renderInstructions(check.instructions, {
+      thresholds: check.defaults.thresholds,
+      declineReasons: scenario.decline_reasons,
+    }),
+    tools: check.tools.servers.map((server) => ({ server, url: stack.urls[server] })),
+    tokenBudget: check.defaults.token_budget,
+    context: checkContextSchema.parse({
+      client_id: slug,
+      as_of: scenario.as_of,
+      decline_reasons: scenario.decline_reasons,
+    }),
+  });
+  await stack.database.db
+    .update(schema.agentRuns)
+    .set({
+      status: result.status,
+      finishedAt: new Date(),
+      tokensIn: result.tokensIn,
+      tokensOut: result.tokensOut,
+      costUsdMicros: result.costUsdMicros,
+      transcriptRef: result.transcriptRef,
+      error: result.status === "failed" ? result.error : null,
+    })
+    .where(and(eq(schema.agentRuns.clientId, slug), eq(schema.agentRuns.id, run.id)));
+
+  const created = await stack.database.db
+    .select({ fingerprint: schema.actions.fingerprint, measurement: schema.actions.measurement })
+    .from(schema.actions)
+    .where(and(eq(schema.actions.clientId, slug), eq(schema.actions.runId, run.id)));
+  const found = created.map((row) => row.fingerprint).toSorted();
+  const expected = scenario.expected_fingerprints.toSorted();
+  const transcript = scenarioRuntime.transcript(result.transcriptRef);
+  const measurement = await Promise.all(
+    created.map((row) => measurementProblems(stack, { slug, asOf: scenario.as_of, measurement: row.measurement })),
+  );
+  const problems = [
+    ...(result.status === "failed" ? [result.error] : []),
+    ...(transcript === undefined ? [] : scriptProblems(scenario, transcript)),
+    ...measurement.flat(),
+  ];
+  const rejections = transcript?.filter((entry) => entry.tool === "actions.create" && entry.isError).length ?? null;
+  const missing = expected.filter((fingerprint) => !found.includes(fingerprint));
+  const unexpected = found.filter((fingerprint) => !expected.includes(fingerprint));
+  return {
+    check: check.key,
+    scenario: scenario.name,
+    kind: scenario.kind,
+    status: result.status,
+    expected,
+    found,
+    missing,
+    unexpected,
+    rejections,
+    problems,
+    tokens: result.tokensIn + result.tokensOut,
+    tokenBudget: check.defaults.token_budget,
+    costUsdMicros: result.costUsdMicros,
+    passed:
+      result.status === "ok" &&
+      missing.length === 0 &&
+      unexpected.length === 0 &&
+      (rejections ?? 0) === 0 &&
+      problems.length === 0,
+  };
+}
+
+export async function runEval(options: EvalOptions): Promise<readonly ScenarioOutcome[]> {
+  const stack = await startStack(options);
+  const jobs = options.checks.flatMap((check) => check.scenarios.map((scenario) => ({ check, scenario })));
+  try {
+    return await jobs.reduce<Promise<readonly ScenarioOutcome[]>>(
+      async (previous, job, index) => [
+        ...(await previous),
+        await runScenario(stack, options, { ...job, slug: `${stack.database.prefix}_e${index}` }),
+      ],
+      Promise.resolve([]),
+    );
+  } finally {
+    await stack.stop();
+  }
+}

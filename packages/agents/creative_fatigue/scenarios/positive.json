@@ -1,0 +1,120 @@
+{
+  "kind": "positive",
+  "description": "Gifting reel v2 lost 41 % of its CTR in 14 days on 30 % of Meta spend, and one AC blanket creative carries 62 % of Meta spend",
+  "as_of": "2026-12-01",
+  "fixture": [
+    "insert into creatives (platform, creative_id, name, format, channel) values ('meta', '120000004004', 'Gifting reel v2', 'Video', 'meta_ads'), ('meta', '120000004001', 'AC blanket, sleep in the cold', 'Video', 'meta_ads'), ('meta', '120000004003', 'AC blanket static', 'Image', 'meta_ads')",
+    "insert into creative_daily (platform, creative_id, date, spend_paise, impressions, clicks, ctr) select 'meta', '120000004004', date '2026-11-16' + g, 30000, 10000, c, c / 10000.0 from generate_series(1, 14) g, lateral (select case when g <= 7 then 220 else 130 end as c) k",
+    "insert into creative_daily (platform, creative_id, date, spend_paise, impressions, clicks, ctr) select 'meta', '120000004001', date '2026-11-16' + g, 62000, 20000, 300, 0.015 from generate_series(1, 14) g",
+    "insert into creative_daily (platform, creative_id, date, spend_paise, impressions, clicks, ctr) select 'meta', '120000004003', date '2026-11-16' + g, 8000, 5000, 50, 0.01 from generate_series(1, 14) g"
+  ],
+  "calls": [
+    {
+      "server": "actions",
+      "tool": "actions.list_open",
+      "arguments": {
+        "check": "creative_fatigue"
+      },
+      "expect": {
+        "count": 0
+      }
+    },
+    {
+      "server": "warehouse",
+      "tool": "sql.query",
+      "arguments": {
+        "sql": "with w as (select c.channel, c.platform, c.creative_id, c.name, sum(d.spend_paise) as spend_paise, sum(d.clicks) filter (where d.date < date '2026-12-01' - 7)::numeric / nullif(sum(d.impressions) filter (where d.date < date '2026-12-01' - 7), 0) as ctr_first, sum(d.clicks) filter (where d.date >= date '2026-12-01' - 7)::numeric / nullif(sum(d.impressions) filter (where d.date >= date '2026-12-01' - 7), 0) as ctr_last from creatives c join creative_daily d on d.platform = c.platform and d.creative_id = c.creative_id where d.date >= date '2026-12-01' - 14 and d.date < date '2026-12-01' group by c.channel, c.platform, c.creative_id, c.name) select channel, platform || ':' || creative_id as creative, name, spend_paise, round(100.0 * spend_paise / sum(spend_paise) over (partition by channel)) as spend_share_pct, round(ctr_first, 4) as ctr_first, round(ctr_last, 4) as ctr_last, round(100 * (ctr_last - ctr_first) / nullif(ctr_first, 0)) as ctr_change_pct from w order by channel, spend_paise desc"
+      }
+    }
+  ],
+  "actions": [
+    {
+      "title": "Retire \"Gifting reel v2\" on Meta",
+      "priority": "high",
+      "est_impact_paise_month": 900000,
+      "impact_kind": "protects_spend",
+      "confidence": "high",
+      "finding": "Gifting reel v2 CTR fell 41 % in 14 days (2.2 % to 1.3 %) while it took 30 % of Meta spend.",
+      "reasoning": [
+        "A creative that loses this much CTR keeps buying impressions nobody clicks.",
+        "Its share of spend is large enough that retiring it moves the channel's CTR."
+      ],
+      "evidence": [
+        {
+          "source": "sql",
+          "query": "with w as (select c.channel, c.platform, c.creative_id, c.name, sum(d.spend_paise) as spend_paise, sum(d.clicks) filter (where d.date < date '2026-12-01' - 7)::numeric / nullif(sum(d.impressions) filter (where d.date < date '2026-12-01' - 7), 0) as ctr_first, sum(d.clicks) filter (where d.date >= date '2026-12-01' - 7)::numeric / nullif(sum(d.impressions) filter (where d.date >= date '2026-12-01' - 7), 0) as ctr_last from creatives c join creative_daily d on d.platform = c.platform and d.creative_id = c.creative_id where d.date >= date '2026-12-01' - 14 and d.date < date '2026-12-01' group by c.channel, c.platform, c.creative_id, c.name) select channel, platform || ':' || creative_id as creative, name, spend_paise, round(100.0 * spend_paise / sum(spend_paise) over (partition by channel)) as spend_share_pct, round(ctr_first, 4) as ctr_first, round(ctr_last, 4) as ctr_last, round(100 * (ctr_last - ctr_first) / nullif(ctr_first, 0)) as ctr_change_pct from w order by channel, spend_paise desc",
+          "rows": 3,
+          "snapshot": [
+            {
+              "creative": "meta:120000004004",
+              "name": "Gifting reel v2",
+              "spend_share_pct": "30",
+              "ctr_first": "0.0220",
+              "ctr_last": "0.0130",
+              "ctr_change_pct": "-41"
+            }
+          ]
+        }
+      ],
+      "proposal": {
+        "type": "retire_creative",
+        "executor": "meta_mcp",
+        "creative_id": "meta:120000004004"
+      },
+      "measurement": {
+        "window_days": 14,
+        "metric": "ctr",
+        "query_id": "channel_ctr",
+        "params": {
+          "channel": "meta_ads"
+        }
+      },
+      "fingerprint": "creative_fatigue:retire_creative:meta:120000004004"
+    },
+    {
+      "title": "Brief new AC blanket creatives: one carries 62 % of Meta spend",
+      "priority": "medium",
+      "est_impact_paise_month": null,
+      "impact_kind": "visibility",
+      "confidence": "medium",
+      "finding": "AC blanket, sleep in the cold took 62 % of Meta spend in 14 days; with one creative carrying the channel there is no tested replacement when it tires.",
+      "reasoning": [
+        "Concentrated spend fatigues one audience on one message.",
+        "New creatives need a few weeks of testing before they can take over."
+      ],
+      "evidence": [
+        {
+          "source": "sql",
+          "query": "with w as (select c.channel, c.platform, c.creative_id, c.name, sum(d.spend_paise) as spend_paise, sum(d.clicks) filter (where d.date < date '2026-12-01' - 7)::numeric / nullif(sum(d.impressions) filter (where d.date < date '2026-12-01' - 7), 0) as ctr_first, sum(d.clicks) filter (where d.date >= date '2026-12-01' - 7)::numeric / nullif(sum(d.impressions) filter (where d.date >= date '2026-12-01' - 7), 0) as ctr_last from creatives c join creative_daily d on d.platform = c.platform and d.creative_id = c.creative_id where d.date >= date '2026-12-01' - 14 and d.date < date '2026-12-01' group by c.channel, c.platform, c.creative_id, c.name) select channel, platform || ':' || creative_id as creative, name, spend_paise, round(100.0 * spend_paise / sum(spend_paise) over (partition by channel)) as spend_share_pct, round(ctr_first, 4) as ctr_first, round(ctr_last, 4) as ctr_last, round(100 * (ctr_last - ctr_first) / nullif(ctr_first, 0)) as ctr_change_pct from w order by channel, spend_paise desc",
+          "rows": 3,
+          "snapshot": [
+            {
+              "channel": "meta_ads",
+              "creative": "meta:120000004001",
+              "name": "AC blanket, sleep in the cold",
+              "spend_share_pct": "62"
+            }
+          ]
+        }
+      ],
+      "proposal": {
+        "type": "creative_brief",
+        "executor": "none",
+        "brief": "Three new AC blanket creatives for Meta: a short video on sleeping cool under the AC, a static with the weight and fabric, and a carousel of colours. Same offer and landing page as the current creative, so the test compares creatives only."
+      },
+      "measurement": {
+        "window_days": 28,
+        "metric": "ctr",
+        "query_id": "channel_ctr",
+        "params": {
+          "channel": "meta_ads"
+        }
+      },
+      "fingerprint": "creative_fatigue:creative_brief:meta_ads"
+    }
+  ],
+  "expected_fingerprints": [
+    "creative_fatigue:creative_brief:meta_ads",
+    "creative_fatigue:retire_creative:meta:120000004004"
+  ]
+}

@@ -1,0 +1,246 @@
+{
+  "kind": "positive",
+  "description": "AI answers name the brand on bed cover sets and cite its own page first while a search campaign pays for the same terms; blankets are weak in both paid and AI answers",
+  "as_of": "2026-12-01",
+  "fixture": [
+    "insert into visibility_weekly (topic, week, mention_rate, owned_citation_rate, top_competitor, competitor_rate) select t.topic, date '2026-11-02' + 7 * g, t.mention, t.owned, t.competitor, t.rate from (values ('bed cover sets', 0.5, 0.3, 'Rival Linen Co', 0.85), ('cushion covers', 0.25, 0.15, 'Rival Linen Co', 0.6), ('blankets', 0.1, 0.06, 'Cosy Weave', 0.45)) as t(topic, mention, owned, competitor, rate) cross join generate_series(1, 4) g"
+  ],
+  "calls": [
+    {
+      "server": "actions",
+      "tool": "actions.list_open",
+      "arguments": {
+        "check": "paid_vs_ai_answers"
+      },
+      "expect": {
+        "count": 0
+      }
+    },
+    {
+      "server": "warehouse",
+      "tool": "sql.query",
+      "arguments": {
+        "sql": "select topic, round(avg(mention_rate)::numeric, 2) as mention_rate, round(avg(owned_citation_rate)::numeric, 2) as owned_citation_rate, max(top_competitor) as top_competitor, round(avg(competitor_rate)::numeric, 2) as competitor_rate, count(*) as weeks from visibility_weekly where week >= date '2026-12-01' - 28 and week < date '2026-12-01' group by topic order by mention_rate desc"
+      }
+    },
+    {
+      "server": "google_ads",
+      "tool": "google_ads.campaign_performance",
+      "arguments": {
+        "start_date": "2026-11-17",
+        "end_date": "2026-11-30"
+      }
+    },
+    {
+      "server": "google_ads",
+      "tool": "google_ads.search_terms",
+      "arguments": {
+        "start_date": "2026-11-17",
+        "end_date": "2026-11-30"
+      }
+    },
+    {
+      "server": "citeladder",
+      "tool": "citeladder.sources",
+      "arguments": {
+        "topic": "bed cover sets"
+      }
+    }
+  ],
+  "actions": [
+    {
+      "title": "Cut bids on Search: brand and bed covers by half",
+      "priority": "medium",
+      "est_impact_paise_month": 103045,
+      "impact_kind": "protects_spend",
+      "confidence": "medium",
+      "finding": "AI answers name the brand in 50 % of bed cover set answers over the last 4 weekly runs and its own page is the most-cited source (5 citations), yet Search: brand and bed covers spent ₹962 from 17 to 30 Nov on bed cover terms.",
+      "reasoning": [
+        "Shoppers asking about bed cover sets already find the brand without paying for the click.",
+        "Halving bids keeps the brand present on these terms while cutting spend that mostly buys clicks the brand would get anyway.",
+        "Spend and matched revenue for the campaign are watched over 14 days; restore the bids if matched revenue falls."
+      ],
+      "evidence": [
+        {
+          "source": "sql",
+          "query": "select topic, round(avg(mention_rate)::numeric, 2) as mention_rate, round(avg(owned_citation_rate)::numeric, 2) as owned_citation_rate, max(top_competitor) as top_competitor, round(avg(competitor_rate)::numeric, 2) as competitor_rate, count(*) as weeks from visibility_weekly where week >= date '2026-12-01' - 28 and week < date '2026-12-01' group by topic order by mention_rate desc",
+          "rows": 3,
+          "snapshot": [
+            {
+              "topic": "bed cover sets",
+              "mention_rate": "0.50",
+              "owned_citation_rate": "0.30",
+              "weeks": "4"
+            }
+          ]
+        },
+        {
+          "source": "citeladder",
+          "call": "citeladder.sources",
+          "result": {
+            "week": "2026-11-23",
+            "sources": [
+              {
+                "topic": "bed cover sets",
+                "owned": true,
+                "citations": 5
+              }
+            ]
+          }
+        },
+        {
+          "source": "google_ads",
+          "call": "google_ads.campaign_performance",
+          "result": {
+            "window": {
+              "start_date": "2026-11-17",
+              "end_date": "2026-11-30"
+            },
+            "campaigns": [
+              {
+                "campaign_id": "5000001002",
+                "name": "Search: brand and bed covers",
+                "status": "ENABLED",
+                "spend_paise": 96175
+              }
+            ]
+          }
+        },
+        {
+          "source": "google_ads",
+          "call": "google_ads.search_terms",
+          "result": {
+            "window": {
+              "start_date": "2026-11-17",
+              "end_date": "2026-11-30"
+            },
+            "terms": [
+              {
+                "campaign_id": "5000001002",
+                "search_term": "bed cover set online"
+              },
+              {
+                "campaign_id": "5000001002",
+                "search_term": "knitted bed cover"
+              },
+              {
+                "campaign_id": "5000001002",
+                "search_term": "king size bed cover set"
+              }
+            ]
+          }
+        }
+      ],
+      "proposal": {
+        "type": "bid_change",
+        "executor": "manual_google",
+        "target": "google:5000001002",
+        "change_pct": -50
+      },
+      "measurement": {
+        "window_days": 14,
+        "metric": "spend_paise",
+        "query_id": "campaign_spend",
+        "params": {
+          "campaigns": ["google:5000001002"]
+        }
+      },
+      "fingerprint": "paid_vs_ai_answers:bid_change:google:5000001002"
+    },
+    {
+      "title": "Write a buying guide for blankets",
+      "priority": "medium",
+      "est_impact_paise_month": null,
+      "impact_kind": "visibility",
+      "confidence": "medium",
+      "finding": "AI answers name the brand in 10 % of blanket answers over the last 4 weekly runs, against 45 % for Cosy Weave, and no Google campaign or search term covers blankets.",
+      "reasoning": [
+        "The topic is weak in both channels, so neither paid search nor AI answers bring blanket buyers today.",
+        "A guide on the brand's own site is what AI answers cite; the competitor is named instead."
+      ],
+      "evidence": [
+        {
+          "source": "sql",
+          "query": "select topic, round(avg(mention_rate)::numeric, 2) as mention_rate, round(avg(owned_citation_rate)::numeric, 2) as owned_citation_rate, max(top_competitor) as top_competitor, round(avg(competitor_rate)::numeric, 2) as competitor_rate, count(*) as weeks from visibility_weekly where week >= date '2026-12-01' - 28 and week < date '2026-12-01' group by topic order by mention_rate desc",
+          "rows": 3,
+          "snapshot": [
+            {
+              "topic": "blankets",
+              "mention_rate": "0.10",
+              "top_competitor": "Cosy Weave",
+              "competitor_rate": "0.45",
+              "weeks": "4"
+            }
+          ]
+        },
+        {
+          "source": "google_ads",
+          "call": "google_ads.campaign_performance",
+          "result": {
+            "window": {
+              "start_date": "2026-11-17",
+              "end_date": "2026-11-30"
+            },
+            "campaigns": [
+              {
+                "campaign_id": "5000001001",
+                "name": "Shopping: knitted bed cover sets"
+              },
+              {
+                "campaign_id": "5000001002",
+                "name": "Search: brand and bed covers"
+              },
+              {
+                "campaign_id": "5000001003",
+                "name": "YouTube: gifting"
+              }
+            ]
+          }
+        },
+        {
+          "source": "google_ads",
+          "call": "google_ads.search_terms",
+          "result": {
+            "window": {
+              "start_date": "2026-11-17",
+              "end_date": "2026-11-30"
+            },
+            "terms": [
+              {
+                "campaign_id": "5000001002",
+                "search_term": "bed cover set online"
+              },
+              {
+                "campaign_id": "5000001002",
+                "search_term": "knitted bed cover"
+              },
+              {
+                "campaign_id": "5000001002",
+                "search_term": "king size bed cover set"
+              }
+            ]
+          }
+        }
+      ],
+      "proposal": {
+        "type": "content_brief",
+        "executor": "none",
+        "topic": "blankets",
+        "brief": "A buying guide for blankets on the brand's site: AC blankets vs winter weights, knitted cotton vs fleece, sizes, care and pilling, with links to the AC blanket product pages and dated Offer prices. Answer the questions AI answers cite Cosy Weave for."
+      },
+      "measurement": {
+        "window_days": 28,
+        "metric": "mention_rate",
+        "query_id": "topic_visibility",
+        "params": {
+          "topic": "blankets"
+        }
+      },
+      "fingerprint": "paid_vs_ai_answers:content_brief:blankets"
+    }
+  ],
+  "expected_fingerprints": [
+    "paid_vs_ai_answers:bid_change:google:5000001002",
+    "paid_vs_ai_answers:content_brief:blankets"
+  ]
+}

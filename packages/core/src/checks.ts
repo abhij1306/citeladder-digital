@@ -36,7 +36,7 @@ export const CHECK_DEFAULTS: Readonly<Record<CheckKey, CheckDefaults>> = {
   paid_vs_ai_answers: {
     scheduleCron: "0 6 * * 4",
     tokenBudget: DEFAULT_TOKEN_BUDGET,
-    thresholds: { organic_rank: 1 },
+    thresholds: { organic_rank: 1, named_mention_pct: 40, weak_mention_pct: 10, visibility_weeks: 4 },
   },
   creative_fatigue: {
     scheduleCron: "0 6 * * *",

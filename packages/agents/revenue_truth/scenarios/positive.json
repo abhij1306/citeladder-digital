@@ -1,0 +1,129 @@
+{
+  "kind": "positive",
+  "description": "Meta prospecting claims 41 % more orders than match Shopify while Google Shopping returns more per rupee and loses impressions to budget",
+  "as_of": "2026-12-01",
+  "fixture": [
+    "insert into campaigns (platform, campaign_id, name, status, daily_budget_paise, utm_campaign) values ('meta', '120000001001', 'AC blankets, summer prospecting', 'ACTIVE', 250000, 'ac_blankets_summer_prospecting'), ('google', '5000001001', 'Shopping: knitted bed cover sets', 'ENABLED', 100000, 'shopping_knitted_bed_cover_sets')",
+    "insert into ad_daily (platform, campaign_id, ad_id, date, spend_paise, impressions, clicks, platform_orders, platform_revenue_paise) select 'meta', '120000001001', '120000003001', date '2026-11-16' + g, 250000, 9000, 120, case when g <= 2 then 5 else 4 end, 720000 from generate_series(1, 14) g",
+    "insert into ad_daily (platform, campaign_id, ad_id, date, spend_paise, impressions, clicks, platform_orders, platform_revenue_paise, impression_share_lost_budget) select 'google', '5000001001', '5100001001', date '2026-11-16' + g, 100000, 13000, 160, case when g <= 2 then 3 else 2 end, 750000, 0.24 from generate_series(1, 14) g",
+    "insert into orders (order_id, created_at, total_paise, financial_status, utm_source, utm_campaign) select 'meta-' || g, timestamptz '2026-11-17 06:00:00+00' + ((g - 1) % 14) * interval '1 day', 180000, 'paid', 'facebook', 'ac_blankets_summer_prospecting' from generate_series(1, 41) g",
+    "insert into orders (order_id, created_at, total_paise, financial_status, utm_source, utm_campaign) select 'google-' || g, timestamptz '2026-11-17 06:00:00+00' + ((g - 1) % 14) * interval '1 day', 250000, 'paid', 'google', 'shopping_knitted_bed_cover_sets' from generate_series(1, 27) g",
+    "insert into orders (order_id, created_at, total_paise, financial_status) select 'direct-' || g, timestamptz '2026-11-17 06:00:00+00' + ((g - 1) % 14) * interval '1 day', 150000, 'paid' from generate_series(1, 30) g",
+    "insert into order_attribution (order_id, channel, platform, campaign_id, method, landing_source) select order_id, 'meta_ads', 'meta', '120000001001', 'utm', 'social' from orders where order_id like 'meta-%'",
+    "insert into order_attribution (order_id, channel, platform, campaign_id, method, landing_source) select order_id, 'google_ads', 'google', '5000001001', 'utm', 'organic' from orders where order_id like 'google-%'",
+    "insert into order_attribution (order_id, method, landing_source) select order_id, 'none', 'direct' from orders where order_id like 'direct-%'"
+  ],
+  "calls": [
+    {
+      "server": "actions",
+      "tool": "actions.list_open",
+      "arguments": {
+        "check": "revenue_truth"
+      },
+      "expect": {
+        "count": 0
+      }
+    },
+    {
+      "server": "warehouse",
+      "tool": "sql.query",
+      "arguments": {
+        "sql": "with claims as (select platform, campaign_id, sum(platform_orders) as claimed_orders, sum(spend_paise) as spend_paise from ad_daily where date >= date '2026-12-01' - 14 and date < date '2026-12-01' group by platform, campaign_id), matched as (select a.platform, a.campaign_id, count(*) as matched_orders, sum(p.total_paise) as matched_revenue_paise from period_orders(date '2026-12-01' - 14, date '2026-12-01') p join order_attribution a on a.order_id = p.order_id where a.method in ('utm', 'coupon') group by a.platform, a.campaign_id) select c.platform || ':' || c.campaign_id as campaign, k.name, c.claimed_orders, coalesce(m.matched_orders, 0) as matched_orders, round(100 * (c.claimed_orders::numeric / nullif(m.matched_orders, 0) - 1)) as claim_excess_pct, c.spend_paise, coalesce(m.matched_revenue_paise, 0) as matched_revenue_paise, round(coalesce(m.matched_revenue_paise, 0)::numeric / nullif(c.spend_paise, 0), 2) as matched_return from claims c join campaigns k on k.platform = c.platform and k.campaign_id = c.campaign_id left join matched m on m.platform = c.platform and m.campaign_id = c.campaign_id order by c.spend_paise desc"
+      }
+    },
+    {
+      "server": "google_ads",
+      "tool": "google_ads.impression_share",
+      "arguments": {
+        "start_date": "2026-11-17",
+        "end_date": "2026-11-30",
+        "campaign_id": "5000001001"
+      }
+    }
+  ],
+  "actions": [
+    {
+      "title": "Move ₹15,000 from AC blankets, summer prospecting to Shopping: knitted bed cover sets",
+      "priority": "high",
+      "est_impact_paise_month": 4065000,
+      "impact_kind": "revenue",
+      "confidence": "medium",
+      "finding": "Meta claims 58 orders for AC blankets, summer prospecting in 14 days; 41 match Shopify (41 % over-claimed). Matched return is 2.11 on Meta vs 4.82 on Shopping: knitted bed cover sets, which loses 22 % of impressions to budget.",
+      "reasoning": [
+        "Matched orders, not platform claims, decide where the next rupee earns more.",
+        "Shopping returns 2.71 more matched revenue per rupee and is capped by budget, so extra budget can be spent.",
+        "The amount is 20 % of the Meta campaign's monthly spend, small enough to reverse after the 14-day measurement."
+      ],
+      "evidence": [
+        {
+          "source": "sql",
+          "query": "with claims as (select platform, campaign_id, sum(platform_orders) as claimed_orders, sum(spend_paise) as spend_paise from ad_daily where date >= date '2026-12-01' - 14 and date < date '2026-12-01' group by platform, campaign_id), matched as (select a.platform, a.campaign_id, count(*) as matched_orders, sum(p.total_paise) as matched_revenue_paise from period_orders(date '2026-12-01' - 14, date '2026-12-01') p join order_attribution a on a.order_id = p.order_id where a.method in ('utm', 'coupon') group by a.platform, a.campaign_id) select c.platform || ':' || c.campaign_id as campaign, k.name, c.claimed_orders, coalesce(m.matched_orders, 0) as matched_orders, round(100 * (c.claimed_orders::numeric / nullif(m.matched_orders, 0) - 1)) as claim_excess_pct, c.spend_paise, coalesce(m.matched_revenue_paise, 0) as matched_revenue_paise, round(coalesce(m.matched_revenue_paise, 0)::numeric / nullif(c.spend_paise, 0), 2) as matched_return from claims c join campaigns k on k.platform = c.platform and k.campaign_id = c.campaign_id left join matched m on m.platform = c.platform and m.campaign_id = c.campaign_id order by c.spend_paise desc",
+          "rows": 2,
+          "snapshot": [
+            {
+              "campaign": "meta:120000001001",
+              "name": "AC blankets, summer prospecting",
+              "claimed_orders": 58,
+              "matched_orders": "41",
+              "claim_excess_pct": "41",
+              "spend_paise": "3500000",
+              "matched_revenue_paise": "7380000",
+              "matched_return": "2.11"
+            },
+            {
+              "campaign": "google:5000001001",
+              "name": "Shopping: knitted bed cover sets",
+              "claimed_orders": 30,
+              "matched_orders": "27",
+              "claim_excess_pct": "11",
+              "spend_paise": "1400000",
+              "matched_revenue_paise": "6750000",
+              "matched_return": "4.82"
+            }
+          ]
+        },
+        {
+          "source": "google_ads",
+          "call": "google_ads.impression_share",
+          "result": {
+            "window": {
+              "start_date": "2026-11-17",
+              "end_date": "2026-11-30"
+            },
+            "campaigns": [
+              {
+                "campaign_id": "5000001001",
+                "name": "Shopping: knitted bed cover sets",
+                "lost_budget": 0.2236,
+                "days_measured": 14
+              }
+            ]
+          }
+        }
+      ],
+      "proposal": {
+        "type": "budget_shift",
+        "executor": "manual_google",
+        "from": "meta:120000001001",
+        "to": "google:5000001001",
+        "amount_paise_month": 1500000
+      },
+      "measurement": {
+        "window_days": 14,
+        "metric": "matched_revenue",
+        "query_id": "matched_rev_by_campaign",
+        "params": {
+          "campaigns": ["meta:120000001001", "google:5000001001"]
+        },
+        "guardrail": {
+          "metric": "cpa_paise",
+          "campaign": "google:5000001001",
+          "op": ">",
+          "value": 77778
+        }
+      },
+      "fingerprint": "revenue_truth:budget_shift:meta:120000001001>google:5000001001"
+    }
+  ],
+  "expected_fingerprints": ["revenue_truth:budget_shift:meta:120000001001>google:5000001001"]
+}

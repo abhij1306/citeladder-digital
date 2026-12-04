@@ -1,0 +1,13 @@
+{
+  "servers": ["warehouse", "google_ads", "citeladder", "actions"],
+  "tools": [
+    "sql.schema",
+    "sql.query",
+    "google_ads.campaign_performance",
+    "google_ads.search_terms",
+    "citeladder.visibility",
+    "citeladder.sources",
+    "actions.list_open",
+    "actions.create"
+  ]
+}

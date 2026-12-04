@@ -112,6 +112,17 @@ All live in `packages/agents/<check_key>/` with `instructions.md`, `tools.json`,
 
 `pnpm eval` runs every check's `scenarios/` through the chosen runtime against seeded fixtures and reports: Actions raised, fingerprint match vs expected, contract rejections, tokens, cost. CI runs it with `FakeRuntime` (must be 100 %). With `AGENT_RUNTIME=managed` it is the quality bar: ≥ 80 % expected fingerprints found, 0 invalid Actions, per-run cost under the check's budget. Write results to `docs/eval-report.md`.
 
+### Check files and scenarios (as built)
+
+- `tools.json`: `{ "servers": [...], "tools": [...] }`; `servers` are the MCP servers bound to the run (always `actions`), `tools` the tool names the instructions use.
+- `defaults.json`: `schedule_cron`, `token_budget`, `thresholds`; a test keeps it equal to `CHECK_DEFAULTS` in `packages/core` (what new clients get). `instructions.md` uses every threshold as `{{name}}` and `{{decline_reasons}}`; `renderInstructions` refuses unknown placeholders. The run context is `{ client_id, as_of, timezone, decline_reasons }`.
+- `scenarios/<name>.json`: `kind` (`positive` | `negative`), `as_of`, `mocks` (mock-server scenario, default `demo`), `fixture` (SQL run in the client's `c_<client>` schema), `calls` (scripted MCP calls, each with an optional `expect` subset of its result), `actions` (scripted Actions without `client_id`/`check`, which the harness fills) and `expected_fingerprints`.
+- The harness (`packages/agents/src/harness.ts`, CLI `src/bin/run-scenarios.ts`) creates a throwaway database, one client per scenario, and runs real actions-mcp, warehouse-mcp and the mock MCP servers. A fake scenario passes only when the run is `ok`, the accepted fingerprints equal the expected ones, no Action is rejected, every `expect` holds, every evidence item matches a tool result of the run (SQL: same query, same row count, snapshot rows found in the result; platform: same tool, result contains it), and each Action's measurement query runs. `--live` uses the managed runtime and reachable public MCP URLs (`*_MCP_URL`); without `ANTHROPIC_API_KEY` it records "skipped: no key".
+
+### Measurement queries
+
+`packages/agents/measurement-queries/<query_id>.sql`: one statement run with `search_path` set to `c_<client>`, parameters `$1` window start (date, inclusive), `$2` window end (date, exclusive), `$3` the Action's `measurement.params` (jsonb); it returns exactly one row with a `value` column (number, or null when not measured). Every parameter must be referenced. actions-mcp refuses to start without them; its image carries the folder (the image copies the repository).
+
 ## Cost control
 
 Per-check `token_budget` (default 150k tokens; hourly `budget_anomalies` 30k). Runs stop at budget (`budget_stopped`). Daily cost per client shows on Connections and agents.
