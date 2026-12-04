@@ -14,8 +14,13 @@ export async function GET(_request: Request, context: Context) {
   const scoped = await clientRequest(params.client);
   if (scoped.kind === "denied") return scoped.response;
   const assetId = z.uuid().safeParse(params.asset);
-  if (!assetId.success) return problem("not_found");
-  const ref = await adAssetRef(scoped.scope.db, { clientId: scoped.scope.client.id, assetId: assetId.data });
+  const draftId = z.uuid().safeParse(params.id);
+  if (!assetId.success || !draftId.success) return problem("not_found");
+  const ref = await adAssetRef(scoped.scope.db, {
+    clientId: scoped.scope.client.id,
+    draftId: draftId.data,
+    assetId: assetId.data,
+  });
   const asset = ref === null ? null : await assetStore().get(ref);
   if (asset === null) return problem("not_found");
   return new Response(Buffer.from(asset.body), {

@@ -80,6 +80,7 @@ describe.skipIf(adminUrl === undefined)("ad drafts", () => {
   it("stores copy variants once written", async () => {
     expect(await setCopyWriting(database.db, { clientId: clientB, draftId })).toBe(false);
     expect(await setCopyWriting(database.db, { clientId: clientA, draftId })).toBe(true);
+    expect(await setCopyWriting(database.db, { clientId: clientA, draftId })).toBe(false);
     await saveCopy(database.db, { clientId: clientA, draftId, copy: COPY });
     const draft = await adDraftById(database.db, { clientId: clientA, draftId });
     expect(draft?.copyState).toBe("ready");

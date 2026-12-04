@@ -12,9 +12,8 @@ export async function POST(request: Request, context: RouteContext<"/api/c/[clie
   const body = await readJson(request, z.object({}).strict());
   if (body.kind === "denied") return body.response;
   const { db, client, draft } = scoped.scope;
-  if (draft.copyState === "writing") return NextResponse.json({ outcome: { kind: "pending" } });
   const scope = { clientId: client.id, draftId: draft.id };
-  await setCopyWriting(db, scope);
+  if (!(await setCopyWriting(db, scope))) return NextResponse.json({ outcome: { kind: "pending" } });
   const answer = await runAdJob(
     process.env,
     { name: AD_COPY_JOB, data: scope, jobId: `${AD_COPY_JOB}--${client.id}--${draft.id}--${Date.now()}` },

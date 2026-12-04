@@ -1,4 +1,4 @@
-import { adUtm, copyNote, preScore, withUtm, type CopyField } from "@citeladder/core";
+import { adUtm, copyNote, LIMITS, preScore, withUtm, type CopyField } from "@citeladder/core";
 import { addAdItem, adHistory, draftChoices } from "@citeladder/db";
 import { NextResponse } from "next/server";
 import { problem, readJson } from "@/lib/api";
@@ -23,6 +23,8 @@ export async function POST(request: Request, context: RouteContext<"/api/c/[clie
     utmCampaign: campaign?.utmCampaign ?? draft.campaignRef.replace(":", "-"),
     content: `draft-${draft.id.slice(0, 8)}-${draft.items.length + 1}`,
   });
+  const url = withUtm(item.url, utm);
+  if (Buffer.byteLength(url) > LIMITS.externalTextBytes) return problem("invalid", ["url"]);
   const outcome = await addAdItem(db, {
     clientId: client.id,
     draftId: draft.id,
@@ -32,7 +34,7 @@ export async function POST(request: Request, context: RouteContext<"/api/c/[clie
       primaryText: item.primary_text,
       headline: item.headline,
       description: item.description,
-      url: withUtm(item.url, utm),
+      url,
       utm,
       score: preScore({
         history,

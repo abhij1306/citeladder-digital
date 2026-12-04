@@ -34,6 +34,7 @@ import {
   generatorView,
   itemViews,
   type GeneratorView,
+  rsaExport,
 } from "@/lib/ad-drafts";
 import { requireClient } from "@/lib/clients";
 import { database } from "@/lib/db";
@@ -244,7 +245,7 @@ export default async function AdDraftPage({ params }: Readonly<PageProps<"/c/[cl
   const scope = { clientId: client.id, draftId: draft.id };
   const product = choices.products.find((row) => row.id === draft.brief.product_id);
   const campaign = choices.campaigns.find((row) => row.ref === draft.campaignRef);
-  const exportable = draft.copy !== null && draft.items.length > 0;
+  const exportable = rsaExport(draft)?.kind === "ok";
   return (
     <PageFrame
       width="reading"
@@ -291,7 +292,7 @@ export default async function AdDraftPage({ params }: Readonly<PageProps<"/c/[cl
         <CardHeader
           titleId="draft-copy"
           title="Copy"
-          actions={draft.copyState === "writing" ? undefined : <WriteCopy scope={scope} again={draft.copy !== null} />}
+          actions={<WriteCopy scope={scope} again={draft.copy !== null} />}
         />
         <CardBody>
           <CopyBody draft={draft} />

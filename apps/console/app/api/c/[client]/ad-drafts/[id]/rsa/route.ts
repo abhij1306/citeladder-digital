@@ -1,7 +1,7 @@
-import { rsaCsv } from "@citeladder/core";
 import { adDraftById } from "@citeladder/db";
 import { z } from "zod";
 import { problem } from "@/lib/api";
+import { rsaExport } from "@/lib/ad-drafts";
 import { clientRequest } from "@/lib/insight-api";
 
 export async function GET(_request: Request, context: RouteContext<"/api/c/[client]/ad-drafts/[id]/rsa">) {
@@ -13,14 +13,8 @@ export async function GET(_request: Request, context: RouteContext<"/api/c/[clie
     ? await adDraftById(scoped.scope.db, { clientId: scoped.scope.client.id, draftId: id.data })
     : null;
   if (draft === null) return problem("not_found");
-  const finalUrl = draft.items[0]?.url;
-  if (draft.copy === null || finalUrl === undefined) return problem("conflict");
-  const csv = rsaCsv({
-    headlines: [...draft.copy.headline, ...draft.copy.primary_text].map((variant) => variant.text),
-    descriptions: [...draft.copy.description, ...draft.copy.primary_text].map((variant) => variant.text),
-    finalUrl,
-  });
-  if (csv.kind === "short") return problem("conflict");
+  const csv = rsaExport(draft);
+  if (csv?.kind !== "ok") return problem("conflict");
   return new Response(csv.csv, {
     headers: {
       "content-type": "text/csv; charset=utf-8",

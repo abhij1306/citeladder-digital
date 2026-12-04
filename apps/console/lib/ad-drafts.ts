@@ -9,6 +9,9 @@ import {
   LIMITS,
   PLACEMENT_NAMES,
   preScoreBasis,
+  rsaCsv,
+  withUtm,
+  type RsaExport,
   type AdAssetKind,
   type AssetContentType,
   type GenerationUsage,
@@ -39,7 +42,7 @@ export const addItemSchema = z
     primary_text: z.string().trim().min(1).max(COPY_FIELD_CHARS.primary_text),
     headline: z.string().trim().min(1).max(COPY_FIELD_CHARS.headline),
     description: z.string().trim().min(1).max(COPY_FIELD_CHARS.description),
-    url: z.url({ protocol: /^https?$/ }).max(LIMITS.externalTextBytes),
+    url: z.url({ protocol: /^https?$/ }).max(LIMITS.externalTextBytes - LIMITS.adUtmReserveBytes),
   })
   .strict();
 
@@ -141,4 +144,22 @@ export const DRAFT_STATUS_WORDS = {
 export function critiqueOf(notes: readonly (string | null)[]): string | null {
   const kept = [...new Set(notes.filter((note): note is string => note !== null))];
   return kept.length === 0 ? null : kept.join(" ");
+}
+
+export function rsaExport(
+  draft: Pick<AdDraftDetail, "copy"> & { readonly items: readonly { readonly url: string }[] },
+): RsaExport | null {
+  const first = draft.items[0];
+  if (draft.copy === null || first === undefined) return null;
+  const metaUtm = new URLSearchParams(first.url.includes("?") ? first.url.slice(first.url.indexOf("?")) : "");
+  const google = new URLSearchParams({
+    utm_source: "google",
+    utm_medium: "cpc",
+    utm_campaign: metaUtm.get("utm_campaign") ?? "",
+  });
+  return rsaCsv({
+    headlines: [...draft.copy.headline, ...draft.copy.primary_text].map((variant) => variant.text),
+    descriptions: [...draft.copy.description, ...draft.copy.primary_text].map((variant) => variant.text),
+    finalUrl: withUtm(first.url, google.toString()),
+  });
 }

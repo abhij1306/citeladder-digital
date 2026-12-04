@@ -188,7 +188,13 @@ export async function setCopyWriting(db: Database, scope: DraftScope): Promise<b
   const rows = await db
     .update(adDrafts)
     .set({ copyState: "writing", copyError: null, updatedAt: sql`now()` })
-    .where(and(ownDraft(scope), eq(adDrafts.status, "draft")))
+    .where(
+      and(
+        ownDraft(scope),
+        eq(adDrafts.status, "draft"),
+        sql`(${adDrafts.copyState} <> 'writing' or ${adDrafts.updatedAt} < now() - make_interval(secs => ${LIMITS.adCopyStaleSeconds}))`,
+      ),
+    )
     .returning({ id: adDrafts.id });
   return rows.length > 0;
 }
@@ -232,9 +238,15 @@ export type NewAdAsset =
 export async function insertAdAssets(
   db: Database,
   input: DraftScope & { readonly actor: Actor; readonly assets: readonly NewAdAsset[] },
-): Promise<void> {
-  if (input.assets.length === 0) return;
-  await db.transaction(async (tx) => {
+): Promise<"saved" | "full"> {
+  if (input.assets.length === 0) return "saved";
+  return db.transaction(async (tx) => {
+    await tx.select({ id: adDrafts.id }).from(adDrafts).where(ownDraft(input)).for("update");
+    const [held] = await tx
+      .select({ n: count() })
+      .from(adAssets)
+      .where(and(eq(adAssets.clientId, input.clientId), eq(adAssets.draftId, input.draftId)));
+    if ((held?.n ?? 0) + input.assets.length > LIMITS.adDraftAssets) return "full";
     await tx.insert(adAssets).values(
       input.assets.map((asset) => ({
         id: asset.id,
@@ -264,7 +276,16 @@ export async function insertAdAssets(
       target: `ad_draft:${input.clientId}:${input.draftId}`,
       payload: { assets: input.assets.map((asset) => asset.id) },
     });
+    return "saved";
   });
+}
+
+export async function draftAssetRoom(db: Database, scope: DraftScope): Promise<number> {
+  const [held] = await db
+    .select({ n: count() })
+    .from(adAssets)
+    .where(and(eq(adAssets.clientId, scope.clientId), eq(adAssets.draftId, scope.draftId)));
+  return LIMITS.adDraftAssets - (held?.n ?? 0);
 }
 
 export type AssetDecision = "accept" | "discard";
@@ -304,12 +325,14 @@ export async function decideAdAsset(
 
 export async function adAssetRef(
   db: Database,
-  input: { readonly clientId: string; readonly assetId: string },
+  input: DraftScope & { readonly assetId: string },
 ): Promise<string | null> {
   const [row] = await db
     .select({ ref: adAssets.storageRef })
     .from(adAssets)
-    .where(and(eq(adAssets.clientId, input.clientId), eq(adAssets.id, input.assetId)));
+    .where(
+      and(eq(adAssets.clientId, input.clientId), eq(adAssets.draftId, input.draftId), eq(adAssets.id, input.assetId)),
+    );
   return row?.ref ?? null;
 }
 

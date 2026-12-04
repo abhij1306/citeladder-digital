@@ -77,7 +77,7 @@ const caps = {
   cost_per_generation_paise: z.number().int().min(0),
 };
 const endpoint = z.url({ protocol: /^https?$/ });
-const secretRef = z.string().regex(/^MEDIA_GENERATOR_[A-Z0-9_]*(TOKEN|API_KEY)$/);
+const secretRef = z.string().regex(/^MEDIA_GENERATOR_(?:[A-Z0-9]+_)*(?:TOKEN|API_KEY)$/);
 const model = z.string().trim().min(1).max(LIMITS.actionRefChars);
 
 export const mediaGeneratorSchema = z.discriminatedUnion("kind", [

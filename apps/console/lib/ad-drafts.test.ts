@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { critiqueOf, draftMeta, generatorView, newDraftSchema, uploadSchema } from "./ad-drafts";
+import { critiqueOf, draftMeta, generatorView, newDraftSchema, rsaExport, uploadSchema } from "./ad-drafts";
 
 const api = {
   kind: "api" as const,
@@ -35,6 +35,23 @@ describe("ad draft views", () => {
       "Offer missing. First line too long.",
     );
     expect(critiqueOf([null, null])).toBeNull();
+  });
+
+  it("exports RSA rows with Google UTM tags instead of the Meta ones", () => {
+    const variant = (text: string) => ({ text, note: null });
+    const copy = {
+      primary_text: [variant("Cool cotton"), variant("Soft nights"), variant("Summer ready")],
+      headline: [variant("Sleep cooler"), variant("King size"), variant("Pre-washed")],
+      description: [variant("Free delivery"), variant("Easy returns"), variant("Order online")],
+    };
+    const url =
+      "https://shop.example/p?utm_source=facebook&utm_medium=paid_social&utm_campaign=ac_blankets&utm_content=draft-1";
+    expect(rsaExport({ copy, items: [] })).toBeNull();
+    const result = rsaExport({ copy, items: [{ url }] });
+    expect(result?.kind).toBe("ok");
+    expect(result?.kind === "ok" ? result.csv : "").toContain(
+      "https://shop.example/p?utm_source=google&utm_medium=cpc&utm_campaign=ac_blankets",
+    );
   });
 
   it("accepts only Meta refs, numeric ad sets and known asset types", () => {

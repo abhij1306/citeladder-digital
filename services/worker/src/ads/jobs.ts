@@ -16,6 +16,7 @@ import {
 import {
   adDraftById,
   competitorNames,
+  draftAssetRoom,
   draftProduct,
   failCopy,
   generationUsage,
@@ -91,6 +92,8 @@ export async function runAdGenerate(deps: AdJobDeps, payload: AdGeneratePayload)
   if (allowance.kind !== "allowed") return allowance;
   const [draft, actor] = await Promise.all([adDraftById(deps.db, payload), actorOf(deps.db, payload.userId)]);
   if (draft === null || actor === undefined) return { kind: "failed", reason: "The draft no longer exists." };
+  const room = await draftAssetRoom(deps.db, payload);
+  if (room < 1) return { kind: "failed", reason: "This draft holds the most visuals it can. Start a new draft." };
   const input = await writerInput(deps, payload.clientId, draft);
   const secret = deps.env[config.secret_ref]?.trim() ?? "";
   if (secret === "") return { kind: "failed", reason: `The generator credential ${config.secret_ref} is not stored.` };
@@ -99,7 +102,7 @@ export async function runAdGenerate(deps: AdJobDeps, payload: AdGeneratePayload)
     const check = checkPrompt(prompt, input.competitors);
     if (check.kind === "refused") return check;
     const generator = mediaGenerator(config, { secret, fetch: deps.fetch });
-    const candidates = await generator.generate({ prompt, count: allowance.candidates });
+    const candidates = await generator.generate({ prompt, count: Math.min(allowance.candidates, room) });
     const assets = await Promise.all(
       candidates.map(async (candidate) => {
         const id = randomUUID();
@@ -117,8 +120,15 @@ export async function runAdGenerate(deps: AdJobDeps, payload: AdGeneratePayload)
         };
       }),
     );
-    await insertAdAssets(deps.db, { clientId: payload.clientId, draftId: payload.draftId, actor, assets });
-    return { kind: "generated", assets: assets.length };
+    const saved = await insertAdAssets(deps.db, {
+      clientId: payload.clientId,
+      draftId: payload.draftId,
+      actor,
+      assets,
+    });
+    return saved === "full"
+      ? { kind: "failed", reason: "This draft holds the most visuals it can. Start a new draft." }
+      : { kind: "generated", assets: assets.length };
   } catch (error) {
     deps.logger.warn("ad generation failed", {
       client: payload.clientId,

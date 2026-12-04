@@ -118,7 +118,7 @@ export async function runAdJob(env: NodeJS.ProcessEnv, job: AdJob, waitMs: numbe
   const ad = adQueue(env);
   if (ad === undefined) return { kind: "unavailable" };
   try {
-    await ad.events.waitUntilReady();
+    if ((await within(ad.events.waitUntilReady(), QUEUE_ANSWER_MS)) === TIMED_OUT) return { kind: "unavailable" };
     const added = await ad.queue.add(job.name, job.data, {
       jobId: job.jobId,
       attempts: 1,
