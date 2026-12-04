@@ -4,7 +4,7 @@
   "mocks": "default",
   "as_of": "2026-12-01",
   "fixture": [
-    "insert into products (product_id, title, handle, mrp_paise, cost_paise, stock, status) values ('9000000006', 'ZOLA knitted king bed cover set', 'zola-knitted-king', 1299900, 985000, 40, 'active'), ('9000000002', 'Cushion cover set of 5', 'cushion-cover-set-of-5', 199900, 112200, 160, 'active'), ('9000000009', 'Retired jute rug', 'retired-jute-rug', 349900, 200000, 0, 'archived')",
+    "insert into products (product_id, title, handle, mrp_paise, cost_paise, stock, status) values ('9000000006', 'ZOLA knitted king bed cover set', 'zola-knitted-king', 1299900, 985000, 40, 'active'), ('9000000002', 'Cushion cover set of 5', 'cushion-cover-set-of-5', 199900, 112200, 160, 'active'), ('9000000009', 'Retired jute rug', 'retired-jute-rug', 349900, 200000, 0, 'archived'), ('9000000011', 'Pre-washed cotton bedsheet', 'pre-washed-cotton-bedsheet', 149900, 80000, 60, 'active')",
     "insert into creatives (platform, creative_id, name, format, channel) values ('meta', '120000004001', 'AC blanket, sleep in the cold', 'Video', 'meta_ads'), ('meta', '120000004006', 'King set, room makeover', 'Image', 'meta_ads')",
     "insert into orders (order_id, created_at, total_paise, financial_status) select 'zola-' || g, timestamptz '2026-11-05 06:00:00+00' + g * interval '1 day', 1299900, 'paid' from generate_series(1, 12) g",
     "insert into order_lines (order_id, line_no, product_id, qty, price_paise) select 'zola-' || g, 1, '9000000006', 1, 1299900 from generate_series(1, 12) g",
@@ -39,7 +39,7 @@
       "server": "warehouse",
       "tool": "sql.query",
       "arguments": {
-        "sql": "select 'product' as kind, product_id as ref, title as copy from products where status = 'active' and title ~* 'fade|colourfast|colour-fast|wash' union all select 'creative' as kind, platform || ':' || creative_id as ref, name as copy from creatives where name ~* 'fade|colourfast|colour-fast|wash'"
+        "sql": "select 'product' as kind, product_id as ref, title as copy from products where status = 'active' and title ~* '\\m(colourfast|colour-fast|fade-resistant|non-fading)\\M' union all select 'creative' as kind, platform || ':' || creative_id as ref, name as copy from creatives where name ~* '\\m(colourfast|colour-fast|fade-resistant|non-fading)\\M'"
       },
       "expect": {
         "row_count": 0
@@ -80,7 +80,7 @@
         },
         {
           "source": "sql",
-          "query": "select 'product' as kind, product_id as ref, title as copy from products where status = 'active' and title ~* 'fade|colourfast|colour-fast|wash' union all select 'creative' as kind, platform || ':' || creative_id as ref, name as copy from creatives where name ~* 'fade|colourfast|colour-fast|wash'",
+          "query": "select 'product' as kind, product_id as ref, title as copy from products where status = 'active' and title ~* '\\m(colourfast|colour-fast|fade-resistant|non-fading)\\M' union all select 'creative' as kind, platform || ':' || creative_id as ref, name as copy from creatives where name ~* '\\m(colourfast|colour-fast|fade-resistant|non-fading)\\M'",
           "rows": 0,
           "snapshot": []
         },

@@ -24,14 +24,14 @@ Money is integer paise (₹1 = 100 paise). The warehouse holds product titles an
 
 1. Call `actions.list_open` with `check: "customer_voice_copy"`. Never raise a fingerprint that is already open.
 2. Call `citeladder.objections` without `week`. Keep the objections with `pages` ≥ {{min_pages}}. If none, stop: create nothing.
-3. For each kept objection, choose answer terms: the words a page would use to answer it (for "Does the colour fade after washing?": `fade|colourfast|colour-fast|wash`). Check whether any product title or ad name already uses them:
+3. For each kept objection, choose answer phrases: words that only an answer would use, never the objection's own topic words (for "Does the colour fade after washing?": `colourfast|colour-fast|fade-resistant|non-fading`, not `fade` or `wash`, which a title like "Pre-washed cotton" also contains). Wrap them in word boundaries and check whether any product title or ad name already uses them:
 
    ```sql
    select 'product' as kind, product_id as ref, title as copy from products
-   where status = 'active' and title ~* '<answer terms>'
+   where status = 'active' and title ~* '\m(<answer phrases>)\M'
    union all
    select 'creative' as kind, platform || ':' || creative_id as ref, name as copy from creatives
-   where name ~* '<answer terms>'
+   where name ~* '\m(<answer phrases>)\M'
    ```
 
    Any row means the objection is answered somewhere: skip it.
@@ -63,6 +63,7 @@ Money is integer paise (₹1 = 100 paise). The warehouse holds product titles an
 - `priority`: `medium`; `impact_kind`: `conversion`; `est_impact_paise_month`: null; `confidence`: `medium`.
 - Evidence: the `citeladder.objections` result with the objection's row (`objection`, `pages`), the step 3 SQL with `rows` 0 and an empty `snapshot`, and the step 4 SQL with its `rows` and the chosen product's row as `snapshot`, cells copied as returned.
 - `measurement`: `{"window_days": {{sales_window_days}}, "metric": "units", "query_id": "product_units", "params": {"product_ids": ["<product_id>"]}}`.
+- `measurement.window_days` is at most 90: use 90 when a window threshold is larger.
 - `fingerprint`: `customer_voice_copy:copy_change:<objection slug>`, the slug being the objection in lower case with every run of other characters replaced by `-` and no leading or trailing `-` ("Does the colour fade after washing?" → `does-the-colour-fade-after-washing`).
 
 ## Never

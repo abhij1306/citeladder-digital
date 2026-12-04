@@ -8,7 +8,7 @@
 
 ## Fake runtime (CI), 2026-12-04, PR-10
 
-Runtime: fake. Scenarios passed: 18/18 (100 %). Expected fingerprints found: 15/15. Contract rejections: 0. Actions in negative scenarios: 0. Runs failed: 0; stopped at budget: 0.
+Runtime: fake. Scenarios passed: 18/18 (100 %). Expected fingerprints found: 16/16. Contract rejections: 0. Actions in negative scenarios: 0. Runs failed: 0; stopped at budget: 0.
 
 | Check | Scenario | Kind | Status | Found | Rejections | Tokens / budget | Result |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -23,11 +23,11 @@ Runtime: fake. Scenarios passed: 18/18 (100 %). Expected fingerprints found: 15/
 | creative_fatigue | negative | negative | ok | 0/0 | 0 | 520 / 150000 | pass |
 | creative_fatigue | positive | positive | ok | 2/2 | 0 | 1643 / 150000 | pass |
 | customer_voice_copy | negative | negative | ok | 0/0 | 0 | 168 / 150000 | pass |
-| customer_voice_copy | positive | positive | ok | 1/1 | 0 | 1107 / 150000 | pass |
-| lifecycle_gaps | negative | negative | ok | 0/0 | 0 | 558 / 150000 | pass |
-| lifecycle_gaps | positive | positive | ok | 3/3 | 0 | 1852 / 150000 | pass |
-| budget_anomalies | negative | negative | ok | 0/0 | 0 | 748 / 30000 | pass |
-| budget_anomalies | positive | positive | ok | 2/2 | 0 | 2371 / 30000 | pass |
+| customer_voice_copy | positive | positive | ok | 1/1 | 0 | 1131 / 150000 | pass |
+| lifecycle_gaps | negative | negative | ok | 0/0 | 0 | 599 / 150000 | pass |
+| lifecycle_gaps | positive | positive | ok | 3/3 | 0 | 1917 / 150000 | pass |
+| budget_anomalies | negative | negative | ok | 0/0 | 0 | 1045 / 30000 | pass |
+| budget_anomalies | positive | positive | ok | 3/3 | 0 | 3981 / 30000 | pass |
 | incrementality_plan | negative | negative | ok | 0/0 | 0 | 160 / 150000 | pass |
 | incrementality_plan | positive | positive | ok | 1/1 | 0 | 1124 / 150000 | pass |
 

@@ -30,7 +30,7 @@
       "server": "warehouse",
       "tool": "sql.query",
       "arguments": {
-        "sql": "with daily as ( select flow_ref, date, max(entered) as entrants, sum(orders) as orders from flow_steps_daily where date >= date '2026-12-04' - 7 - 30 and date < date '2026-12-04' group by flow_ref, date ), stats as ( select flow_ref, sum(orders) filter (where date >= date '2026-12-04' - 7)::numeric / nullif(sum(entrants) filter (where date >= date '2026-12-04' - 7), 0) as recent, percentile_cont(0.5) within group (order by orders::numeric / nullif(entrants, 0)) filter (where date < date '2026-12-04' - 7) as median from daily group by flow_ref ) select flow_ref, round(recent, 4) as recent_conversion, round(median::numeric, 4) as median_conversion, round(100 * recent / nullif(median::numeric, 0)) as pct_of_median, recent < 0.5 * median as weak from stats order by flow_ref"
+        "sql": "with daily as ( select flow_ref, date, max(entered) as entrants, sum(orders) as orders from flow_steps_daily where date >= date '2026-12-04' - 7 - 30 and date < date '2026-12-04' group by flow_ref, date ), stats as ( select flow_ref, sum(orders) filter (where date >= date '2026-12-04' - 7)::numeric / nullif(sum(entrants) filter (where date >= date '2026-12-04' - 7), 0) as recent, count(*) filter (where date >= date '2026-12-04' - 7) as recent_days, percentile_cont(0.5) within group (order by orders::numeric / nullif(entrants, 0)) filter (where date < date '2026-12-04' - 7) as median from daily group by flow_ref ) select flow_ref, round(recent, 4) as recent_conversion, round(median::numeric, 4) as median_conversion, round(100 * recent / nullif(median::numeric, 0)) as pct_of_median, recent_days, recent_days = 7 and recent < 0.5 * median as weak from stats order by flow_ref"
       }
     }
   ],
@@ -71,9 +71,9 @@
       "measurement": {
         "window_days": 30,
         "metric": "orders",
-        "query_id": "segment_orders",
+        "query_id": "flow_orders",
         "params": {
-          "segment_id": "lapsed_12m"
+          "flow_ref": "win_back"
         }
       },
       "fingerprint": "lifecycle_gaps:create_flow:lapsed_12m"
@@ -135,7 +135,7 @@
       "evidence": [
         {
           "source": "sql",
-          "query": "with daily as ( select flow_ref, date, max(entered) as entrants, sum(orders) as orders from flow_steps_daily where date >= date '2026-12-04' - 7 - 30 and date < date '2026-12-04' group by flow_ref, date ), stats as ( select flow_ref, sum(orders) filter (where date >= date '2026-12-04' - 7)::numeric / nullif(sum(entrants) filter (where date >= date '2026-12-04' - 7), 0) as recent, percentile_cont(0.5) within group (order by orders::numeric / nullif(entrants, 0)) filter (where date < date '2026-12-04' - 7) as median from daily group by flow_ref ) select flow_ref, round(recent, 4) as recent_conversion, round(median::numeric, 4) as median_conversion, round(100 * recent / nullif(median::numeric, 0)) as pct_of_median, recent < 0.5 * median as weak from stats order by flow_ref",
+          "query": "with daily as ( select flow_ref, date, max(entered) as entrants, sum(orders) as orders from flow_steps_daily where date >= date '2026-12-04' - 7 - 30 and date < date '2026-12-04' group by flow_ref, date ), stats as ( select flow_ref, sum(orders) filter (where date >= date '2026-12-04' - 7)::numeric / nullif(sum(entrants) filter (where date >= date '2026-12-04' - 7), 0) as recent, count(*) filter (where date >= date '2026-12-04' - 7) as recent_days, percentile_cont(0.5) within group (order by orders::numeric / nullif(entrants, 0)) filter (where date < date '2026-12-04' - 7) as median from daily group by flow_ref ) select flow_ref, round(recent, 4) as recent_conversion, round(median::numeric, 4) as median_conversion, round(100 * recent / nullif(median::numeric, 0)) as pct_of_median, recent_days, recent_days = 7 and recent < 0.5 * median as weak from stats order by flow_ref",
           "rows": 2,
           "snapshot": [
             {

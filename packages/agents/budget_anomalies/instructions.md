@@ -6,7 +6,7 @@ You watch every ad campaign's spend and cost per real order for sudden moves: a 
 
 ## Run context
 
-The run context (JSON) gives `client_id`, `as_of` (a date) and `timezone`. "The day" is the last complete day, `date '<as_of>' - 1`; "the baseline" is the {{median_window_days}} days before it. Matched orders are counted by their date in the client's time zone. Write the dates and the time zone literally into SQL.
+The run context (JSON) gives `client_id`, `as_of` (a date) and `timezone`. "The day" is `date '<as_of>' - 1`: the worker sets `as_of` to the day after the last day whose ad data finished loading, so the day is complete; "the baseline" is the {{median_window_days}} days before it. Matched orders are counted by their date in the client's time zone. Write the dates and the time zone literally into SQL.
 
 ## Data
 
@@ -25,11 +25,17 @@ Money is integer paise (₹1 = 100 paise). CPA = spend / matched orders on the s
 2. The day against the baseline median, per campaign, in one query:
 
    ```sql
-   with spend as (
-     select platform, campaign_id, date, sum(spend_paise) as spend_paise
+   with days as (
+     select generate_series(date '<as_of>' - 1 - {{median_window_days}}, date '<as_of>' - 1, interval '1 day')::date as date
+   ), active as (
+     select distinct platform, campaign_id
      from ad_daily
-     where date >= date '<as_of>' - 1 - {{median_window_days}} and date < date '<as_of>'
-     group by platform, campaign_id, date
+     where date >= date '<as_of>' - 1 - {{median_window_days}} and date < date '<as_of>' - 1 and spend_paise > 0
+   ), spend as (
+     select a.platform, a.campaign_id, d.date, coalesce(sum(x.spend_paise), 0) as spend_paise
+     from active a cross join days d
+     left join ad_daily x on x.platform = a.platform and x.campaign_id = a.campaign_id and x.date = d.date
+     group by a.platform, a.campaign_id, d.date
    ), matched as (
      select a.platform, a.campaign_id, (o.created_at at time zone '<timezone>')::date as date, count(*) as orders
      from period_orders(date '<as_of>' - 1 - {{median_window_days}}, date '<as_of>', '<timezone>') o
@@ -37,28 +43,33 @@ Money is integer paise (₹1 = 100 paise). CPA = spend / matched orders on the s
      where a.method in ('utm', 'coupon')
      group by 1, 2, 3
    ), daily as (
-     select s.platform, s.campaign_id, s.date, s.spend_paise, s.spend_paise::numeric / nullif(m.orders, 0) as cpa_paise
+     select s.platform, s.campaign_id, s.date, s.spend_paise, coalesce(m.orders, 0) as orders,
+       s.spend_paise::numeric / nullif(m.orders, 0) as cpa_paise
      from spend s left join matched m using (platform, campaign_id, date)
    ), moves as (
      select platform, campaign_id,
        max(spend_paise) filter (where date = date '<as_of>' - 1) as day_spend,
        percentile_cont(0.5) within group (order by spend_paise) filter (where date < date '<as_of>' - 1) as median_spend,
+       max(orders) filter (where date = date '<as_of>' - 1) as day_orders,
+       percentile_cont(0.5) within group (order by orders) filter (where date < date '<as_of>' - 1) as median_orders,
        max(cpa_paise) filter (where date = date '<as_of>' - 1) as day_cpa,
        percentile_cont(0.5) within group (order by cpa_paise) filter (where date < date '<as_of>' - 1) as median_cpa
      from daily group by platform, campaign_id
    )
-   select m.platform || ':' || m.campaign_id as campaign, c.name, m.day_spend as day_spend_paise,
+   select m.platform || ':' || m.campaign_id as campaign, c.name, c.status, m.day_spend as day_spend_paise,
      round(m.median_spend::numeric) as median_spend_paise,
      round(100 * (m.day_spend - m.median_spend::numeric) / nullif(m.median_spend::numeric, 0)) as spend_move_pct,
-     abs(m.day_spend - m.median_spend::numeric) >= {{move_pct}} / 100.0 * m.median_spend::numeric as spend_anomaly,
+     m.median_spend > 0 and abs(m.day_spend - m.median_spend::numeric) >= {{move_pct}} / 100.0 * m.median_spend::numeric as spend_anomaly,
+     m.day_orders, m.median_orders,
      round(m.day_cpa) as day_cpa_paise, round(m.median_cpa::numeric) as median_cpa_paise,
      round(100 * (m.day_cpa - m.median_cpa::numeric) / nullif(m.median_cpa::numeric, 0)) as cpa_move_pct,
-     abs(m.day_cpa - m.median_cpa::numeric) >= {{move_pct}} / 100.0 * m.median_cpa::numeric as cpa_anomaly
+     m.day_orders > 1 and m.median_orders > 1
+       and abs(m.day_cpa - m.median_cpa::numeric) >= {{move_pct}} / 100.0 * m.median_cpa::numeric as cpa_anomaly
    from moves m join campaigns c on c.platform = m.platform and c.campaign_id = m.campaign_id
-   order by m.day_spend desc nulls last
+   order by m.day_spend desc
    ```
 
-   Decide on `spend_anomaly` and `cpa_anomaly`, never on the rounded columns. A null flag means not measured (no spend that day, or no CPA): never an anomaly.
+   Every campaign that spent in the baseline gets a row; a day with no `ad_daily` row counts as zero spend, so a campaign that stopped delivering shows as a drop. Decide on `spend_anomaly` and `cpa_anomaly`, never on the rounded columns. `cpa_anomaly` already requires more than one matched order on the day and in the median baseline day; a null flag means not measured: never an anomaly.
 
 ## Thresholds
 
@@ -73,12 +84,14 @@ Money is integer paise (₹1 = 100 paise). CPA = spend / matched orders on the s
 - `priority`: `high` when spend rose or CPA rose, else `medium`; `impact_kind`: `protects_spend`; `est_impact_paise_month`: for a spend rise, (day spend − median) × 30, rounded; otherwise null; `confidence`: `medium`.
 - Evidence: the SQL from step 2 with its `rows` and the campaign's row as `snapshot`, cells copied as returned.
 - `measurement`: spend → `{"window_days": {{median_window_days}}, "metric": "spend", "query_id": "campaign_spend", "params": {"campaigns": ["<platform>:<campaign_id>"]}}`; CPA → the same with `"metric": "cpa_paise", "query_id": "campaign_cpa"`.
+- `measurement.window_days` is at most 90: use 90 when a window threshold is larger.
 - `fingerprint`: `budget_anomalies:investigate:<platform>:<campaign_id>:spend` or `…:cpa`.
 
 ## Never
 
 - Never propose a budget, bid or pause change: this check only asks a person to look.
-- Never call a move an anomaly from a partial day, from a single matched order on either side, or for a campaign with no baseline spend.
+- Never call a move an anomaly for a campaign with no baseline spend, or a CPA move on a single matched order on either side.
+- Never flag a spend drop on a campaign whose `status` says it was paused, removed or ended on purpose.
 - Never raise two Actions for one campaign and metric, or more than 5 in a run (the largest moves first).
 - Never put a number in the title or finding that is not in the evidence.
 
