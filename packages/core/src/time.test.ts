@@ -41,9 +41,10 @@ describe("local dates", () => {
   });
 
   it("turns a local wall time into an instant, using the offset in force at that time", () => {
-    expect(zonedInstant("2026-12-08", 600, DEFAULT_TIMEZONE).toISOString()).toBe("2026-12-08T04:30:00.000Z");
-    expect(zonedInstant("2026-03-08", 600, "America/New_York").toISOString()).toBe("2026-03-08T14:00:00.000Z");
-    expect(zonedInstant("2026-11-01", 90, "America/New_York").toISOString()).toBe("2026-11-01T05:30:00.000Z");
+    expect(zonedInstant("2026-12-08", 600, DEFAULT_TIMEZONE)?.toISOString()).toBe("2026-12-08T04:30:00.000Z");
+    expect(zonedInstant("2026-03-08", 600, "America/New_York")?.toISOString()).toBe("2026-03-08T14:00:00.000Z");
+    expect(zonedInstant("2026-11-01", 90, "America/New_York")?.toISOString()).toBe("2026-11-01T05:30:00.000Z");
+    expect(zonedInstant("2026-03-08", 150, "America/New_York")).toBeNull();
   });
 
   it("adds days across month and year ends", () => {

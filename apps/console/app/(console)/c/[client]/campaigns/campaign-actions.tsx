@@ -15,7 +15,6 @@ import {
   Text,
 } from "@citeladder/ui";
 import { ChevronDown, ExternalLink, MoreHorizontal } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent } from "react";
 import { z } from "zod";
 import type { RowMenu } from "@/lib/campaigns";
@@ -39,6 +38,7 @@ type Sent =
   | { readonly kind: "notice"; readonly text: string };
 
 const FAILED = "The change was not sent. Check your connection and try again.";
+const DONE = "Listmonk has the change. This table shows it after the next engine sync.";
 
 type VerbCopy = { readonly item: string; readonly title: string; readonly submit: string; readonly invalid: string };
 
@@ -98,7 +98,7 @@ function outcomeText(outcome: z.output<typeof outcomeSchema>["outcome"]): Sent {
         text: "Listmonk did not confirm the change. Check the campaign in Listmonk before trying again.",
       };
     case "past":
-      return { kind: "field", text: "Choose a time in the future." };
+      return { kind: "field", text: "Choose a valid time in the future." };
     default: {
       const unreachable: never = outcome;
       return unreachable;
@@ -131,8 +131,8 @@ function ChangeForm({
   verb,
   url,
   timeZone,
-  onDone,
-}: Readonly<{ verb: Verb; url: string; timeZone: string; onDone: () => void }>) {
+  onPending,
+}: Readonly<{ verb: Verb; url: string; timeZone: string; onPending: (pending: boolean) => void }>) {
   const [key] = useState(() => crypto.randomUUID());
   const [value, setValue] = useState("");
   const [busy, setBusy] = useState(false);
@@ -146,12 +146,27 @@ function ChangeForm({
       return;
     }
     setBusy(true);
+    onPending(true);
     const sent = await sendChange(url, bodyFor(verb, { value, key }), verb);
     setBusy(false);
+    onPending(false);
     setResult(sent);
-    if (sent.kind === "done") onDone();
     if (sent.kind === "field") document.getElementById(fieldId)?.focus();
   };
+  if (result?.kind === "done") {
+    return (
+      <div className="flex flex-col gap-4">
+        <Text as="p" role="status" className="m-0">
+          {DONE}
+        </Text>
+        <div className="flex justify-end">
+          <DialogClose asChild>
+            <Button variant="primary">Close</Button>
+          </DialogClose>
+        </div>
+      </div>
+    );
+  }
   const hasField = verb !== "pause";
   const fieldError = hasField && result?.kind === "field" ? result.text : undefined;
   const notice = result?.kind === "notice" || (!hasField && result?.kind === "field") ? result.text : undefined;
@@ -188,7 +203,9 @@ function ChangeForm({
       ) : null}
       <div className="flex justify-end gap-2">
         <DialogClose asChild>
-          <Button variant="ghost">Cancel</Button>
+          <Button variant="ghost" disabled={busy}>
+            Cancel
+          </Button>
         </DialogClose>
         <Button type="submit" variant="primary" disabled={busy}>
           {copy[verb].submit}
@@ -215,9 +232,9 @@ export function CampaignRowActions({
   campaign,
   menu,
 }: Readonly<{ clientId: string; timeZone: string; campaign: CampaignTarget; menu: RowMenu }>) {
-  const router = useRouter();
   const trigger = useRef<HTMLButtonElement>(null);
   const [verb, setVerb] = useState<Verb | undefined>();
+  const [pending, setPending] = useState(false);
   if (menu.kind === "none") return null;
   const url = (chosen: Verb) => `/api/c/${clientId}/campaigns/${encodeURIComponent(campaign.ref)}/${chosen}`;
   return (
@@ -235,7 +252,11 @@ export function CampaignRowActions({
           ) : null}
           {menu.kind === "email"
             ? VERBS.map((choice) => (
-                <MenuItem key={choice} disabled={!menu.connected} onSelect={() => setVerb(choice)}>
+                <MenuItem
+                  key={choice}
+                  disabled={!menu.connected || !menu.verbs.includes(choice)}
+                  onSelect={() => setVerb(choice)}
+                >
                   {copy[choice].item}
                 </MenuItem>
               ))
@@ -251,7 +272,7 @@ export function CampaignRowActions({
       <Dialog
         open={verb !== undefined}
         onOpenChange={(open) => {
-          if (!open) setVerb(undefined);
+          if (!open && !pending) setVerb(undefined);
         }}
       >
         {verb === undefined ? null : (
@@ -264,15 +285,7 @@ export function CampaignRowActions({
               trigger.current?.focus();
             }}
           >
-            <ChangeForm
-              verb={verb}
-              url={url(verb)}
-              timeZone={timeZone}
-              onDone={() => {
-                setVerb(undefined);
-                router.refresh();
-              }}
-            />
+            <ChangeForm verb={verb} url={url(verb)} timeZone={timeZone} onPending={setPending} />
           </DialogContent>
         )}
       </Dialog>

@@ -1,5 +1,5 @@
 import { newCampaignUrl } from "@citeladder/adapters/listmonk";
-import { addDays, createLogger, DEMO_CLIENT_SLUG, localDate } from "@citeladder/core";
+import { addDays, createLogger, DEMO_CLIENT_SLUG, LIMITS, localDate } from "@citeladder/core";
 import { campaignBoard } from "@citeladder/db";
 import { Button, Card, EmptyState, PageFrame, PageHeader } from "@citeladder/ui";
 import type { Metadata } from "next";
@@ -74,7 +74,10 @@ export default async function CampaignsPage({ params, searchParams }: Readonly<P
             title: week.range.from === weekWindow(undefined, scope).range.from ? "This week" : "Week",
             label: week.label,
             previous: weekHref(addDays(week.range.from, -7)),
-            next: weekHref(addDays(week.range.from, 7)),
+            next:
+              addDays(week.range.from, 7) > addDays(scope.today, LIMITS.socialHorizonDays)
+                ? null
+                : weekHref(addDays(week.range.from, 7)),
           }}
         />
       )}

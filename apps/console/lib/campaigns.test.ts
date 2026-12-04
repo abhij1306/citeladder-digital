@@ -62,21 +62,28 @@ describe("campaign rows", () => {
       audience: { kind: "shown", text: "Baby product buyers" },
       spend: { kind: "absent", reason: "not_applicable" },
       orders: { kind: "absent", reason: "not_measured" },
-      menu: { kind: "email", connected: false, editor: null },
+      menu: { kind: "email", connected: false, verbs: ["test"], editor: null },
     });
   });
 
   it("offers Listmonk writes and deep links only for engines that are connected", () => {
-    const [email, fixtureEmail, social] = campaignViews(
-      [campaign({}), campaign({ campaignId: "email_weekend_sale" }), campaign({ platform: "social", campaignId: "s" })],
+    const [email, fixtureEmail, live, social] = campaignViews(
+      [
+        campaign({}),
+        campaign({ campaignId: "email_weekend_sale", status: "draft" }),
+        campaign({ status: "live" }),
+        campaign({ platform: "social", campaignId: "s" }),
+      ],
       ENGINES,
     );
     expect(email?.menu).toEqual({
       kind: "email",
       connected: true,
+      verbs: ["test"],
       editor: "https://mail.example.test/admin/campaigns/12",
     });
-    expect(fixtureEmail?.menu).toEqual({ kind: "email", connected: true, editor: null });
+    expect(fixtureEmail?.menu).toEqual({ kind: "email", connected: true, verbs: ["schedule", "test"], editor: null });
+    expect(live?.menu).toMatchObject({ verbs: ["pause", "test"] });
     expect(social?.menu).toEqual({ kind: "link", label: "Open in Postiz", href: "https://social.example.test" });
   });
 

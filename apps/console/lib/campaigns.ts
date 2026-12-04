@@ -47,9 +47,26 @@ export type EngineLinks = {
   readonly postiz: string | null;
 };
 
+export type EmailVerb = "schedule" | "pause" | "test";
+
+const VERB_STATUS: ReadonlyMap<EmailVerb, string | null> = new Map([
+  ["schedule", "draft"],
+  ["pause", "live"],
+  ["test", null],
+]);
+
+function emailVerbs(status: string): EmailVerb[] {
+  return [...VERB_STATUS].flatMap(([verb, needs]) => (needs === null || needs === status ? [verb] : []));
+}
+
 export type RowMenu =
   | { readonly kind: "none" }
-  | { readonly kind: "email"; readonly connected: boolean; readonly editor: string | null }
+  | {
+      readonly kind: "email";
+      readonly connected: boolean;
+      readonly verbs: readonly EmailVerb[];
+      readonly editor: string | null;
+    }
   | { readonly kind: "link"; readonly label: string; readonly href: string };
 
 export type CampaignView = {
@@ -92,6 +109,7 @@ function rowMenu(campaign: CampaignSummary, links: EngineLinks): RowMenu {
       return {
         kind: "email",
         connected: links.listmonkWrites,
+        verbs: emailVerbs(campaign.status),
         editor:
           links.listmonk !== null && NUMERIC_ID.test(campaign.campaignId)
             ? campaignEditorUrl(links.listmonk, campaign.campaignId)

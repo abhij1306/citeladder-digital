@@ -34,7 +34,7 @@ export type WeekNav = {
   readonly title: string;
   readonly label: string;
   readonly previous: string;
-  readonly next: string;
+  readonly next: string | null;
 };
 
 type BoardProps = {
@@ -69,11 +69,17 @@ function WeekCard({ view, week, tab }: Readonly<{ view: BoardView; week: WeekNav
                 <ChevronLeft aria-hidden />
               </Link>
             </Button>
-            <Button asChild variant="ghost" size="icon">
-              <Link href={week.next} aria-label="Next week" scroll={false}>
+            {week.next === null ? (
+              <Button variant="ghost" size="icon" disabled aria-label="Next week: beyond what engines have synced">
                 <ChevronRight aria-hidden />
-              </Link>
-            </Button>
+              </Button>
+            ) : (
+              <Button asChild variant="ghost" size="icon">
+                <Link href={week.next} aria-label="Next week" scroll={false}>
+                  <ChevronRight aria-hidden />
+                </Link>
+              </Button>
+            )}
           </>
         }
       />

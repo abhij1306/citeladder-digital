@@ -117,6 +117,8 @@ test.describe("campaigns on the demo client", () => {
     await page.getByRole("link", { name: "Next week" }).click();
     await expect(page.getByRole("region", { name: /week/i }).first()).toContainText("7–13 Dec 2026");
     await expect(page.getByText("Nothing is scheduled this week.").first()).toBeVisible();
+    await page.goto(`/c/${demo}/campaigns?week=2027-06-07&month=2026-11`);
+    await expect(page.getByRole("button", { name: /^Next week/ }).first()).toBeDisabled();
   });
 });
 

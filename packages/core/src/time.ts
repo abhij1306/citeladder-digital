@@ -109,10 +109,11 @@ function firstInstantOf(date: string, at: { timeZone: string; candidate: number 
   );
 }
 
-export function zonedInstant(date: string, minutes: number, timeZone: string): Date {
+export function zonedInstant(date: string, minutes: number, timeZone: string): Date | null {
   const wall = utcMidnight(date) + minutes * 60_000;
   const guess = wall - offsetMs(new Date(wall), timeZone);
-  return new Date(wall - offsetMs(new Date(guess), timeZone));
+  const instant = new Date(wall - offsetMs(new Date(guess), timeZone));
+  return instant.getTime() + offsetMs(instant, timeZone) === wall ? instant : null;
 }
 
 export function addDays(date: string, days: number): string {

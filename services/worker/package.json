@@ -7,7 +7,7 @@
     "dev": "node --env-file-if-exists=../../.env --watch src/main.ts",
     "start": "node --env-file-if-exists=../../.env src/main.ts",
     "typecheck": "tsc -p tsconfig.json",
-    "db:seed": "node src/bin/seed-demo.ts"
+    "db:seed": "node --env-file-if-exists=../../.env src/bin/seed-demo.ts"
   },
   "dependencies": {
     "@citeladder/adapters": "workspace:*",
