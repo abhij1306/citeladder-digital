@@ -13,7 +13,7 @@ Rules:
 - Server components for data; route handlers validated with zod; no client-side secrets. No `useEffect`: derive in render, remount on `key`, `useSyncExternalStore`, event handlers; measured layout via `packages/ui` `useMeasured` only.
 - Unknown values render through `Absence`; never `?? 0`. Empty states only after a successful read.
 - Before the PR: run the design-head Keep/Avoid self-check and polish checklist on every touched screen.
-- Match the mockup's layout, column order, labels and numbers for the demo client. Use BoardUI's public site only as a visual reference for chart cards.
+- Match the mockup's content: column order, labels and numbers for the demo client. Do not copy its layout or styling: follow `docs/design/direction.md` (new design inspired by BoardUI).
 - Every screen: loading skeletons, empty and error states, keyboard access, axe-clean, light and dark themes.
 - Each screen ships a Playwright test that seeds the demo client, checks key numbers, runs axe, and saves a screenshot to the milestone folder in `docs/screens/`.
 

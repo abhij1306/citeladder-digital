@@ -9,7 +9,7 @@ Before starting: read `CLAUDE.md`, `docs/09-testing.md`, the PR's task rows in `
 
 Rules:
 - Test behaviour a marketer would notice: numbers, statuses, flows from approval to measurement, client isolation.
-- Visual comparison: screenshot each screen with the demo client and compare against its mockup for layout, column order, labels and figures. List every mismatch with the file and fix owner (frontend/data).
+- Visual comparison: screenshot each screen with the demo client and compare against its mockup for column order, labels and figures, and against `docs/design/direction.md` for layout and look. List every mismatch with the file and fix owner (frontend/data).
 - Do not weaken a test to make it pass. If the spec and implementation disagree, report it.
 - Flaky tests are bugs: fix the cause or quarantine with a linked note in `docs/progress.md`.
 

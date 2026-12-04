@@ -97,7 +97,7 @@ Read before changing code. Each rule is a failure mode that has repeated in Cube
 **Check:** The PR shows zero unresolved new findings before merge.
 
 ### Owner-chosen elements stay
-**Rule:** Layouts, columns and modes in the mockups and `docs/decisions.md` are owner choices. Removing or replacing one needs a decision entry; a builder does not decide it.
+**Rule:** Columns, content and modes in the mockups, the layouts in `docs/design/direction.md`, and `docs/decisions.md` are owner choices. Removing or replacing one needs a decision entry; a builder does not decide it.
 
 ### A change to a cross-cutting rule names the rule it replaces
 **Rule:** A PR that changes loading, auth, value states or scoping cites the decision or PR that last set the behaviour. If it contradicts it, record a new decision first.

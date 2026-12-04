@@ -12,7 +12,7 @@ Agents: `infra`, `data`, `backend`, `ai`, `frontend`, `qa` (all in `.claude/agen
 | T002 | Dev stack and mock server skeleton | infra | T001 | 06, 07 | `deploy/compose.dev.yaml` with profile `core` (postgres 16, redis, mocks); `mocks/server` Hono app with `/health`, `/_admin/reset`; `pnpm stack:up/down` | `pnpm stack:up && curl -fs localhost:4010/health` |
 | T003 | Database core | data | T001, T002 | 02 | `packages/db`: Drizzle schema for `core`, migrations, `createClient()` creating schemas + `agent_ro_<client>` role + default checks; seed admin user | migration test: create/archive client, role can't read other schema |
 | T004 | Core domain package | backend | T001 | 02, 03 | `packages/core`: types, money (paise) and INR formatting (₹, lakh), time (client tz), Action zod schema + JSON Schema export, AI domains list | unit tests ≥ 95 % lines in money/time/action |
-| T005 | UI package and theme | frontend | T001 | 04, design/tokens.json | `packages/ui`: shadcn on Radix init, theme.css mapping tokens (light/dark), fonts, base components (Button, Card, Table, Tabs, Badge, Stat, KpiRow, Sidebar, PageHeader, EmptyState, Skeleton, AiSummary, ChartCard) | `pnpm --filter ui test` + a `/ui` demo route renders in Playwright with axe clean |
+| T005 | UI package and theme | frontend | T001 | 04, design/tokens.json | `docs/design/direction.md` first: study boardui.com and its MIT repo, then define the Console's new look (shell, page header, KPI/chart cards, tables, Action cards, AI summary, states) and a per-screen layout for all 10 screens using the mockups' content; then `packages/ui`: shadcn on Radix init, theme.css mapping tokens (light/dark), fonts, base components (Button, Card, Table, Tabs, Badge, Stat, KpiRow, Sidebar, PageHeader, EmptyState, Skeleton, AiSummary, ChartCard) | `pnpm --filter ui test` + a `/ui` demo route renders in Playwright with axe clean |
 
 **M0 gate**: `pnpm lint && pnpm typecheck && pnpm test`; CI green.
 
@@ -50,7 +50,7 @@ Agents: `infra`, `data`, `backend`, `ai`, `frontend`, `qa` (all in `.claude/agen
 | ID | Title | Agent | Depends | Read | Delivers | Gate |
 | --- | --- | --- | --- | --- | --- | --- |
 | T030 | Shell, auth, admin | frontend | T005, T003 | 04, 08 | App shell, sidebar, client switcher, CF Access JWT auth + dev mode, `/admin` clients/users, audit log | e2e: login (dev), switch client, admin creates client |
-| T031 | Home | frontend | T030, T015, T025 | 04, Main mockup | Route + API per `04` | e2e + visual compare with `Main.dc.html` |
+| T031 | Home | frontend | T030, T015, T025 | 04, Main mockup | Route + API per `04` | e2e + visual check vs `direction.md`; numbers from `Main.dc.html` |
 | T032 | Actions and Action detail | frontend | T030, T027 | 04, mockups | List tabs/counts, detail, approve/edit/decline/done, event timeline | e2e approve → status changes; decline requires reason |
 | T033 | Revenue truth | frontend | T030, T015 | 04 | Screen + API | e2e + visual |
 | T034 | Products and cost upload | frontend | T030, T015 | 04 | Screen + CSV upload with validation | e2e + visual |
@@ -92,7 +92,7 @@ Agents: `infra`, `data`, `backend`, `ai`, `frontend`, `qa` (all in `.claude/agen
 
 | ID | Title | Agent | Depends | Read | Delivers | Gate |
 | --- | --- | --- | --- | --- | --- | --- |
-| T060 | Full regression and visual pass | qa | all | 09 | Full e2e, axe, visual compare all 10 screens vs mockups; fix list resolved | all green; screenshots `docs/screens/final/` |
+| T060 | Full regression and visual pass | qa | all | 09 | Full e2e, axe, visual pass of all 10 screens vs `direction.md` (content and numbers vs mockups); fix list resolved | all green; screenshots `docs/screens/final/` |
 | T061 | Operator docs | backend | all | all | `docs/HANDOVER.md`, `docs/operator-guide.md` (add client, connect Shopify/Google/Meta/WhatsApp/CiteLadder for real, rotate tokens, restore backup), `docs/known-limits.md` | reviewer approves docs |
 
 ## PR plan
@@ -137,5 +137,5 @@ Milestone gates run after the last PR of each milestone (M0: PR-03, M1: PR-06, M
 1. `pnpm lint && pnpm typecheck && pnpm test && pnpm test:e2e && pnpm eval` green; CI green on `main`.
 2. Fresh Ubuntu 24.04 container: `deploy/install.sh --non-interactive --env-file deploy/ci.install.env` → all services healthy → Console reachable (dev auth in CI) → demo client screens render.
 3. Demo client: 12 Actions raised by the 9 checks; approving the revenue-truth Action changes the mock Meta budget; measurement completes with the time-travel clock.
-4. Every screen matches its mockup in layout, columns, labels and demo numbers.
+4. Every screen shows its mockup's content (columns, labels, demo numbers) in the design defined by `docs/design/direction.md`.
 5. `docs/HANDOVER.md`, `docs/operator-guide.md`, `docs/known-limits.md`, `docs/eval-report.md`, `docs/decisions.md` complete.

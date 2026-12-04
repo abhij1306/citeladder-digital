@@ -30,7 +30,7 @@
   - Dark theme: near-neutral greys from `#131211`, each layer slightly lighter with its edge.
   - Component reference: monday.com's Vibe design system.
 - Fonts: Geist (UI and figures, tabular), Geist Mono (code, ids), Cal Sans (page titles only), self-hosted via `next/font`; face names in one config.
-- Charts: shadcn charts (Recharts). Use BoardUI's free MIT repo and site only as a **visual reference** for chart cards and dashboard density.
+- Charts: shadcn charts (Recharts). BoardUI (boardui.com and its free MIT repo) is the main visual inspiration for chart cards, dashboard density and overall look; do not copy its Pro components.
 - Light and dark themes; theme switch in the user menu.
 
 ## Shell
@@ -39,7 +39,9 @@
 - Top bar 56 px: breadcrumbs, page title (20/28 regular display face), period selector where relevant, page actions identical on every tab of a page.
 - Client switcher scopes every page and API call (`/c/[client]/...`). Last client remembered per user.
 
-## Screens (match `docs/design/mockups/*.dc.html` for layout, columns, copy and demo numbers)
+## Screens
+
+The mockups in `docs/design/mockups/*.dc.html` fix **content only**: facts, columns, labels, copy and demo numbers. Do not copy their layout or styling. Every screen follows `docs/design/direction.md` (new design inspired by BoardUI; owner decision 2026-12-04).
 
 | Route | Mockup | Content | Data |
 | --- | --- | --- | --- |
