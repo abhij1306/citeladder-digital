@@ -1,3 +1,4 @@
 {
-  "T005": "pnpm --filter ui test && pnpm exec playwright test e2e/ui-kit.spec.ts"
+  "T005": "pnpm --filter ui test && pnpm exec playwright test e2e/ui-kit.spec.ts",
+  "T010": "vitest run mocks/server"
 }
