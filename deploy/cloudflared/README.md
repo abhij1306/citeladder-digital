@@ -13,13 +13,17 @@ every public hostname to Caddy, which routes by subdomain (`deploy/caddy/Caddyfi
 | Hostname | Engine |
 | --- | --- |
 | `console.<domain>` | CiteLadder Console |
-| `crm.<domain>` | Twenty |
+| `crm.<domain>` and `*.crm.<domain>` | Twenty (one workspace subdomain per client) |
 | `mail.<domain>` | Listmonk |
 | `wa.<domain>` | Chatwoot |
 | `social.<domain>` | Postiz |
 | `flows.<domain>` | n8n |
 | `bi.<domain>` | Metabase |
-| `status.<domain>` | Uptime Kuma |
+| `status.<domain>` | Uptime Kuma (its service and Caddy route arrive with monitoring, T053) |
+
+Only the sites of the engines you installed (`--engines`) need a hostname. `*.crm.<domain>` is
+a second-level wildcard: it needs a proxied wildcard DNS record and an edge certificate that
+covers it (Advanced Certificate Manager), because Universal SSL covers one level only.
 
 ## Access policies
 

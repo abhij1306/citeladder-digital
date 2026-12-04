@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
@@ -133,10 +133,26 @@ describe("deploy/lib/common.sh", () => {
 
   it("sets env values idempotently with mode 600", () => {
     const file = join(work, "env");
-    bash(`env_set "${file}" A 1; env_set "${file}" B 'x=y'; env_set "${file}" A 2; env_set "${file}" A 2`);
-    expect(readFileSync(file, "utf8")).toBe("A=2\nB=x=y\n");
-    expect(bash(`env_get "${file}" B`).trim()).toBe("x=y");
+    bash(`env_set "${file}" A 1; env_set "${file}" B 'x=$y #z'; env_set "${file}" A 2; env_set "${file}" A 2`);
+    expect(readFileSync(file, "utf8")).toBe("A='2'\nB='x=$y #z'\n");
+    expect(bash(`env_get "${file}" B`).trim()).toBe("x=$y #z");
     expect(bash(`stat -c %a "${file}"`).trim()).toBe("600");
+  });
+
+  it("rejects quotes and backslashes", () => {
+    const file = join(work, "rejects.env");
+    expect(() => bash(`env_set "${file}" X "it's"`)).toThrow(/without quotes/);
+    expect(() => bash(`env_set "${file}" X 'a\\b'`)).toThrow(/without quotes/);
+  });
+
+  it.skipIf(!dockerAvailable)("keeps values literal for docker compose", () => {
+    const env = join(work, "compose.env");
+    const compose = join(work, "compose.yaml");
+    writeFileSync(compose, "services:\n  x:\n    image: busybox\n    environment:\n      P: ${SMTP_PASSWORD}\n");
+    bash(`env_set "${env}" SMTP_PASSWORD 'pa$sw0rd #1'`);
+    const result = run("docker", ["compose", "--env-file", env, "-f", compose, "config", "--format", "json"]);
+    expect(result.stderr).toBe("");
+    expect(JSON.parse(result.stdout)).toMatchObject({ services: { x: { environment: { P: "pa$$sw0rd #1" } } } });
   });
 
   it("rejects unknown engine profiles", () => {

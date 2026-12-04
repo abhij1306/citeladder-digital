@@ -19,11 +19,11 @@ env_get() {
 
 env_set() {
   local file="$1" name="$2" value="$3" tmp
-  [[ "$value" != *$'\n'* ]] || die "$name must be a single line"
+  [[ "$value" != *[$'\n'\'\\]* ]] || die "$name must be one line without quotes or backslashes"
   touch "$file"
   chmod 600 "$file"
   tmp="$(mktemp "$file.XXXXXX")"
-  awk -v key="$name" -v line="$name=$value" '
+  awk -v key="$name" -v line="$name='$value'" '
     index($0, key "=") == 1 { if (!done) print line; done = 1; next }
     { print }
     END { if (!done) print line }

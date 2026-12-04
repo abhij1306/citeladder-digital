@@ -13,7 +13,7 @@ http://console.{$BASE_DOMAIN} {
 	import upstream console:3000
 }
 
-http://crm.{$BASE_DOMAIN} {
+http://crm.{$BASE_DOMAIN}, http://*.crm.{$BASE_DOMAIN} {
 	import upstream twenty:3000
 }
 
@@ -35,10 +35,6 @@ http://flows.{$BASE_DOMAIN} {
 
 http://bi.{$BASE_DOMAIN} {
 	import upstream metabase:3000
-}
-
-http://status.{$BASE_DOMAIN} {
-	import upstream uptime-kuma:3001
 }
 
 :80 {

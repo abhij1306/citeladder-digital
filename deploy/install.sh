@@ -59,7 +59,7 @@ check_host() {
   disk_gb="$(df -BG --output=avail "$dir" | tail -n 1 | tr -dc 0-9)"
   log "host: ${cpus} vCPU, ${mem_gb} GB RAM, ${disk_gb} GB free"
   if ((cpus < 2 || mem_gb < 3 || disk_gb < 20)); then die "at least 2 vCPU, 4 GB RAM and 20 GB free disk are needed"; fi
-  if ((cpus < 8 || mem_gb < 30 || disk_gb < 100)); then warn "8 vCPU, 32 GB RAM and 200 GB disk are recommended"; fi
+  if ((cpus < 8 || mem_gb < 30 || disk_gb < 200)); then warn "8 vCPU, 32 GB RAM and 200 GB disk are recommended"; fi
 }
 
 apt_install() {
@@ -119,6 +119,13 @@ ask() {
   env_set "$env_file" "$name" "$value"
 }
 
+keep_secret() {
+  local name="$1" fallback="$2" value
+  value="$(env_get "$env_file" "$name")"
+  if [[ -z "$value" ]]; then value="$(setting "$name")"; fi
+  env_set "$env_file" "$name" "${value:-$fallback}"
+}
+
 keep_or() {
   local name="$1" fallback="$2" value
   value="$(setting "$name")"
@@ -126,7 +133,7 @@ keep_or() {
 }
 
 write_settings() {
-  local domain engines key admin_password
+  local domain engines key admin_password runtime
   install -d -m 700 "$dir"
   touch "$env_file"
   chmod 600 "$env_file"
@@ -149,11 +156,11 @@ write_settings() {
   ask BACKUP_S3_SECRET_ACCESS_KEY "Backup bucket secret access key" secret
 
   for key in POSTGRES_PASSWORD REDIS_PASSWORD APP_ENCRYPTION_KEY N8N_ENCRYPTION_KEY TWENTY_APP_SECRET POSTIZ_JWT_SECRET; do
-    keep_or "$key" "$(random_hex 32)"
+    keep_secret "$key" "$(random_hex 32)"
   done
-  keep_or CHATWOOT_SECRET_KEY_BASE "$(random_hex 64)"
+  keep_secret CHATWOOT_SECRET_KEY_BASE "$(random_hex 64)"
   admin_password="Cl-$(random_hex 16)-A1!"
-  keep_or ENGINE_ADMIN_PASSWORD "$admin_password"
+  keep_secret ENGINE_ADMIN_PASSWORD "$admin_password"
   keep_or ENGINE_ADMIN_USER citeladder
   keep_or ENGINE_ADMIN_EMAIL "$(env_get "$env_file" ADMIN_EMAIL)"
 
@@ -161,7 +168,10 @@ write_settings() {
   engines="${engines:-mail,flows,crm,wa,social,bi}"
   validate_engines "$engines"
   env_set "$env_file" ENGINES "$engines"
-  if [[ -n "$(env_get "$env_file" ANTHROPIC_API_KEY)" ]]; then keep_or AGENT_RUNTIME managed; else keep_or AGENT_RUNTIME fake; fi
+  runtime="${AGENT_RUNTIME:-}"
+  if [[ -z "$runtime" && -n "$config" ]]; then runtime="$(env_get "$config" AGENT_RUNTIME)"; fi
+  if [[ -z "$runtime" && -n "$(env_get "$env_file" ANTHROPIC_API_KEY)" ]]; then runtime=managed; fi
+  env_set "$env_file" AGENT_RUNTIME "${runtime:-fake}"
   keep_or COMPOSE_PROJECT_NAME citeladder
   keep_or WAIT_TIMEOUT 1800
   keep_or EXTRA_CA_FILE ""
@@ -215,10 +225,11 @@ optional_parts() {
 }
 
 summary() {
-  local domain sub
+  local domain site sites
   domain="$(env_get "$env_file" BASE_DOMAIN)"
+  IFS=, read -r -a sites <<<"console,$(env_get "$env_file" ENGINES)"
   log "CiteLadder Digital is running. Settings: $env_file"
-  for sub in console crm mail wa social flows bi status; do printf '    https://%s.%s\n' "$sub" "$domain"; done
+  for site in "${sites[@]}"; do printf '    https://%s.%s\n' "$site" "$domain"; done
   if [[ -z "$(env_get "$env_file" CLOUDFLARE_TUNNEL_TOKEN)" ]]; then
     warn "no Cloudflare Tunnel token: the sites are reachable only on 127.0.0.1:$(env_get "$env_file" CADDY_LOCAL_PORT)"
   fi

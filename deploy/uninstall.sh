@@ -31,7 +31,12 @@ done
 if [[ ! -t 0 ]]; then interactive=false; fi
 
 dir="$(realpath -m "$dir")"
-[[ "$dir" != / && "$dir" != "$HOME" ]] || die "refusing to use $dir as the install directory"
+case "$dir" in
+  / | /opt | /usr | /usr/* | /etc | /etc/* | /var | /home | /root | /tmp | /bin | /sbin | /lib* | /boot | /srv | /mnt | "$HOME")
+    die "refusing to use $dir as the install directory"
+    ;;
+  *) ;;
+esac
 env_file="$dir/.env"
 if [[ "$interactive" == true ]]; then
   if [[ "$purge" == true ]]; then
@@ -54,18 +59,19 @@ if command -v systemctl >/dev/null && [[ -d /etc/systemd/system ]]; then
   if [[ ${#units[@]} -gt 0 ]]; then systemctl daemon-reload || true; fi
 fi
 
-if [[ -f "$env_file" ]]; then
-  down_args=()
-  if [[ "$purge" == true ]]; then down_args+=(--volumes --rmi local); fi
-  log "stopping CiteLadder Digital"
-  CITELADDER_DIR="$dir" bash "$root/deploy/apps.sh" down "${down_args[@]}"
-else
+if [[ ! -f "$env_file" ]]; then
   log "nothing installed in $dir"
+  exit 0
 fi
 
+log "stopping CiteLadder Digital"
 if [[ "$purge" == true ]]; then
+  CITELADDER_DIR="$dir" bash "$root/deploy/apps.sh" down --volumes
+  mapfile -t images < <(docker image ls --filter 'reference=citeladder/*' --format '{{.Repository}}:{{.Tag}}')
+  if [[ ${#images[@]} -gt 0 ]]; then docker image rm "${images[@]}" >/dev/null || warn "some CiteLadder images are still in use"; fi
   rm -rf "$dir"
-  log "removed $dir and all CiteLadder volumes"
+  log "removed $dir, the CiteLadder images and all CiteLadder volumes"
 else
+  CITELADDER_DIR="$dir" bash "$root/deploy/apps.sh" down
   log "containers removed; data volumes and $env_file are kept (use --purge to delete them)"
 fi

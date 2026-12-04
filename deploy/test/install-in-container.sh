@@ -37,7 +37,7 @@ chmod 755 "$work"
 
 cleanup() {
   if [[ "$keep" == false ]]; then
-    docker compose --project-name "$project" -f "$root/deploy/compose.apps.yaml" \
+    COMPOSE_PROFILES='*' docker compose --project-name "$project" -f "$root/deploy/compose.apps.yaml" \
       --env-file "$root/deploy/versions.env" --env-file "$root/deploy/test/apps.ci.env" \
       down --volumes --remove-orphans >/dev/null 2>&1 || true
     rm -rf "$work"
@@ -78,7 +78,7 @@ bash "$ROOT/deploy/upgrade.sh" --non-interactive --dir "$WORK/opt"
 compgen -G "$WORK/opt/backups/pre-upgrade-*.sql.gz" >/dev/null
 echo "== smoke test"
 CITELADDER_DIR="$WORK/opt" bash "$ROOT/deploy/apps.sh" ps --format '{{.Service}} {{.Status}}'
-port="$(sed -n 's/^CADDY_LOCAL_PORT=//p' "$WORK/opt/.env")"
+port="$(sed -n 's/^CADDY_LOCAL_PORT=//p' "$WORK/opt/.env" | tr -d "'")"
 curl -fsS "http://127.0.0.1:$port/healthz"
 echo
 status() { curl -s -o /dev/null -w '%{http_code}' -H "Host: $1.citeladder.test" "http://127.0.0.1:$port/"; }
