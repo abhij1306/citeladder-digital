@@ -1,7 +1,6 @@
 import { z } from "zod";
 
 export const paiseSchema = z.number().int().safe();
-export type Paise = number;
 
 const PAISE_PER_RUPEE = 100;
 const groupedRupees = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 });
@@ -15,19 +14,19 @@ const LARGE_UNITS: readonly CompactUnit[] = [
   { suffix: "L", size: 100_000, decimals: 1 },
 ];
 
-export function rupeesToPaise(rupees: number): Paise {
+export function rupeesToPaise(rupees: number): number {
   return paiseSchema.parse(Math.round(rupees * PAISE_PER_RUPEE));
 }
 
-export function paiseToRupees(paise: Paise): number {
+export function paiseToRupees(paise: number): number {
   return paise / PAISE_PER_RUPEE;
 }
 
-function signed(paise: Paise, body: string): string {
+function signed(paise: number, body: string): string {
   return paise < 0 ? `-₹${body}` : `₹${body}`;
 }
 
-export function formatInr(paise: Paise): string {
+export function formatInr(paise: number): string {
   const rupees = Math.round(Math.abs(paise) / PAISE_PER_RUPEE);
   return signed(rupees === 0 ? 0 : paise, groupedRupees.format(rupees));
 }
@@ -48,7 +47,7 @@ function compactRupees(rupees: number): string {
   return `${compactNumber.format(scaledTo(rupees, unit))}${unit.suffix}`;
 }
 
-export function formatInrCompact(paise: Paise): string {
+export function formatInrCompact(paise: number): string {
   const rupees = Math.abs(paise) / PAISE_PER_RUPEE;
   const body = compactRupees(rupees);
   return signed(body === "0" ? 0 : paise, body);

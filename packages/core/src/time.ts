@@ -18,7 +18,6 @@ export function isTimeZone(value: string): boolean {
 export const timeZoneSchema = z.string().refine(isTimeZone, "unknown IANA time zone");
 export const localDateSchema = z.iso.date();
 export const monthSchema = z.string().regex(MONTH_PATTERN, "month must be YYYY-MM");
-export type LocalDate = string;
 
 export const periodSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("month"), month: monthSchema }),
@@ -31,8 +30,8 @@ export const periodSchema = z.discriminatedUnion("kind", [
 export type Period = z.infer<typeof periodSchema>;
 
 export type PeriodRange = {
-  readonly from: LocalDate;
-  readonly to: LocalDate;
+  readonly from: string;
+  readonly to: string;
   readonly start: Date;
   readonly end: Date;
 };
@@ -82,27 +81,27 @@ function pad(value: number, width: number): string {
   return String(value).padStart(width, "0");
 }
 
-function utcDateString(epochMs: number): LocalDate {
+function utcDateString(epochMs: number): string {
   return new Date(epochMs).toISOString().slice(0, 10);
 }
 
-function utcMidnight(date: LocalDate): number {
+function utcMidnight(date: string): number {
   return Date.parse(`${localDateSchema.parse(date)}T00:00:00.000Z`);
 }
 
-export function localDate(instant: Date, timeZone: string): LocalDate {
+export function localDate(instant: Date, timeZone: string): string {
   const parts = wallClock(instant, timeZone);
   return `${pad(part(parts, "year"), 4)}-${pad(part(parts, "month"), 2)}-${pad(part(parts, "day"), 2)}`;
 }
 
-export function zonedMidnight(date: LocalDate, timeZone: string): Date {
+export function zonedMidnight(date: string, timeZone: string): Date {
   const guess = utcMidnight(date);
   const first = guess - offsetMs(new Date(guess), timeZone);
   const second = guess - offsetMs(new Date(first), timeZone);
   return firstInstantOf(date, { timeZone, candidate: second });
 }
 
-function firstInstantOf(date: LocalDate, at: { timeZone: string; candidate: number }): Date {
+function firstInstantOf(date: string, at: { timeZone: string; candidate: number }): Date {
   const instant = new Date(at.candidate);
   if (localDate(instant, at.timeZone) >= date) return instant;
   return new Date(
@@ -110,11 +109,11 @@ function firstInstantOf(date: LocalDate, at: { timeZone: string; candidate: numb
   );
 }
 
-export function addDays(date: LocalDate, days: number): LocalDate {
+export function addDays(date: string, days: number): string {
   return utcDateString(utcMidnight(date) + days * MS_PER_DAY);
 }
 
-function monthDates(month: string): { from: LocalDate; next: LocalDate } {
+function monthDates(month: string): { from: string; next: string } {
   const from = `${monthSchema.parse(month)}-01`;
   const start = new Date(utcMidnight(from));
   const next = Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 1);
@@ -144,7 +143,7 @@ export function periodRange(period: Period, timeZone: string): PeriodRange {
   }
 }
 
-export function formatLocalDate(date: LocalDate): string {
+export function formatLocalDate(date: string): string {
   return new Intl.DateTimeFormat("en-IN", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" }).format(
     new Date(utcMidnight(date)),
   );

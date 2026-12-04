@@ -49,7 +49,7 @@ export async function createTestDatabase(adminUrl: string): Promise<TestDatabase
     close: async () => {
       await dropDatabase();
       const roles = await admin<{ rolname: string }[]>`
-        select rolname from pg_roles where rolname like ${`agent_ro_${prefix}%`}
+        select rolname from pg_roles where starts_with(rolname, ${`agent_ro_${prefix}_`})
       `;
       await Promise.all(roles.map((role) => admin.unsafe(`drop role "${role.rolname}"`)));
       await admin.end({ timeout: 5 });
