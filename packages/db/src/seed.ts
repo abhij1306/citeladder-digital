@@ -1,9 +1,8 @@
 import { DEMO_CLIENT_SLUG, LIMITS, SYSTEM_ACTOR } from "@citeladder/core";
-import { eq } from "drizzle-orm";
 import { z } from "zod";
-import { createClient } from "./clients.ts";
+import { ClientExistsError, createClient } from "./clients.ts";
 import type { Database } from "./connection.ts";
-import { clients, users } from "./schema.ts";
+import { users } from "./schema.ts";
 
 export type SeedSettings = {
   readonly admin: { readonly email: string; readonly name: string };
@@ -38,10 +37,13 @@ async function seedAdmin(db: Database, settings: SeedSettings): Promise<boolean>
 }
 
 async function seedDemoClient(db: Database, client: SeedSettings["demoClient"]): Promise<boolean> {
-  const existing = await db.select({ id: clients.id }).from(clients).where(eq(clients.id, client.slug));
-  if (existing.length > 0) return false;
-  await createClient(db, { client, actor: SYSTEM_ACTOR });
-  return true;
+  try {
+    await createClient(db, { client, actor: SYSTEM_ACTOR });
+    return true;
+  } catch (error) {
+    if (error instanceof ClientExistsError) return false;
+    throw error;
+  }
 }
 
 export async function seed(db: Database, settings: SeedSettings): Promise<SeedResult> {

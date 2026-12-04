@@ -60,13 +60,15 @@ export type Evidence = z.infer<typeof evidenceSchema>;
 const briefFields = { brief: text(LIMITS.actionFindingChars) };
 
 export const proposalSchema = z.discriminatedUnion("type", [
-  z.object({
-    type: z.literal("budget_shift"),
-    executor: z.enum(["meta_mcp", "manual_google", "manual_other"]),
-    from: ref,
-    to: ref,
-    amount_paise_month: positivePaise,
-  }),
+  z
+    .object({
+      type: z.literal("budget_shift"),
+      executor: z.enum(["meta_mcp", "manual_google", "manual_other"]),
+      from: ref,
+      to: ref,
+      amount_paise_month: positivePaise,
+    })
+    .refine((proposal) => proposal.from !== proposal.to, { path: ["to"], message: "to must differ from from" }),
   z.object({
     type: z.literal("pause_ads"),
     executor: z.enum(["meta_mcp", "manual_google", "manual_other"]),
@@ -83,19 +85,28 @@ export const proposalSchema = z.discriminatedUnion("type", [
     product_id: ref,
     fields: z.array(ref).min(1).max(LIMITS.proposalTargets),
   }),
-  z.object({
-    type: z.literal("fix_price"),
-    executor: z.enum(["manual_other", "manual_google"]),
-    product_id: ref,
-    current_paise: positivePaise,
-    target_paise: positivePaise,
-  }),
+  z
+    .object({
+      type: z.literal("fix_price"),
+      executor: z.enum(["manual_other", "manual_google"]),
+      product_id: ref,
+      current_paise: positivePaise,
+      target_paise: positivePaise,
+    })
+    .refine((proposal) => proposal.current_paise !== proposal.target_paise, {
+      path: ["target_paise"],
+      message: "target_paise must differ from current_paise",
+    }),
   z.object({ type: z.literal("content_brief"), executor: z.literal("none"), topic: ref, ...briefFields }),
   z.object({
     type: z.literal("bid_change"),
     executor: z.literal("manual_google"),
     target: ref,
-    change_pct: z.number().min(LIMITS.bidChangePctMin).max(LIMITS.bidChangePctMax),
+    change_pct: z
+      .number()
+      .min(LIMITS.bidChangePctMin)
+      .max(LIMITS.bidChangePctMax)
+      .refine((value) => value !== 0, "change_pct must not be 0"),
   }),
   z.object({
     type: z.literal("retire_creative"),

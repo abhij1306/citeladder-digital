@@ -43,7 +43,7 @@ function scaledTo(rupees: number, unit: CompactUnit): number {
 }
 
 function compactRupees(rupees: number): string {
-  if (rupees < THOUSAND.size) return groupedRupees.format(rupees);
+  if (Math.round(rupees) < THOUSAND.size) return groupedRupees.format(rupees);
   const unit = LARGE_UNITS.find((candidate) => scaledTo(rupees, candidate) >= 1) ?? THOUSAND;
   return `${compactNumber.format(scaledTo(rupees, unit))}${unit.suffix}`;
 }

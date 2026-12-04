@@ -2,7 +2,14 @@ import { CHECK_KEYS } from "@citeladder/core";
 import { asc, eq, sql } from "drizzle-orm";
 import postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { ClientExistsError, UnknownClientError, archiveClient, clientObjects, createClient } from "./clients.ts";
+import {
+  ClientExistsError,
+  UnknownClientError,
+  UnsafeAgentRoleError,
+  archiveClient,
+  clientObjects,
+  createClient,
+} from "./clients.ts";
 import { auditLog, checks, clients, users } from "./schema.ts";
 import { seed } from "./seed.ts";
 import { createTestDatabase, pgErrorCode, testDatabaseUrl, type TestDatabase } from "./test-database.ts";
@@ -86,6 +93,19 @@ describe.skipIf(adminUrl === undefined)("database core", () => {
     expect(
       await readAs(`agent_ro_${slug("r")}`, `select 1 from pg_namespace where nspname = 'c_${slug("r")}'`),
     ).toEqual({ rows: 1 });
+  });
+
+  it("refuses to reuse an agent role that can log in", async () => {
+    await probe.unsafe(`create role "agent_ro_${slug("l")}" login`);
+    await expect(
+      createClient(database.db, { client: { slug: slug("l"), name: "Client L" }, actor: "test" }),
+    ).rejects.toBeInstanceOf(UnsafeAgentRoleError);
+    expect(
+      await database.db
+        .select()
+        .from(clients)
+        .where(eq(clients.id, slug("l"))),
+    ).toEqual([]);
   });
 
   it("lets the agent role read its own clean schema, including tables made later", async () => {

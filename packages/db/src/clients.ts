@@ -60,6 +60,34 @@ function defaultChecks(clientId: string): (typeof checks.$inferInsert)[] {
   }));
 }
 
+export class UnsafeAgentRoleError extends Error {
+  readonly role: string;
+
+  constructor(role: string) {
+    super(
+      `role ${role} already exists with login, admin attributes or memberships; drop it before creating the client`,
+    );
+    this.name = "UnsafeAgentRoleError";
+    this.role = role;
+  }
+}
+
+const existingRoleSchema = z.object({ safe: z.boolean() });
+
+async function ensureAgentRole(tx: Pick<Database, "execute">, roleName: string): Promise<void> {
+  const existing = await tx.execute(sql`
+    select not (r.rolcanlogin or r.rolsuper or r.rolcreaterole or r.rolcreatedb or r.rolreplication or r.rolbypassrls)
+      and not exists (select 1 from pg_auth_members m where m.member = r.oid) as safe
+    from pg_roles r where r.rolname = ${roleName}
+  `);
+  const [row] = existing.map((value) => existingRoleSchema.parse(value));
+  if (row === undefined) {
+    await tx.execute(sql`create role ${sql.identifier(roleName)} nologin`);
+    return;
+  }
+  if (!row.safe) throw new UnsafeAgentRoleError(roleName);
+}
+
 export async function createClient(db: Database, input: { client: NewClient; actor: string }): Promise<ClientObjects> {
   const client = newClientSchema.parse(input.client);
   const objects = clientObjects(client.slug);
@@ -77,8 +105,7 @@ export async function createClient(db: Database, input: { client: NewClient; act
 
     await tx.execute(sql`create schema ${raw}`);
     await tx.execute(sql`create schema ${clean}`);
-    const existingRole = await tx.execute(sql`select 1 from pg_roles where rolname = ${objects.agentRole}`);
-    if (existingRole.length === 0) await tx.execute(sql`create role ${role} nologin`);
+    await ensureAgentRole(tx, objects.agentRole);
     await tx.execute(sql`grant ${role} to current_user`);
     await tx.execute(sql`grant usage on schema ${clean} to ${role}`);
     await tx.execute(sql`grant select on all tables in schema ${clean} to ${role}`);

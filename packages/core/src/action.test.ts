@@ -64,6 +64,15 @@ describe("action contract", () => {
     expect(issuePaths({ ...revenueTruthAction, proposal })).toEqual(["proposal.template"]);
   });
 
+  it("rejects proposals that change nothing", () => {
+    const shift = { ...revenueTruthAction.proposal, to: "meta:123" };
+    const price = { type: "fix_price", executor: "manual_other", product_id: "p1", current_paise: 1, target_paise: 1 };
+    const bid = { type: "bid_change", executor: "manual_google", target: "kw:1", change_pct: 0 };
+    expect(issuePaths({ ...revenueTruthAction, proposal: shift })).toEqual(["proposal.to"]);
+    expect(issuePaths({ ...revenueTruthAction, proposal: price })).toEqual(["proposal.target_paise"]);
+    expect(issuePaths({ ...revenueTruthAction, proposal: bid })).toEqual(["proposal.change_pct"]);
+  });
+
   it("accepts a brief proposal with no executor work", () => {
     const proposal = { type: "content_brief", executor: "none", topic: "cotton bedsheets", brief: "Answer GSM" };
     expect(issuePaths({ ...revenueTruthAction, proposal })).toEqual([]);

@@ -33,6 +33,11 @@ describe("local dates", () => {
     expect(zonedMidnight("2026-03-08", "America/New_York").toISOString()).toBe("2026-03-08T05:00:00.000Z");
   });
 
+  it("starts a day at its first instant when DST skips midnight", () => {
+    expect(zonedMidnight("2026-09-06", "America/Santiago").toISOString()).toBe("2026-09-06T04:00:00.000Z");
+    expect(localDate(zonedMidnight("2026-09-06", "America/Santiago"), "America/Santiago")).toBe("2026-09-06");
+  });
+
   it("adds days across month and year ends", () => {
     expect(addDays("2026-12-31", 1)).toBe("2027-01-01");
     expect(addDays("2026-03-01", -1)).toBe("2026-02-28");

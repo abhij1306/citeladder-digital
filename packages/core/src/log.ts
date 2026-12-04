@@ -16,7 +16,7 @@ export function createLogger(name: string, sink: LogSink = stdoutSink): Logger {
   const write =
     (level: LogLevel) =>
     (message: string, fields: LogFields = {}) => {
-      sink(JSON.stringify({ at: new Date().toISOString(), level, name, message, ...fields }));
+      sink(JSON.stringify({ ...fields, at: new Date().toISOString(), level, name, message }));
     };
   return { info: write("info"), warn: write("warn"), error: write("error") };
 }

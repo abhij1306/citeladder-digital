@@ -30,15 +30,24 @@ export async function createTestDatabase(adminUrl: string): Promise<TestDatabase
   const url = new URL(adminUrl);
   url.pathname = `/${name}`;
   const connection = connect(url.toString());
-  await runMigrations(connection.db);
+  const dropDatabase = async () => {
+    await connection.close();
+    await admin.unsafe(`drop database if exists "${name}" with (force)`);
+  };
+  try {
+    await runMigrations(connection.db);
+  } catch (error) {
+    await dropDatabase();
+    await admin.end({ timeout: 5 });
+    throw error;
+  }
 
   return {
     ...connection,
     url: url.toString(),
     prefix,
     close: async () => {
-      await connection.close();
-      await admin.unsafe(`drop database if exists "${name}" with (force)`);
+      await dropDatabase();
       const roles = await admin<{ rolname: string }[]>`
         select rolname from pg_roles where rolname like ${`agent_ro_${prefix}%`}
       `;

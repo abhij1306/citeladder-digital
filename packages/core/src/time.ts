@@ -99,7 +99,15 @@ export function zonedMidnight(date: LocalDate, timeZone: string): Date {
   const guess = utcMidnight(date);
   const first = guess - offsetMs(new Date(guess), timeZone);
   const second = guess - offsetMs(new Date(first), timeZone);
-  return new Date(second);
+  return firstInstantOf(date, { timeZone, candidate: second });
+}
+
+function firstInstantOf(date: LocalDate, at: { timeZone: string; candidate: number }): Date {
+  const instant = new Date(at.candidate);
+  if (localDate(instant, at.timeZone) >= date) return instant;
+  return new Date(
+    at.candidate + offsetMs(new Date(at.candidate + MS_PER_DAY / 4), at.timeZone) - offsetMs(instant, at.timeZone),
+  );
 }
 
 export function addDays(date: LocalDate, days: number): LocalDate {
