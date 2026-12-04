@@ -71,6 +71,19 @@ describe("mock server admin", () => {
     expect(unknown.status).toBe(404);
   });
 
+  it("serves the generated demo client in the demo scenario", async () => {
+    const { call } = mockApp({ store: { scenario: "demo" } });
+    const november = new URLSearchParams({
+      status: "any",
+      created_at_min: "2026-11-01T00:00:00+05:30",
+      created_at_max: "2026-11-30T23:59:59+05:30",
+    });
+    const count = await call(`/shopify/admin/api/2026-10/orders/count.json?${november.toString()}`, {
+      headers: AUTH.shopify,
+    });
+    expect(count.body).toEqual({ count: 406 });
+  });
+
   it("refuses to start on an unknown scenario", () => {
     expect(() => mockApp({ store: { scenario: "throttle" } })).toThrow("unknown scenario throttle");
   });

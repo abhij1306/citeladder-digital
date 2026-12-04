@@ -1,0 +1,14 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`demo_home_textiles generator > is deterministic and matches the committed snapshot 1`] = `
+{
+  "customers": 18420,
+  "firstOrder": "2025-11-01T10:39:00+05:30",
+  "ga4Rows": 3177,
+  "googleAdDaily": 1580,
+  "lastOrder": "2026-11-30T23:54:00+05:30",
+  "metaInsights": 1975,
+  "orders": 3465,
+  "sha256": "1314f0cbaa56e502d98da0ea757d7e89028c119847e3564d8e999001f0101cd9",
+}
+`;
