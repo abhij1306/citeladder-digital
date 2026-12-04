@@ -44,6 +44,7 @@ if [[ "$interactive" == true ]]; then
   [[ "$answer" =~ ^[Yy]$ ]] || die "cancelled"
 fi
 
+if [[ -z "$(env_get "$env_file" MCP_RUN_TOKEN_SECRET)" ]]; then env_set "$env_file" MCP_RUN_TOKEN_SECRET "$(random_hex 32)"; fi
 install -d -m 700 "$backups"
 log "backing up all databases to $dump"
 "${apps[@]}" exec postgres pg_dumpall -U postgres | gzip >"$dump"
