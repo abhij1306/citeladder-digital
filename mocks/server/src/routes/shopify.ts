@@ -42,9 +42,9 @@ function gid(kind: string, id: string): string {
 }
 
 function orderUpdatedAt(order: ShopifyOrder): string {
-  return [order.createdAt, order.cancelledAt, order.closedAt, ...order.refunds.map((refund) => refund.createdAt)]
+  return [order.cancelledAt, order.closedAt, ...order.refunds.map((refund) => refund.createdAt)]
     .filter((value): value is string => value !== null)
-    .reduce((latest, value) => (Date.parse(value) > Date.parse(latest) ? value : latest));
+    .reduce((latest, value) => (Date.parse(value) > Date.parse(latest) ? value : latest), order.createdAt);
 }
 
 function customerJson(customer: ShopifyCustomer, orders: readonly ShopifyOrder[]) {

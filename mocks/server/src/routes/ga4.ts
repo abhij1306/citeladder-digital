@@ -71,8 +71,11 @@ export function ga4Routes(store: MockStore) {
   const app = new Hono();
 
   app.post("/:version/properties/:target", async (c) => {
-    const [property, method] = c.req.param("target").split(":");
-    if (method !== "runReport") return c.json(ga4Error(404, `Method not found: ${method ?? ""}`), 404);
+    const target = /^(\d+):runReport$/.exec(c.req.param("target"));
+    const property = target?.[1];
+    if (c.req.param("version") !== "v1beta" || property === undefined) {
+      return c.json(ga4Error(404, `Method not found: ${c.req.path}`), 404);
+    }
     const data = store.state().data;
     if (property !== data.accounts.ga4PropertyId) {
       return c.json(ga4Error(403, "User does not have sufficient permissions for this property."), 403);

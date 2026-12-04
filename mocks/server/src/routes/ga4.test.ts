@@ -108,4 +108,11 @@ describe("GA4 data API mock", () => {
     expect(unknown.body).toMatchObject({ error: { status: "INVALID_ARGUMENT" } });
     expect(other.status).toBe(403);
   });
+
+  it("answers 404 for an unsupported version or a malformed method", async () => {
+    const { send } = mockApp();
+    const body = request({ dateRanges: [{ startDate: "today", endDate: "today" }], metrics: [{ name: "sessions" }] });
+    expect((await send("/ga4/v9/properties/300000001:runReport", body)).status).toBe(404);
+    expect((await send("/ga4/v1beta/properties/300000001:runReport:extra", body)).status).toBe(404);
+  });
 });
