@@ -5,6 +5,7 @@ import { connect, schema } from "@citeladder/db";
 import { createFixtureIngestor, syncTrackingFromEnv } from "@citeladder/ingest";
 import { demoData } from "@citeladder/mocks-server/airbyte";
 import { and, eq, sql } from "drizzle-orm";
+import { executionTargetsFromEnv } from "./actions/targets.ts";
 import { configFromEnv } from "./config.ts";
 import { crmSocialSourcesFromEnv, messagingSourcesFromEnv } from "./engine-sources.ts";
 import { listenHealth } from "./health.ts";
@@ -52,6 +53,7 @@ const workers = createWorkers(
       now: () => new Date(),
       contactKeySecret: config.contactKeySecret,
     }),
+    executionTargets: executionTargetsFromEnv(process.env, { fetch, logger, now: () => new Date() }),
     contactKeySecret: config.contactKeySecret,
     logger,
     now: () => new Date(),

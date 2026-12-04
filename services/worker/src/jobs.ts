@@ -19,6 +19,11 @@ import {
 } from "@citeladder/ingest";
 import { UnrecoverableError } from "bullmq";
 import { z } from "zod";
+import { executeAction } from "./actions/execute.ts";
+import { measureAction } from "./actions/measure.ts";
+import { actionJobPayloadSchema } from "./actions/store.ts";
+import { sweepActions, type ActionJob } from "./actions/sweep.ts";
+import type { ExecutionTargetSource } from "./actions/targets.ts";
 import { hasAdData } from "./agents/as-of.ts";
 import { checksNeverRun, runAgentCheck, type AgentDeps } from "./agents/run.ts";
 import { activeClient, clientTimeZone } from "./clients.ts";
@@ -43,6 +48,9 @@ export const JOB_NAMES = [
   "refresh",
   "match_orders",
   "agent_run",
+  "actions_sweep",
+  "execute_action",
+  "measure_action",
 ] as const;
 export type JobName = (typeof JOB_NAMES)[number];
 
@@ -71,7 +79,8 @@ export type FollowUp =
       readonly jobId: string;
       readonly payload: { readonly clientId: string; readonly checkKey: CheckKey };
     }
-  | { readonly name: "ingest_wait"; readonly jobId: string; readonly delayMs: number; readonly payload: SyncWait };
+  | { readonly name: "ingest_wait"; readonly jobId: string; readonly delayMs: number; readonly payload: SyncWait }
+  | ActionJob;
 export type EnqueueFollowUp = (job: FollowUp) => Promise<void>;
 
 export type JobDeps = {
@@ -82,6 +91,7 @@ export type JobDeps = {
   readonly engineFixtures: EngineFixtureSource;
   readonly messagingSources: MessagingSources;
   readonly crmSocialSources: CrmSocialSources;
+  readonly executionTargets: ExecutionTargetSource;
   readonly contactKeySecret: string;
   readonly enqueue: Enqueue;
   readonly followUp: EnqueueFollowUp;
@@ -286,6 +296,12 @@ async function dispatch(deps: JobDeps, run: ClientRun): Promise<JobCounts> {
       return matchThenStartChecks(deps, run);
     case "agent_run":
       return runAgentCheck(deps, agentRunPayloadSchema.parse(run.payload));
+    case "actions_sweep":
+      return sweepActions({ ...deps, queue: deps.followUp }, run.clientId);
+    case "execute_action":
+      return executeAction(deps, actionJobPayloadSchema.parse(run.payload));
+    case "measure_action":
+      return measureAction(deps, actionJobPayloadSchema.parse(run.payload));
     default: {
       const unreachable: never = run.name;
       return unreachable;

@@ -6,10 +6,7 @@
       "name": "Checkout started",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
-      "position": [
-        240,
-        300
-      ],
+      "position": [240, 300],
       "parameters": {
         "httpMethod": "POST",
         "path": "abandoned_checkout",
@@ -24,10 +21,7 @@
       "name": "Load flow settings",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [
-        480,
-        300
-      ],
+      "position": [480, 300],
       "parameters": {
         "jsCode": "const flow = $getWorkflowStaticData('global');\nconst body = $input.first().json.body ?? {};\nconst customerId = body.customer?.id;\nif (customerId === undefined || customerId === null) return [];\nconst shop = `https://${flow.settings.shop_domain}/`;\nconst url = typeof body.abandoned_checkout_url === 'string' && body.abandoned_checkout_url.startsWith(shop) ? body.abandoned_checkout_url : `${shop}cart`;\nreturn [{ json: { params: flow.params, settings: flow.settings, customer_id: String(customerId), orders_count: Number(body.customer?.orders_count ?? 0), link: url } }];"
       }
@@ -37,10 +31,7 @@
       "name": "Wait before reminder",
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
-      "position": [
-        720,
-        300
-      ],
+      "position": [720, 300],
       "parameters": {
         "resume": "timeInterval",
         "amount": "={{ $('Load flow settings').first().json.params.remind_after_seconds }}",
@@ -52,10 +43,7 @@
       "name": "Customer before reminder",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [
-        960,
-        300
-      ],
+      "position": [960, 300],
       "parameters": {
         "method": "GET",
         "url": "={{ $('Load flow settings').first().json.settings.shopify_url }}/admin/api/{{ $('Load flow settings').first().json.settings.shopify_api_version }}/customers.json",
@@ -87,10 +75,7 @@
       "name": "Still abandoned?",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [
-        1200,
-        300
-      ],
+      "position": [1200, 300],
       "parameters": {
         "jsCode": "const start = $('Load flow settings').first().json;\nconst customer = ($input.first().json.customers ?? [])[0];\nif (!customer) return [];\nif (Number(customer.orders_count ?? 0) > start.orders_count) return [];\nconst email = typeof customer.email === 'string' ? customer.email.trim().toLowerCase() : '';\nconst phone = typeof customer.phone === 'string' ? customer.phone.replace(/[\\s().-]/g, '') : '';\nconst contact = {\n  first_name: customer.first_name ?? '',\n  email,\n  phone,\n  email_ok: email !== '' && customer.email_marketing_consent?.state === 'subscribed',\n  whatsapp_ok: /^\\+\\d{8,15}$/.test(phone) && customer.sms_marketing_consent?.state === 'subscribed',\n};\nreturn [{ json: { ...start, contact } }];"
       }
@@ -100,10 +85,7 @@
       "name": "WhatsApp opted in?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
-      "position": [
-        1440,
-        300
-      ],
+      "position": [1440, 300],
       "parameters": {
         "conditions": {
           "options": {
@@ -133,10 +115,7 @@
       "name": "Find WhatsApp contact",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [
-        1680,
-        300
-      ],
+      "position": [1680, 300],
       "parameters": {
         "method": "GET",
         "url": "={{ $('Load flow settings').first().json.settings.chatwoot_url }}/api/v1/accounts/{{ $('Load flow settings').first().json.settings.chatwoot_account_id }}/contacts/search",
@@ -168,10 +147,7 @@
       "name": "WhatsApp contact found?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
-      "position": [
-        1920,
-        300
-      ],
+      "position": [1920, 300],
       "parameters": {
         "conditions": {
           "options": {
@@ -200,10 +176,7 @@
       "name": "Create WhatsApp contact",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [
-        2160,
-        300
-      ],
+      "position": [2160, 300],
       "parameters": {
         "method": "POST",
         "url": "={{ $('Load flow settings').first().json.settings.chatwoot_url }}/api/v1/accounts/{{ $('Load flow settings').first().json.settings.chatwoot_account_id }}/contacts",
@@ -229,10 +202,7 @@
       "name": "WhatsApp reminder",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [
-        2400,
-        300
-      ],
+      "position": [2400, 300],
       "parameters": {
         "method": "POST",
         "url": "={{ $('Load flow settings').first().json.settings.chatwoot_url }}/api/v1/accounts/{{ $('Load flow settings').first().json.settings.chatwoot_account_id }}/conversations",
@@ -258,10 +228,7 @@
       "name": "Wait before offer",
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
-      "position": [
-        2640,
-        300
-      ],
+      "position": [2640, 300],
       "parameters": {
         "resume": "timeInterval",
         "amount": "={{ $('Load flow settings').first().json.params.offer_after_seconds }}",
@@ -273,10 +240,7 @@
       "name": "Customer before offer",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [
-        2880,
-        300
-      ],
+      "position": [2880, 300],
       "parameters": {
         "method": "GET",
         "url": "={{ $('Load flow settings').first().json.settings.shopify_url }}/admin/api/{{ $('Load flow settings').first().json.settings.shopify_api_version }}/customers.json",
@@ -308,10 +272,7 @@
       "name": "Still abandoned after reminder?",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [
-        3120,
-        300
-      ],
+      "position": [3120, 300],
       "parameters": {
         "jsCode": "const start = $('Load flow settings').first().json;\nconst customer = ($input.first().json.customers ?? [])[0];\nif (!customer) return [];\nif (Number(customer.orders_count ?? 0) > start.orders_count) return [];\nconst email = typeof customer.email === 'string' ? customer.email.trim().toLowerCase() : '';\nconst phone = typeof customer.phone === 'string' ? customer.phone.replace(/[\\s().-]/g, '') : '';\nconst contact = {\n  first_name: customer.first_name ?? '',\n  email,\n  phone,\n  email_ok: email !== '' && customer.email_marketing_consent?.state === 'subscribed',\n  whatsapp_ok: /^\\+\\d{8,15}$/.test(phone) && customer.sms_marketing_consent?.state === 'subscribed',\n};\nreturn [{ json: { ...start, contact } }];"
       }
@@ -321,10 +282,7 @@
       "name": "Email opted in?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
-      "position": [
-        3360,
-        300
-      ],
+      "position": [3360, 300],
       "parameters": {
         "conditions": {
           "options": {
@@ -354,10 +312,7 @@
       "name": "Email offer",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [
-        3600,
-        300
-      ],
+      "position": [3600, 300],
       "parameters": {
         "method": "POST",
         "url": "={{ $('Load flow settings').first().json.settings.listmonk_url }}/api/tx",
@@ -383,10 +338,7 @@
       "name": "Add to retargeting audience",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [
-        3840,
-        300
-      ],
+      "position": [3840, 300],
       "parameters": {
         "method": "POST",
         "url": "={{ $('Load flow settings').first().json.settings.meta_url }}/{{ $('Load flow settings').first().json.settings.meta_audience_id }}/users",
@@ -412,10 +364,7 @@
       "name": "Wait before exit",
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
-      "position": [
-        4080,
-        300
-      ],
+      "position": [4080, 300],
       "parameters": {
         "resume": "timeInterval",
         "amount": "={{ $('Load flow settings').first().json.params.exit_after_seconds }}",
@@ -427,10 +376,7 @@
       "name": "Exit",
       "type": "n8n-nodes-base.noOp",
       "typeVersion": 1,
-      "position": [
-        4320,
-        300
-      ],
+      "position": [4320, 300],
       "parameters": {}
     }
   ],

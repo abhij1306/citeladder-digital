@@ -12,6 +12,7 @@ import { createWarehouse, createWarehouseServer } from "@citeladder/warehouse-mc
 import { serve, type ServerType } from "@hono/node-server";
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
+import { NO_TARGETS } from "../actions/targets.ts";
 import type { AgentDeps } from "../agents/run.ts";
 import { NO_CRM_SOCIAL } from "../crm-social.ts";
 import { MISSING_CLIENT, runJob, type JobDeps, type JobName } from "../jobs.ts";
@@ -95,6 +96,7 @@ function seedDeps(agents: AgentDeps): JobDeps {
     engineFixtures: fixtureFor,
     messagingSources: () => [],
     crmSocialSources: () => NO_CRM_SOCIAL,
+    executionTargets: () => NO_TARGETS,
     contactKeySecret: secret,
     enqueue: () => Promise.resolve(),
     followUp: async (job) => {

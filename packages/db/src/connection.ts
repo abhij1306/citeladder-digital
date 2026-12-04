@@ -7,7 +7,7 @@ import { z } from "zod";
 import { migrateClientSchemasInOrder } from "./clean.ts";
 import * as schema from "./schema.ts";
 
-export type Database = PostgresJsDatabase<typeof schema>;
+export type Database = PostgresJsDatabase<typeof schema> & { readonly $client: postgres.Sql };
 
 export type Connection = {
   readonly db: Database;
