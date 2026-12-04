@@ -33,4 +33,9 @@ export const LIMITS = {
   socialHorizonDays: 30,
   campaignRows: 500,
   calendarItems: 200,
+  flowWaitSecondsMax: 31_536_000,
+  flowDiscountPercentMax: 90,
+  flowOfferCodeChars: 32,
+  flowExecutionsPerPage: 100,
+  flowExecutionLookbackDays: 14,
 } as const;

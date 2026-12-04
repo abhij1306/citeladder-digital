@@ -1,0 +1,466 @@
+{
+  "name": "Welcome series",
+  "nodes": [
+    {
+      "id": "55abd460-b1a0-5f39-9f7b-bd38b51dbbec",
+      "name": "Customer signed up",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "welcome_series",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "webhookId": "9dbdc5be-de58-5cd4-a871-a90196ee4290",
+      "notes": "Shopify webhook customers/create"
+    },
+    {
+      "id": "ca715af8-fe52-50e6-bcc4-3d711fcc1459",
+      "name": "Load flow settings",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        300
+      ],
+      "parameters": {
+        "jsCode": "const flow = $getWorkflowStaticData('global');\nconst body = $input.first().json.body ?? {};\nif (body.id === undefined || body.id === null) return [];\nreturn [{ json: { params: flow.params, settings: flow.settings, customer_id: String(body.id), orders_count: Number(body.orders_count ?? 0), link: `https://${flow.settings.shop_domain}/` } }];"
+      }
+    },
+    {
+      "id": "66f57a1b-313a-5d20-a7e9-d631a777b7c4",
+      "name": "Wait before welcome",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        720,
+        300
+      ],
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": "={{ $('Load flow settings').first().json.params.welcome_after_seconds }}",
+        "unit": "seconds"
+      }
+    },
+    {
+      "id": "a4d175d6-2162-5175-a788-52a31cd24546",
+      "name": "Customer before welcome",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        960,
+        300
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Load flow settings').first().json.settings.shopify_url }}/admin/api/{{ $('Load flow settings').first().json.settings.shopify_api_version }}/customers.json",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "ids",
+              "value": "={{ $('Load flow settings').first().json.customer_id }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "shopify",
+          "name": "shopify"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "436bc4fe-b5a3-5503-86be-a16ff239edad",
+      "name": "Still without an order?",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        300
+      ],
+      "parameters": {
+        "jsCode": "const start = $('Load flow settings').first().json;\nconst customer = ($input.first().json.customers ?? [])[0];\nif (!customer) return [];\nif (Number(customer.orders_count ?? 0) > start.orders_count) return [];\nconst email = typeof customer.email === 'string' ? customer.email.trim().toLowerCase() : '';\nconst phone = typeof customer.phone === 'string' ? customer.phone.replace(/[\\s().-]/g, '') : '';\nconst contact = {\n  first_name: customer.first_name ?? '',\n  email,\n  phone,\n  email_ok: email !== '' && customer.email_marketing_consent?.state === 'subscribed',\n  whatsapp_ok: /^\\+\\d{8,15}$/.test(phone) && customer.sms_marketing_consent?.state === 'subscribed',\n};\nreturn [{ json: { ...start, contact } }];"
+      }
+    },
+    {
+      "id": "f42aff7e-8b21-5db4-892b-96c76583d15d",
+      "name": "Email opted in?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1440,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "f96c02db-f459-51b8-8da3-2c25d4b0368f",
+              "leftValue": "={{ $('Still without an order?').first().json.contact.email_ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "c49fe08f-5841-580a-bb4d-6ad458bcf514",
+      "name": "Welcome email",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1680,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Load flow settings').first().json.settings.listmonk_url }}/api/tx",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ subscriber_email: $('Still without an order?').first().json.contact.email, template_id: Number($('Load flow settings').first().json.settings.listmonk_template_id), content_type: 'html', data: { step: 'welcome', first_name: $('Still without an order?').first().json.contact.first_name, code: $('Load flow settings').first().json.params.offer_code, discount_percent: $('Load flow settings').first().json.params.discount_percent, link: $('Load flow settings').first().json.link } }) }}",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "listmonk",
+          "name": "listmonk"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "d3266bdb-0b4a-5262-b9d6-99aca72ed472",
+      "name": "Wait before offer",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1920,
+        300
+      ],
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": "={{ $('Load flow settings').first().json.params.offer_after_seconds }}",
+        "unit": "seconds"
+      }
+    },
+    {
+      "id": "c78ec5b2-d342-5b29-9826-dc5bbdfe821a",
+      "name": "Customer before offer",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2160,
+        300
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Load flow settings').first().json.settings.shopify_url }}/admin/api/{{ $('Load flow settings').first().json.settings.shopify_api_version }}/customers.json",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "ids",
+              "value": "={{ $('Load flow settings').first().json.customer_id }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "shopify",
+          "name": "shopify"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "d65102f2-508c-5d1f-95ee-d44e861ec8f3",
+      "name": "Still without an order after welcome?",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2400,
+        300
+      ],
+      "parameters": {
+        "jsCode": "const start = $('Load flow settings').first().json;\nconst customer = ($input.first().json.customers ?? [])[0];\nif (!customer) return [];\nif (Number(customer.orders_count ?? 0) > start.orders_count) return [];\nconst email = typeof customer.email === 'string' ? customer.email.trim().toLowerCase() : '';\nconst phone = typeof customer.phone === 'string' ? customer.phone.replace(/[\\s().-]/g, '') : '';\nconst contact = {\n  first_name: customer.first_name ?? '',\n  email,\n  phone,\n  email_ok: email !== '' && customer.email_marketing_consent?.state === 'subscribed',\n  whatsapp_ok: /^\\+\\d{8,15}$/.test(phone) && customer.sms_marketing_consent?.state === 'subscribed',\n};\nreturn [{ json: { ...start, contact } }];"
+      }
+    },
+    {
+      "id": "7b57159b-af24-521f-b6d3-85a6eca2d88c",
+      "name": "Email still opted in?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        2640,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "bcf53b5f-f745-57ee-a850-14909c773bac",
+              "leftValue": "={{ $('Still without an order after welcome?').first().json.contact.email_ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "a145deef-868c-5175-a56f-566f548b1fe9",
+      "name": "First order offer",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2880,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Load flow settings').first().json.settings.listmonk_url }}/api/tx",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ subscriber_email: $('Still without an order after welcome?').first().json.contact.email, template_id: Number($('Load flow settings').first().json.settings.listmonk_template_id), content_type: 'html', data: { step: 'first_order_offer', first_name: $('Still without an order after welcome?').first().json.contact.first_name, code: $('Load flow settings').first().json.params.offer_code, discount_percent: $('Load flow settings').first().json.params.discount_percent, link: $('Load flow settings').first().json.link } }) }}",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "listmonk",
+          "name": "listmonk"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "636513b5-0344-5207-a38d-c4d451b73851",
+      "name": "Exit",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        3120,
+        300
+      ],
+      "parameters": {}
+    }
+  ],
+  "connections": {
+    "Customer signed up": {
+      "main": [
+        [
+          {
+            "node": "Load flow settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load flow settings": {
+      "main": [
+        [
+          {
+            "node": "Wait before welcome",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait before welcome": {
+      "main": [
+        [
+          {
+            "node": "Customer before welcome",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Customer before welcome": {
+      "main": [
+        [
+          {
+            "node": "Still without an order?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Still without an order?": {
+      "main": [
+        [
+          {
+            "node": "Email opted in?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email opted in?": {
+      "main": [
+        [
+          {
+            "node": "Welcome email",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Exit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Welcome email": {
+      "main": [
+        [
+          {
+            "node": "Wait before offer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait before offer": {
+      "main": [
+        [
+          {
+            "node": "Customer before offer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Customer before offer": {
+      "main": [
+        [
+          {
+            "node": "Still without an order after welcome?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Still without an order after welcome?": {
+      "main": [
+        [
+          {
+            "node": "Email still opted in?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email still opted in?": {
+      "main": [
+        [
+          {
+            "node": "First order offer",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Exit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "First order offer": {
+      "main": [
+        [
+          {
+            "node": "Exit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "all",
+    "saveDataErrorExecution": "all",
+    "saveExecutionProgress": true
+  },
+  "staticData": {
+    "global": {
+      "template": "welcome_series",
+      "params": {
+        "welcome_after_seconds": 300,
+        "offer_after_seconds": 259200,
+        "offer_code": "WELCOME10",
+        "discount_percent": 10
+      },
+      "settings": {}
+    }
+  },
+  "meta": {
+    "description": "New Shopify customer: welcome email, then a first-order offer if they have not ordered"
+  }
+}

@@ -10,7 +10,8 @@
     "./listmonk": "./listmonk/index.ts",
     "./chatwoot": "./chatwoot/index.ts",
     "./twenty": "./twenty/index.ts",
-    "./postiz": "./postiz/index.ts"
+    "./postiz": "./postiz/index.ts",
+    "./n8n": "./n8n/index.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"

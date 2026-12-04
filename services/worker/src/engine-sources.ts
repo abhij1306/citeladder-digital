@@ -1,6 +1,7 @@
 import { chatwoot, chatwootAccount, chatwootHttpFromEnv } from "@citeladder/adapters/chatwoot";
 import { memoryLedger, type EngineHttp, type HttpSettings } from "@citeladder/adapters/kit";
 import { listmonk, listmonkHttpFromEnv } from "@citeladder/adapters/listmonk";
+import { n8n, n8nHttpFromEnv } from "@citeladder/adapters/n8n";
 import { postiz, postizHttpFromEnv } from "@citeladder/adapters/postiz";
 import { twenty, twentyHttpFromEnv } from "@citeladder/adapters/twenty";
 import { contactKeyer } from "./contact-key.ts";
@@ -66,7 +67,8 @@ export function crmSocialSourcesFromEnv(
   env: NodeJS.ProcessEnv,
   settings: EngineSettings & { readonly contactKeySecret: string },
 ): CrmSocialSources {
-  return ({ clientId }) => {
+  const n8nHttp = configured(() => n8nHttpFromEnv(env, settings));
+  return ({ clientId, timeZone }) => {
     const twentyHttp = configured(() => twentyHttpFromEnv(env, { clientSlug: clientId, settings }));
     const postizHttp = configured(() => postizHttpFromEnv(env, { clientSlug: clientId, settings }));
     const contactKey = contactKeyer(settings.contactKeySecret, clientId);
@@ -79,6 +81,11 @@ export function crmSocialSourcesFromEnv(
         postizHttp === null
           ? null
           : (since) => withHttp(postizHttp, (http) => postiz.pull({ http, now: settings.now }, since)),
+      flows:
+        n8nHttp === null
+          ? null
+          : (since) =>
+              withHttp(n8nHttp, (http) => n8n.pull({ http, clientSlug: clientId, timeZone, now: settings.now }, since)),
     };
   };
 }
