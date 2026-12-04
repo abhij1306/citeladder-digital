@@ -47,7 +47,7 @@ function orderUpdatedAt(order: ShopifyOrder): string {
     .reduce((latest, value) => (Date.parse(value) > Date.parse(latest) ? value : latest), order.createdAt);
 }
 
-function customerJson(customer: ShopifyCustomer, orders: readonly ShopifyOrder[]) {
+export function customerJson(customer: ShopifyCustomer, orders: readonly ShopifyOrder[]) {
   const own = orders.filter((order) => order.customerId === customer.id && order.cancelledAt === null);
   return {
     id: Number(customer.id),
@@ -84,7 +84,7 @@ function orderTotalPaise(order: ShopifyOrder): number {
   return lineTotalPaise(order) - sumBy(order.discountCodes, (code) => code.amountPaise);
 }
 
-function orderJson(order: ShopifyOrder, data: MockDataset) {
+export function orderJson(order: ShopifyOrder, data: MockDataset) {
   const customer = data.shopify.customers.find((entry) => entry.id === order.customerId);
   const discounts = sumBy(order.discountCodes, (code) => code.amountPaise);
   const refunded = sumBy(order.refunds, (refund) => sumBy(refund.lines, (line) => line.subtotalPaise));
@@ -148,7 +148,7 @@ function orderJson(order: ShopifyOrder, data: MockDataset) {
   };
 }
 
-function productJson(product: MockDataset["shopify"]["products"][number]) {
+export function productJson(product: MockDataset["shopify"]["products"][number]) {
   return {
     id: Number(product.id),
     admin_graphql_api_id: gid("Product", product.id),
