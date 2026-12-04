@@ -10,23 +10,23 @@
     "db:seed": "node --env-file-if-exists=../../.env src/bin/seed-demo.ts"
   },
   "dependencies": {
+    "@citeladder/actions-mcp": "workspace:*",
     "@citeladder/adapters": "workspace:*",
     "@citeladder/agent-runtime": "workspace:*",
     "@citeladder/agents": "workspace:*",
     "@citeladder/core": "workspace:*",
     "@citeladder/db": "workspace:*",
     "@citeladder/ingest": "workspace:*",
+    "@citeladder/mcp-host": "workspace:*",
     "@citeladder/mocks-server": "workspace:*",
+    "@citeladder/warehouse-mcp": "workspace:*",
+    "@hono/node-server": "2.1.11",
     "bullmq": "6.7.8",
     "drizzle-orm": "0.45.4",
     "ioredis": "6.0.0",
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@citeladder/actions-mcp": "workspace:*",
-    "@citeladder/mcp-host": "workspace:*",
-    "@citeladder/warehouse-mcp": "workspace:*",
-    "@hono/node-server": "2.1.11",
     "@types/node": "22.20.7",
     "typescript": "6.0.3",
     "vitest": "5.1.2"

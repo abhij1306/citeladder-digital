@@ -37,4 +37,4 @@ export {
   MenuTrigger,
 } from "./components/menu";
 export { Choice, Field, type ChoiceProps, type FieldProps } from "./components/field";
-export { Absence } from "./components/absence";
+export { Absence, Value } from "./components/absence";

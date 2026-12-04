@@ -18,7 +18,8 @@ export default async function UnbuiltSectionPage({ params }: Readonly<PageProps<
             </Button>
           }
         >
-          Home and Admin work today. The other sections in the sidebar arrive in the next releases.
+          Home, Revenue truth, Campaigns and Admin work today. The other sections in the sidebar arrive in the next
+          releases.
         </EmptyState>
       </Card>
     </PageFrame>
