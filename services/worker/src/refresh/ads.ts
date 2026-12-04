@@ -194,15 +194,20 @@ async function refreshCreatives(scope: RefreshScope, links: readonly CreativeLin
     format: formatWord(link.kind),
     channel: link.platform === "meta" ? ("meta_ads" as const) : ("google_ads" as const),
   }));
-  for (let start = 0; start < rows.length; start += CREATIVE_ROWS_PER_INSERT) {
-    await scope.db
-      .insert(creatives)
-      .values(rows.slice(start, start + CREATIVE_ROWS_PER_INSERT))
-      .onConflictDoUpdate({
-        target: [creatives.platform, creatives.creativeId],
-        set: excludedSet(creatives, ["platform", "creativeId", "firstSeen", "assetUrl"]),
-      });
-  }
+  const chunks = Array.from({ length: Math.ceil(rows.length / CREATIVE_ROWS_PER_INSERT) }, (_, index) =>
+    rows.slice(index * CREATIVE_ROWS_PER_INSERT, (index + 1) * CREATIVE_ROWS_PER_INSERT),
+  );
+  await Promise.all(
+    chunks.map((chunk) =>
+      scope.db
+        .insert(creatives)
+        .values(chunk)
+        .onConflictDoUpdate({
+          target: [creatives.platform, creatives.creativeId],
+          set: excludedSet(creatives, ["platform", "creativeId", "firstSeen", "assetUrl"]),
+        }),
+    ),
+  );
   const pairs = JSON.stringify(
     lastByKey(valid, (link) => `${link.platform}|${link.adId}`).map((link) => ({
       platform: link.platform,
@@ -211,14 +216,25 @@ async function refreshCreatives(scope: RefreshScope, links: readonly CreativeLin
     })),
   );
   await scope.db.execute(sql`
-    insert into ${creativeDaily} (platform, creative_id, date, spend_paise, impressions, clicks, ctr)
-    select d.platform, m.creative_id, d.date, sum(d.spend_paise), sum(d.impressions), sum(d.clicks),
-      least(1, sum(d.clicks)::double precision / nullif(sum(d.impressions), 0))
-    from ${adDaily} d
-    join jsonb_to_recordset(${pairs}::jsonb) as m (platform text, ad_id text, creative_id text) on m.platform = d.platform and m.ad_id = d.ad_id
-    group by d.platform, m.creative_id, d.date
-    on conflict (platform, creative_id, date) do update set spend_paise = excluded.spend_paise,
-      impressions = excluded.impressions, clicks = excluded.clicks, ctr = excluded.ctr`);
+    with m as (
+      select * from jsonb_to_recordset(${pairs}::jsonb) as r (platform text, ad_id text, creative_id text)
+    ),
+    kept as (
+      insert into ${creativeDaily} (platform, creative_id, date, spend_paise, impressions, clicks, ctr)
+      select d.platform, m.creative_id, d.date, sum(d.spend_paise), sum(d.impressions), sum(d.clicks),
+        least(1, sum(d.clicks)::double precision / nullif(sum(d.impressions), 0))
+      from ${adDaily} d
+      join m on m.platform = d.platform and m.ad_id = d.ad_id
+      group by d.platform, m.creative_id, d.date
+      on conflict (platform, creative_id, date) do update set spend_paise = excluded.spend_paise,
+        impressions = excluded.impressions, clicks = excluded.clicks, ctr = excluded.ctr
+      returning platform, creative_id, date
+    )
+    delete from ${creativeDaily} c
+    where c.platform in (select platform from m)
+      and not exists (
+        select 1 from kept k where k.platform = c.platform and k.creative_id = c.creative_id and k.date = c.date
+      )`);
 }
 
 async function refreshMeta(scope: RefreshScope): Promise<RawRead> {

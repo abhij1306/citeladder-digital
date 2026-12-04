@@ -9,7 +9,8 @@ import { clientRequest } from "@/lib/insight-api";
 async function requestBrief(clientId: string): Promise<BriefOutcome> {
   const queue = agentQueue(process.env);
   if (queue === undefined) return { kind: "unavailable" };
-  return (await queueCreativeBrief(queue, clientId)) === "queued" ? { kind: "requested" } : { kind: "unavailable" };
+  const queued = await queueCreativeBrief(queue, clientId);
+  return { kind: queued === "queued" ? "requested" : queued };
 }
 
 async function outcomeOf(state: BriefState, clientId: string): Promise<BriefOutcome> {

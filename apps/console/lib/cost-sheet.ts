@@ -27,7 +27,9 @@ const RUPEES = /^\d+(\.\d{1,2})?$/;
 const PAISE_PER_RUPEE = 100;
 const QUOTE = '"';
 
-function splitRecords(text: string): string[][] {
+type SheetRecord = { readonly row: number; readonly cells: readonly string[] };
+
+function splitRecords(text: string): SheetRecord[] {
   const records: string[][] = [];
   let record: string[] = [];
   let cell = "";
@@ -57,7 +59,9 @@ function splitRecords(text: string): string[][] {
     }
   }
   records.push([...record, cell]);
-  return records.filter((row) => row.some((value) => value.trim() !== ""));
+  return records
+    .map((cells, index) => ({ row: index + 1, cells }))
+    .filter((record) => record.cells.some((value) => value.trim() !== ""));
 }
 
 function rupeesToPaise(raw: string): number | null {
@@ -84,15 +88,18 @@ function checkRow(check: RowCheck, seen: Map<string, number>): CostProblem | She
 }
 
 export function parseCostSheet(text: string): CostSheet {
-  const [head = [], ...rows] = splitRecords(text.replace(/^\uFEFF/, ""));
-  const columns = head.map((name) => name.trim().toLowerCase());
+  const [head, ...rows] = splitRecords(text.replace(/^\uFEFF/, ""));
+  const columns = (head?.cells ?? []).map((name) => name.trim().toLowerCase());
   const productAt = columns.indexOf(COST_COLUMNS.product);
   const costAt = columns.indexOf(COST_COLUMNS.cost);
   if (productAt === -1 || costAt === -1) {
     return {
       kind: "rejected",
       problems: [
-        { row: 1, message: `The first row must name the columns ${COST_COLUMNS.product} and ${COST_COLUMNS.cost}.` },
+        {
+          row: head?.row ?? 1,
+          message: `The first row must name the columns ${COST_COLUMNS.product} and ${COST_COLUMNS.cost}.`,
+        },
       ],
     };
   }
@@ -106,13 +113,13 @@ export function parseCostSheet(text: string): CostSheet {
   const costs: SheetCost[] = [];
   const problems: CostProblem[] = [];
   let blank = 0;
-  rows.forEach((cells, index) => {
+  rows.forEach(({ row, cells }) => {
     const cost = (cells[costAt] ?? "").trim();
     if (cost === "") {
       blank += 1;
       return;
     }
-    const checked = checkRow({ row: index + 2, productId: (cells[productAt] ?? "").trim(), cost }, seen);
+    const checked = checkRow({ row, productId: (cells[productAt] ?? "").trim(), cost }, seen);
     if ("message" in checked) problems.push(checked);
     else costs.push(checked);
   });
@@ -126,6 +133,12 @@ export function parseCostSheet(text: string): CostSheet {
   return { kind: "parsed", costs, blank };
 }
 
+const FORMULA_START = /^[=+\-@\t\r]/;
+
+function inertText(value: string): string {
+  return FORMULA_START.test(value) ? `'${value}` : value;
+}
+
 function csvCell(value: string): string {
   return /[",\n\r]/.test(value) ? `${QUOTE}${value.replaceAll(QUOTE, QUOTE + QUOTE)}${QUOTE}` : value;
 }
@@ -137,7 +150,7 @@ export function costTemplate(
   const lines = products.map((product) =>
     [
       csvCell(product.productId),
-      csvCell(product.title),
+      csvCell(inertText(product.title)),
       product.costPaise === null ? "" : (product.costPaise / PAISE_PER_RUPEE).toFixed(2),
     ].join(","),
   );

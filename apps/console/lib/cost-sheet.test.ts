@@ -37,7 +37,10 @@ describe("cost sheet upload", () => {
       problems: [{ row: null, message: "The sheet has no costs to save. Fill in cost_inr." }],
     });
     const many = Array.from({ length: LIMITS.costSheetRows + 1 }, (_, index) => `p${index},1`).join("\n");
-    expect(parseCostSheet(`product_id,cost_inr\n${many}`)).toMatchObject({ kind: "rejected", problems: [{ row: null }] });
+    expect(parseCostSheet(`product_id,cost_inr\n${many}`)).toMatchObject({
+      kind: "rejected",
+      problems: [{ row: null }],
+    });
   });
 
   it("reports products the client does not have by their row", () => {
@@ -59,5 +62,15 @@ describe("cost sheet upload", () => {
       costs: [{ row: 2, productId: "p1", costPaise: 89_802 }],
       blank: 1,
     });
+  });
+
+  it("numbers rows as the spreadsheet does across blank lines and keeps titles inert", () => {
+    expect(parseCostSheet("product_id,cost_inr\np1,1\n\n,2\n")).toMatchObject({
+      kind: "rejected",
+      problems: [{ row: 4, message: "Row 4: product_id is empty." }],
+    });
+    expect(costTemplate([{ productId: "p1", title: "=HYPERLINK(1)", costPaise: null }])).toBe(
+      "product_id,title,cost_inr\r\np1,'=HYPERLINK(1),\r\n",
+    );
   });
 });

@@ -84,7 +84,7 @@ describe.skipIf(adminUrl === undefined)("Products and Creatives reads on the dem
     ]);
   });
 
-  it("writes uploaded costs as sheet costs that a Shopify refresh keeps", async () => {
+  it("writes uploaded costs that a refresh keeps, and a refresh drops creative days no ad backs", async () => {
     const before = await productCosts(demo.database.db, demo.clientId);
     expect(before).toHaveLength(9);
     const written = await writeProductCosts(demo.database.db, {
@@ -101,8 +101,17 @@ describe.skipIf(adminUrl === undefined)("Products and Creatives reads on the dem
         ],
       }),
     ).resolves.toEqual({ kind: "unknown", productIds: ["missing"] });
-    await runInline(demo, { names: ["refresh"] });
     const tables = cleanTablesFor(demo.clientId);
+    const stale = { platform: "meta" as const, creativeId: "120000004001", date: "2020-01-01" };
+    await demo.database.db
+      .insert(tables.creativeDaily)
+      .values({ ...stale, spendPaise: 1, impressions: 1, clicks: 0, ctr: 0 });
+    await runInline(demo, { names: ["refresh"] });
+    const left = await demo.database.db
+      .select({ date: tables.creativeDaily.date })
+      .from(tables.creativeDaily)
+      .where(eq(tables.creativeDaily.date, stale.date));
+    expect(left).toEqual([]);
     const [row] = await demo.database.db
       .select({ cost: tables.products.costPaise, source: tables.products.costSource })
       .from(tables.products)

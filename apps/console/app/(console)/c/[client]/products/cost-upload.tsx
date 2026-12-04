@@ -74,7 +74,10 @@ function UploadForm({
       return;
     }
     setBusy(true);
-    const next = await send(`/api/c/${clientId}/costs`, await file.text());
+    const next = await file
+      .text()
+      .then((text) => send(`/api/c/${clientId}/costs`, text))
+      .catch((): Stage => ({ kind: "choosing", error: "The file could not be read. Choose it again.", problems: [] }));
     setBusy(false);
     setStage(next);
     if (next.kind === "saved") router.refresh();

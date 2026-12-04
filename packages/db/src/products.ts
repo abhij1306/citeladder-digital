@@ -140,14 +140,14 @@ export type CostWrite =
 
 const productIdSchema = z.object({ product_id: z.string() });
 
-export async function writeProductCosts(
+export function writeProductCosts(
   db: Database,
   sheet: {
     readonly clientId: string;
     readonly costs: readonly { readonly productId: string; readonly costPaise: number }[];
   },
 ): Promise<CostWrite> {
-  if (sheet.costs.length === 0) return { kind: "written", updated: 0 };
+  if (sheet.costs.length === 0) return Promise.resolve({ kind: "written", updated: 0 });
   const products = cleanObject(sheet.clientId, "products");
   const ids = sql.join(
     sheet.costs.map((cost) => sql`${cost.productId}`),

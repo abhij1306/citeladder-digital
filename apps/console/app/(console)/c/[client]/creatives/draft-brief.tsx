@@ -54,6 +54,13 @@ function Result({ sent, clientId }: Readonly<{ sent: Sent; clientId: string }>) 
           Connections and agents first.
         </Text>
       );
+    case "unconfirmed":
+      return (
+        <Text as="p" role="status" className="m-0">
+          The agents did not confirm the request in time; it may still run. Asking again is safe: a waiting request is
+          never queued twice.
+        </Text>
+      );
     case "unavailable":
       return (
         <Text as="p" role="alert" className="m-0 text-negative">

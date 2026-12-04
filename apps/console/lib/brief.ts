@@ -6,6 +6,7 @@ export const briefOutcomeSchema = z.object({
     z.object({ kind: z.literal("requested") }),
     z.object({ kind: z.literal("disabled") }),
     z.object({ kind: z.literal("running") }),
+    z.object({ kind: z.literal("unconfirmed") }),
     z.object({ kind: z.literal("unavailable") }),
   ]),
 });
