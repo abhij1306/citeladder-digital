@@ -19,7 +19,7 @@ every public hostname to Caddy, which routes by subdomain (`deploy/caddy/Caddyfi
 | `social.<domain>` | Postiz |
 | `flows.<domain>` | n8n |
 | `bi.<domain>` | Metabase |
-| `status.<domain>` | Uptime Kuma (its service and Caddy route arrive with monitoring, T053) |
+| `status.<domain>` | Uptime Kuma (admin: ENGINE_ADMIN_USER; monitors from `deploy/monitoring/provision.sh`) |
 
 Only the sites of the engines you installed (`--engines`) need a hostname. `*.crm.<domain>` is
 a second-level wildcard: it needs a proxied wildcard DNS record and an edge certificate that

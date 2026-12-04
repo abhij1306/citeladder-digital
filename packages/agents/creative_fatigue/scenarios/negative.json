@@ -1,0 +1,45 @@
+{
+  "kind": "negative",
+  "description": "Gifting reel v2 CTR slipped 9 % and no creative carries half of Meta spend",
+  "as_of": "2026-12-01",
+  "fixture": [
+    "insert into creatives (platform, creative_id, name, format, channel) values ('meta', '120000004004', 'Gifting reel v2', 'Video', 'meta_ads'), ('meta', '120000004001', 'AC blanket, sleep in the cold', 'Video', 'meta_ads'), ('meta', '120000004003', 'AC blanket static', 'Image', 'meta_ads')",
+    "insert into creative_daily (platform, creative_id, date, spend_paise, impressions, clicks, ctr) select 'meta', '120000004004', date '2026-11-16' + g, 40000, 10000, c, c / 10000.0 from generate_series(1, 14) g, lateral (select case when g <= 7 then 220 else 200 end as c) k",
+    "insert into creative_daily (platform, creative_id, date, spend_paise, impressions, clicks, ctr) select 'meta', '120000004001', date '2026-11-16' + g, 45000, 20000, 300, 0.015 from generate_series(1, 14) g",
+    "insert into creative_daily (platform, creative_id, date, spend_paise, impressions, clicks, ctr) select 'meta', '120000004003', date '2026-11-16' + g, 15000, 5000, 50, 0.01 from generate_series(1, 14) g"
+  ],
+  "calls": [
+    {
+      "server": "actions",
+      "tool": "actions.list_open",
+      "arguments": {
+        "check": "creative_fatigue"
+      },
+      "expect": {
+        "count": 0
+      }
+    },
+    {
+      "server": "warehouse",
+      "tool": "sql.query",
+      "arguments": {
+        "sql": "with w as (select c.channel, c.platform, c.creative_id, c.name, sum(d.spend_paise) as spend_paise, sum(d.clicks) filter (where d.date < date '2026-12-01' - 14 / 2)::numeric / nullif(sum(d.impressions) filter (where d.date < date '2026-12-01' - 14 / 2), 0) as ctr_first, sum(d.clicks) filter (where d.date >= date '2026-12-01' - 14 / 2)::numeric / nullif(sum(d.impressions) filter (where d.date >= date '2026-12-01' - 14 / 2), 0) as ctr_last from creatives c join creative_daily d on d.platform = c.platform and d.creative_id = c.creative_id where d.date >= date '2026-12-01' - 14 and d.date < date '2026-12-01' group by c.channel, c.platform, c.creative_id, c.name) select channel, platform || ':' || creative_id as creative, name, spend_paise, round(100.0 * spend_paise / sum(spend_paise) over (partition by channel)) as spend_share_pct, round(ctr_first, 4) as ctr_first, round(ctr_last, 4) as ctr_last, round(100 * (ctr_last - ctr_first) / nullif(ctr_first, 0)) as ctr_change_pct from w order by channel, spend_paise desc"
+      },
+      "expect": {
+        "rows": [
+          {
+            "creative": "meta:120000004004",
+            "ctr_change_pct": "-9",
+            "spend_share_pct": "40"
+          },
+          {
+            "creative": "meta:120000004001",
+            "spend_share_pct": "45"
+          }
+        ]
+      }
+    }
+  ],
+  "actions": [],
+  "expected_fingerprints": []
+}

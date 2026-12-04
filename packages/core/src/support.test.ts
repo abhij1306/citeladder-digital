@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { isAiAssistantDomain } from "./ai-domains.ts";
-import { CHECK_DEFAULTS } from "./checks.ts";
+import { CHECK_DEFAULTS, thresholdsFor } from "./checks.ts";
 import { CHECK_KEYS, clientSlugSchema } from "./domain.ts";
 import { ABSENCE_WORDS, display } from "./format.ts";
 import { createLogger } from "./log.ts";
@@ -37,6 +37,15 @@ describe("check defaults", () => {
     expect(Object.keys(CHECK_DEFAULTS).sort()).toEqual([...CHECK_KEYS].sort());
     expect(CHECK_DEFAULTS.budget_anomalies.tokenBudget).toBe(30_000);
     expect(CHECK_DEFAULTS.revenue_truth).toMatchObject({ scheduleCron: "0 6 * * 1", tokenBudget: 150_000 });
+  });
+
+  it("fills thresholds a client row predates from the defaults and keeps the client's own values", () => {
+    expect(thresholdsFor("paid_vs_ai_answers", { organic_rank: 2 })).toEqual({
+      organic_rank: 2,
+      named_mention_pct: 40,
+      weak_mention_pct: 10,
+      visibility_weeks: 4,
+    });
   });
 });
 

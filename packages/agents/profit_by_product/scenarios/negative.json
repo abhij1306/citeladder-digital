@@ -1,0 +1,39 @@
+{
+  "kind": "negative",
+  "description": "ZOLA set has 40 units, no returns and a positive margin after ads, so nothing is paused",
+  "as_of": "2026-12-01",
+  "fixture": [
+    "insert into products (product_id, title, handle, mrp_paise, cost_paise, stock, status) values ('9000000006', 'ZOLA Natural Melange knitted king bed cover set (6 pcs)', 'zola-natural-melange-king', 1299900, 985000, 40, 'active'), ('9000000002', 'Cushion cover set of 5', 'cushion-cover-set-of-5', 199900, 112200, 160, 'active')",
+    "insert into campaigns (platform, campaign_id, name, status, utm_campaign) values ('meta', '120000001003', 'ZOLA king set, retargeting', 'ACTIVE', 'zola_king_retargeting')",
+    "insert into ad_daily (platform, campaign_id, ad_id, date, spend_paise, impressions, clicks, platform_orders, platform_revenue_paise) select 'meta', '120000001003', '120000003006', date '2026-11-16' + g, 60000, 4000, 50, 1, 1299900 from generate_series(1, 14) g",
+    "insert into orders (order_id, created_at, total_paise, financial_status, utm_source, utm_campaign) select 'zola-' || g, timestamptz '2026-11-17 06:00:00+00' + ((g - 1) % 14) * interval '1 day', 1299900, case when g <= 0 then 'refunded' else 'paid' end, 'facebook', 'zola_king_retargeting' from generate_series(1, 11) g",
+    "insert into order_lines (order_id, line_no, product_id, qty, price_paise, refunded_qty) select 'zola-' || g, 1, '9000000006', 1, 1299900, case when g <= 0 then 1 else 0 end from generate_series(1, 11) g",
+    "insert into order_attribution (order_id, channel, platform, campaign_id, method, landing_source) select 'zola-' || g, 'meta_ads', 'meta', '120000001003', 'utm', 'social' from generate_series(1, 11) g",
+    "insert into orders (order_id, created_at, total_paise, financial_status) select 'cushion-' || g, timestamptz '2026-11-17 06:00:00+00' + ((g - 1) % 14) * interval '1 day', 199900, 'paid' from generate_series(1, 20) g",
+    "insert into order_lines (order_id, line_no, product_id, qty, price_paise) select 'cushion-' || g, 1, '9000000002', 1, 199900 from generate_series(1, 20) g"
+  ],
+  "calls": [
+    {
+      "server": "actions",
+      "tool": "actions.list_open",
+      "arguments": {
+        "check": "profit_by_product"
+      },
+      "expect": {
+        "count": 0
+      }
+    },
+    {
+      "server": "warehouse",
+      "tool": "sql.query",
+      "arguments": {
+        "sql": "select product_id, title, stock, units, revenue_paise, ad_spend_paise, margin_paise, round(return_rate::numeric, 3) as return_rate from v_product_margin(date '2026-12-01' - 14, date '2026-12-01') where ad_spend_paise > 0 and (margin_paise < 0 or stock < 10 or return_rate >= 0.15) order by margin_paise"
+      },
+      "expect": {
+        "row_count": 0
+      }
+    }
+  ],
+  "actions": [],
+  "expected_fingerprints": []
+}

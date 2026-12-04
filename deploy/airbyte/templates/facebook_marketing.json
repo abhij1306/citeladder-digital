@@ -1,0 +1,15 @@
+{
+  "source": "facebook_marketing",
+  "configuration": {
+    "sourceType": "facebook-marketing",
+    "account_ids": "{{facebook_account_ids}}",
+    "credentials": { "auth_type": "Service", "access_token": "{{facebook_access_token}}" },
+    "start_date": "{{start_date}}T00:00:00Z"
+  },
+  "streams": [
+    { "name": "campaigns", "syncMode": "incremental_append" },
+    { "name": "ads", "syncMode": "incremental_append" },
+    { "name": "ad_creatives", "syncMode": "full_refresh_overwrite" },
+    { "name": "ads_insights", "syncMode": "incremental_append" }
+  ]
+}
