@@ -9,7 +9,7 @@ import {
   type JobName,
 } from "./jobs.ts";
 
-export const QUEUE_NAMES = ["ingest", "pipeline", "agents"] as const;
+export const QUEUE_NAMES = ["ingest", "pipeline", "agents", "actions"] as const;
 export type QueueName = (typeof QUEUE_NAMES)[number];
 
 const QUEUE_OF: Readonly<Record<JobName, QueueName>> = {
@@ -20,9 +20,12 @@ const QUEUE_OF: Readonly<Record<JobName, QueueName>> = {
   refresh: "pipeline",
   match_orders: "pipeline",
   agent_run: "agents",
+  actions_sweep: "actions",
+  execute_action: "actions",
+  measure_action: "actions",
 };
 
-const CONCURRENCY: Readonly<Record<QueueName, number>> = { ingest: 1, pipeline: 1, agents: 2 };
+const CONCURRENCY: Readonly<Record<QueueName, number>> = { ingest: 1, pipeline: 1, agents: 2, actions: 2 };
 
 export type QueueSettings = {
   readonly connection: ConnectionOptions;
@@ -53,7 +56,7 @@ export function createQueues(settings: QueueSettings): Queues {
       prefix: settings.prefix,
       defaultJobOptions: jobOptions(settings),
     });
-  return { ingest: make("ingest"), pipeline: make("pipeline"), agents: make("agents") };
+  return { ingest: make("ingest"), pipeline: make("pipeline"), agents: make("agents"), actions: make("actions") };
 }
 
 export function chainedJobId(name: JobName, input: ChainInput): string {

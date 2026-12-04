@@ -41,4 +41,7 @@ export const LIMITS = {
   flowOfferCodeChars: 32,
   flowExecutionsPerPage: 100,
   flowExecutionLookbackDays: 14,
+  actionSweepRows: 100,
+  budgetShiftDaysPerMonth: 30,
+  measureMinChangePct: 5,
 } as const;

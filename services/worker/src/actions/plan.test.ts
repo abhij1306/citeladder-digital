@@ -1,0 +1,150 @@
+import { measurementSchema, proposalSchema, type Proposal } from "@citeladder/core";
+import { describe, expect, it } from "vitest";
+import { judge, measurementWindows, revertAction } from "./measure.ts";
+import { planFor } from "./plan.ts";
+import type { StoredAction } from "./store.ts";
+
+function action(proposal: unknown, measurement: unknown = {}): StoredAction {
+  return {
+    id: "6f1c3c8e-0d3e-4a4f-9a52-6e1f0c2b9a10",
+    clientId: "demo_home_textiles",
+    checkKey: "revenue_truth",
+    title: "Move ₹15,000 from Meta prospecting to Google Shopping",
+    status: "approved",
+    fingerprint: "revenue_truth:budget_shift:meta:1>google:2",
+    proposal: proposalSchema.parse(proposal),
+    measurement: measurementSchema.parse({
+      window_days: 14,
+      metric: "matched_revenue",
+      query_id: "matched_rev_by_campaign",
+      params: {},
+      ...(typeof measurement === "object" ? measurement : {}),
+    }),
+  };
+}
+
+const shift = (executor: string, to = "meta:120000001002") => ({
+  type: "budget_shift",
+  executor,
+  from: "meta:120000001001",
+  to,
+  amount_paise_month: 1_500_000,
+});
+
+describe("execution plans for approved Actions", () => {
+  it("moves a monthly amount as a daily Meta budget change between two Meta campaigns", () => {
+    expect(planFor(action(shift("meta_mcp")))).toEqual({
+      kind: "meta_budget",
+      from: "meta:120000001001",
+      to: "meta:120000001002",
+      dailyPaise: 50_000,
+    });
+  });
+
+  it("refuses a Meta budget shift that touches a Google campaign, and waits for a manual one", () => {
+    expect(planFor(action(shift("meta_mcp", "google:5000001001"))).kind).toBe("refused");
+    expect(planFor(action(shift("manual_google", "google:5000001001")))).toEqual({
+      kind: "manual",
+      detect: { kind: "budget", from: "meta:120000001001", to: "google:5000001001" },
+    });
+  });
+
+  it("pauses Meta targets through the adapter and refuses other platforms", () => {
+    const pause = { type: "pause_ads", executor: "meta_mcp", targets: ["meta:120000001003"] };
+    expect(planFor(action(pause))).toEqual({ kind: "meta_pause", adIds: ["120000001003"] });
+    expect(planFor(action({ ...pause, targets: ["google:5000001002"] })).kind).toBe("refused");
+  });
+
+  it("resumes only by hand, detected from campaign status, because the adapter has no resume write", () => {
+    const resume = { type: "resume_ads", executor: "meta_mcp", targets: ["meta:120000001003"] };
+    expect(planFor(action(resume))).toEqual({
+      kind: "manual",
+      detect: { kind: "campaign_status", targets: ["meta:120000001003"], want: "active" },
+    });
+  });
+
+  it("detects price and listing fixes from open feed issues, and leaves briefs to the marketer", () => {
+    const fix = { type: "fix_price", executor: "manual_other", product_id: "9", current_paise: 100, target_paise: 200 };
+    const params = { issue: "price_mismatch", item_refs: ["9"] };
+    expect(planFor(action(fix, { query_id: "open_feed_issues", params }))).toEqual({
+      kind: "manual",
+      detect: { kind: "feed_issues", params },
+    });
+    const brief: Proposal = { type: "investigate", executor: "none", brief: "Look at it" };
+    expect(planFor(action(brief))).toEqual({ kind: "manual", detect: { kind: "marketer" } });
+  });
+
+  it("creates flows only from shipped templates and sends segment campaigns with the proposal's engine", () => {
+    const flow = { type: "create_flow", executor: "n8n_flow", segment_id: "lapsed_12m", template: "win_back" };
+    expect(planFor(action(flow))).toEqual({ kind: "n8n_flow", template: "win_back", segmentId: "lapsed_12m" });
+    expect(planFor(action({ ...flow, template: "birthday" })).kind).toBe("refused");
+    const campaign = { type: "segment_campaign", executor: "chatwoot", segment_id: "baby_buyers", brief: "One" };
+    expect(planFor(action(campaign))).toEqual({ kind: "messaging", engine: "chatwoot", segmentId: "baby_buyers" });
+  });
+});
+
+describe("measurement verdicts", () => {
+  it("verifies a move in the metric's good direction of at least the minimum change", () => {
+    expect(judge({ queryId: "matched_rev_by_campaign", before: 100, after: 120 })).toMatchObject({
+      status: "verified",
+      outcome: "improved",
+      change: 20,
+      changePct: 20,
+    });
+    expect(judge({ queryId: "campaign_cpa", before: 100, after: 80 }).status).toBe("verified");
+    expect(judge({ queryId: "campaign_cpa", before: 100, after: 120 }).outcome).toBe("no_effect");
+    expect(judge({ queryId: "matched_rev_by_campaign", before: 100, after: 102 }).outcome).toBe("no_effect");
+  });
+
+  it("keeps an unknown value as not measured, never as zero", () => {
+    expect(judge({ queryId: "segment_orders", before: null, after: 4 })).toEqual({
+      status: "no_effect",
+      outcome: "not_measured",
+      change: null,
+      changePct: null,
+    });
+  });
+
+  it("compares equal windows before and after the client-local execution day", () => {
+    const windows = measurementWindows({
+      executedAt: new Date("2026-11-04T20:00:00Z"),
+      windowDays: 14,
+      timeZone: "Asia/Kolkata",
+    });
+    expect(windows.before).toEqual({ from: "2026-10-22", to: "2026-11-05" });
+    expect(windows.after).toEqual({ from: "2026-11-05", to: "2026-11-19" });
+    expect(windows.due.toISOString()).toBe("2026-11-18T18:30:00.000Z");
+  });
+});
+
+describe("guardrail revert Actions", () => {
+  const guardrail = { metric: "cpa_paise", campaign: "google:5000001001", op: ">", value: 70_000 } as const;
+
+  it("swaps a budget shift back and keeps the Action contract", () => {
+    const revert = revertAction(action(shift("manual_google", "google:5000001001")), {
+      guardrail,
+      queryId: "campaign_cpa",
+      value: 91_234,
+    });
+    expect(revert.proposal).toEqual({
+      type: "budget_shift",
+      executor: "manual_google",
+      from: "google:5000001001",
+      to: "meta:120000001001",
+      amount_paise_month: 1_500_000,
+    });
+    expect(revert.priority).toBe("high");
+    expect(revert.fingerprint).toBe("revenue_truth:revert:6f1c3c8e-0d3e-4a4f-9a52-6e1f0c2b9a10");
+    expect(revert.measurement).toMatchObject({
+      query_id: "campaign_cpa",
+      params: { campaigns: ["google:5000001001"] },
+    });
+  });
+
+  it("asks to investigate when the change has no direct inverse", () => {
+    const retire = { type: "retire_creative", executor: "meta_mcp", creative_id: "meta:120000004004" };
+    const revert = revertAction(action(retire), { guardrail, queryId: "campaign_cpa", value: 91_234 });
+    expect(revert.proposal.type).toBe("investigate");
+    expect(revert.finding).toContain("91234");
+  });
+});

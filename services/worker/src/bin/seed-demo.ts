@@ -1,8 +1,10 @@
+import { mcpServerUrls } from "@citeladder/agent-runtime";
 import { createLogger, DEMO_CLIENT_SLUG } from "@citeladder/core";
 import { connect, databaseUrlFromEnv } from "@citeladder/db";
 import { createFixtureIngestor } from "@citeladder/ingest";
 import { demoData } from "@citeladder/mocks-server/airbyte";
 import { z } from "zod";
+import { NO_TARGETS } from "../actions/targets.ts";
 import { NO_CRM_SOCIAL } from "../crm-social.ts";
 import { MISSING_CLIENT, runJob, type JobDeps, type JobName } from "../jobs.ts";
 
@@ -21,11 +23,20 @@ const fixtureFor = (clientId: string) => (clientId === DEMO_CLIENT_SLUG ? demoDa
 const deps: JobDeps = {
   db,
   ingestor: createFixtureIngestor(db, fixtureFor),
+  tracking: { kind: "fixture" },
+  agents: {
+    runtime: { kind: "fake", runCheck: () => Promise.reject(new Error("seeding runs no checks")) },
+    catalog: new Map(),
+    toolUrls: mcpServerUrls(process.env),
+    staleAfterMs: 0,
+  },
   engineFixtures: fixtureFor,
   messagingSources: () => [],
   crmSocialSources: () => NO_CRM_SOCIAL,
+  executionTargets: () => NO_TARGETS,
   contactKeySecret: secret,
   enqueue: () => Promise.resolve(),
+  followUp: () => Promise.resolve(),
   logger,
   now: () => new Date(),
 };

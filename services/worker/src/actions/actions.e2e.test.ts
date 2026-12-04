@@ -1,0 +1,311 @@
+import { engineHttp, memoryLedger } from "@citeladder/adapters/kit";
+import { NO_WAIT } from "@citeladder/adapters/kit/testing";
+import { loadCheck } from "@citeladder/agents";
+import { actionSchema, createLogger, type CheckKey } from "@citeladder/core";
+import { cleanTablesFor, schema } from "@citeladder/db";
+import { testDatabaseUrl } from "@citeladder/db/testing";
+import { createApp } from "@citeladder/mocks-server";
+import { and, eq, sql } from "drizzle-orm";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { z } from "zod";
+import { runJob } from "../jobs.ts";
+import { createDemoClient, demoDeps, inlineDeps, runInline, type DemoClient } from "../test-support.ts";
+import { NO_TARGETS, type ExecutionTargets } from "./targets.ts";
+
+const adminUrl = testDatabaseUrl();
+const META = "http://mocks.test/meta/v27.0";
+const DEMO_ACCOUNT = "100000000001";
+const DAY_MS = 86_400_000;
+
+const writeLogSchema = z.object({
+  writes: z.array(z.object({ method: z.string(), path: z.string(), body: z.unknown() })),
+});
+const budgetSchema = z.object({ daily_budget: z.string() });
+
+describe.skipIf(adminUrl === undefined)("Action execution and measurement on the demo client", () => {
+  let demo: DemoClient;
+  let clock = new Date("2026-11-05T06:30:00Z");
+  const mocks = createApp();
+  const targets: ExecutionTargets = {
+    ...NO_TARGETS,
+    meta: {
+      http: engineHttp(
+        { engine: "meta_ads", baseUrl: META, headers: { authorization: "Bearer test-token" } },
+        {
+          fetch: (url, init) => Promise.resolve(mocks.request(url, init)),
+          logger: createLogger("worker-test", () => undefined),
+          retry: NO_WAIT,
+        },
+      ),
+      adAccountId: DEMO_ACCOUNT,
+      ledger: memoryLedger(),
+    },
+  };
+
+  const deps = () => inlineDeps({ ...demoDeps(demo), executionTargets: () => targets, now: () => clock });
+  const sweep = () =>
+    runJob(deps(), { name: "actions_sweep", id: "sweep", payload: { clientId: demo.clientId }, retried: false });
+  const metaWrites = async () =>
+    writeLogSchema.parse(await (await mocks.request("/_admin/log?prefix=/meta")).json()).writes;
+  const metaBudget = async (id: string) =>
+    Number(
+      budgetSchema.parse(
+        await (
+          await mocks.request(`/meta/v27.0/${id}?fields=daily_budget`, { headers: { authorization: "Bearer t" } })
+        ).json(),
+      ).daily_budget,
+    );
+
+  async function scenarioAction(checkKey: CheckKey, fingerprint: string): Promise<Record<string, unknown>> {
+    const check = await loadCheck(checkKey);
+    const found = check.scenarios
+      .flatMap((scenario) => scenario.actions)
+      .find((candidate) => candidate["fingerprint"] === fingerprint);
+    if (found === undefined) throw new Error(`no scenario action ${fingerprint}`);
+    return found;
+  }
+
+  async function approved(checkKey: CheckKey, raw: Record<string, unknown>, approval: object = {}) {
+    const input = actionSchema.parse({ ...raw, client_id: demo.clientId, check: checkKey });
+    const [row] = await demo.database.db
+      .insert(schema.actions)
+      .values({
+        clientId: demo.clientId,
+        checkKey,
+        title: input.title,
+        priority: input.priority,
+        estImpactPaiseMonth: input.est_impact_paise_month,
+        impactKind: input.impact_kind,
+        confidence: input.confidence,
+        finding: input.finding,
+        evidence: input.evidence,
+        reasoning: input.reasoning,
+        proposal: input.proposal,
+        measurement: input.measurement,
+        fingerprint: input.fingerprint,
+        status: "approved",
+      })
+      .returning({ id: schema.actions.id });
+    if (row === undefined) throw new Error("no action row");
+    await demo.database.db.insert(schema.actionEvents).values({
+      clientId: demo.clientId,
+      actionId: row.id,
+      type: "approved",
+      actor: "test-marketer",
+      payload: approval,
+      at: clock,
+    });
+    return row.id;
+  }
+
+  async function state(actionId: string) {
+    const [row] = await demo.database.db
+      .select({ status: schema.actions.status })
+      .from(schema.actions)
+      .where(eq(schema.actions.id, actionId));
+    const events = await demo.database.db
+      .select({ type: schema.actionEvents.type, payload: schema.actionEvents.payload, at: schema.actionEvents.at })
+      .from(schema.actionEvents)
+      .where(eq(schema.actionEvents.actionId, actionId))
+      .orderBy(schema.actionEvents.at);
+    return { status: row?.status, events };
+  }
+
+  beforeAll(async () => {
+    demo = await createDemoClient(adminUrl ?? "");
+    await mocks.request("/_admin/scenario/demo", { method: "POST" });
+    await runInline(demo, { names: ["ingest_shopify", "ingest_ads", "refresh", "match_orders"] });
+  }, 300_000);
+
+  afterAll(async () => {
+    await demo.database.close();
+  });
+
+  it("approve → executed through Meta → measured after the window, on a time-travel clock", async () => {
+    clock = new Date("2026-11-05T06:30:00Z");
+    const raw = await scenarioAction("creative_fatigue", "creative_fatigue:retire_creative:meta:120000004004");
+    const actionId = await approved("creative_fatigue", {
+      ...raw,
+      fingerprint: "creative_fatigue:retire_creative:meta:120000004001",
+      proposal: { type: "retire_creative", executor: "meta_mcp", creative_id: "meta:120000004001" },
+      measurement: {
+        window_days: 14,
+        metric: "spend",
+        query_id: "campaign_spend",
+        params: { campaigns: ["meta:120000001001"] },
+      },
+    });
+
+    await sweep();
+    const executed = await state(actionId);
+    expect(executed.status).toBe("measuring");
+    expect(executed.events.map((event) => event.type).toSorted()).toEqual(["approved", "executed", "note"]);
+    const pauses = (await metaWrites()).filter(
+      (write) => z.object({ status: z.literal("PAUSED") }).safeParse(write.body).success,
+    );
+    expect(pauses).toEqual([expect.objectContaining({ method: "POST", path: "/meta/v27.0/120000003001" })]);
+
+    clock = new Date(clock.getTime() + 7 * DAY_MS);
+    await sweep();
+    expect((await state(actionId)).status).toBe("measuring");
+
+    clock = new Date("2026-11-20T06:30:00Z");
+    await sweep();
+    const measured = await state(actionId);
+    expect(["verified", "no_effect"]).toContain(measured.status);
+    const event = measured.events.find((candidate) => candidate.type === "measured");
+    expect(event?.payload).toMatchObject({
+      metric: "spend",
+      query_id: "campaign_spend",
+      time_zone: "Asia/Kolkata",
+      before: { from: "2026-10-22", to: "2026-11-05" },
+      after: { from: "2026-11-05", to: "2026-11-19" },
+    });
+    expect(z.object({ before: z.object({ value: z.number() }) }).safeParse(event?.payload).success).toBe(true);
+
+    const writes = (await metaWrites()).length;
+    await runJob(deps(), {
+      name: "execute_action",
+      id: "again",
+      payload: { clientId: demo.clientId, actionId },
+      retried: true,
+    });
+    expect((await metaWrites()).length).toBe(writes);
+  });
+
+  it("aborts a Meta budget shift with a note when the live budget drifted from the last sync", async () => {
+    clock = new Date("2026-11-06T06:30:00Z");
+    const raw = await scenarioAction("revenue_truth", "revenue_truth:budget_shift:meta:120000001001>google:5000001001");
+    const proposal = { ...z.object({ proposal: z.record(z.string(), z.unknown()) }).parse(raw).proposal };
+    const metaShift = {
+      ...raw,
+      fingerprint: "revenue_truth:budget_shift:meta:120000001001>meta:120000001002",
+      proposal: { ...proposal, executor: "meta_mcp", to: "meta:120000001002" },
+    };
+    const before = await metaBudget("120000001001");
+    await mocks.request("/meta/v27.0/120000001001", {
+      method: "POST",
+      headers: { authorization: "Bearer t", "content-type": "application/json" },
+      body: JSON.stringify({ daily_budget: before + 1_000 }),
+    });
+    const actionId = await approved("revenue_truth", metaShift);
+    await sweep();
+    const aborted = await state(actionId);
+    expect(aborted.status).toBe("failed");
+    expect(aborted.events.at(-1)).toMatchObject({ type: "execution_failed", payload: { outcome: "drifted" } });
+    expect(await metaBudget("120000001001")).toBe(before + 1_000);
+  });
+
+  it("applies a Meta budget shift that still matches the last sync, lowering first", async () => {
+    clock = new Date("2026-11-07T06:30:00Z");
+    await mocks.request("/_admin/scenario/demo", { method: "POST" });
+    const raw = await scenarioAction("revenue_truth", "revenue_truth:budget_shift:meta:120000001001>google:5000001001");
+    const proposal = { ...z.object({ proposal: z.record(z.string(), z.unknown()) }).parse(raw).proposal };
+    const fromBefore = await metaBudget("120000001001");
+    const toBefore = await metaBudget("120000001002");
+    const actionId = await approved("revenue_truth", {
+      ...raw,
+      fingerprint: "revenue_truth:budget_shift:meta:120000001001>meta:120000001002:applied",
+      proposal: { ...proposal, executor: "meta_mcp", to: "meta:120000001002" },
+    });
+    await sweep();
+    expect((await state(actionId)).status).toBe("measuring");
+    expect(await metaBudget("120000001001")).toBe(fromBefore - 50_000);
+    expect(await metaBudget("120000001002")).toBe(toBefore + 50_000);
+  });
+
+  it("detects a manual Google change from the next sync, then raises a revert when the guardrail breaks", async () => {
+    clock = new Date("2026-11-08T06:30:00Z");
+    const raw = await scenarioAction("revenue_truth", "revenue_truth:budget_shift:meta:120000001001>google:5000001001");
+    const measurement = z.object({ measurement: z.record(z.string(), z.unknown()) }).parse(raw).measurement;
+    const actionId = await approved("revenue_truth", {
+      ...raw,
+      measurement: {
+        ...measurement,
+        guardrail: { metric: "cpa_paise", campaign: "google:5000001001", op: ">", value: 1 },
+      },
+    });
+    await sweep();
+    expect((await state(actionId)).status).toBe("executing");
+    await sweep();
+    expect((await state(actionId)).status).toBe("executing");
+
+    const { campaigns } = cleanTablesFor(demo.clientId);
+    await demo.database.db
+      .update(campaigns)
+      .set({ dailyBudgetPaise: sql`${campaigns.dailyBudgetPaise} + 50000` })
+      .where(and(eq(campaigns.platform, "google"), eq(campaigns.campaignId, "5000001001")));
+    clock = new Date("2026-11-09T06:30:00Z");
+    await sweep();
+    const detected = await state(actionId);
+    expect(detected.status).toBe("measuring");
+    expect(detected.events.at(-1)).toMatchObject({ type: "executed", payload: { by: "detected", detect: "budget" } });
+
+    clock = new Date("2026-11-12T06:30:00Z");
+    await sweep();
+    await sweep();
+    const revert = await demo.database.db
+      .select({ status: schema.actions.status, proposal: schema.actions.proposal })
+      .from(schema.actions)
+      .where(
+        and(
+          eq(schema.actions.clientId, demo.clientId),
+          eq(schema.actions.fingerprint, `revenue_truth:revert:${actionId}`),
+        ),
+      );
+    expect(revert).toEqual([
+      {
+        status: "to_review",
+        proposal: expect.objectContaining({ from: "google:5000001001", to: "meta:120000001001" }),
+      },
+    ]);
+    const notes = (await state(actionId)).events.filter((event) => event.type === "note");
+    expect(
+      notes.filter((note) => z.object({ kind: z.literal("guardrail_breach") }).safeParse(note.payload).success),
+    ).toHaveLength(1);
+  });
+
+  it("waits for the marketer on a brief and records an unknown segment result as not measured", async () => {
+    clock = new Date("2026-11-05T06:30:00Z");
+    const raw = await scenarioAction("lifecycle_gaps", "lifecycle_gaps:segment_campaign:baby_buyers");
+    const actionId = await approved("lifecycle_gaps", raw);
+    await sweep();
+    expect((await state(actionId)).status).toBe("executing");
+
+    const { contacts } = cleanTablesFor(demo.clientId);
+    await demo.database.db.update(contacts).set({ segments: [] });
+    await demo.database.db.update(schema.actions).set({ status: "measuring" }).where(eq(schema.actions.id, actionId));
+    await demo.database.db.insert(schema.actionEvents).values({
+      clientId: demo.clientId,
+      actionId,
+      type: "executed",
+      actor: "test-marketer",
+      payload: { by: "marketer" },
+      at: clock,
+    });
+    clock = new Date("2026-12-06T06:30:00Z");
+    await sweep();
+    const measured = await state(actionId);
+    expect(measured.status).toBe("no_effect");
+    expect(measured.events.at(-1)).toMatchObject({
+      type: "measured",
+      payload: { outcome: "not_measured", change: null },
+    });
+  });
+
+  it("never executes an Action through another client's job", async () => {
+    clock = new Date("2026-11-05T06:30:00Z");
+    const raw = await scenarioAction("creative_fatigue", "creative_fatigue:retire_creative:meta:120000004004");
+    const actionId = await approved("creative_fatigue", raw);
+    const other = `${demo.database.prefix}_other`;
+    await demo.database.db.insert(schema.clients).values({ id: other, name: "Other", timezone: "Asia/Kolkata" });
+    const counts = await runJob(deps(), {
+      name: "execute_action",
+      id: "cross",
+      payload: { clientId: other, actionId },
+      retried: false,
+    });
+    expect(counts).toEqual({ skipped: "action missing" });
+    expect((await state(actionId)).status).toBe("approved");
+  });
+});
