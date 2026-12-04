@@ -1,10 +1,24 @@
-import { clientSlugSchema, type Logger } from "@citeladder/core";
-import { cleanTablesFor, schema, type Database } from "@citeladder/db";
+import {
+  addDays,
+  clientSlugSchema,
+  DEFAULT_TIMEZONE,
+  LIMITS,
+  localDate,
+  zonedMidnight,
+  type Logger,
+} from "@citeladder/core";
+import { cleanTablesFor, schema, type CleanTables, type Database } from "@citeladder/db";
 import type { Ingestor, IngestTarget, RawRead } from "@citeladder/ingest";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { contactKeyer } from "./contact-key.ts";
-import { pullEngineFixtures, type EngineFixtureSource } from "./engines.ts";
+import {
+  pullEngineFixtures,
+  pullMessaging,
+  type EngineFixtureSource,
+  type EnginePullResult,
+  type MessagingSources,
+} from "./engines.ts";
 import { campaignFingerprint, matchOrders } from "./match/job.ts";
 import { refreshAds } from "./refresh/ads.ts";
 import { refreshContacts, refreshOrders, refreshProducts, type RefreshScope } from "./refresh/shopify.ts";
@@ -24,6 +38,7 @@ export type JobDeps = {
   readonly db: Database;
   readonly ingestor: Ingestor;
   readonly engineFixtures: EngineFixtureSource;
+  readonly messagingSources: MessagingSources;
   readonly contactKeySecret: string;
   readonly enqueue: Enqueue;
   readonly logger: Logger;
@@ -100,10 +115,32 @@ async function refresh(deps: JobDeps, run: ClientRun): Promise<JobCounts> {
   };
 }
 
+async function clientTimeZone(db: Database, clientId: string): Promise<string> {
+  const [row] = await db
+    .select({ timezone: schema.clients.timezone })
+    .from(schema.clients)
+    .where(eq(schema.clients.id, clientId));
+  return row?.timezone ?? DEFAULT_TIMEZONE;
+}
+
+export function engineLookbackStart(now: Date, timeZone: string): Date {
+  return zonedMidnight(addDays(localDate(now, timeZone), -LIMITS.engineLookbackDays), timeZone);
+}
+
+async function loadEngines(deps: JobDeps, run: ClientRun, tables: CleanTables): Promise<EnginePullResult> {
+  const fixture = deps.engineFixtures(run.clientId);
+  if (fixture !== null) return pullEngineFixtures(deps.db, tables, fixture);
+  const timeZone = await clientTimeZone(deps.db, run.clientId);
+  return pullMessaging(deps.db, tables, {
+    sources: deps.messagingSources({ clientId: run.clientId, timeZone }),
+    since: engineLookbackStart(deps.now(), timeZone),
+  });
+}
+
 async function pullEngines(deps: JobDeps, run: ClientRun): Promise<JobCounts> {
   const tables = cleanTablesFor(run.clientId);
   const before = await campaignFingerprint(deps.db, tables);
-  const result = await pullEngineFixtures(deps.db, tables, deps.engineFixtures(run.clientId));
+  const result = await loadEngines(deps, run, tables);
   if (result.kind === "skipped") return { skipped: result.reason };
   if (run.retried || before !== (await campaignFingerprint(deps.db, tables))) {
     await deps.enqueue("match_orders", { clientId: run.clientId, after: run.id, rematchAll: true });
