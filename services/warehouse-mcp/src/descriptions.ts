@@ -32,7 +32,7 @@ export const DESCRIPTIONS: Readonly<Record<string, string>> = {
   v_home_kpis:
     "Headline KPIs for the period: orders, revenue, matched orders and revenue, ad and message spend, return on spend, new contacts.",
   v_channel_summary:
-    "Spend, impressions, sends, clicks, orders, revenue and platform claims per channel for the period.",
+    "Spend (ads and WhatsApp fees; null for email and social), impressions, reach (Meta daily reach summed, social post reach), sends, clicks, orders, revenue and platform claims per channel for the period.",
   v_revenue_truth:
     "Shopify, matched and platform-claimed orders and revenue for the period, with over-claimed orders and unmatched orders by source.",
   v_product_margin:

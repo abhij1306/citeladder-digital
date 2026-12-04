@@ -9,7 +9,7 @@ import { countRaw, eachRawBatch, RAW_BATCH } from "./raw.ts";
 
 const adminUrl = testDatabaseUrl();
 const EXPECTED_RAW_ROWS = {
-  shopify_raw__stream_orders: 3_465,
+  shopify_raw__stream_orders: 3_468,
   shopify_raw__stream_products: 9,
   shopify_raw__stream_customers: 18_420,
   shopify_raw__stream_inventory_items: 9,
@@ -91,7 +91,7 @@ describe.skipIf(adminUrl === undefined)("fixture ingestor", () => {
       },
     );
     expect(total).toEqual({ kind: "read", rows: EXPECTED_RAW_ROWS.shopify_raw__stream_orders });
-    expect(seen).toEqual([RAW_BATCH, RAW_BATCH, RAW_BATCH, 465]);
+    expect(seen).toEqual([RAW_BATCH, RAW_BATCH, RAW_BATCH, 468]);
 
     const [insight] = await database.db.execute(sql`
       select _airbyte_data as data from ${sql.identifier(`raw_${demo}`)}.facebook_marketing_raw__stream_ads_insights limit 1

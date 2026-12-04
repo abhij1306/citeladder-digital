@@ -3,16 +3,22 @@ import { z } from "zod";
 export const paiseSchema = z.number().int().safe();
 
 const PAISE_PER_RUPEE = 100;
+const MINUS = "\u2212";
 const groupedRupees = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 });
-const compactNumber = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 1, useGrouping: false });
 
-type CompactUnit = { readonly suffix: string; readonly size: number; readonly decimals: number };
+type CompactUnit = { readonly suffix: string; readonly size: number };
 
-const THOUSAND: CompactUnit = { suffix: "K", size: 1_000, decimals: 0 };
-const LARGE_UNITS: readonly CompactUnit[] = [
-  { suffix: "Cr", size: 10_000_000, decimals: 1 },
-  { suffix: "L", size: 100_000, decimals: 1 },
-];
+const THOUSAND: CompactUnit = { suffix: "K", size: 1_000 };
+const LAKH: CompactUnit = { suffix: "L", size: 100_000 };
+const CRORE: CompactUnit = { suffix: "Cr", size: 10_000_000 };
+
+const fractionDigits = (min: number, max: number) =>
+  new Intl.NumberFormat("en-IN", { minimumFractionDigits: min, maximumFractionDigits: max, useGrouping: false });
+const belowTwo = fractionDigits(1, 2);
+const belowTen = fractionDigits(1, 1);
+const tensUp = fractionDigits(0, 1);
+const thousandsBelowTen = fractionDigits(0, 1);
+const thousands = fractionDigits(0, 0);
 
 export function rupeesToPaise(rupees: number): number {
   return paiseSchema.parse(Math.round(rupees * PAISE_PER_RUPEE));
@@ -23,7 +29,7 @@ export function paiseToRupees(paise: number): number {
 }
 
 function signed(paise: number, body: string): string {
-  return paise < 0 ? `-₹${body}` : `₹${body}`;
+  return paise < 0 ? `${MINUS}₹${body}` : `₹${body}`;
 }
 
 export function formatInr(paise: number): string {
@@ -31,24 +37,28 @@ export function formatInr(paise: number): string {
   return signed(rupees === 0 ? 0 : paise, groupedRupees.format(rupees));
 }
 
-function roundTo(value: number, decimals: number): number {
-  const factor = 10 ** decimals;
-  return Math.round(value * factor) / factor;
+function largeUnit(value: number): CompactUnit | undefined {
+  if (Math.round(value / (LAKH.size / 10)) >= (CRORE.size / LAKH.size) * 10) return CRORE;
+  return Math.round(value / THOUSAND.size) >= 100 ? LAKH : undefined;
 }
 
-function scaledTo(rupees: number, unit: CompactUnit): number {
-  const scaled = rupees / unit.size;
-  return roundTo(scaled, scaled < 10 ? 1 : unit.decimals);
+function scaledText(scaled: number): string {
+  if (Number(belowTwo.format(scaled)) < 2) return belowTwo.format(scaled);
+  return Number(belowTen.format(scaled)) < 10 ? belowTen.format(scaled) : tensUp.format(scaled);
 }
 
-function compactRupees(rupees: number): string {
-  if (Math.round(rupees) < THOUSAND.size) return groupedRupees.format(rupees);
-  const unit = LARGE_UNITS.find((candidate) => scaledTo(rupees, candidate) >= 1) ?? THOUSAND;
-  return `${compactNumber.format(scaledTo(rupees, unit))}${unit.suffix}`;
+export function formatCompact(value: number): string {
+  const size = Math.abs(value);
+  const sign = value < 0 && Math.round(size) > 0 ? MINUS : "";
+  if (Math.round(size) < THOUSAND.size) return `${sign}${groupedRupees.format(size)}`;
+  const unit = largeUnit(size);
+  if (unit !== undefined) return `${sign}${scaledText(size / unit.size)}${unit.suffix}`;
+  const scaled = size / THOUSAND.size;
+  const text = scaled < 9.95 ? thousandsBelowTen.format(scaled) : thousands.format(scaled);
+  return `${sign}${text}${THOUSAND.suffix}`;
 }
 
 export function formatInrCompact(paise: number): string {
-  const rupees = Math.abs(paise) / PAISE_PER_RUPEE;
-  const body = compactRupees(rupees);
+  const body = formatCompact(Math.abs(paise) / PAISE_PER_RUPEE);
   return signed(body === "0" ? 0 : paise, body);
 }

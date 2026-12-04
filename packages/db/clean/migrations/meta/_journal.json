@@ -8,6 +8,13 @@
       "when": 1796383237994,
       "tag": "0000_clean_tables",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796389579851,
+      "tag": "0001_ad_daily_reach",
+      "breakpoints": true
     }
   ]
 }

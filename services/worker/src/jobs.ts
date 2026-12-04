@@ -1,0 +1,155 @@
+import { clientSlugSchema, type Logger } from "@citeladder/core";
+import { cleanTablesFor, schema, type Database } from "@citeladder/db";
+import type { Ingestor, IngestTarget, RawRead } from "@citeladder/ingest";
+import { eq } from "drizzle-orm";
+import { z } from "zod";
+import { contactKeyer } from "./contact-key.ts";
+import { pullEngineFixtures, type EngineFixtureSource } from "./engines.ts";
+import { campaignFingerprint, matchOrders } from "./match/job.ts";
+import { refreshAds } from "./refresh/ads.ts";
+import { refreshContacts, refreshOrders, refreshProducts, type RefreshScope } from "./refresh/shopify.ts";
+
+export const JOB_NAMES = ["ingest_shopify", "ingest_ads", "pull_engines", "refresh", "match_orders"] as const;
+export type JobName = (typeof JOB_NAMES)[number];
+
+export const MATCH_LOOKBACK_DAYS = 7;
+
+export const jobPayloadSchema = z.object({ clientId: clientSlugSchema, rematchAll: z.boolean().default(false) });
+export type JobPayload = z.infer<typeof jobPayloadSchema>;
+
+export type ChainInput = { readonly clientId: string; readonly after: string; readonly rematchAll: boolean };
+export type Enqueue = (name: JobName, input: ChainInput) => Promise<void>;
+
+export type JobDeps = {
+  readonly db: Database;
+  readonly ingestor: Ingestor;
+  readonly engineFixtures: EngineFixtureSource;
+  readonly contactKeySecret: string;
+  readonly enqueue: Enqueue;
+  readonly logger: Logger;
+  readonly now: () => Date;
+};
+
+export type JobCounts = Readonly<Record<string, number | string>>;
+export type JobRun = {
+  readonly name: JobName;
+  readonly id: string;
+  readonly payload: unknown;
+  readonly retried: boolean;
+};
+
+const INGEST_TARGETS: Readonly<Record<"ingest_shopify" | "ingest_ads", IngestTarget>> = {
+  ingest_shopify: "shopify",
+  ingest_ads: "ads",
+};
+
+async function activeClient(db: Database, clientId: string): Promise<boolean> {
+  const [row] = await db
+    .select({ active: schema.clients.active })
+    .from(schema.clients)
+    .where(eq(schema.clients.id, clientId));
+  return row?.active === true;
+}
+
+type ClientRun = JobRun & JobPayload;
+
+async function ingest(deps: JobDeps, run: ClientRun & { readonly target: IngestTarget }): Promise<JobCounts> {
+  const result = await deps.ingestor.ingest({ clientId: run.clientId, target: run.target });
+  switch (result.kind) {
+    case "skipped":
+      return { skipped: result.reason };
+    case "loaded":
+      await deps.enqueue("refresh", { clientId: run.clientId, after: run.id, rematchAll: false });
+      return result.streams;
+    case "synced":
+      await deps.enqueue("refresh", { clientId: run.clientId, after: run.id, rematchAll: false });
+      return { airbyteJobs: result.jobIds.length };
+    default: {
+      const unreachable: never = result;
+      return unreachable;
+    }
+  }
+}
+
+function rowsOf(read: RawRead): number | string {
+  return read.kind === "missing" ? "missing" : read.rows;
+}
+
+async function refresh(deps: JobDeps, run: ClientRun): Promise<JobCounts> {
+  const tables = cleanTablesFor(run.clientId);
+  const scope: RefreshScope = {
+    db: deps.db,
+    clientId: run.clientId,
+    tables,
+    contactKey: contactKeyer(deps.contactKeySecret, run.clientId),
+  };
+  const before = await campaignFingerprint(deps.db, tables);
+  const products = await refreshProducts(scope);
+  const orders = await refreshOrders(scope);
+  const contacts = await refreshContacts(scope);
+  const ads = await refreshAds(scope);
+  const rematchAll = run.retried || before !== (await campaignFingerprint(deps.db, tables));
+  await deps.enqueue("match_orders", { clientId: run.clientId, after: run.id, rematchAll });
+  return {
+    products: rowsOf(products),
+    orders: rowsOf(orders),
+    contacts: rowsOf(contacts),
+    metaAdDays: rowsOf(ads.meta),
+    googleAdDays: rowsOf(ads.google),
+    rematchAll: String(rematchAll),
+  };
+}
+
+async function pullEngines(deps: JobDeps, run: ClientRun): Promise<JobCounts> {
+  const tables = cleanTablesFor(run.clientId);
+  const before = await campaignFingerprint(deps.db, tables);
+  const result = await pullEngineFixtures(deps.db, tables, deps.engineFixtures(run.clientId));
+  if (result.kind === "skipped") return { skipped: result.reason };
+  if (run.retried || before !== (await campaignFingerprint(deps.db, tables))) {
+    await deps.enqueue("match_orders", { clientId: run.clientId, after: run.id, rematchAll: true });
+  }
+  const { kind, ...counts } = result;
+  return { ...counts, result: kind };
+}
+
+async function dispatch(deps: JobDeps, run: ClientRun): Promise<JobCounts> {
+  switch (run.name) {
+    case "ingest_shopify":
+    case "ingest_ads":
+      return ingest(deps, { ...run, target: INGEST_TARGETS[run.name] });
+    case "pull_engines":
+      return pullEngines(deps, run);
+    case "refresh":
+      return refresh(deps, run);
+    case "match_orders":
+      return matchOrders(deps.db, cleanTablesFor(run.clientId), {
+        lookbackDays: MATCH_LOOKBACK_DAYS,
+        now: deps.now(),
+        all: run.rematchAll,
+      });
+    default: {
+      const unreachable: never = run.name;
+      return unreachable;
+    }
+  }
+}
+
+export async function runJob(deps: JobDeps, run: JobRun): Promise<JobCounts> {
+  const payload = jobPayloadSchema.parse(run.payload);
+  const { clientId } = payload;
+  const fields = { job: run.name, jobId: run.id, clientId };
+  const started = Date.now();
+  deps.logger.info("job started", fields);
+  if (!(await activeClient(deps.db, clientId))) {
+    deps.logger.warn("job skipped: client missing or archived", fields);
+    return { skipped: "client missing or archived" };
+  }
+  try {
+    const counts = await dispatch(deps, { ...run, ...payload });
+    deps.logger.info("job finished", { ...fields, ...counts, ms: Date.now() - started });
+    return counts;
+  } catch (error) {
+    deps.logger.error("job failed", { ...fields, error: String(error), ms: Date.now() - started });
+    throw error;
+  }
+}
