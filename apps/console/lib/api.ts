@@ -13,6 +13,8 @@ const statusOf: Record<ProblemCode, number> = {
   invalid: 400,
   conflict: 409,
   not_found: 404,
+  unavailable: 503,
+  unconfirmed: 504,
 };
 
 export function problem(code: ProblemCode, fields?: readonly string[]): NextResponse<Problem> {

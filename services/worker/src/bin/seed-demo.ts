@@ -3,7 +3,7 @@ import { createActionsServer, loadMeasurementQueryIds } from "@citeladder/action
 import { createFakeRuntime } from "@citeladder/agent-runtime";
 import { catalogFakeScripts, loadCatalog, MEASUREMENT_QUERIES_DIR } from "@citeladder/agents";
 import { createLogger, DEMO_CLIENT_SLUG } from "@citeladder/core";
-import { connect, databaseUrlFromEnv } from "@citeladder/db";
+import { connect, databaseUrlFromEnv, schema } from "@citeladder/db";
 import { createFixtureIngestor } from "@citeladder/ingest";
 import { listenMcp } from "@citeladder/mcp-host";
 import { createApp } from "@citeladder/mocks-server";
@@ -18,6 +18,16 @@ import { NO_CRM_SOCIAL } from "../crm-social.ts";
 import { MISSING_CLIENT, runJob, type JobDeps, type JobName } from "../jobs.ts";
 
 const DEMO_ONLY_SECRET = "demo-fixture-contact-key-secret";
+const DEMO_CONNECTIONS = [
+  { kind: "shopify", externalRef: "demo-home-textiles.myshopify.com", method: "airbyte", scopes: ["read"] },
+  { kind: "google_ads", externalRef: "123-456-7890", method: "airbyte+mcp", scopes: ["read", "assets"] },
+  { kind: "meta_ads", externalRef: "act_1234567890", method: "airbyte+mcp", scopes: ["read", "manage"] },
+  { kind: "ga4", externalRef: "properties/123456789", method: "mcp", scopes: ["read"] },
+  { kind: "citeladder", externalRef: "demo_home_textiles", method: "mcp", scopes: ["read"] },
+  { kind: "whatsapp", externalRef: "demo-waba", method: "engine", scopes: ["send_templates"] },
+  { kind: "listmonk", externalRef: "client:demo_home_textiles", method: "engine", scopes: ["send"] },
+  { kind: "postiz", externalRef: "demo-organisation", method: "engine", scopes: ["publish"] },
+] as const satisfies readonly Omit<typeof schema.connections.$inferInsert, "clientId">[];
 const SEED_JOBS: readonly JobName[] = ["ingest_shopify", "ingest_ads", "pull_engines", "refresh", "match_orders"];
 const HOST = "127.0.0.1";
 const AGENT_RUN_LIMIT_MS = 10 * 60_000;
@@ -122,6 +132,22 @@ try {
         }),
     Promise.resolve(),
   );
+  const syncedAt = new Date();
+  await db
+    .insert(schema.connections)
+    .values(
+      DEMO_CONNECTIONS.map((row) => ({
+        ...row,
+        scopes: [...row.scopes],
+        clientId: DEMO_CLIENT_SLUG,
+        state: "healthy" as const,
+        lastSyncAt: syncedAt,
+      })),
+    )
+    .onConflictDoUpdate({
+      target: [schema.connections.clientId, schema.connections.kind, schema.connections.externalRef],
+      set: { state: "healthy", lastSyncAt: syncedAt, lastError: null },
+    });
   logger.info("demo client data and agent runs loaded", { clientId: DEMO_CLIENT_SLUG });
 } catch (error) {
   logger.error("demo seed failed", { error: error instanceof Error ? error.message : String(error) });

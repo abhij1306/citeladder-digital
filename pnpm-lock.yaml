@@ -59,6 +59,9 @@ importers:
       '@citeladder/ui':
         specifier: workspace:*
         version: link:../../packages/ui
+      bullmq:
+        specifier: 6.7.8
+        version: 6.7.8(ioredis@6.0.0)
       geist:
         specifier: 1.9.2
         version: 1.9.2(next@16.4.6(@opentelemetry/api@1.10.0)(@playwright/test@1.65.2)(@types/node@22.20.7)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))

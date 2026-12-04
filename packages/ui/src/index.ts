@@ -45,3 +45,4 @@ export {
   type TextAreaFieldProps,
 } from "./components/field";
 export { Absence, Value } from "./components/absence";
+export { Switch, type SwitchProps } from "./components/switch";
