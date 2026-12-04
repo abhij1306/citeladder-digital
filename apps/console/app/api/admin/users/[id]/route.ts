@@ -8,7 +8,10 @@ import { database } from "@/lib/db";
 export async function PATCH(request: Request, context: RouteContext<"/api/admin/users/[id]">) {
   const auth = await authorize("admin");
   if (auth.kind === "denied") return auth.response;
-  const id = z.uuid().safeParse((await context.params).id);
+  const id = z
+    .uuid()
+    .transform((value) => value.toLowerCase())
+    .safeParse((await context.params).id);
   if (!id.success) return problem("not_found");
   if (id.data === auth.user.id) return problem("forbidden");
   const body = await readJson(request, userChangeSchema);

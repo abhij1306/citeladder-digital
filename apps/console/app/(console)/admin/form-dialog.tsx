@@ -51,6 +51,12 @@ function FormBody({ props, done }: Readonly<{ props: FormDialogProps; done: () =
     control?.focus();
   };
 
+  const clearError = (event: FormEvent<HTMLFormElement>) => {
+    const target = event.target;
+    if (!(target instanceof HTMLInputElement) || errors[target.name] === undefined) return;
+    setErrors(Object.fromEntries(Object.entries(errors).filter(([name]) => name !== target.name)));
+  };
+
   const messagesFor = (names: readonly string[], kind: string): Errors =>
     Object.fromEntries(
       props.fields
@@ -99,7 +105,7 @@ function FormBody({ props, done }: Readonly<{ props: FormDialogProps; done: () =
   };
 
   return (
-    <form noValidate onSubmit={submit} className="m-0 flex flex-col gap-4">
+    <form noValidate onSubmit={submit} onInput={clearError} className="m-0 flex flex-col gap-4">
       {props.fields.map((field) =>
         field.kind === "text" ? (
           <Field
@@ -110,8 +116,8 @@ function FormBody({ props, done }: Readonly<{ props: FormDialogProps; done: () =
             type={field.type ?? "text"}
             defaultValue={field.defaultValue}
             autoComplete="off"
-            {...(field.help === undefined ? {} : { help: field.help })}
-            {...(errors[field.name] === undefined ? {} : { error: errors[field.name] })}
+            help={field.help}
+            error={errors[field.name]}
           />
         ) : (
           <fieldset key={field.name} className="m-0 flex min-w-0 flex-col gap-1 border-0 p-0">

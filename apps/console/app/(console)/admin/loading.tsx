@@ -11,7 +11,7 @@ export default function AdminLoading() {
       <Card>
         <CardHeader title={<Skeleton className="h-6 w-24" />} />
         <CardFlush>
-          <SkeletonRows rows={4} columns={4} />
+          <SkeletonRows rows={4} columns={5} />
         </CardFlush>
       </Card>
     </PageFrame>

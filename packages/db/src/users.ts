@@ -31,7 +31,7 @@ export class LastAdminError extends Error {
   }
 }
 
-export async function createUser(db: Database, input: { user: NewUser; actor: string }): Promise<string> {
+export function createUser(db: Database, input: { user: NewUser; actor: string }): Promise<string> {
   const user = newUserSchema.parse(input.user);
   return db.transaction(async (tx) => {
     const [inserted] = await tx

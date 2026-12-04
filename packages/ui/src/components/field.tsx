@@ -5,15 +5,27 @@ import { Text } from "./text";
 export type FieldProps = Omit<ComponentPropsWithoutRef<"input">, "id"> & {
   id: string;
   label: string;
-  help?: string;
-  error?: string;
+  help?: string | undefined;
+  error?: string | undefined;
 };
 
-export function Field({ id, label, help, error, className, ...props }: Readonly<FieldProps>) {
+export function Field({
+  id,
+  label,
+  help,
+  error,
+  className,
+  "aria-describedby": extraDescription,
+  ...props
+}: Readonly<FieldProps>) {
   const helpId = `${id}-help`;
   const errorId = `${id}-error`;
-  const describedBy = [error === undefined ? undefined : errorId, help === undefined ? undefined : helpId]
-    .filter((part) => part !== undefined)
+  const describedBy = [
+    error === undefined ? undefined : errorId,
+    help === undefined ? undefined : helpId,
+    extraDescription,
+  ]
+    .filter((part) => part !== undefined && part !== "")
     .join(" ");
   return (
     <div className="flex min-w-0 flex-col gap-1">
@@ -21,6 +33,7 @@ export function Field({ id, label, help, error, className, ...props }: Readonly<
         {label}
       </Text>
       <input
+        {...props}
         id={id}
         aria-invalid={error === undefined ? undefined : true}
         aria-describedby={describedBy === "" ? undefined : describedBy}
@@ -28,7 +41,6 @@ export function Field({ id, label, help, error, className, ...props }: Readonly<
           "h-8 w-full min-w-0 rounded-md border border-input bg-card px-3 text-sm leading-5 text-foreground placeholder:text-muted-foreground aria-[invalid=true]:border-negative",
           className,
         )}
-        {...props}
       />
       {error === undefined ? null : (
         <Text as="p" id={errorId} variant="caption" className="m-0 text-negative">

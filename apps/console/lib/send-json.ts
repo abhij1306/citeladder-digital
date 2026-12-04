@@ -14,7 +14,7 @@ const problemSchema = z.object({
 
 const refusals: Record<ProblemCode, string> = {
   unauthenticated: "Your sign-in has expired. Reload the page to sign in again.",
-  forbidden: "Your role cannot make this change.",
+  forbidden: "You are not allowed to make this change. Reload the page to check your access.",
   invalid: "Some values were not accepted. Check them and try again.",
   conflict: "This change conflicts with the current data. Reload the page and try again.",
   not_found: "This item no longer exists. Reload the page.",

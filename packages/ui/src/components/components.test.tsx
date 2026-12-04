@@ -240,6 +240,11 @@ describe("form fields, absence and the page frame", () => {
     expect(screen.getByText("Use lower-case letters.").id).toBe("slug-error");
   });
 
+  it("keeps its own help and error ids when a caller adds a description", () => {
+    render(<Field id="email" label="Email" error="Enter an email." aria-describedby="email-note" />);
+    expect(screen.getByLabelText("Email").getAttribute("aria-describedby")).toBe("email-error email-note");
+  });
+
   it("leaves a valid field unmarked", () => {
     render(<Field id="name" name="name" label="Name" />);
     const input = screen.getByLabelText("Name");
