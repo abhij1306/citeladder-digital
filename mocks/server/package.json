@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/app.ts"
+    ".": "./src/app.ts",
+    "./airbyte": "./src/airbyte-records.ts"
   },
   "scripts": {
     "dev": "node --watch src/main.ts",
