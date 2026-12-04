@@ -59,4 +59,10 @@ export const LIMITS = {
   creativeCards: 60,
   connectionRows: 100,
   agentStatsDays: 30,
+  messagingSendWindowMinutes: 90,
+  listmonkSubscribersPerPage: 1_000,
+  secretNameChars: 120,
+  secretValueBytes: 8_192,
+  secretRotationDays: 90,
+  consentKeysPerQuery: 10_000,
 } as const;

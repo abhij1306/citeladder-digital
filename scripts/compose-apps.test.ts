@@ -16,6 +16,7 @@ const serviceSchema = z.object({
   healthcheck: z.object({ test: z.array(z.string()) }).optional(),
   ports: z.array(z.object({ host_ip: z.string().optional() })).optional(),
   build: z.object({ dockerfile: z.string(), args: z.record(z.string(), z.string()).optional() }).optional(),
+  environment: z.record(z.string(), z.string().nullable()).optional(),
 });
 const composeSchema = z.object({ services: z.record(z.string(), serviceSchema) });
 const packageSchema = z.object({ name: z.string(), scripts: z.record(z.string(), z.string()).optional() });
@@ -102,6 +103,32 @@ describe.skipIf(!dockerAvailable)("production compose", () => {
       if (!existsSync(manifest)) continue;
       const pkg = packageSchema.parse(JSON.parse(readFileSync(manifest, "utf8")));
       expect(pkg.name, name).toBe(service.build?.args?.PACKAGE);
+    }
+  });
+
+  it("gives each secret only to the services that use it", () => {
+    const holders = (name: string) =>
+      all()
+        .filter(([, service]) => service.environment?.[name] !== undefined)
+        .map(([service]) => service)
+        .sort();
+    expect(holders("MCP_RUN_TOKEN_SECRET")).toEqual(["actions-mcp", "warehouse-mcp", "worker"]);
+    expect(holders("ANTHROPIC_API_KEY")).toEqual(["worker"]);
+    expect(holders("APP_ENCRYPTION_KEY")).toEqual(["worker"]);
+    expect(holders("CONTACT_KEY_SECRET")).toEqual(["console", "worker"]);
+  });
+
+  it("connects every engine except Temporal to its own database with its own role", () => {
+    const services = Object.fromEntries(all());
+    const env = (service: string, key: string) => services[service]?.environment?.[key] ?? "";
+    expect(env("listmonk", "LISTMONK_db__user")).toBe("listmonk");
+    expect(env("n8n", "DB_POSTGRESDB_USER")).toBe("n8n");
+    expect(env("chatwoot", "POSTGRES_USERNAME")).toBe("chatwoot");
+    expect(env("metabase", "MB_DB_USER")).toBe("metabase");
+    expect(env("twenty", "PG_DATABASE_URL")).toMatch(/^postgres:\/\/twenty:ci-only-twenty-db@postgres:5432\/twenty$/);
+    expect(env("postiz", "DATABASE_URL")).toMatch(/^postgresql:\/\/postiz:ci-only-postiz-db@postgres:5432\/postiz$/);
+    for (const name of ["listmonk", "n8n", "twenty", "chatwoot", "postiz", "metabase"]) {
+      expect(env("engine-db", `ENGINE_DB_PASSWORD_${name.toUpperCase()}`), name).toBe(`ci-only-${name}-db`);
     }
   });
 

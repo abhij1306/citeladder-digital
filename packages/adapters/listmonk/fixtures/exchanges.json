@@ -324,6 +324,125 @@
       }
     },
     {
+      "method": "GET",
+      "path": "/api/subscribers?list_id=4&per_page=1000&page=1",
+      "status": 200,
+      "response": {
+        "data": {
+          "results": [
+            {
+              "id": 1,
+              "created_at": "2026-10-02T09:00:00.000000+05:30",
+              "updated_at": "2026-11-20T09:00:00.000000+05:30",
+              "uuid": "00000001-5c1d-4f7a-8a3e-6f1b2c3d4e5f",
+              "email": "asha@example.invalid",
+              "name": "Subscriber 1",
+              "attribs": {},
+              "status": "enabled",
+              "lists": [
+                {
+                  "subscription_status": "confirmed",
+                  "id": 4,
+                  "uuid": "00000004-6b8a-4b4c-9d7e-2d9c1c7e4a1b",
+                  "name": "demo: baby buyers",
+                  "type": "private",
+                  "optin": "single",
+                  "tags": ["client:demo", "segment:baby_buyers"],
+                  "subscriber_count": 0,
+                  "created_at": "2026-10-01T09:00:00.000000+05:30",
+                  "updated_at": "2026-11-20T09:00:00.000000+05:30",
+                  "subscription_created_at": "2026-10-02T09:00:00.000000+05:30",
+                  "subscription_updated_at": "2026-11-20T09:00:00.000000+05:30"
+                }
+              ]
+            },
+            {
+              "id": 2,
+              "created_at": "2026-10-02T09:00:00.000000+05:30",
+              "updated_at": "2026-11-20T09:00:00.000000+05:30",
+              "uuid": "00000002-5c1d-4f7a-8a3e-6f1b2c3d4e5f",
+              "email": "ravi@example.invalid",
+              "name": "Subscriber 2",
+              "attribs": {},
+              "status": "enabled",
+              "lists": [
+                {
+                  "subscription_status": "unconfirmed",
+                  "id": 4,
+                  "uuid": "00000004-6b8a-4b4c-9d7e-2d9c1c7e4a1b",
+                  "name": "demo: baby buyers",
+                  "type": "private",
+                  "optin": "single",
+                  "tags": ["client:demo", "segment:baby_buyers"],
+                  "subscriber_count": 0,
+                  "created_at": "2026-10-01T09:00:00.000000+05:30",
+                  "updated_at": "2026-11-20T09:00:00.000000+05:30",
+                  "subscription_created_at": "2026-10-02T09:00:00.000000+05:30",
+                  "subscription_updated_at": "2026-11-20T09:00:00.000000+05:30"
+                }
+              ]
+            },
+            {
+              "id": 3,
+              "created_at": "2026-10-02T09:00:00.000000+05:30",
+              "updated_at": "2026-11-20T09:00:00.000000+05:30",
+              "uuid": "00000003-5c1d-4f7a-8a3e-6f1b2c3d4e5f",
+              "email": "left@example.invalid",
+              "name": "Subscriber 3",
+              "attribs": {},
+              "status": "enabled",
+              "lists": [
+                {
+                  "subscription_status": "unsubscribed",
+                  "id": 4,
+                  "uuid": "00000004-6b8a-4b4c-9d7e-2d9c1c7e4a1b",
+                  "name": "demo: baby buyers",
+                  "type": "private",
+                  "optin": "single",
+                  "tags": ["client:demo", "segment:baby_buyers"],
+                  "subscriber_count": 0,
+                  "created_at": "2026-10-01T09:00:00.000000+05:30",
+                  "updated_at": "2026-11-20T09:00:00.000000+05:30",
+                  "subscription_created_at": "2026-10-02T09:00:00.000000+05:30",
+                  "subscription_updated_at": "2026-11-20T09:00:00.000000+05:30"
+                }
+              ]
+            },
+            {
+              "id": 4,
+              "created_at": "2026-10-02T09:00:00.000000+05:30",
+              "updated_at": "2026-11-20T09:00:00.000000+05:30",
+              "uuid": "00000004-5c1d-4f7a-8a3e-6f1b2c3d4e5f",
+              "email": "blocked@example.invalid",
+              "name": "Subscriber 4",
+              "attribs": {},
+              "status": "blocklisted",
+              "lists": [
+                {
+                  "subscription_status": "confirmed",
+                  "id": 4,
+                  "uuid": "00000004-6b8a-4b4c-9d7e-2d9c1c7e4a1b",
+                  "name": "demo: baby buyers",
+                  "type": "private",
+                  "optin": "single",
+                  "tags": ["client:demo", "segment:baby_buyers"],
+                  "subscriber_count": 0,
+                  "created_at": "2026-10-01T09:00:00.000000+05:30",
+                  "updated_at": "2026-11-20T09:00:00.000000+05:30",
+                  "subscription_created_at": "2026-10-02T09:00:00.000000+05:30",
+                  "subscription_updated_at": "2026-11-20T09:00:00.000000+05:30"
+                }
+              ]
+            }
+          ],
+          "query": "",
+          "total": 4,
+          "per_page": 1000,
+          "page": 1
+        }
+      }
+    },
+    {
       "method": "PUT",
       "path": "/api/campaigns/12",
       "status": 200,
@@ -1068,6 +1187,214 @@
       "method": "GET",
       "path": "/api/health",
       "status": 503
+    }
+  ],
+  "schedule_unconsented": [
+    {
+      "method": "GET",
+      "path": "/api/lists?tag=client%3Ademo&per_page=all",
+      "status": 200,
+      "response": {
+        "data": {
+          "results": [
+            {
+              "id": 3,
+              "created_at": "2026-10-01T09:00:00.000000+05:30",
+              "updated_at": "2026-11-20T09:00:00.000000+05:30",
+              "uuid": "00000003-6b8a-4b4c-9d7e-2d9c1c7e4a1b",
+              "name": "demo",
+              "type": "private",
+              "optin": "single",
+              "status": "active",
+              "tags": ["client:demo"],
+              "subscriber_count": 12900,
+              "subscriber_statuses": {
+                "confirmed": 12900
+              }
+            },
+            {
+              "id": 4,
+              "created_at": "2026-10-01T09:00:00.000000+05:30",
+              "updated_at": "2026-11-20T09:00:00.000000+05:30",
+              "uuid": "00000004-6b8a-4b4c-9d7e-2d9c1c7e4a1b",
+              "name": "demo: baby buyers",
+              "type": "private",
+              "optin": "single",
+              "status": "active",
+              "tags": ["client:demo", "segment:baby_buyers"],
+              "subscriber_count": 2300,
+              "subscriber_statuses": {
+                "unconfirmed": 40,
+                "confirmed": 2200,
+                "unsubscribed": 60
+              }
+            }
+          ],
+          "total": 2,
+          "per_page": 0,
+          "page": 1
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/campaigns/12",
+      "status": 200,
+      "response": {
+        "data": {
+          "id": 12,
+          "created_at": "2026-11-01T09:00:00.000000+05:30",
+          "updated_at": "2026-11-28T10:00:00.000000+05:30",
+          "views": 0,
+          "clicks": 0,
+          "bounces": 0,
+          "lists": [
+            {
+              "id": 4,
+              "name": "demo"
+            }
+          ],
+          "started_at": null,
+          "to_send": 0,
+          "sent": 0,
+          "uuid": "2e7e4b51-f31b-4a4c-9a3b-000000000012",
+          "type": "regular",
+          "name": "Winter sale",
+          "subject": "Winter sale",
+          "from_email": "Demo Store <hello@store.example.invalid>",
+          "send_at": null,
+          "status": "draft",
+          "content_type": "richtext",
+          "tags": ["client:demo"],
+          "template_id": 1,
+          "messenger": "email",
+          "archive": false,
+          "body": "<p>Hello {{ .Subscriber.FirstName }}</p>",
+          "altbody": null,
+          "headers": [],
+          "body_source": null,
+          "attribs": {}
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/subscribers?list_id=4&per_page=1000&page=1",
+      "status": 200,
+      "response": {
+        "data": {
+          "results": [
+            {
+              "id": 1,
+              "created_at": "2026-10-02T09:00:00.000000+05:30",
+              "updated_at": "2026-11-20T09:00:00.000000+05:30",
+              "uuid": "00000001-5c1d-4f7a-8a3e-6f1b2c3d4e5f",
+              "email": "asha@example.invalid",
+              "name": "Subscriber 1",
+              "attribs": {},
+              "status": "enabled",
+              "lists": [
+                {
+                  "subscription_status": "confirmed",
+                  "id": 4,
+                  "uuid": "00000004-6b8a-4b4c-9d7e-2d9c1c7e4a1b",
+                  "name": "demo: baby buyers",
+                  "type": "private",
+                  "optin": "single",
+                  "tags": ["client:demo", "segment:baby_buyers"],
+                  "subscriber_count": 0,
+                  "created_at": "2026-10-01T09:00:00.000000+05:30",
+                  "updated_at": "2026-11-20T09:00:00.000000+05:30",
+                  "subscription_created_at": "2026-10-02T09:00:00.000000+05:30",
+                  "subscription_updated_at": "2026-11-20T09:00:00.000000+05:30"
+                }
+              ]
+            },
+            {
+              "id": 2,
+              "created_at": "2026-10-02T09:00:00.000000+05:30",
+              "updated_at": "2026-11-20T09:00:00.000000+05:30",
+              "uuid": "00000002-5c1d-4f7a-8a3e-6f1b2c3d4e5f",
+              "email": "ravi@example.invalid",
+              "name": "Subscriber 2",
+              "attribs": {},
+              "status": "enabled",
+              "lists": [
+                {
+                  "subscription_status": "unconfirmed",
+                  "id": 4,
+                  "uuid": "00000004-6b8a-4b4c-9d7e-2d9c1c7e4a1b",
+                  "name": "demo: baby buyers",
+                  "type": "private",
+                  "optin": "single",
+                  "tags": ["client:demo", "segment:baby_buyers"],
+                  "subscriber_count": 0,
+                  "created_at": "2026-10-01T09:00:00.000000+05:30",
+                  "updated_at": "2026-11-20T09:00:00.000000+05:30",
+                  "subscription_created_at": "2026-10-02T09:00:00.000000+05:30",
+                  "subscription_updated_at": "2026-11-20T09:00:00.000000+05:30"
+                }
+              ]
+            },
+            {
+              "id": 3,
+              "created_at": "2026-10-02T09:00:00.000000+05:30",
+              "updated_at": "2026-11-20T09:00:00.000000+05:30",
+              "uuid": "00000003-5c1d-4f7a-8a3e-6f1b2c3d4e5f",
+              "email": "left@example.invalid",
+              "name": "Subscriber 3",
+              "attribs": {},
+              "status": "enabled",
+              "lists": [
+                {
+                  "subscription_status": "unsubscribed",
+                  "id": 4,
+                  "uuid": "00000004-6b8a-4b4c-9d7e-2d9c1c7e4a1b",
+                  "name": "demo: baby buyers",
+                  "type": "private",
+                  "optin": "single",
+                  "tags": ["client:demo", "segment:baby_buyers"],
+                  "subscriber_count": 0,
+                  "created_at": "2026-10-01T09:00:00.000000+05:30",
+                  "updated_at": "2026-11-20T09:00:00.000000+05:30",
+                  "subscription_created_at": "2026-10-02T09:00:00.000000+05:30",
+                  "subscription_updated_at": "2026-11-20T09:00:00.000000+05:30"
+                }
+              ]
+            },
+            {
+              "id": 4,
+              "created_at": "2026-10-02T09:00:00.000000+05:30",
+              "updated_at": "2026-11-20T09:00:00.000000+05:30",
+              "uuid": "00000004-5c1d-4f7a-8a3e-6f1b2c3d4e5f",
+              "email": "blocked@example.invalid",
+              "name": "Subscriber 4",
+              "attribs": {},
+              "status": "blocklisted",
+              "lists": [
+                {
+                  "subscription_status": "confirmed",
+                  "id": 4,
+                  "uuid": "00000004-6b8a-4b4c-9d7e-2d9c1c7e4a1b",
+                  "name": "demo: baby buyers",
+                  "type": "private",
+                  "optin": "single",
+                  "tags": ["client:demo", "segment:baby_buyers"],
+                  "subscriber_count": 0,
+                  "created_at": "2026-10-01T09:00:00.000000+05:30",
+                  "updated_at": "2026-11-20T09:00:00.000000+05:30",
+                  "subscription_created_at": "2026-10-02T09:00:00.000000+05:30",
+                  "subscription_updated_at": "2026-11-20T09:00:00.000000+05:30"
+                }
+              ]
+            }
+          ],
+          "query": "",
+          "total": 4,
+          "per_page": 1000,
+          "page": 1
+        }
+      }
     }
   ]
 }

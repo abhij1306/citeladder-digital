@@ -103,3 +103,24 @@ export async function updateUser(
     });
   });
 }
+
+export const INSTALL_ACTOR = "install";
+
+export function ensureInstallAdmin(db: Database, email: string): Promise<"created" | "exists"> {
+  const user = newUserSchema.parse({ email, name: email.split("@")[0] ?? email, role: "admin" });
+  return db.transaction(async (tx) => {
+    const [inserted] = await tx
+      .insert(users)
+      .values(user)
+      .onConflictDoNothing({ target: users.email })
+      .returning({ id: users.id });
+    if (inserted === undefined) return "exists";
+    await tx.insert(auditLog).values({
+      actor: INSTALL_ACTOR,
+      verb: "user.create",
+      target: `user:${inserted.id}`,
+      payload: { role: user.role },
+    });
+    return "created";
+  });
+}

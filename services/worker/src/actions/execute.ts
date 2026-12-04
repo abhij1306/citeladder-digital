@@ -4,11 +4,9 @@ import { scheduleCampaign } from "@citeladder/adapters/listmonk";
 import { applyBudget, pauseAd, retireCreative, type MetaAdsConfig } from "@citeladder/adapters/meta-ads";
 import { createFromTemplate, setActive, templateDefaults } from "@citeladder/adapters/n8n";
 import { LIMITS, type ExecutionInput, type Logger } from "@citeladder/core";
-import { cleanTablesFor, type Database } from "@citeladder/db";
+import { cleanTablesFor, consentGate, contactKeyer, type Database } from "@citeladder/db";
 import { z } from "zod";
 import { clientTimeZone } from "../clients.ts";
-import { consentGate } from "../consent.ts";
-import { contactKeyer } from "../contact-key.ts";
 import { budgetRefs, metaId, planFor, type Plan } from "./plan.ts";
 import {
   addNote,
@@ -132,7 +130,9 @@ function metaBudget(meta: MetaAdsConfig, run: Run, plan: Extract<Plan, { kind: "
 
 function unraisable(run: Run, plan: Extract<Plan, { kind: "meta_source" }>): Outcome | null {
   const to = run.baseline[plan.to] ?? null;
-  return to === null ? refused(`the last sync has no daily budget for ${plan.to}, so its raise cannot be detected`) : null;
+  return to === null
+    ? refused(`the last sync has no daily budget for ${plan.to}, so its raise cannot be detected`)
+    : null;
 }
 
 function metaSource(meta: MetaAdsConfig, run: Run, plan: Extract<Plan, { kind: "meta_source" }>): Promise<Outcome> {
@@ -181,8 +181,16 @@ async function flow(run: Run, plan: Extract<Plan, { kind: "n8n_flow" }>): Promis
 }
 
 async function messaging(deps: ActionDeps, run: Run, plan: Extract<Ready, { kind: "messaging" }>) {
-  const ref = { clientId: run.action.clientId, actionId: run.action.id };
+  const { clientId } = run.action;
   const { input } = plan;
+  if (Date.parse(input.send_at) <= deps.now().getTime()) {
+    return refused(`the approved send time ${input.send_at} has passed`);
+  }
+  const consent = consentGate({
+    db: deps.db,
+    tables: cleanTablesFor(clientId),
+    contactKey: contactKeyer(deps.contactKeySecret, clientId),
+  });
   switch (input.engine) {
     case "listmonk": {
       const listmonk = run.targets.listmonk;
@@ -191,22 +199,17 @@ async function messaging(deps: ActionDeps, run: Run, plan: Extract<Ready, { kind
         [
           `scheduleCampaign ${input.campaign_id}`,
           () =>
-            scheduleCampaign(listmonk, {
-              campaignId: input.campaign_id,
-              sendAt: new Date(input.send_at),
-              idempotencyKey: run.key("schedule"),
-            }),
+            scheduleCampaign(
+              listmonk,
+              { campaignId: input.campaign_id, sendAt: new Date(input.send_at), idempotencyKey: run.key("schedule") },
+              consent,
+            ),
         ],
       ]);
     }
     case "chatwoot": {
       const chatwoot = run.targets.chatwoot;
       if (chatwoot === null) return refused("Chatwoot is not configured for this client");
-      const consent = consentGate({
-        db: deps.db,
-        tables: cleanTablesFor(ref.clientId),
-        contactKey: contactKeyer(deps.contactKeySecret, ref.clientId),
-      });
       return applyInOrderStopOnDrift(run.log, [
         [
           `scheduleWhatsappCampaign ${plan.segmentId}`,
@@ -260,15 +263,20 @@ function ready(plan: Plan, approval: Approval): Ready {
   }
 }
 
+const SEND_WINDOW_MS = LIMITS.messagingSendWindowMinutes * 60_000;
+
+export function beforeSendWindow(plan: Ready, now: Date): boolean {
+  if (plan.kind !== "messaging") return false;
+  return Date.parse(plan.input.send_at) - now.getTime() > SEND_WINDOW_MS;
+}
+
 async function automatic(deps: ActionDeps, run: Run, plan: Ready): Promise<Outcome | null> {
   const meta = run.targets.meta;
   switch (plan.kind) {
     case "meta_budget":
       return meta === null ? refused("Meta Ads is not connected for this client") : metaBudget(meta, run, plan);
     case "meta_source":
-      return (
-        unraisable(run, plan) ?? (meta === null ? { kind: "executed", steps: [] } : metaSource(meta, run, plan))
-      );
+      return unraisable(run, plan) ?? (meta === null ? { kind: "executed", steps: [] } : metaSource(meta, run, plan));
     case "meta_pause":
       return meta === null
         ? refused("Meta Ads is not connected for this client")
@@ -409,15 +417,24 @@ async function failedAttempt(
   throw input.error;
 }
 
+async function waiting(
+  deps: ActionDeps,
+  input: { readonly ref: ActionRef; readonly action: StoredAction; readonly plan: Ready },
+): Promise<string | null> {
+  const { ref, action, plan } = input;
+  if (plan.kind === "manual" && action.status === "executing") return "waiting for completion";
+  if (action.status === "approved" && beforeSendWindow(plan, deps.now())) return "waiting for send window";
+  if (plan.kind === "meta_source" && (await metaSourceNote(deps.db, ref)) !== null) return "waiting for completion";
+  return null;
+}
+
 export async function executeAction(deps: ActionDeps, ref: ActionRef): Promise<Counts> {
   const action = await loadAction(deps.db, ref);
   if (action === null) return { skipped: "action missing" };
   if (action.status !== "approved" && action.status !== "executing") return { skipped: `action is ${action.status}` };
   const plan = ready(planFor(action), await approvedInput(deps.db, ref));
-  if (plan.kind === "manual" && action.status === "executing") return { skipped: "waiting for completion" };
-  if (plan.kind === "meta_source" && (await metaSourceNote(deps.db, ref)) !== null) {
-    return { skipped: "waiting for completion" };
-  }
+  const reason = await waiting(deps, { ref, action, plan });
+  if (reason !== null) return { skipped: reason };
   const baseline = await begin(deps, { action, plan });
   if (baseline === null) return { skipped: "another execution started first" };
   const log: Step[] = [];

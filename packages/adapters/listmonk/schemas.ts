@@ -53,6 +53,19 @@ export const campaignsResponseSchema = z.object({
   }),
 });
 
+export const subscribersResponseSchema = z.object({
+  data: z.object({
+    results: z.array(
+      z.object({
+        email: z.string(),
+        status: z.string(),
+        lists: z.array(z.object({ id: z.number().int(), subscription_status: z.string() })),
+      }),
+    ),
+    total: z.number().int().nonnegative(),
+  }),
+});
+
 export const campaignResponseSchema = z.object({ data: campaignDetailSchema });
 export const campaignStatusResponseSchema = z.object({ data: campaignSchema });
 export const okResponseSchema = z.object({ data: z.literal(true) });

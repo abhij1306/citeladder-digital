@@ -1,0 +1,18 @@
+title = "CiteLadder Digital"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Idempotency keys in tests are random UUIDs, not credentials"
+regexes = ['''^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$''']
+
+[[allowlists]]
+description = "Environment variable reads, not values"
+regexes = ['''^env\.[A-Z0-9_]+$''']
+
+[[allowlists]]
+description = "n8n resume tokens recorded from a throwaway local container"
+paths = ['''^packages/adapters/n8n/fixtures/[a-z-]+\.json$''']
+regexTarget = "line"
+regexes = ['''"resumeToken": ''']

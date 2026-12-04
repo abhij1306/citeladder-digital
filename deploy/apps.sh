@@ -3,7 +3,7 @@ set -euo pipefail
 
 usage() {
   cat <<'USAGE'
-Usage: deploy/apps.sh <up|build|pull|down|exec|ps|logs|config> [args]...
+Usage: deploy/apps.sh <up|build|pull|down|exec|restart|ps|logs|config> [args]...
 
 Runs docker compose for the production apps host (deploy/compose.apps.yaml) with the
 settings that deploy/install.sh wrote to $CITELADDER_DIR/.env (default /opt/citeladder-digital).
@@ -13,6 +13,7 @@ settings that deploy/install.sh wrote to $CITELADDER_DIR/.env (default /opt/cite
   pull     Pull the pinned engine images that are not present yet.
   down     Stop every service; extra args go to docker compose down (e.g. --volumes).
   exec     Run a command in a running service without a TTY.
+  restart  Restart services and wait until they are healthy again.
 USAGE
 }
 
@@ -49,6 +50,10 @@ case "$action" in
   pull) exec "${compose[@]}" pull --ignore-buildable --policy missing "$@" ;;
   down) COMPOSE_PROFILES='*' exec "${compose[@]}" down --remove-orphans "$@" ;;
   exec) exec "${compose[@]}" exec -T "$@" ;;
+  restart)
+    "${compose[@]}" restart "$@"
+    exec "${compose[@]}" up --detach --wait --wait-timeout "${wait_timeout:-1800}" --no-recreate "$@"
+    ;;
   ps | logs | config) exec "${compose[@]}" "$action" "$@" ;;
   *) usage >&2; exit 2 ;;
 esac

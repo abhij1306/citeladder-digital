@@ -4,7 +4,7 @@ import { listmonk, listmonkHttpFromEnv } from "@citeladder/adapters/listmonk";
 import { listFlows, n8n, n8nHttpFromEnv, type N8nConfig } from "@citeladder/adapters/n8n";
 import { postiz, postizHttpFromEnv } from "@citeladder/adapters/postiz";
 import { twenty, twentyHttpFromEnv } from "@citeladder/adapters/twenty";
-import { contactKeyer } from "./contact-key.ts";
+import { contactKeyer } from "@citeladder/db";
 import type { CrmSocialSources, FlowRecord } from "./crm-social.ts";
 import type { MessagingSource, MessagingSources } from "./engines.ts";
 

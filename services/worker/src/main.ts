@@ -9,6 +9,7 @@ import { executionTargetsFromEnv } from "./actions/targets.ts";
 import { configFromEnv } from "./config.ts";
 import { crmSocialSourcesFromEnv, messagingSourcesFromEnv } from "./engine-sources.ts";
 import { listenHealth } from "./health.ts";
+import { withStoredSecrets } from "./secret-env.ts";
 import { closeAll, createQueues, createWorkers } from "./queues.ts";
 import { syncSchedules } from "./schedules.ts";
 
@@ -18,6 +19,7 @@ const STALE_RUN_MARGIN_MS = 5 * 60_000;
 const logger = createLogger("worker");
 const config = configFromEnv(process.env);
 const connection = connect(config.databaseUrl);
+const engineEnv = await withStoredSecrets(connection.db, { env: process.env, logger });
 const demoOnly = (clientId: string) => (clientId === DEMO_CLIENT_SLUG ? demoData() : null);
 const catalog = await loadCatalog();
 const runtime = createRuntime({
@@ -46,14 +48,14 @@ const workers = createWorkers(
       staleAfterMs: runtimeEnvSchema.parse(process.env).AGENT_MAX_RUN_SECONDS * 1_000 + STALE_RUN_MARGIN_MS,
     },
     engineFixtures: config.ingestMode === "fixture" ? demoOnly : () => null,
-    messagingSources: messagingSourcesFromEnv(process.env, { fetch, logger, now: () => new Date() }),
-    crmSocialSources: crmSocialSourcesFromEnv(process.env, {
+    messagingSources: messagingSourcesFromEnv(engineEnv, { fetch, logger, now: () => new Date() }),
+    crmSocialSources: crmSocialSourcesFromEnv(engineEnv, {
       fetch,
       logger,
       now: () => new Date(),
       contactKeySecret: config.contactKeySecret,
     }),
-    executionTargets: executionTargetsFromEnv(process.env, { fetch, logger, now: () => new Date() }),
+    executionTargets: executionTargetsFromEnv(engineEnv, { fetch, logger, now: () => new Date() }),
     contactKeySecret: config.contactKeySecret,
     logger,
     now: () => new Date(),

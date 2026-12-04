@@ -93,6 +93,14 @@ for site in console mail; do
   [[ "$code" -lt 500 && "$code" != 000 && "$code" != 421 ]]
 done
 [[ "$(status unknown)" == 421 ]]
+sql() { CITELADDER_DIR="$WORK/opt" bash "$ROOT/deploy/apps.sh" exec postgres psql -U postgres -d citeladder -Atc "$1"; }
+[[ "$(sql "select role from core.users where email = 'admin@citeladder.test'")" == admin ]]
+echo "install admin: admin@citeladder.test"
+[[ "$(sql "select pg_get_userbyid(datdba) from pg_database where datname = 'listmonk'")" == listmonk ]]
+[[ "$(sql "select has_schema_privilege('listmonk', 'core', 'usage')")" == f ]]
+echo "listmonk runs as its own database role"
+CITELADDER_DIR="$WORK/opt" bash "$ROOT/deploy/apps.sh" exec worker node src/bin/secrets.ts list | grep -q '^LISTMONK_API_TOKEN updated '
+echo "engine tokens sealed in the encrypted store"
 api="$(sed -n 's/^LISTMONK_API_USER=//p; s/^LISTMONK_API_TOKEN=//p' "$WORK/opt/.env" | tr -d "'" | paste -sd: -)"
 mail_port="$(sed -n 's/^LISTMONK_LOCAL_PORT=//p' "$WORK/opt/.env" | tr -d "'")"
 smtp="$(curl -fsS --retry 10 --retry-all-errors --retry-delay 2 -H "Authorization: token $api" "http://127.0.0.1:$mail_port/api/settings" | jq -r '.data.smtp[0].host')"
