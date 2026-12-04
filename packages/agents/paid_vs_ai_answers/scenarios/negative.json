@@ -1,0 +1,64 @@
+{
+  "kind": "negative",
+  "description": "AI answers name the brand in only 30 % of bed cover set answers and 30 % of blanket answers, so no bid cut and no brief",
+  "as_of": "2026-12-01",
+  "fixture": [
+    "insert into visibility_weekly (topic, week, mention_rate, owned_citation_rate, top_competitor, competitor_rate) select t.topic, date '2026-11-02' + 7 * g, t.mention, t.owned, t.competitor, t.rate from (values ('bed cover sets', 0.3, 0.3, 'Rival Linen Co', 0.85), ('cushion covers', 0.25, 0.15, 'Rival Linen Co', 0.6), ('blankets', 0.3, 0.06, 'Cosy Weave', 0.45)) as t(topic, mention, owned, competitor, rate) cross join generate_series(1, 4) g"
+  ],
+  "calls": [
+    {
+      "server": "actions",
+      "tool": "actions.list_open",
+      "arguments": {
+        "check": "paid_vs_ai_answers"
+      },
+      "expect": {
+        "count": 0
+      }
+    },
+    {
+      "server": "warehouse",
+      "tool": "sql.query",
+      "arguments": {
+        "sql": "select topic, round(avg(mention_rate)::numeric, 2) as mention_rate, avg(mention_rate) >= 40 / 100.0 as named, avg(mention_rate) <= 10 / 100.0 as weak, round(avg(owned_citation_rate)::numeric, 2) as owned_citation_rate, (array_agg(top_competitor order by week desc))[1] as top_competitor, (array_agg(competitor_rate order by week desc))[1] as competitor_rate, count(*) as weeks from visibility_weekly where week >= date '2026-12-01' - 28 and week < date '2026-12-01' group by topic order by mention_rate desc"
+      },
+      "expect": {
+        "rows": [
+          {
+            "topic": "bed cover sets",
+            "mention_rate": "0.30"
+          },
+          {
+            "topic": "blankets",
+            "mention_rate": "0.30"
+          }
+        ]
+      }
+    },
+    {
+      "server": "google_ads",
+      "tool": "google_ads.campaign_performance",
+      "arguments": {
+        "start_date": "2026-11-17",
+        "end_date": "2026-11-30"
+      }
+    },
+    {
+      "server": "google_ads",
+      "tool": "google_ads.search_terms",
+      "arguments": {
+        "start_date": "2026-11-17",
+        "end_date": "2026-11-30"
+      }
+    },
+    {
+      "server": "citeladder",
+      "tool": "citeladder.sources",
+      "arguments": {
+        "topic": "bed cover sets"
+      }
+    }
+  ],
+  "actions": [],
+  "expected_fingerprints": []
+}

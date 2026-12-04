@@ -1,0 +1,4 @@
+services:
+  postgres:
+    ports:
+      - "${AIRBYTE_LINK_ADDRESS:?}:${AIRBYTE_LINK_PORT:-55432}:5432"

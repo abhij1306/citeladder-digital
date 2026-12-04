@@ -36,7 +36,7 @@ export const CHECK_DEFAULTS: Readonly<Record<CheckKey, CheckDefaults>> = {
   paid_vs_ai_answers: {
     scheduleCron: "0 6 * * 4",
     tokenBudget: DEFAULT_TOKEN_BUDGET,
-    thresholds: { organic_rank: 1 },
+    thresholds: { organic_rank: 1, named_mention_pct: 40, weak_mention_pct: 10, visibility_weeks: 4 },
   },
   creative_fatigue: {
     scheduleCron: "0 6 * * *",
@@ -64,3 +64,7 @@ export const CHECK_DEFAULTS: Readonly<Record<CheckKey, CheckDefaults>> = {
     thresholds: { min_history_weeks: 104, min_channel_spend_share_pct: 20 },
   },
 };
+
+export function thresholdsFor(checkKey: CheckKey, stored: Thresholds): Thresholds {
+  return { ...CHECK_DEFAULTS[checkKey].thresholds, ...stored };
+}
