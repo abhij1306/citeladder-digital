@@ -3,7 +3,9 @@ export type Mention = {
   readonly candidates: readonly { readonly value: number; readonly tolerance: number }[];
 };
 
-const NUMBER = /(?:(₹|\brs\.?|\binr)\s?)?(\d+(?:,\d+)*(?:\.\d+)?)(?:\s?(%|×|\p{L}+))?/dgiu;
+const NUMBER = /(\d+(?:,\d+)*(?:\.\d+)?)(?:\s?(%|×|\p{L}+))?/dgu;
+const CURRENCY_BEFORE = /(?:₹|\brs\.?|\binr)\s?$/iu;
+const CURRENCY_LOOKBACK = 5;
 const WORD_BEFORE = /[\p{L}\d.]/u;
 const PERCENT = "%";
 
@@ -27,19 +29,21 @@ const ROUNDED_SUFFIX_RATIO = 0.05;
 const PLAIN_NUMBER = /^-?\d+(?:\.\d+)?$/;
 
 function mentionOf(text: string, match: RegExpExecArray): Mention | undefined {
-  if (WORD_BEFORE.test(text.charAt(match.index - 1))) return undefined;
-  const digits = (match[2] ?? "").replaceAll(",", "");
-  const word = (match[3] ?? "").toLowerCase();
+  const currency = CURRENCY_BEFORE.exec(text.slice(Math.max(0, match.index - CURRENCY_LOOKBACK), match.index));
+  if (currency === null && WORD_BEFORE.test(text.charAt(match.index - 1))) return undefined;
+  const start = match.index - (currency?.[0].length ?? 0);
+  const digits = (match[1] ?? "").replaceAll(",", "");
+  const word = (match[2] ?? "").toLowerCase();
   const multiplier = MULTIPLIERS[word];
   const scale = multiplier ?? 1;
   const decimals = digits.split(".")[1]?.length ?? 0;
   const value = Number(digits) * scale;
   const halfUnit = (scale * 10 ** -decimals) / 2;
   const tolerance = scale > 1 ? Math.min(halfUnit, value * ROUNDED_SUFFIX_RATIO) : halfUnit;
-  const rupees = match[1] !== undefined || scale >= LAKH;
-  const end = multiplier === undefined ? (match.indices?.[2]?.[1] ?? match.index) : match.index + match[0].length;
+  const rupees = currency !== null || scale >= LAKH;
+  const end = multiplier === undefined ? (match.indices?.[1]?.[1] ?? match.index) : match.index + match[0].length;
   return {
-    text: text.slice(match.index, end),
+    text: text.slice(start, end),
     candidates: [
       { value, tolerance },
       ...(rupees ? [{ value: value * 100, tolerance: tolerance * 100 }] : []),
