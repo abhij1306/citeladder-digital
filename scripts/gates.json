@@ -1,4 +1,6 @@
 {
+  "T003": "test -n \"${TEST_DATABASE_URL:-$DATABASE_URL}\" && pnpm vitest run packages/db",
+  "T004": "pnpm --filter @citeladder/core test:coverage",
   "T005": "pnpm --filter ui test && pnpm exec playwright test e2e/ui-kit.spec.ts",
   "T010": "vitest run mocks/server"
 }

@@ -1,0 +1,94 @@
+import { z } from "zod";
+
+export const CLIENT_SLUG_PATTERN = /^[a-z0-9_]{2,32}$/;
+export const clientSlugSchema = z.string().regex(CLIENT_SLUG_PATTERN, "client slug must match [a-z0-9_]{2,32}");
+export type ClientSlug = z.infer<typeof clientSlugSchema>;
+
+export const DEFAULT_CURRENCY = "INR";
+export const DEMO_CLIENT_SLUG = "demo_home_textiles";
+
+export const USER_ROLES = ["admin", "marketer"] as const;
+export type UserRole = (typeof USER_ROLES)[number];
+
+export const CONNECTION_KINDS = [
+  "shopify",
+  "google_ads",
+  "meta_ads",
+  "ga4",
+  "citeladder",
+  "listmonk",
+  "chatwoot",
+  "twenty",
+  "n8n",
+  "postiz",
+  "whatsapp",
+] as const;
+export type ConnectionKind = (typeof CONNECTION_KINDS)[number];
+
+export const CONNECTION_STATES = ["healthy", "attention", "off"] as const;
+export type ConnectionState = (typeof CONNECTION_STATES)[number];
+
+export const RUN_STATUSES = ["running", "ok", "failed", "budget_stopped"] as const;
+export type RunStatus = (typeof RUN_STATUSES)[number];
+
+export const PRIORITIES = ["high", "medium", "low"] as const;
+export type Priority = (typeof PRIORITIES)[number];
+
+export const CONFIDENCES = ["high", "medium", "low"] as const;
+export type Confidence = (typeof CONFIDENCES)[number];
+
+export const IMPACT_KINDS = [
+  "revenue",
+  "protects_spend",
+  "eligibility",
+  "visibility",
+  "conversion",
+  "measurement",
+] as const;
+export type ImpactKind = (typeof IMPACT_KINDS)[number];
+
+export const ACTION_STATUSES = [
+  "to_review",
+  "approved",
+  "executing",
+  "measuring",
+  "verified",
+  "no_effect",
+  "declined",
+  "failed",
+] as const;
+export type ActionStatus = (typeof ACTION_STATUSES)[number];
+
+export const OPEN_ACTION_STATUSES = [
+  "to_review",
+  "approved",
+  "executing",
+  "measuring",
+] as const satisfies readonly ActionStatus[];
+
+export const ACTION_EVENT_TYPES = [
+  "created",
+  "approved",
+  "edited",
+  "declined",
+  "executed",
+  "execution_failed",
+  "measured",
+  "note",
+] as const;
+export type ActionEventType = (typeof ACTION_EVENT_TYPES)[number];
+
+export const CHECK_KEYS = [
+  "revenue_truth",
+  "profit_by_product",
+  "feed_audit",
+  "paid_vs_ai_answers",
+  "creative_fatigue",
+  "customer_voice_copy",
+  "lifecycle_gaps",
+  "budget_anomalies",
+  "incrementality_plan",
+] as const;
+export type CheckKey = (typeof CHECK_KEYS)[number];
+
+export const SYSTEM_ACTOR = "system";

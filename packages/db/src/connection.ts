@@ -1,0 +1,33 @@
+import { fileURLToPath } from "node:url";
+import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
+import { migrate } from "drizzle-orm/postgres-js/migrator";
+import postgres from "postgres";
+import { z } from "zod";
+import * as schema from "./schema.ts";
+
+export type Database = PostgresJsDatabase<typeof schema>;
+
+export type Connection = {
+  readonly db: Database;
+  readonly close: () => Promise<void>;
+};
+
+const envSchema = z.object({ DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }) });
+
+export const MIGRATIONS_FOLDER = fileURLToPath(new URL("../migrations", import.meta.url));
+
+export function databaseUrlFromEnv(env: NodeJS.ProcessEnv = process.env): string {
+  return envSchema.parse(env).DATABASE_URL;
+}
+
+export function connect(url: string): Connection {
+  const client = postgres(url, { max: 5, onnotice: () => undefined });
+  return {
+    db: drizzle(client, { schema }),
+    close: () => client.end({ timeout: 5 }),
+  };
+}
+
+export async function runMigrations(db: Database): Promise<void> {
+  await migrate(db, { migrationsFolder: MIGRATIONS_FOLDER });
+}
