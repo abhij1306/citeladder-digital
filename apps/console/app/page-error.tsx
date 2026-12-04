@@ -4,13 +4,20 @@ import { Button, Card, CopyButton, ErrorState, PageFrame, PageHeader } from "@ci
 
 export type PageErrorProps = { readonly error: Error & { digest?: string }; readonly reset: () => void };
 
-export function PageError({ error, reset }: Readonly<PageErrorProps>) {
+type ScreenCopy = { readonly title?: string; readonly what?: string };
+
+export function PageError({
+  error,
+  reset,
+  title = "Something did not load",
+  what = "This page did not load.",
+}: Readonly<PageErrorProps & ScreenCopy>) {
   const reference = error.digest ?? "unavailable";
   return (
-    <PageFrame header={<PageHeader title="Something did not load" />}>
+    <PageFrame header={<PageHeader title={title} />}>
       <Card>
         <ErrorState
-          what="This page did not load."
+          what={what}
           reference={reference}
           retry={<Button onClick={reset}>Retry</Button>}
           copy={<CopyButton value={reference} label="Copy reference" />}

@@ -1,8 +1,6 @@
 "use client";
 
-import type { Display } from "@citeladder/core";
 import {
-  Absence,
   Badge,
   Button,
   Card,
@@ -20,6 +18,7 @@ import {
   TabsList,
   TabsTrigger,
   Text,
+  Value,
 } from "@citeladder/ui";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
@@ -44,10 +43,6 @@ type BoardProps = {
   readonly week: WeekNav;
   readonly periodLabel: string;
 };
-
-function Value({ value }: Readonly<{ value: Display }>) {
-  return value.kind === "shown" ? value.text : <Absence reason={value.reason} />;
-}
 
 function inTab(tab: TabValue) {
   return (item: { readonly tab: ChannelTab }) => tab === "all" || item.tab === tab;

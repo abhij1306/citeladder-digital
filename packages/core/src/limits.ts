@@ -36,6 +36,8 @@ export const LIMITS = {
   socialHorizonDays: 30,
   campaignRows: 500,
   calendarItems: 200,
+  homeActionRows: 3,
+  homeListRows: 5,
   flowWaitSecondsMax: 31_536_000,
   flowDiscountPercentMax: 90,
   flowOfferCodeChars: 32,
