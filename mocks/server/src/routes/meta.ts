@@ -99,7 +99,7 @@ export function splitFields(text: string | undefined, fallback: readonly string[
     .filter((field) => field !== "");
 }
 
-function campaignJson(campaign: Meta["campaigns"][number], account: string): Json {
+export function campaignJson(campaign: Meta["campaigns"][number], account: string): Json {
   return {
     id: campaign.id,
     account_id: account,
@@ -125,7 +125,7 @@ function adsetJson(adset: Meta["adsets"][number], account: string): Json {
   };
 }
 
-function adJson(ad: Meta["ads"][number], account: string): Json {
+export function adJson(ad: Meta["ads"][number], account: string): Json {
   return {
     id: ad.id,
     account_id: account,
@@ -139,7 +139,7 @@ function adJson(ad: Meta["ads"][number], account: string): Json {
   };
 }
 
-function creativeJson(creative: Meta["creatives"][number]): Json {
+export function creativeJson(creative: Meta["creatives"][number]): Json {
   return {
     id: creative.id,
     name: creative.name,
