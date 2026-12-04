@@ -67,7 +67,11 @@ export type FlowTemplate = (typeof FLOW_TEMPLATES)[number];
 
 const seconds = z.number().int().min(1).max(LIMITS.flowWaitSecondsMax);
 const offer = {
-  offer_code: z.string().min(1).max(LIMITS.flowOfferCodeChars).regex(/^[A-Z0-9_-]+$/),
+  offer_code: z
+    .string()
+    .min(1)
+    .max(LIMITS.flowOfferCodeChars)
+    .regex(/^[A-Z0-9_-]+$/),
   discount_percent: z.number().int().min(1).max(LIMITS.flowDiscountPercentMax),
 };
 
@@ -112,6 +116,8 @@ export type CredentialRole = (typeof CREDENTIAL_ROLES)[number];
 export const flowStaticSchema = z.object({
   global: z.looseObject({
     template: z.enum(FLOW_TEMPLATES),
+    client: z.string().optional(),
+    flow_ref: z.string().min(1).max(LIMITS.externalIdBytes).optional(),
     params: json,
     settings: json,
   }),

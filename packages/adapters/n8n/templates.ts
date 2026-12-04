@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
+import type { z } from "zod";
 import {
   CREDENTIAL_ROLES,
   FLOW_PARAMS,
@@ -34,12 +35,25 @@ export function parseParams(
 ): { readonly kind: "valid"; readonly params: FlowParams } | { readonly kind: "invalid"; readonly note: string } {
   const parsed = FLOW_PARAMS[template].safeParse(params);
   if (parsed.success) return { kind: "valid", params: parsed.data };
-  return { kind: "invalid", note: parsed.error.issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`).join("; ") };
+  return {
+    kind: "invalid",
+    note: issuesNote(parsed.error.issues),
+  };
+}
+
+function issuesNote(issues: readonly z.core.$ZodIssue[]): string {
+  return issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`).join("; ");
 }
 
 export function stableUuid(seed: string): string {
   const hex = createHash("sha256").update(seed).digest("hex");
-  return [hex.slice(0, 8), hex.slice(8, 12), `5${hex.slice(13, 16)}`, `8${hex.slice(17, 20)}`, hex.slice(20, 32)].join("-");
+  return [hex.slice(0, 8), hex.slice(8, 12), `5${hex.slice(13, 16)}`, `8${hex.slice(17, 20)}`, hex.slice(20, 32)].join(
+    "-",
+  );
+}
+
+export function flowRefFor(template: FlowTemplate, segmentId: string): string {
+  return `${template}:${segmentId}`;
 }
 
 export function webhookPath(clientSlug: string, template: FlowTemplate): string {
@@ -85,11 +99,16 @@ export type TemplateWorkflow = {
   readonly staticData: {
     readonly global: {
       readonly template: FlowTemplate;
+      readonly client: string;
+      readonly flow_ref: string;
       readonly params: FlowParams;
       readonly settings: FlowSettings;
     };
   };
 };
+
+export type Built =
+  { readonly kind: "built"; readonly workflow: TemplateWorkflow } | { readonly kind: "invalid"; readonly note: string };
 
 export function buildWorkflow(
   binding: TemplateBinding,
@@ -98,16 +117,28 @@ export function buildWorkflow(
     readonly settings: FlowSettings;
     readonly params: Readonly<Record<string, FlowParamValue>>;
   },
-): TemplateWorkflow {
+): Built {
   const file = loadTemplate(binding.template);
-  const params = FLOW_PARAMS[binding.template].parse({ ...file.staticData.global.params, ...input.params });
+  const params = parseParams(binding.template, { ...file.staticData.global.params, ...input.params });
+  if (params.kind === "invalid") return params;
+  const settings = flowSettingsSchema.safeParse(input.settings);
+  if (!settings.success) return { kind: "invalid", note: issuesNote(settings.error.issues) };
   return {
-    name: input.name,
-    nodes: file.nodes.map((node) => bindNode(node, binding)),
-    connections: file.connections,
-    settings: file.settings,
-    staticData: {
-      global: { template: binding.template, params, settings: flowSettingsSchema.parse(input.settings) },
+    kind: "built",
+    workflow: {
+      name: input.name,
+      nodes: file.nodes.map((node) => bindNode(node, binding)),
+      connections: file.connections,
+      settings: file.settings,
+      staticData: {
+        global: {
+          template: binding.template,
+          client: binding.clientSlug,
+          flow_ref: input.name,
+          params: params.params,
+          settings: settings.data,
+        },
+      },
     },
   };
 }

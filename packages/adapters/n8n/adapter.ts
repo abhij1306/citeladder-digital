@@ -27,7 +27,7 @@ import {
   type N8nNodeRun,
   type N8nWorkflow,
 } from "./schemas.ts";
-import { buildWorkflow, parseParams, WEBHOOK_NODE_TYPE, webhookPath } from "./templates.ts";
+import { buildWorkflow, flowRefFor, parseParams, WEBHOOK_NODE_TYPE, webhookPath } from "./templates.ts";
 
 export type N8nConfig = {
   readonly http: EngineHttp;
@@ -47,6 +47,7 @@ export type FlowStepDay = {
 
 export type FlowSummary = {
   readonly workflowId: string;
+  readonly flowRef: string;
   readonly name: string;
   readonly active: boolean;
   readonly template: FlowTemplate | null;
@@ -117,12 +118,17 @@ function flowStatic(workflow: N8nWorkflow) {
   return parsed.success ? parsed.data : null;
 }
 
+function flowRefOf(workflow: N8nWorkflow): string {
+  return flowStatic(workflow)?.global.flow_ref ?? workflow.id;
+}
+
 function summary(workflow: N8nWorkflow): FlowSummary {
   const data = flowStatic(workflow);
   const webhook = workflow.nodes.find((node) => node.type === WEBHOOK_NODE_TYPE);
   const path = webhook?.parameters["path"];
   return {
     workflowId: workflow.id,
+    flowRef: flowRefOf(workflow),
     name: workflow.name,
     active: workflow.active,
     template: data?.global.template ?? null,
@@ -143,17 +149,22 @@ type StepTally = { entered: number; completed: number };
 
 function tallyExecution(
   tally: Map<string, FlowStepDay & StepTally>,
-  input: { readonly execution: N8nExecution; readonly from: string; readonly timeZone: string },
+  input: {
+    readonly execution: N8nExecution;
+    readonly flowRef: string;
+    readonly from: string;
+    readonly timeZone: string;
+  },
 ): void {
   const runData = input.execution.data?.resultData.runData ?? {};
   for (const [stepRef, runs] of Object.entries(runData)) {
     for (const run of runs) {
       const date = localDate(new Date(run.startTime), input.timeZone);
       if (date < input.from) continue;
-      const key = `${input.execution.workflowId}\u0000${stepRef}\u0000${date}`;
+      const key = `${stepRef}\u0000${date}`;
       const entry = tally.get(key) ?? {
         kind: "step_day" as const,
-        flowRef: input.execution.workflowId,
+        flowRef: input.flowRef,
         stepRef,
         date,
         entered: 0,
@@ -168,8 +179,9 @@ function tallyExecution(
 
 async function tallyWorkflow(
   cfg: N8nConfig,
-  input: { readonly workflowId: string; readonly startedAfter: Date; readonly from: string },
+  input: { readonly workflow: N8nWorkflow; readonly startedAfter: Date; readonly from: string },
 ): Promise<FlowStepDay[]> {
+  const flowRef = flowRefOf(input.workflow);
   const tally = new Map<string, FlowStepDay & StepTally>();
   await eachPage(
     async (cursor) => {
@@ -177,7 +189,7 @@ async function tallyWorkflow(
         method: "GET",
         path: `${API}/executions`,
         query: [
-          ["workflowId", input.workflowId],
+          ["workflowId", input.workflow.id],
           ["includeData", "true"],
           ["redactExecutionData", "true"],
           ["startedAfter", input.startedAfter.toISOString()],
@@ -189,29 +201,51 @@ async function tallyWorkflow(
       return { rows: response.data, next: response.nextCursor };
     },
     (rows) => {
-      for (const execution of rows) tallyExecution(tally, { execution, from: input.from, timeZone: cfg.timeZone });
+      for (const execution of rows) {
+        tallyExecution(tally, { execution, flowRef, from: input.from, timeZone: cfg.timeZone });
+      }
     },
   );
   return [...tally.values()];
 }
 
+function flowSpanMs(workflow: N8nWorkflow): number {
+  const params = flowStatic(workflow)?.global.params ?? {};
+  const waits = Object.entries(params).filter(([key]) => key.endsWith("_after_seconds"));
+  const seconds = waits.reduce((sum, [, value]) => sum + (typeof value === "number" ? value : 0), 0);
+  return seconds * 1_000 + LIMITS.flowExecutionLookbackDays * DAY_MS;
+}
+
+function mergeDays(days: readonly FlowStepDay[]): FlowStepDay[] {
+  const merged = new Map<string, FlowStepDay>();
+  for (const day of days) {
+    const key = `${day.flowRef}\u0000${day.stepRef}\u0000${day.date}`;
+    const seen = merged.get(key);
+    merged.set(
+      key,
+      seen === undefined
+        ? day
+        : { ...seen, entered: seen.entered + day.entered, completed: seen.completed + day.completed },
+    );
+  }
+  return [...merged.values()];
+}
+
 async function* pull(cfg: N8nConfig, since: Date): AsyncGenerator<FlowStepDay> {
   const from = localDate(since, cfg.timeZone);
-  const startedAfter = new Date(since.getTime() - LIMITS.flowExecutionLookbackDays * DAY_MS);
   const workflows = await clientWorkflows(cfg);
   const days = await Promise.all(
-    workflows.map((workflow) => tallyWorkflow(cfg, { workflowId: workflow.id, startedAfter, from })),
+    workflows.map((workflow) =>
+      tallyWorkflow(cfg, { workflow, startedAfter: new Date(since.getTime() - flowSpanMs(workflow)), from }),
+    ),
   );
-  yield* days
-    .flat()
-    .toSorted(
-      (a, b) => a.flowRef.localeCompare(b.flowRef) || a.stepRef.localeCompare(b.stepRef) || a.date.localeCompare(b.date),
-    );
+  yield* mergeDays(days.flat()).toSorted(
+    (a, b) => a.flowRef.localeCompare(b.flowRef) || a.stepRef.localeCompare(b.stepRef) || a.date.localeCompare(b.date),
+  );
 }
 
 type Scoped =
-  | { readonly kind: "found"; readonly workflow: N8nWorkflow }
-  | Extract<WriteResult, { kind: "drifted" | "refused" }>;
+  { readonly kind: "found"; readonly workflow: N8nWorkflow } | Extract<WriteResult, { kind: "drifted" | "refused" }>;
 
 async function scopedWorkflow(cfg: N8nConfig, workflowId: string): Promise<Scoped> {
   try {
@@ -292,7 +326,7 @@ export async function updateParams(cfg: N8nConfig, input: UpdateParams): Promise
 
 export type CreateFromTemplate = {
   readonly template: FlowTemplate;
-  readonly name: string;
+  readonly segmentId: string;
   readonly settings: FlowSettings;
   readonly params: Readonly<Record<string, FlowParamValue>>;
   readonly credentials: Readonly<Record<CredentialRole, string>>;
@@ -316,39 +350,72 @@ async function clientTagId(cfg: N8nConfig): Promise<string | null> {
   return tags.find((tag) => tag.name === clientTag(cfg.clientSlug))?.id ?? null;
 }
 
+function ownedOrCreatedBy(workflow: N8nWorkflow, slug: string): boolean {
+  return ownedBy(workflow, slug) || flowStatic(workflow)?.global.client === slug;
+}
+
+async function workflowsNamed(cfg: N8nConfig, name: string): Promise<N8nWorkflow[]> {
+  const workflows: N8nWorkflow[] = [];
+  await eachPage(
+    async (cursor) => {
+      const response = await requestJson(cfg.http, {
+        method: "GET",
+        path: `${API}/workflows`,
+        query: [["name", name], ["limit", PAGE_SIZE], ...cursorQuery(cursor)],
+        schema: workflowsResponseSchema,
+      });
+      return { rows: response.data, next: response.nextCursor };
+    },
+    (rows) => workflows.push(...rows.filter((workflow) => ownedOrCreatedBy(workflow, cfg.clientSlug))),
+  );
+  return workflows;
+}
+
+async function tagFlow(
+  cfg: N8nConfig,
+  input: { readonly workflowId: string; readonly tagId: string; readonly key: string },
+) {
+  await requestJson(cfg.http, {
+    method: "PUT",
+    path: `${API}/workflows/${encodeURIComponent(input.workflowId)}/tags`,
+    body: [{ id: input.tagId }],
+    idempotencyKey: input.key,
+    schema: tagsAssignedSchema,
+  });
+}
+
 export async function createFromTemplate(cfg: N8nConfig, input: CreateFromTemplate): Promise<WriteResult> {
-  const [existing, tagId] = await Promise.all([clientWorkflows(cfg), clientTagId(cfg)]);
-  const same = existing.find((workflow) => workflow.name === input.name);
-  if (same !== undefined) {
-    const template = flowStatic(same)?.global.template;
-    if (template === input.template) return { kind: "unchanged", ref: same.id };
-    return { kind: "drifted", note: `flow "${input.name}" already exists with another template` };
+  const flowRef = flowRefFor(input.template, input.segmentId);
+  const usable = input.segmentId !== "" && input.segmentId === input.segmentId.trim();
+  if (!usable || Buffer.byteLength(flowRef) > LIMITS.externalIdBytes) {
+    return { kind: "refused", note: `flow ref "${flowRef}" is blank, padded or too long` };
   }
-  if (tagId === null) return { kind: "refused", note: `n8n has no tag ${clientTag(cfg.clientSlug)}` };
-  const workflow = buildWorkflow(
+  const built = buildWorkflow(
     {
       clientSlug: cfg.clientSlug,
       template: input.template,
       credentials: input.credentials,
       path: webhookPath(cfg.clientSlug, input.template),
     },
-    { name: input.name, settings: input.settings, params: input.params },
+    { name: flowRef, settings: input.settings, params: input.params },
   );
+  if (built.kind === "invalid") return { kind: "refused", note: `flow ${flowRef}: ${built.note}` };
+  const [existing, tagId] = await Promise.all([workflowsNamed(cfg, flowRef), clientTagId(cfg)]);
+  if (tagId === null) return { kind: "refused", note: `n8n has no tag ${clientTag(cfg.clientSlug)}` };
+  const same = existing.find((workflow) => flowRefOf(workflow) === flowRef);
+  if (same !== undefined && ownedBy(same, cfg.clientSlug)) return { kind: "unchanged", ref: same.id };
+  if (same !== undefined) {
+    await tagFlow(cfg, { workflowId: same.id, tagId, key: input.idempotencyKey });
+    return { kind: "applied", ref: same.id };
+  }
   const created = await requestJson(cfg.http, {
     method: "POST",
     path: `${API}/workflows`,
-    body: workflow,
+    body: built.workflow,
     idempotencyKey: input.idempotencyKey,
-    once: true,
     schema: createdWorkflowSchema,
   });
-  await requestJson(cfg.http, {
-    method: "PUT",
-    path: `${API}/workflows/${encodeURIComponent(created.id)}/tags`,
-    body: [{ id: tagId }],
-    idempotencyKey: input.idempotencyKey,
-    schema: tagsAssignedSchema,
-  });
+  await tagFlow(cfg, { workflowId: created.id, tagId, key: input.idempotencyKey });
   return { kind: "applied", ref: created.id };
 }
 

@@ -2,7 +2,7 @@ import { createLogger } from "@citeladder/core";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { collect, engineHttp, type EngineHttp } from "../kit/index.ts";
-import { createFromTemplate, listFlows, n8n, setActive, type N8nConfig } from "./adapter.ts";
+import { createFromTemplate, listFlows, n8n, setActive, updateParams, type N8nConfig } from "./adapter.ts";
 import { CREDENTIAL_ROLES, type CredentialRole, type FlowSettings } from "./schemas.ts";
 
 const env = z
@@ -97,7 +97,8 @@ async function emitCheckout(orderId: string): Promise<void> {
   }, `n8n to accept checkout ${orderId}`);
 }
 
-const live = env.N8N_E2E_BASE_URL !== undefined && env.N8N_E2E_API_KEY !== undefined && env.N8N_E2E_MOCKS_URL !== undefined;
+const live =
+  env.N8N_E2E_BASE_URL !== undefined && env.N8N_E2E_API_KEY !== undefined && env.N8N_E2E_MOCKS_URL !== undefined;
 
 describe.skipIf(!live)("abandoned checkout flow on the mocks (real n8n)", () => {
   it("reminds on WhatsApp via Chatwoot, emails the offer via Listmonk and adds to the Meta audience, only with consent", async () => {
@@ -108,10 +109,9 @@ describe.skipIf(!live)("abandoned checkout flow on the mocks (real n8n)", () => 
     const started = new Date();
     const cfg: N8nConfig = { http, clientSlug: "demo", timeZone: "Asia/Kolkata", now: () => new Date() };
     await mocks("/_admin/scenario/default", {});
-    const name = `Abandoned checkout e2e ${started.getTime()}`;
     const created = await createFromTemplate(cfg, {
       template: "abandoned_checkout",
-      name,
+      segmentId: `e2e_${started.getTime()}`,
       settings: settings(),
       params: { remind_after_seconds: 1, offer_after_seconds: 1, exit_after_seconds: 1 },
       credentials: await createCredentials(http),
@@ -119,10 +119,20 @@ describe.skipIf(!live)("abandoned checkout flow on the mocks (real n8n)", () => 
     });
     expect(created.kind).toBe("applied");
     const workflowId = created.kind === "applied" ? created.ref : "";
-    await expect(setActive(cfg, { workflowId, active: true, idempotencyKey: "e2e-on" })).resolves.toEqual({
+    await expect(
+      setActive(cfg, { workflowId, active: true, idempotencyKey: `e2e-on-${started.getTime()}` }),
+    ).resolves.toEqual({
       kind: "applied",
       ref: workflowId,
     });
+    await expect(
+      updateParams(cfg, {
+        workflowId,
+        expected: { offer_code: "CART5" },
+        params: { offer_code: "CART7" },
+        idempotencyKey: `e2e-params-${started.getTime()}`,
+      }),
+    ).resolves.toEqual({ kind: "applied", ref: workflowId });
     const flow = (await listFlows(cfg)).find((entry) => entry.workflowId === workflowId);
     expect(flow).toMatchObject({ active: true, template: "abandoned_checkout" });
     await mocks(`/shopify/admin/api/${SHOPIFY_VERSION}/webhooks.json`, {
@@ -160,12 +170,14 @@ describe.skipIf(!live)("abandoned checkout flow on the mocks (real n8n)", () => 
     expect(emails[0]?.body).toMatchObject({
       subscriber_email: "customer10001@example.invalid",
       template_id: 5,
-      data: { code: "CART5", discount_percent: 5, step: "offer" },
+      data: { code: "CART7", discount_percent: 5, step: "offer" },
     });
     expect(audience).toEqual([expect.objectContaining({ body: { schema: "EMAIL_SHA256", count: 1 } })]);
 
     const steps = await until(async () => {
-      const days = (await collect(n8n.pull(cfg, started))).filter((day) => day.flowRef === workflowId);
+      const days = (await collect(n8n.pull(cfg, started))).filter(
+        (day) => day.flowRef === `abandoned_checkout:e2e_${started.getTime()}`,
+      );
       const exits = days.find((day) => day.stepRef === "Exit")?.entered ?? 0;
       return exits >= 2 ? days : null;
     }, "both executions to finish");
@@ -176,7 +188,9 @@ describe.skipIf(!live)("abandoned checkout flow on the mocks (real n8n)", () => 
     expect(count("Email offer")).toBe(1);
     expect(count("Add to retargeting audience")).toBe(1);
     expect(count("Exit")).toBe(2);
-    await expect(setActive(cfg, { workflowId, active: false, idempotencyKey: "e2e-off" })).resolves.toEqual({
+    await expect(
+      setActive(cfg, { workflowId, active: false, idempotencyKey: `e2e-off-${started.getTime()}` }),
+    ).resolves.toEqual({
       kind: "applied",
       ref: workflowId,
     });

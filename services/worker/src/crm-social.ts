@@ -1,3 +1,4 @@
+import type { FlowStepDay } from "@citeladder/adapters/n8n";
 import type { SocialPostRecord } from "@citeladder/adapters/postiz";
 import type { ContactRecord, CrmRecord, SegmentRecord } from "@citeladder/adapters/twenty";
 import type { Logger } from "@citeladder/core";
@@ -10,6 +11,7 @@ import { excludedSet, isBoundedId, lastByKey } from "./refresh/values.ts";
 export type CrmSocialSource = {
   readonly contacts: (() => AsyncIterable<CrmRecord>) | null;
   readonly social: ((since: Date) => AsyncIterable<SocialPostRecord>) | null;
+  readonly flows: ((since: Date) => AsyncIterable<FlowStepDay>) | null;
 };
 export type CrmSocialSources = (client: { readonly clientId: string; readonly timeZone: string }) => CrmSocialSource;
 
@@ -20,9 +22,10 @@ export type CrmSocialResult =
       readonly contacts: Outcome<number>;
       readonly segments: Outcome<number>;
       readonly socialPosts: Outcome<number>;
+      readonly flowSteps: Outcome<number>;
     };
 
-export const NO_CRM_SOCIAL: CrmSocialSource = { contacts: null, social: null };
+export const NO_CRM_SOCIAL: CrmSocialSource = { contacts: null, social: null, flows: null };
 
 async function writeContacts(db: Database, tables: CleanTables, rows: readonly ContactRecord[]): Promise<void> {
   if (rows.length === 0) return;
@@ -153,6 +156,40 @@ async function syncSocial(
   return unique.length;
 }
 
+async function syncFlowSteps(
+  db: Database,
+  input: { readonly tables: CleanTables; readonly pull: () => AsyncIterable<FlowStepDay> },
+): Promise<number> {
+  const rows: FlowStepDay[] = [];
+  for await (const day of input.pull()) {
+    if (isBoundedId(day.flowRef) && isBoundedId(day.stepRef)) rows.push(day);
+  }
+  const unique = lastByKey(rows, (row) => `${row.flowRef}\u0000${row.stepRef}\u0000${row.date}`);
+  const table = input.tables.flowStepsDaily;
+  await db.transaction(async (tx) => {
+    for (let start = 0; start < unique.length; start += RAW_BATCH) {
+      await tx
+        .insert(table)
+        .values(
+          unique.slice(start, start + RAW_BATCH).map((row) => ({
+            flowRef: row.flowRef,
+            stepRef: row.stepRef,
+            date: row.date,
+            entered: row.entered,
+            completed: row.completed,
+          })),
+        )
+        .onConflictDoUpdate({
+          target: [table.flowRef, table.stepRef, table.date],
+          set: Object.fromEntries(
+            (["entered", "completed"] as const).map((key) => [key, sql.raw(`excluded."${table[key].name}"`)]),
+          ),
+        });
+    }
+  });
+  return unique.length;
+}
+
 type Outcome<T> = T | "not_configured" | "failed";
 
 async function guarded<T>(
@@ -173,9 +210,9 @@ export async function pullCrmSocial(
   tables: CleanTables,
   input: { readonly source: CrmSocialSource; readonly since: Date; readonly logger: Logger },
 ): Promise<CrmSocialResult> {
-  const { contacts, social } = input.source;
-  if (contacts === null && social === null) {
-    return { kind: "skipped", reason: "no CRM or social engine is configured for this client" };
+  const { contacts, social, flows } = input.source;
+  if (contacts === null && social === null && flows === null) {
+    return { kind: "skipped", reason: "no CRM, social or flow engine is configured for this client" };
   }
   const crm = await guarded(input.logger, {
     engine: "twenty",
@@ -185,10 +222,15 @@ export async function pullCrmSocial(
     engine: "postiz",
     work: social === null ? null : () => syncSocial(db, { tables, pull: () => social(input.since) }),
   });
+  const flowSteps = await guarded(input.logger, {
+    engine: "n8n",
+    work: flows === null ? null : () => syncFlowSteps(db, { tables, pull: () => flows(input.since) }),
+  });
   return {
     kind: "synced",
     contacts: typeof crm === "string" ? crm : crm.contacts,
     segments: typeof crm === "string" ? crm : crm.segments,
     socialPosts: posts,
+    flowSteps,
   };
 }
