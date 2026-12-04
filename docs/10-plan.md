@@ -57,7 +57,7 @@ Agents: `infra`, `data`, `backend`, `ai`, `frontend`, `qa` (all in `.claude/agen
 | T035 | Creatives | frontend | T030, T025 | 04 | Screen + "Draft a creative brief" (raises a `creative_brief` Action via runtime) | e2e + visual |
 | T036 | Connections and agents | frontend | T030, T025 | 04 | Connections list/wizard, agents table with on/off, run now, cost | e2e |
 
-**M3 gate**: e2e for all M3 screens, axe clean, screenshots saved to `docs/screens/m3/`.
+**M3 gate**: e2e for all M3 screens, axe clean, screenshots saved to `docs/screens/M3/`.
 
 ## M4 — Engines, adapters, run screens
 
@@ -73,7 +73,7 @@ Agents: `infra`, `data`, `backend`, `ai`, `frontend`, `qa` (all in `.claude/agen
 | T047 | Flows screen | frontend | T044 | 04 | Flow detail + param edits + on/off | e2e + visual |
 | T048 | Contacts and segments screen | frontend | T043 | 04 | Screen + create segment + audience sync | e2e + visual |
 
-**M4 gate**: all adapters' contract tests; e2e for every screen; screenshots `docs/screens/m4/`.
+**M4 gate**: all adapters' contract tests; e2e for every screen; screenshots `docs/screens/M4/`.
 
 ## M5 — Production and install
 
@@ -101,7 +101,7 @@ Spec: `docs/11-additions.md`. Runs after PR-26 and before PR-27, so the final re
 | T074 | Ad drafts and media generator slot | frontend (+ ai) | T035, T027 | 11, 03, 04, 05, 08 | `ad_drafts`, `ad_draft_items`, `ad_assets`, install-level `media_generator`; New draft on Creatives and from `creative_brief` Actions; Claude copy variants (3–5 each of primary text, headline, description); uploads; assemble (visual, copy, URL, UTM, ad set, placement, paused); pre-score 0–100 with basis and critique ("not enough history" under 20 matched past ads); `MediaGenerator` kinds `none` (default), `mcp`, `api` with mock generators, per-client monthly cap, prompt checks, AI-generated marking and person acceptance; Google RSA CSV export | e2e: with kind `none` no Generate control appears; with a mock `mcp` and a mock `api` generator, Generate returns candidates, counts against the cap and marks assets AI-generated; pre-score test shows "not enough history" for a client with under 20 matched past ads; axe clean |
 | T075 | Launch ads on Meta | backend | T074, T054 | 11, 03, 05, 06 | `launch_ads` proposal type (executor `meta_mcp`, batch of 1–50 ads); Meta adapter `createAds` (asset upload, creative, ad created paused, re-read, activate) with idempotency keys per draft item; batch stops on first failure and reports which ads went live; measurement after 14 days on matched orders; mock Meta write routes | e2e on mocks: brief → draft with uploaded image and 3 copy variants → approve → mock Meta log shows creatives and ads created paused, then activated → measurement completes with the time-travel clock; test: a batch with one failing ad stops and reports the exact ads that went live |
 
-**M5b gate**: all tests; `pnpm eval` 100 % fake including skills and `competitor_ads`; e2e for Skills, Competitor ads and ad drafts to launch; screenshots `docs/screens/m5b/`.
+**M5b gate**: all tests; `pnpm eval` 100 % fake including skills and `competitor_ads`; e2e for Skills, Competitor ads and ad drafts to launch; screenshots `docs/screens/M5b/`.
 
 ## M6 — Finish
 
