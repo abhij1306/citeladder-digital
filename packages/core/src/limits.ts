@@ -21,4 +21,5 @@ export const LIMITS = {
   userNameChars: 120,
   auditLogRows: 50,
   adminListRows: 500,
+  toolRows: 50,
 } as const;

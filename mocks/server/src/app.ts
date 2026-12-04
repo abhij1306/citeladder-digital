@@ -3,6 +3,7 @@ import { guard, type Platform } from "./platform.ts";
 import { adminRoutes, type AdminOptions } from "./routes/admin.ts";
 import { citeladderPlatform, citeladderRoutes } from "./routes/citeladder.ts";
 import { ga4Platform, ga4Routes } from "./routes/ga4.ts";
+import { MOCK_MCP_PREFIX, mockMcpRoutes } from "./mcp/routes.ts";
 import { googleAdsPlatform, googleAdsRoutes } from "./routes/google-ads.ts";
 import { metaPlatform, metaRoutes } from "./routes/meta.ts";
 import { shopifyPlatform, shopifyRoutes } from "./routes/shopify.ts";
@@ -39,6 +40,8 @@ export function createApp(store: MockStore = createStore(), options: AppOptions 
     app.use(`${platform.prefix}/*`, guard(platform, store));
     app.route(platform.prefix, routes);
   }
+
+  app.route(MOCK_MCP_PREFIX, mockMcpRoutes(store));
 
   app.notFound((c) => c.json({ error: "not_found", path: c.req.path }, 404));
 
