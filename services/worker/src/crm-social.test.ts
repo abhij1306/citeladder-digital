@@ -325,7 +325,12 @@ describe.skipIf(adminUrl === undefined)("pull_engines from Twenty and Postiz", (
     await pullCrmSocial(db, tables, { source: source(listed(true, "CART5")), since: SINCE, logger });
     await pullCrmSocial(db, tables, { source: source(listed(false, "CART7")), since: SINCE, logger });
     expect(await db.select().from(tables.flows)).toMatchObject([
-      { flowRef: "abandoned_checkout:checkout_no_order_7d", workflowId: "wf-1", active: false, params: { offer_code: "CART7" } },
+      {
+        flowRef: "abandoned_checkout:checkout_no_order_7d",
+        workflowId: "wf-1",
+        active: false,
+        params: { offer_code: "CART7" },
+      },
     ]);
   });
 });

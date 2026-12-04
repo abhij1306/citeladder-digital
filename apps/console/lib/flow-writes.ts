@@ -40,7 +40,9 @@ function applyChange(cfg: N8nConfig, input: Omit<FlowWrite, "client">): Promise<
 }
 
 function stored(change: FlowChangeRequest): FlowChange {
-  return change.kind === "active" ? { kind: "active", active: change.active } : { kind: "params", params: change.params };
+  return change.kind === "active"
+    ? { kind: "active", active: change.active }
+    : { kind: "params", params: change.params };
 }
 
 export async function writeFlow(deps: FlowDeps, request: FlowWrite): Promise<FlowOutcome> {

@@ -38,7 +38,13 @@ const TOTALS: StepTotal[] = [
 describe("flow steps", () => {
   it("lays out the abandoned checkout steps with the mockup's counts and the stored params", () => {
     const steps = flowSteps(FLOW, TOTALS);
-    expect(steps.map((step) => [step.kind, step.title, step.count === null ? null : `${step.count.value} ${step.count.word}`])).toEqual([
+    expect(
+      steps.map((step) => [
+        step.kind,
+        step.title,
+        step.count === null ? null : `${step.count.value} ${step.count.word}`,
+      ]),
+    ).toEqual([
       ["Trigger", "Shopify: checkout started", "412 entered"],
       ["Wait", "1 hour", null],
       ["WhatsApp", "Cart reminder template", "388 sent"],
@@ -98,6 +104,8 @@ describe("flow params", () => {
     const key = "0b9a4f43-7a43-4c1e-9d5e-3e6c6f8a1b20";
     expect(flowChangeSchema.safeParse({ kind: "active", active: false, key }).success).toBe(true);
     expect(flowChangeSchema.safeParse({ kind: "params", expected: {}, params: {}, key }).success).toBe(false);
-    expect(flowChangeSchema.safeParse({ kind: "params", expected: {}, params: { offer_code: "X" } }).success).toBe(false);
+    expect(flowChangeSchema.safeParse({ kind: "params", expected: {}, params: { offer_code: "X" } }).success).toBe(
+      false,
+    );
   });
 });

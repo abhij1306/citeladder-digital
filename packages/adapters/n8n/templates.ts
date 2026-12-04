@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import type { z } from "zod";
 import {
   CREDENTIAL_ROLES,
@@ -15,12 +16,14 @@ import {
   type TemplateFile,
 } from "./schemas.ts";
 
-export const TEMPLATE_DIR = new URL("../../../deploy/n8n/templates/", import.meta.url);
+export function templateDir(): string {
+  return join(import.meta.dirname, "../../../deploy/n8n/templates");
+}
 export const WEBHOOK_NODE_TYPE = "n8n-nodes-base.webhook";
 const WEBHOOK_SECRET_BYTES = 9;
 
 export function loadTemplate(template: FlowTemplate): TemplateFile {
-  const file = templateFileSchema.parse(JSON.parse(readFileSync(new URL(`${template}.json`, TEMPLATE_DIR), "utf8")));
+  const file = templateFileSchema.parse(JSON.parse(readFileSync(join(templateDir(), `${template}.json`), "utf8")));
   if (file.staticData.global.template !== template) throw new Error(`template file ${template} declares another key`);
   return file;
 }

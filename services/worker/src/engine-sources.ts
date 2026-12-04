@@ -90,7 +90,9 @@ export function crmSocialSourcesFromEnv(
         n8nHttp === null
           ? null
           : (since) =>
-              withHttp(n8nHttp, (http) => n8nRecords({ http, clientSlug: clientId, timeZone, now: settings.now }, since)),
+              withHttp(n8nHttp, (http) =>
+                n8nRecords({ http, clientSlug: clientId, timeZone, now: settings.now }, since),
+              ),
     };
   };
 }

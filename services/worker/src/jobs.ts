@@ -12,7 +12,7 @@ import type { Ingestor, IngestTarget, RawRead } from "@citeladder/ingest";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { contactKeyer } from "./contact-key.ts";
-import { NO_CRM_SOCIAL, pullCrmSocial, type CrmSocialResult, type CrmSocialSources } from "./crm-social.ts";
+import { fixtureCrmSocial, pullCrmSocial, type CrmSocialResult, type CrmSocialSources } from "./crm-social.ts";
 import {
   pullEngineFixtures,
   pullMessaging,
@@ -135,12 +135,12 @@ async function loadEngines(deps: JobDeps, run: ClientRun, tables: CleanTables): 
   const fixture = deps.engineFixtures(run.clientId);
   if (fixture !== null) {
     const loaded = await pullEngineFixtures(deps.db, tables, fixture);
-    const none = await pullCrmSocial(deps.db, tables, {
-      source: NO_CRM_SOCIAL,
+    const flows = await pullCrmSocial(deps.db, tables, {
+      source: fixtureCrmSocial(fixture.flows),
       since: deps.now(),
       logger: deps.logger,
     });
-    return [loaded, none];
+    return [loaded, flows];
   }
   const timeZone = await clientTimeZone(deps.db, run.clientId);
   const client = { clientId: run.clientId, timeZone };

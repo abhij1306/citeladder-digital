@@ -34,7 +34,10 @@ export async function PATCH(request: Request, context: RouteContext<"/api/c/[cli
     actor: auth.user.email,
     verb: `flow.${body.data.kind}`,
     target: `flow:${client.id}:${flow.flowRef}`,
-    payload: { outcome: outcome.kind, change: body.data.kind === "active" ? { active: body.data.active } : body.data.params },
+    payload: {
+      outcome: outcome.kind,
+      change: body.data.kind === "active" ? { active: body.data.active } : body.data.params,
+    },
   });
   return NextResponse.json({ outcome });
 }

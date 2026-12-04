@@ -72,7 +72,9 @@ describe.skipIf(adminUrl === undefined)("segment writes through Twenty", () => {
 
   it("says Twenty is not connected without a key for this client", async () => {
     const segment = { name: "Buyers", who: "email" as const, key: KEY };
-    await expect(writeSegment(deps(null, { NODE_ENV: "test" }), { clientId, segment })).resolves.toEqual({ kind: "not_connected" });
+    await expect(writeSegment(deps(null, { NODE_ENV: "test" }), { clientId, segment })).resolves.toEqual({
+      kind: "not_connected",
+    });
   });
 
   it("creates the segment view in Twenty and lists it on the screen", async () => {

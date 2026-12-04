@@ -16,7 +16,9 @@ const KEY = "5d0c8f2e-3f6a-4c1b-8a7e-2b9d4e6f1a30";
 const fixtures = z
   .record(z.string(), z.array(exchangeSchema))
   .parse(
-    JSON.parse(readFileSync(new URL("../../../packages/adapters/n8n/fixtures/exchanges.json", import.meta.url), "utf8")),
+    JSON.parse(
+      readFileSync(new URL("../../../packages/adapters/n8n/fixtures/exchanges.json", import.meta.url), "utf8"),
+    ),
   );
 
 describe.skipIf(adminUrl === undefined)("flow writes through n8n", () => {
@@ -24,7 +26,9 @@ describe.skipIf(adminUrl === undefined)("flow writes through n8n", () => {
   let clientId: string;
 
   const scenario = (name: string): Exchange[] =>
-    z.array(exchangeSchema).parse(JSON.parse(JSON.stringify(fixtures[name] ?? []).replaceAll("client:demo", `client:${clientId}`)));
+    z
+      .array(exchangeSchema)
+      .parse(JSON.parse(JSON.stringify(fixtures[name] ?? []).replaceAll("client:demo", `client:${clientId}`)));
 
   const deps = (exchanges: readonly Exchange[], env: NodeJS.ProcessEnv): FlowDeps => ({
     env,
@@ -64,7 +68,10 @@ describe.skipIf(adminUrl === undefined)("flow writes through n8n", () => {
   });
 
   it("pauses the flow in n8n and records the new state", async () => {
-    const outcome = await writeFlow(deps(scenario("deactivate"), connected), request({ kind: "active", active: false, key: KEY }));
+    const outcome = await writeFlow(
+      deps(scenario("deactivate"), connected),
+      request({ kind: "active", active: false, key: KEY }),
+    );
     expect(outcome).toEqual({ kind: "applied", ref: WORKFLOW });
     expect(await stored()).toMatchObject({ active: false });
   });

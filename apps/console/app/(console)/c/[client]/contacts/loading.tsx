@@ -1,4 +1,14 @@
-import { Card, CardFlush, CardHeader, KpiRow, PageFrame, PageHeader, Skeleton, SkeletonRows, Stat } from "@citeladder/ui";
+import {
+  Card,
+  CardFlush,
+  CardHeader,
+  KpiRow,
+  PageFrame,
+  PageHeader,
+  Skeleton,
+  SkeletonRows,
+  Stat,
+} from "@citeladder/ui";
 
 const FIGURES = ["Contacts", "Email opted in", "WhatsApp opted in", "Repeat buyers"] as const;
 

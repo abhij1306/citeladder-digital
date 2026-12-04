@@ -72,6 +72,27 @@ const metaNovember = dataset.meta.insights.filter((row) => inNovember(row.date))
 const googleNovember = dataset.googleAds.adDaily.filter((row) => inNovember(row.date));
 
 describe("demo_home_textiles generator", () => {
+  it("lists the demo flows with the Flow mockup's November step counts", () => {
+    const steps = demo.flows.flatMap((record) =>
+      record.kind === "step_day" && record.flowRef === "abandoned_checkout:checkout_no_order_7d" ? [record] : [],
+    );
+    const total = (stepRef: string) =>
+      steps
+        .filter((step) => step.stepRef === stepRef)
+        .reduce((sum, step) => ({ entered: sum.entered + step.entered, completed: sum.completed + step.completed }), {
+          entered: 0,
+          completed: 0,
+        });
+    expect(demo.flows.filter((record) => record.kind === "flow").map((flow) => flow.name)).toEqual([
+      "Abandoned checkout",
+      "Welcome series",
+    ]);
+    expect(total("Checkout started").entered).toBe(412);
+    expect(total("WhatsApp reminder").completed).toBe(388);
+    expect(total("Still abandoned after reminder?")).toEqual({ entered: 388, completed: 347 });
+    expect(steps.every((step) => inNovember(step.date) && step.completed <= step.entered)).toBe(true);
+  });
+
   it("is deterministic and matches the committed snapshot", () => {
     const again = generateDemo();
     const digest = (data: DemoData) => createHash("sha256").update(JSON.stringify(data)).digest("hex");

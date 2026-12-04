@@ -29,6 +29,16 @@ export type CrmSocialResult =
 
 export const NO_CRM_SOCIAL: CrmSocialSource = { contacts: null, social: null, flows: null };
 
+export function fixtureCrmSocial(flows: readonly FlowRecord[]): CrmSocialSource {
+  if (flows.length === 0) return NO_CRM_SOCIAL;
+  return {
+    ...NO_CRM_SOCIAL,
+    flows: async function* () {
+      yield* flows;
+    },
+  };
+}
+
 async function writeContacts(db: Database, tables: CleanTables, rows: readonly ContactRecord[]): Promise<void> {
   if (rows.length === 0) return;
   await db

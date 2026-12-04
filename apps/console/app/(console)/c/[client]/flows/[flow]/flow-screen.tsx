@@ -193,7 +193,9 @@ export function FlowScreen({ client, flow, steps, periodLabel }: Readonly<FlowSc
     }
     setErrors({});
     const changed = parsed.flatMap((entry) =>
-      entry.result.success && entry.result.data !== flow.params[entry.name] ? [[entry.name, entry.result.data] as const] : [],
+      entry.result.success && entry.result.data !== flow.params[entry.name]
+        ? [[entry.name, entry.result.data] as const]
+        : [],
     );
     if (changed.length === 0) {
       setNotice({ tone: "done", text: "Nothing changed, so nothing was saved." });

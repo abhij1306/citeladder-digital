@@ -18,7 +18,10 @@ export async function POST(request: Request, context: RouteContext<"/api/c/[clie
   if (client === undefined) return problem("not_found");
   const body = await readJson(request, newSegmentSchema);
   if (body.kind === "denied") return body.response;
-  const outcome = await writeSegment({ env: process.env, fetch, logger, db }, { clientId: client.id, segment: body.data });
+  const outcome = await writeSegment(
+    { env: process.env, fetch, logger, db },
+    { clientId: client.id, segment: body.data },
+  );
   await db.insert(schema.auditLog).values({
     actor: auth.user.email,
     verb: "segment.create",

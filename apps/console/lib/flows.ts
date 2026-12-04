@@ -93,8 +93,17 @@ export const FLOW_STEPS: Readonly<Record<string, readonly StepSpec[]>> = {
       sub: "No order before the reminder",
       measure: { from: "entered", word: "entered" },
     }),
-    wait("Wait before reminder", { key: "remind_after_seconds", label: "Wait before reminder", unit: "hours", sub: "Skip if an order arrives" }),
-    step("WhatsApp reminder", "WhatsApp", { title: "Cart reminder template", sub: "Opted-in contacts only", measure: SENT }),
+    wait("Wait before reminder", {
+      key: "remind_after_seconds",
+      label: "Wait before reminder",
+      unit: "hours",
+      sub: "Skip if an order arrives",
+    }),
+    step("WhatsApp reminder", "WhatsApp", {
+      title: "Cart reminder template",
+      sub: "Opted-in contacts only",
+      measure: SENT,
+    }),
     step("Still abandoned after reminder?", "Branch", {
       title: "Ordered?",
       sub: "Yes: exit flow",
@@ -110,23 +119,50 @@ export const FLOW_STEPS: Readonly<Record<string, readonly StepSpec[]>> = {
     exitAfter("Wait before exit"),
   ],
   welcome_series: [
-    step("Customer signed up", "Trigger", { title: "Shopify: customer signed up", measure: { from: "entered", word: "entered" } }),
-    wait("Wait before welcome", { key: "welcome_after_seconds", label: "Wait before welcome", unit: "minutes", sub: "" }),
+    step("Customer signed up", "Trigger", {
+      title: "Shopify: customer signed up",
+      measure: { from: "entered", word: "entered" },
+    }),
+    wait("Wait before welcome", {
+      key: "welcome_after_seconds",
+      label: "Wait before welcome",
+      unit: "minutes",
+      sub: "",
+    }),
     step("Welcome email", "Email", { title: "Welcome email", sub: "Opted-in contacts only", measure: SENT }),
-    wait("Wait before offer", { key: "offer_after_seconds", label: "Wait before offer", unit: "hours", sub: "Skip if an order arrives" }),
+    wait("Wait before offer", {
+      key: "offer_after_seconds",
+      label: "Wait before offer",
+      unit: "hours",
+      sub: "Skip if an order arrives",
+    }),
     offerEmail("First order offer", percentOff("First order:")),
     step("Exit", "Exit", { title: "After the offer" }),
   ],
   repeat_purchase: [
     step("Order placed", "Trigger", { title: "Shopify: order placed", measure: { from: "entered", word: "entered" } }),
-    wait("Wait before nudge", { key: "nudge_after_seconds", label: "Wait before nudge", unit: "days", sub: "Skip if they order again" }),
-    step("WhatsApp nudge", "WhatsApp", { title: "Repeat purchase nudge", sub: "Opted-in contacts only", measure: SENT }),
+    wait("Wait before nudge", {
+      key: "nudge_after_seconds",
+      label: "Wait before nudge",
+      unit: "days",
+      sub: "Skip if they order again",
+    }),
+    step("WhatsApp nudge", "WhatsApp", {
+      title: "Repeat purchase nudge",
+      sub: "Opted-in contacts only",
+      measure: SENT,
+    }),
     offerEmail("Repeat purchase email", percentOff("Come back:")),
     step("Exit", "Exit", { title: "After the nudge" }),
   ],
   win_back: [
     step("Order placed", "Trigger", { title: "Shopify: order placed", measure: { from: "entered", word: "entered" } }),
-    wait("Wait for lapse", { key: "lapse_after_seconds", label: "Lapse after", unit: "days", sub: "Skip if they order again" }),
+    wait("Wait for lapse", {
+      key: "lapse_after_seconds",
+      label: "Lapse after",
+      unit: "days",
+      sub: "Skip if they order again",
+    }),
     offerEmail("Win-back email", percentOff("We miss you:")),
     step("Add to win-back audience", "Ads", {
       title: "Add to Meta win-back audience",
@@ -183,7 +219,8 @@ export function flowSteps(flow: FlowRow, totals: readonly StepTotal[]): StepView
     kind: spec.kind,
     title: spec.title(params),
     sub: spec.sub(params),
-    count: spec.measure === null ? null : { value: measured(own.get(spec.node), spec.measure), word: spec.measure.word },
+    count:
+      spec.measure === null ? null : { value: measured(own.get(spec.node), spec.measure), word: spec.measure.word },
     edits: spec.edits,
     facts: spec.facts,
   }));

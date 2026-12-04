@@ -134,7 +134,9 @@ export default async function ContactsPage({ params }: Readonly<PageProps<"/c/[c
               meta={`Latest ${board.contacts.length} by last order · ${client.timezone}`}
             />
             {board.contacts.length === 0 ? (
-              <EmptyState title="No contacts yet">Buyers and subscribers appear here after the first Shopify sync.</EmptyState>
+              <EmptyState title="No contacts yet">
+                Buyers and subscribers appear here after the first Shopify sync.
+              </EmptyState>
             ) : (
               <CardFlush>
                 <Table minWidth={880}>
@@ -162,7 +164,11 @@ export default async function ContactsPage({ params }: Readonly<PageProps<"/c/[c
                         </TableCell>
                         <TableCell numeric>{count(contact.ordersCount)}</TableCell>
                         <TableCell numeric>
-                          {contact.ordersCount === 0 ? <Absence reason="not_applicable" /> : formatInr(contact.spentPaise)}
+                          {contact.ordersCount === 0 ? (
+                            <Absence reason="not_applicable" />
+                          ) : (
+                            formatInr(contact.spentPaise)
+                          )}
                         </TableCell>
                         <TableCell numeric>
                           {contact.lastOrderAt === null ? (
