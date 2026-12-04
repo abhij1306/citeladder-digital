@@ -53,7 +53,7 @@ export type EngineRequest<T> = {
   readonly schema: z.ZodType<T>;
 };
 
-function trimSlashes(url: string): string {
+export function trimSlashes(url: string): string {
   let end = url.length;
   while (end > 0 && url.charAt(end - 1) === "/") end -= 1;
   return url.slice(0, end);

@@ -19,6 +19,7 @@ FROM ${NODE_IMAGE} AS runtime
 ARG PACKAGE_DIR
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1
 COPY --from=build --chown=node:node /app /app
+RUN install -d -o node -g node /data/competitor-assets
 WORKDIR /app/${PACKAGE_DIR}
 USER node
 CMD ["node", "--run", "start"]

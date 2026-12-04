@@ -217,6 +217,26 @@ const metaSchema = z.object({
   ),
 });
 
+const metaAdLibrarySchema = z.array(
+  z.object({
+    id: numericId,
+    pageId: numericId,
+    pageName: z.string().min(1),
+    creationTime: instant,
+    deliveryStartTime: instant,
+    deliveryStopTime: instant.nullable(),
+    bodies: z.array(z.string()),
+    linkTitles: z.array(z.string()),
+    linkCaptions: z.array(z.string()),
+    linkDescriptions: z.array(z.string()),
+    publisherPlatforms: z.array(z.enum(["FACEBOOK", "INSTAGRAM", "AUDIENCE_NETWORK", "MESSENGER", "THREADS"])).min(1),
+    mediaType: z.enum(["IMAGE", "VIDEO", "MEME", "NONE"]),
+    languages: z.array(z.string().length(2)),
+    reachedCountries: z.array(z.string().length(2)).min(1),
+    euTotalReach: count.nullable(),
+  }),
+);
+
 const whatsappSchema = z.object({
   templates: z.array(
     z.object({
@@ -289,6 +309,7 @@ export const datasetSchema = z.object({
   shopify: shopifySchema,
   googleAds: googleAdsSchema,
   meta: metaSchema,
+  metaAdLibrary: metaAdLibrarySchema.default([]),
   whatsapp: whatsappSchema,
   ga4: ga4Schema,
   citeladder: citeladderSchema,
@@ -315,6 +336,7 @@ export function emptyDataset(base: MockDataset): MockDataset {
     shopify: { locationId: base.shopify.locationId, products: [], customers: [], orders: [] },
     googleAds: { campaigns: [], ads: [], adDaily: [], campaignDaily: [], searchTerms: [] },
     meta: { campaigns: [], adsets: [], ads: [], creatives: [], insights: [], customAudiences: [] },
+    metaAdLibrary: [],
     whatsapp: { templates: [] },
     ga4: { daily: [] },
     citeladder: { runs: [] },

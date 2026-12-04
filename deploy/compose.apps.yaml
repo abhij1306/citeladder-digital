@@ -24,6 +24,15 @@ x-mcp-env: &mcp-env
   <<: *app-env
   MCP_RUN_TOKEN_SECRET: ${MCP_RUN_TOKEN_SECRET:?}
 
+x-asset-env: &asset-env
+  BACKUP_S3_ENDPOINT: ${BACKUP_S3_ENDPOINT:-}
+  BACKUP_S3_BUCKET: ${BACKUP_S3_BUCKET:-}
+  ASSET_S3_ACCESS_KEY_ID: ${ASSET_S3_ACCESS_KEY_ID:-}
+  ASSET_S3_SECRET_ACCESS_KEY: ${ASSET_S3_SECRET_ACCESS_KEY:-}
+  BACKUP_S3_REGION: ${BACKUP_S3_REGION:-}
+  BACKUP_S3_PREFIX: ${BACKUP_S3_PREFIX:-}
+  ASSET_LOCAL_DIR: /data/competitor-assets
+
 x-app: &app
   restart: unless-stopped
   init: true
@@ -140,13 +149,15 @@ services:
     profiles: [console]
     image: citeladder/console:${APP_VERSION:-local}
     environment:
-      <<: *app-env
+      <<: [*app-env, *asset-env]
       AUTH_MODE: access
       CF_ACCESS_TEAM_DOMAIN: ${CF_ACCESS_TEAM_DOMAIN:-}
       CF_ACCESS_AUD: ${CF_ACCESS_AUD:-}
       CONSOLE_ADMIN_EMAIL: ${ADMIN_EMAIL:?}
       CONTACT_KEY_SECRET: ${CONTACT_KEY_SECRET:?}
       INR_PER_USD: ${INR_PER_USD:-}
+    volumes:
+      - competitor-assets:/data/competitor-assets
     build:
       <<: *app-build
       args:
@@ -168,7 +179,7 @@ services:
     profiles: [worker]
     image: citeladder/worker:${APP_VERSION:-local}
     environment:
-      <<: *mcp-env
+      <<: [*mcp-env, *asset-env]
       APP_ENCRYPTION_KEY: ${APP_ENCRYPTION_KEY:?}
       CONTACT_KEY_SECRET: ${CONTACT_KEY_SECRET:?}
       INGEST_MODE: ${INGEST_MODE:-fixture}
@@ -190,6 +201,9 @@ services:
       AGENT_MAX_RUN_SECONDS: ${AGENT_MAX_RUN_SECONDS:-}
       AGENT_USD_PER_MILLION_TOKENS_CAP: ${AGENT_USD_PER_MILLION_TOKENS_CAP:-}
       INR_PER_USD: ${INR_PER_USD:-}
+      META_AD_LIBRARY_COUNTRIES: ${META_AD_LIBRARY_COUNTRIES:-}
+    volumes:
+      - competitor-assets:/data/competitor-assets
     extra_hosts:
       - "host.docker.internal:host-gateway"
     build:
@@ -566,3 +580,4 @@ volumes:
   postiz-uploads:
   temporal-elasticsearch-data:
   uptime-kuma-data:
+  competitor-assets:

@@ -317,8 +317,86 @@ function applyUpdate(meta: Meta, id: string, change: z.infer<typeof updateBody>)
   };
 }
 
+const graphArray = z
+  .string()
+  .transform((text, ctx): unknown => {
+    try {
+      return JSON.parse(text.replaceAll("'", '"'));
+    } catch {
+      ctx.addIssue({ code: "custom", message: "Invalid array" });
+      return z.NEVER;
+    }
+  })
+  .pipe(z.array(z.union([z.string(), z.number()]).transform(String)).min(1));
+
+const adsArchiveQuery = z.object({
+  ad_reached_countries: graphArray,
+  ad_type: z
+    .enum(["ALL", "EMPLOYMENT_ADS", "FINANCIAL_PRODUCTS_AND_SERVICES_ADS", "HOUSING_ADS", "POLITICAL_AND_ISSUE_ADS"])
+    .default("ALL"),
+  ad_active_status: z.enum(["ACTIVE", "ALL", "INACTIVE"]).default("ACTIVE"),
+  ad_delivery_date_min: z.iso.date().optional(),
+  ad_delivery_date_max: z.iso.date().optional(),
+  search_page_ids: graphArray.pipe(z.array(z.string().regex(/^\d+$/)).max(10)).optional(),
+  search_terms: z.string().max(100).default(""),
+  media_type: z.enum(["ALL", "IMAGE", "MEME", "VIDEO", "NONE"]).default("ALL"),
+});
+
+type ArchivedAd = MockDataset["metaAdLibrary"][number];
+
+function archivedAdJson(ad: ArchivedAd): Json {
+  return {
+    id: ad.id,
+    page_id: ad.pageId,
+    page_name: ad.pageName,
+    ad_creation_time: metaTime(ad.creationTime),
+    ad_delivery_start_time: metaTime(ad.deliveryStartTime),
+    ...(ad.deliveryStopTime === null ? {} : { ad_delivery_stop_time: metaTime(ad.deliveryStopTime) }),
+    ad_creative_bodies: ad.bodies,
+    ad_creative_link_titles: ad.linkTitles,
+    ad_creative_link_captions: ad.linkCaptions,
+    ad_creative_link_descriptions: ad.linkDescriptions,
+    ad_snapshot_url: `https://www.facebook.com/ads/archive/render_ad/?id=${ad.id}`,
+    publisher_platforms: ad.publisherPlatforms.map((platform) => platform.toLowerCase()),
+    languages: ad.languages,
+    ...(ad.euTotalReach === null ? {} : { eu_total_reach: ad.euTotalReach }),
+  };
+}
+
+function archiveMatches(ad: ArchivedAd, query: z.infer<typeof adsArchiveQuery>, now: Date): boolean {
+  const active =
+    new Date(ad.deliveryStartTime) <= now && (ad.deliveryStopTime === null || new Date(ad.deliveryStopTime) > now);
+  const day = ad.deliveryStartTime.slice(0, 10);
+  const lastDay = ad.deliveryStopTime?.slice(0, 10);
+  const countries = query.ad_reached_countries;
+  const terms = query.search_terms.toLowerCase();
+  return (
+    query.ad_type === "ALL" &&
+    (countries.includes("ALL") || ad.reachedCountries.some((country) => countries.includes(country))) &&
+    (query.ad_active_status === "ALL" || (query.ad_active_status === "ACTIVE") === active) &&
+    (query.ad_delivery_date_min === undefined || lastDay === undefined || lastDay >= query.ad_delivery_date_min) &&
+    (query.ad_delivery_date_max === undefined || day <= query.ad_delivery_date_max) &&
+    (query.search_page_ids === undefined || query.search_page_ids.includes(ad.pageId)) &&
+    (terms === "" || ad.bodies.some((body) => body.toLowerCase().includes(terms))) &&
+    (query.media_type === "ALL" || query.media_type === ad.mediaType)
+  );
+}
+
 export function metaRoutes(store: MockStore) {
   const app = new Hono();
+
+  app.get("/:version/ads_archive", (c) => {
+    const query = adsArchiveQuery.safeParse(c.req.query());
+    if (!query.success) {
+      const field = query.error.issues[0]?.path[0];
+      return c.json(metaError(400, `(#100) Invalid parameter ${typeof field === "string" ? field : ""}`.trim()), 400);
+    }
+    const rows = store
+      .state()
+      .data.metaAdLibrary.filter((ad) => archiveMatches(ad, query.data, store.now()))
+      .map(archivedAdJson);
+    return c.json(paged(c, rows, ["id", ...splitFields(c.req.query("fields"), [])]));
+  });
 
   app.get("/:version/:node/:edge", (c) => {
     const data = store.state().data;

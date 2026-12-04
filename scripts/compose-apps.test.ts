@@ -123,6 +123,8 @@ describe.skipIf(!dockerAvailable)("production compose", () => {
     expect(holders("ANTHROPIC_API_KEY")).toEqual(["worker"]);
     expect(holders("APP_ENCRYPTION_KEY")).toEqual(["worker"]);
     expect(holders("CONTACT_KEY_SECRET")).toEqual(["console", "worker"]);
+    expect(holders("BACKUP_S3_SECRET_ACCESS_KEY")).toEqual([]);
+    expect(holders("ASSET_S3_SECRET_ACCESS_KEY")).toEqual(["console", "worker"]);
   });
 
   it("reads build secrets from inside the repository unless a CA bundle is given", () => {
