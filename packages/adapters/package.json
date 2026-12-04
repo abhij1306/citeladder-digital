@@ -8,7 +8,9 @@
     "./kit/testing": "./kit/testing.ts",
     "./messaging": "./messaging/records.ts",
     "./listmonk": "./listmonk/index.ts",
-    "./chatwoot": "./chatwoot/index.ts"
+    "./chatwoot": "./chatwoot/index.ts",
+    "./twenty": "./twenty/index.ts",
+    "./postiz": "./postiz/index.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"

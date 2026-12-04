@@ -1,0 +1,367 @@
+{
+  "pull": [
+    {
+      "method": "GET",
+      "path": "/posts?startDate=2026-11-26T18%3A30%3A00.000Z&endDate=2027-01-03T06%3A30%3A00.000Z",
+      "status": 200,
+      "response": {
+        "posts": [
+          {
+            "id": "cm-p1",
+            "content": "<p>Winter linen edit</p>",
+            "publishDate": "2026-11-28T05:30:00.000Z",
+            "releaseURL": "https://www.instagram.com/p/demo1/",
+            "releaseId": "cm-p1-release",
+            "state": "PUBLISHED",
+            "error": null,
+            "intervalInDays": null,
+            "group": "grp-cm-p1",
+            "creationMethod": "API",
+            "settings": {
+              "__type": "instagram"
+            },
+            "tags": [],
+            "integration": {
+              "id": "int-ig",
+              "providerIdentifier": "instagram",
+              "name": "Demo Home Textiles",
+              "picture": "/uploads/avatar.png"
+            }
+          },
+          {
+            "id": "cm-p2",
+            "content": "<p>Winter linen edit</p>",
+            "publishDate": "2026-11-30T12:00:00.000Z",
+            "releaseURL": "https://www.linkedin.com/feed/update/demo2",
+            "releaseId": "cm-p2-release",
+            "state": "PUBLISHED",
+            "error": null,
+            "intervalInDays": null,
+            "group": "grp-cm-p2",
+            "creationMethod": "API",
+            "settings": {
+              "__type": "linkedin-page"
+            },
+            "tags": [],
+            "integration": {
+              "id": "int-li",
+              "providerIdentifier": "linkedin-page",
+              "name": "Demo Home Textiles",
+              "picture": "/uploads/avatar.png"
+            }
+          },
+          {
+            "id": "cm-p5",
+            "content": "<p>Weekend sale</p>",
+            "publishDate": "2026-12-01T06:00:00.000Z",
+            "releaseURL": null,
+            "releaseId": null,
+            "state": "ERROR",
+            "error": "Token expired, reconnect the channel",
+            "intervalInDays": null,
+            "group": "grp-cm-p5",
+            "creationMethod": "API",
+            "settings": {
+              "__type": "facebook"
+            },
+            "tags": [],
+            "integration": {
+              "id": "int-fb",
+              "providerIdentifier": "facebook",
+              "name": "Demo Home Textiles",
+              "picture": "/uploads/avatar.png"
+            }
+          },
+          {
+            "id": "cm-p3",
+            "content": "<p>Festive bedding drop</p>",
+            "publishDate": "2026-12-08T04:30:00.000Z",
+            "releaseURL": null,
+            "releaseId": null,
+            "state": "QUEUE",
+            "error": null,
+            "intervalInDays": null,
+            "group": "grp-cm-p3",
+            "creationMethod": "API",
+            "settings": {
+              "__type": "x"
+            },
+            "tags": [],
+            "integration": {
+              "id": "int-x",
+              "providerIdentifier": "x",
+              "name": "demohometextiles",
+              "picture": "/uploads/avatar.png"
+            }
+          },
+          {
+            "id": "cm-p4",
+            "content": "<p>Cushion covers restock</p>",
+            "publishDate": "2026-12-10T04:30:00.000Z",
+            "releaseURL": null,
+            "releaseId": null,
+            "state": "DRAFT",
+            "error": null,
+            "intervalInDays": null,
+            "group": "grp-cm-p4",
+            "creationMethod": "API",
+            "settings": {
+              "__type": "instagram"
+            },
+            "tags": [],
+            "integration": {
+              "id": "int-ig",
+              "providerIdentifier": "instagram",
+              "name": "Demo Home Textiles",
+              "picture": "/uploads/avatar.png"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/analytics/post/cm-p1?date=30",
+      "status": 200,
+      "response": [
+        {
+          "label": "Impressions",
+          "data": [
+            {
+              "total": "1200",
+              "date": "2026-11-28"
+            },
+            {
+              "total": "640",
+              "date": "2026-11-29"
+            }
+          ],
+          "percentageChange": -46.7
+        },
+        {
+          "label": "Likes",
+          "data": [
+            {
+              "total": "96",
+              "date": "2026-11-28"
+            }
+          ],
+          "percentageChange": 0
+        },
+        {
+          "label": "Link Clicks",
+          "total": "75",
+          "aggregation": "sum",
+          "data": [
+            {
+              "total": "50",
+              "date": "2026-11-28"
+            },
+            {
+              "total": "25",
+              "date": "2026-11-29"
+            }
+          ],
+          "percentageChange": -50
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/analytics/post/cm-p2?date=30",
+      "status": 200,
+      "response": {
+        "missing": true
+      }
+    }
+  ],
+  "schedule_draft": [
+    {
+      "method": "GET",
+      "path": "/posts?startDate=2026-12-09T00%3A00%3A00.000Z&endDate=2026-12-12T00%3A00%3A00.000Z",
+      "status": 200,
+      "response": {
+        "posts": [
+          {
+            "id": "cm-p4",
+            "content": "<p>Cushion covers restock</p>",
+            "publishDate": "2026-12-10T04:30:00.000Z",
+            "releaseURL": null,
+            "releaseId": null,
+            "state": "DRAFT",
+            "error": null,
+            "intervalInDays": null,
+            "group": "grp-cm-p4",
+            "creationMethod": "API",
+            "settings": {
+              "__type": "instagram"
+            },
+            "tags": [],
+            "integration": {
+              "id": "int-ig",
+              "providerIdentifier": "instagram",
+              "name": "Demo Home Textiles",
+              "picture": "/uploads/avatar.png"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "method": "PUT",
+      "path": "/posts/cm-p4/status",
+      "status": 200,
+      "response": {
+        "id": "cm-p4",
+        "state": "QUEUE"
+      }
+    }
+  ],
+  "queued": [
+    {
+      "method": "GET",
+      "path": "/posts?startDate=2026-12-07T00%3A00%3A00.000Z&endDate=2026-12-10T00%3A00%3A00.000Z",
+      "status": 200,
+      "response": {
+        "posts": [
+          {
+            "id": "cm-p3",
+            "content": "<p>Festive bedding drop</p>",
+            "publishDate": "2026-12-08T04:30:00.000Z",
+            "releaseURL": null,
+            "releaseId": null,
+            "state": "QUEUE",
+            "error": null,
+            "intervalInDays": null,
+            "group": "grp-cm-p3",
+            "creationMethod": "API",
+            "settings": {
+              "__type": "x"
+            },
+            "tags": [],
+            "integration": {
+              "id": "int-x",
+              "providerIdentifier": "x",
+              "name": "demohometextiles",
+              "picture": "/uploads/avatar.png"
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "pause_queued": [
+    {
+      "method": "GET",
+      "path": "/posts?startDate=2026-12-07T00%3A00%3A00.000Z&endDate=2026-12-10T00%3A00%3A00.000Z",
+      "status": 200,
+      "response": {
+        "posts": [
+          {
+            "id": "cm-p3",
+            "content": "<p>Festive bedding drop</p>",
+            "publishDate": "2026-12-08T04:30:00.000Z",
+            "releaseURL": null,
+            "releaseId": null,
+            "state": "QUEUE",
+            "error": null,
+            "intervalInDays": null,
+            "group": "grp-cm-p3",
+            "creationMethod": "API",
+            "settings": {
+              "__type": "x"
+            },
+            "tags": [],
+            "integration": {
+              "id": "int-x",
+              "providerIdentifier": "x",
+              "name": "demohometextiles",
+              "picture": "/uploads/avatar.png"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "method": "PUT",
+      "path": "/posts/cm-p3/status",
+      "status": 200,
+      "response": {
+        "id": "cm-p3",
+        "state": "DRAFT"
+      }
+    }
+  ],
+  "published": [
+    {
+      "method": "GET",
+      "path": "/posts?startDate=2026-11-27T00%3A00%3A00.000Z&endDate=2026-11-30T00%3A00%3A00.000Z",
+      "status": 200,
+      "response": {
+        "posts": [
+          {
+            "id": "cm-p1",
+            "content": "<p>Winter linen edit</p>",
+            "publishDate": "2026-11-28T05:30:00.000Z",
+            "releaseURL": "https://www.instagram.com/p/demo1/",
+            "releaseId": "cm-p1-release",
+            "state": "PUBLISHED",
+            "error": null,
+            "intervalInDays": null,
+            "group": "grp-cm-p1",
+            "creationMethod": "API",
+            "settings": {
+              "__type": "instagram"
+            },
+            "tags": [],
+            "integration": {
+              "id": "int-ig",
+              "providerIdentifier": "instagram",
+              "name": "Demo Home Textiles",
+              "picture": "/uploads/avatar.png"
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "gone": [
+    {
+      "method": "GET",
+      "path": "/posts?startDate=2026-12-09T00%3A00%3A00.000Z&endDate=2026-12-12T00%3A00%3A00.000Z",
+      "status": 200,
+      "response": {
+        "posts": []
+      }
+    }
+  ],
+  "health": [
+    {
+      "method": "GET",
+      "path": "/is-connected",
+      "status": 200,
+      "response": {
+        "connected": true
+      }
+    }
+  ],
+  "rate_limited": [
+    {
+      "method": "GET",
+      "path": "/is-connected",
+      "status": 429,
+      "response": {
+        "statusCode": 429,
+        "message": "ThrottlerException: Too Many Requests"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/is-connected",
+      "status": 200,
+      "response": {
+        "connected": true
+      }
+    }
+  ]
+}

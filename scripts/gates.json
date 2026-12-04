@@ -15,6 +15,8 @@
   "T030": "test -n \"${TEST_DATABASE_URL:-$DATABASE_URL}\" && pnpm vitest run apps/console packages/db && pnpm exec playwright test e2e/shell-admin.spec.ts",
   "T041": "vitest run packages/adapters/listmonk",
   "T042": "vitest run packages/adapters/chatwoot",
+  "T043": "test -n \"${TEST_DATABASE_URL:-$DATABASE_URL}\" && pnpm vitest run packages/adapters/twenty services/worker/src/crm-social.test.ts",
+  "T045": "vitest run packages/adapters/postiz",
   "T040": "pnpm exec vitest run scripts/compose-dev.test.ts && bash deploy/engines/check.sh --non-interactive",
   "T050": "pnpm exec vitest run scripts/compose-apps.test.ts && bash deploy/test/build-images.sh --non-interactive",
   "T051": "shellcheck deploy/*.sh deploy/*/*.sh scripts/*.sh && bash deploy/test/install-in-container.sh --non-interactive"

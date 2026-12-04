@@ -1,0 +1,2627 @@
+{
+  "pull": [
+    {
+      "method": "GET",
+      "path": "/rest/metadata/objects",
+      "status": 200,
+      "response": {
+        "data": [
+          {
+            "id": "fd2696d7-cdb0-4edd-9dd0-6f82a8437cc2",
+            "nameSingular": "opportunity",
+            "namePlural": "opportunities",
+            "labelSingular": "Opportunity",
+            "isCustom": null
+          },
+          {
+            "id": "c24941be-7540-4002-bdf1-1c67e93c4e94",
+            "nameSingular": "person",
+            "namePlural": "people",
+            "labelSingular": "Person",
+            "isCustom": null
+          },
+          {
+            "id": "5cbfd111-4943-49a8-83dd-c2b695f54387",
+            "nameSingular": "company",
+            "namePlural": "companies",
+            "labelSingular": "Company",
+            "isCustom": null
+          }
+        ],
+        "pageInfo": {
+          "hasNextPage": false,
+          "hasPreviousPage": false,
+          "startCursor": "fd2696d7-cdb0-4edd-9dd0-6f82a8437cc2",
+          "endCursor": "0848c043-5e93-4826-9686-b42e1f005991"
+        },
+        "totalCount": 37
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/rest/metadata/objects/c24941be-7540-4002-bdf1-1c67e93c4e94",
+      "status": 200,
+      "response": {
+        "id": "c24941be-7540-4002-bdf1-1c67e93c4e94",
+        "nameSingular": "person",
+        "namePlural": "people",
+        "fields": [
+          {
+            "id": "fe0aaf86-5e4f-44bc-888b-caceff1082da",
+            "name": "jobTitle",
+            "label": "Job Title",
+            "type": "TEXT",
+            "isCustom": null,
+            "isNullable": true
+          },
+          {
+            "id": "6fe76228-b546-4d9d-b09b-7bf9d9ecd25b",
+            "name": "id",
+            "label": "ID",
+            "type": "UUID",
+            "isCustom": null,
+            "isNullable": false
+          },
+          {
+            "id": "0bb7e1c2-1538-4e9e-b78e-f39dc5ee82bf",
+            "name": "createdAt",
+            "label": "Creation date",
+            "type": "DATE_TIME",
+            "isCustom": null,
+            "isNullable": false
+          },
+          {
+            "id": "e46a8895-8db7-490e-8d5b-ffdfa7aaa37d",
+            "name": "name",
+            "label": "Name",
+            "type": "FULL_NAME",
+            "isCustom": null,
+            "isNullable": true
+          },
+          {
+            "id": "aaf84b59-7c26-4832-942d-bb2cac2adb4b",
+            "name": "emails",
+            "label": "Emails",
+            "type": "EMAILS",
+            "isCustom": null,
+            "isNullable": true
+          },
+          {
+            "id": "c60d2ad7-79eb-461e-89dd-00451fb07ccc",
+            "name": "phones",
+            "label": "Phones",
+            "type": "PHONES",
+            "isCustom": null,
+            "isNullable": true
+          },
+          {
+            "id": "9195ae86-7230-46bc-81d9-2fb396780352",
+            "name": "company",
+            "label": "Company",
+            "type": "RELATION",
+            "isCustom": null,
+            "isNullable": true
+          },
+          {
+            "id": "75ad8d1e-ecf4-4fe1-bd12-4a16f3203b63",
+            "name": "consentSource",
+            "label": "Consent source",
+            "type": "TEXT",
+            "isCustom": null,
+            "isNullable": true
+          },
+          {
+            "id": "6c304efb-3336-4f27-a2ee-5d9ec15dffe3",
+            "name": "emailOptIn",
+            "label": "Email opt-in",
+            "type": "BOOLEAN",
+            "isCustom": null,
+            "isNullable": true
+          },
+          {
+            "id": "6809d811-11a5-4be6-8f1e-85913b23940e",
+            "name": "whatsappOptIn",
+            "label": "WhatsApp opt-in",
+            "type": "BOOLEAN",
+            "isCustom": null,
+            "isNullable": true
+          },
+          {
+            "id": "e05c4d64-54bf-4ff6-804e-ca9acbac9ca5",
+            "name": "consentAt",
+            "label": "Consent at",
+            "type": "DATE_TIME",
+            "isCustom": null,
+            "isNullable": true
+          }
+        ]
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/rest/metadata/views?limit=200",
+      "status": 200,
+      "response": {
+        "pageInfo": {
+          "hasNextPage": false,
+          "hasPreviousPage": false,
+          "startCursor": "073251cb-132b-48fe-add3-45c1223095d3",
+          "endCursor": "08587e8b-284d-4e5b-b946-46f47be6533c"
+        },
+        "totalCount": 66,
+        "data": [
+          {
+            "id": "1698a38c-8869-4288-a31e-9f57c0702fe7",
+            "workspaceId": "1992092d-7b37-49fc-9bc3-528a9639d7f3",
+            "name": "Segment: Email subscribers",
+            "objectMetadataId": "c24941be-7540-4002-bdf1-1c67e93c4e94",
+            "type": "TABLE",
+            "key": null,
+            "icon": "IconUsers",
+            "position": 0,
+            "anyFieldFilterValue": null,
+            "isActive": true,
+            "viewFilters": [
+              {
+                "id": "dc7f0d3f-8570-420c-88c4-f404e0d600b0",
+                "viewId": "1698a38c-8869-4288-a31e-9f57c0702fe7",
+                "fieldMetadataId": "6c304efb-3336-4f27-a2ee-5d9ec15dffe3",
+                "operand": "IS",
+                "value": "true",
+                "subFieldName": null,
+                "viewFilterGroupId": null,
+                "positionInViewFilterGroup": null,
+                "relationTargetFieldMetadataId": null
+              }
+            ]
+          },
+          {
+            "id": "2a962c18-d992-4dec-a4fd-84b300f5de49",
+            "workspaceId": "1992092d-7b37-49fc-9bc3-528a9639d7f3",
+            "name": "Segment: Wholesale buyers",
+            "objectMetadataId": "c24941be-7540-4002-bdf1-1c67e93c4e94",
+            "type": "TABLE",
+            "key": null,
+            "icon": "IconUsers",
+            "position": 0,
+            "anyFieldFilterValue": null,
+            "isActive": true,
+            "viewFilters": [
+              {
+                "id": "2a804d50-e211-4f65-8993-1f1d5a89af05",
+                "viewId": "2a962c18-d992-4dec-a4fd-84b300f5de49",
+                "fieldMetadataId": "fe0aaf86-5e4f-44bc-888b-caceff1082da",
+                "operand": "CONTAINS",
+                "value": "wholesale",
+                "subFieldName": null,
+                "viewFilterGroupId": null,
+                "positionInViewFilterGroup": null,
+                "relationTargetFieldMetadataId": null
+              }
+            ]
+          },
+          {
+            "id": "6e2341ae-6922-4df1-bcfd-bfe1aceb3746",
+            "workspaceId": "1992092d-7b37-49fc-9bc3-528a9639d7f3",
+            "name": "All People",
+            "objectMetadataId": "c24941be-7540-4002-bdf1-1c67e93c4e94",
+            "type": "TABLE",
+            "key": "INDEX",
+            "icon": "IconTable",
+            "position": 0,
+            "anyFieldFilterValue": null,
+            "isActive": true,
+            "viewFilters": []
+          },
+          {
+            "id": "8bf26543-20b0-4a89-92e4-085828848afb",
+            "workspaceId": "1992092d-7b37-49fc-9bc3-528a9639d7f3",
+            "name": "All Companies",
+            "objectMetadataId": "5cbfd111-4943-49a8-83dd-c2b695f54387",
+            "type": "TABLE",
+            "key": "INDEX",
+            "icon": "IconTable",
+            "position": 0,
+            "anyFieldFilterValue": null,
+            "isActive": true,
+            "viewFilters": []
+          },
+          {
+            "id": "a714d511-5fa7-45ad-8f64-d223dfe650be",
+            "workspaceId": "1992092d-7b37-49fc-9bc3-528a9639d7f3",
+            "name": "Segment: Recent signups",
+            "objectMetadataId": "c24941be-7540-4002-bdf1-1c67e93c4e94",
+            "type": "TABLE",
+            "key": null,
+            "icon": "IconUsers",
+            "position": 0,
+            "anyFieldFilterValue": null,
+            "isActive": true,
+            "viewFilters": [
+              {
+                "id": "d9c6d92d-ba7f-45c6-8736-71a0ae51ea19",
+                "viewId": "a714d511-5fa7-45ad-8f64-d223dfe650be",
+                "fieldMetadataId": "0bb7e1c2-1538-4e9e-b78e-f39dc5ee82bf",
+                "operand": "IS_RELATIVE",
+                "value": "PAST_7_DAY",
+                "subFieldName": null,
+                "viewFilterGroupId": null,
+                "positionInViewFilterGroup": null,
+                "relationTargetFieldMetadataId": null
+              }
+            ]
+          },
+          {
+            "id": "68cc0b78-e423-4fe9-aaf3-528aeed2c2ac",
+            "workspaceId": "1992092d-7b37-49fc-9bc3-528a9639d7f3",
+            "name": "All People",
+            "objectMetadataId": "c24941be-7540-4002-bdf1-1c67e93c4e94",
+            "type": "TABLE",
+            "key": null,
+            "icon": "IconTable",
+            "position": 1,
+            "anyFieldFilterValue": null,
+            "isActive": true,
+            "viewFilters": []
+          },
+          {
+            "id": "86f05aa4-ec0d-45c8-8b21-564b44b4f159",
+            "workspaceId": "1992092d-7b37-49fc-9bc3-528a9639d7f3",
+            "name": "All Companies",
+            "objectMetadataId": "5cbfd111-4943-49a8-83dd-c2b695f54387",
+            "type": "TABLE",
+            "key": null,
+            "icon": "IconTable",
+            "position": 1,
+            "anyFieldFilterValue": null,
+            "isActive": true,
+            "viewFilters": []
+          }
+        ]
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/rest/people?limit=200",
+      "status": 200,
+      "response": {
+        "data": {
+          "people": [
+            {
+              "id": "5071c020-22a4-4699-8c79-09a47ba4c7b9",
+              "name": {
+                "firstName": "No",
+                "lastName": "Contact"
+              },
+              "emails": {
+                "primaryEmail": "",
+                "additionalEmails": []
+              },
+              "phones": {
+                "primaryPhoneNumber": "",
+                "primaryPhoneCountryCode": "",
+                "primaryPhoneCallingCode": "",
+                "additionalPhones": []
+              },
+              "jobTitle": "",
+              "createdAt": "2026-12-04T14:24:26.189Z",
+              "updatedAt": "2026-12-04T14:24:26.189Z",
+              "deletedAt": null,
+              "emailOptIn": null,
+              "whatsappOptIn": null,
+              "consentAt": null,
+              "consentSource": "",
+              "position": -4,
+              "companyId": null
+            },
+            {
+              "id": "57fadf96-4eba-4f8b-99e6-0272e13c29ef",
+              "name": {
+                "firstName": "Meera",
+                "lastName": "Rao"
+              },
+              "emails": {
+                "primaryEmail": "meera.rao@example.test",
+                "additionalEmails": []
+              },
+              "phones": {
+                "primaryPhoneNumber": "9810000001",
+                "primaryPhoneCountryCode": "IN",
+                "primaryPhoneCallingCode": "+91",
+                "additionalPhones": []
+              },
+              "jobTitle": "Buyer",
+              "createdAt": "2026-12-04T14:24:26.081Z",
+              "updatedAt": "2026-12-04T14:24:45.829Z",
+              "deletedAt": null,
+              "emailOptIn": false,
+              "whatsappOptIn": true,
+              "consentAt": "2026-12-03T08:00:00.000Z",
+              "consentSource": "listmonk_unsubscribe",
+              "position": -1,
+              "companyId": null
+            },
+            {
+              "id": "734f1f06-6235-4162-a281-912414e11ee4",
+              "name": {
+                "firstName": "Asha",
+                "lastName": "Test"
+              },
+              "emails": {
+                "primaryEmail": "asha@example.test",
+                "additionalEmails": []
+              },
+              "phones": {
+                "primaryPhoneNumber": "9876543210",
+                "primaryPhoneCountryCode": "IN",
+                "primaryPhoneCallingCode": "+91",
+                "additionalPhones": []
+              },
+              "jobTitle": "",
+              "createdAt": "2026-12-04T14:21:05.984Z",
+              "updatedAt": "2026-12-04T14:21:13.375Z",
+              "deletedAt": null,
+              "emailOptIn": false,
+              "whatsappOptIn": null,
+              "consentAt": "2026-12-01T10:00:00.000Z",
+              "consentSource": "listmonk_unsubscribe",
+              "position": 0,
+              "companyId": null
+            },
+            {
+              "id": "d415c229-e266-4e99-a08b-cd33fb4d6a3f",
+              "name": {
+                "firstName": "Nila",
+                "lastName": "Iyer"
+              },
+              "emails": {
+                "primaryEmail": "",
+                "additionalEmails": []
+              },
+              "phones": {
+                "primaryPhoneNumber": "9810000003",
+                "primaryPhoneCountryCode": "IN",
+                "primaryPhoneCallingCode": "+91",
+                "additionalPhones": []
+              },
+              "jobTitle": "wholesale lead",
+              "createdAt": "2026-12-04T14:24:26.156Z",
+              "updatedAt": "2026-12-04T14:24:26.156Z",
+              "deletedAt": null,
+              "emailOptIn": null,
+              "whatsappOptIn": true,
+              "consentAt": "2026-11-15T09:00:00.000Z",
+              "consentSource": "whatsapp_keyword",
+              "position": -3,
+              "companyId": null
+            },
+            {
+              "id": "fe23e5f0-0995-4ce2-9daa-ff67ed6d8807",
+              "name": {
+                "firstName": "Kabir",
+                "lastName": "Shah"
+              },
+              "emails": {
+                "primaryEmail": "kabir.shah@example.test",
+                "additionalEmails": []
+              },
+              "phones": {
+                "primaryPhoneNumber": "",
+                "primaryPhoneCountryCode": "",
+                "primaryPhoneCallingCode": "",
+                "additionalPhones": []
+              },
+              "jobTitle": "Wholesale",
+              "createdAt": "2026-12-04T14:24:26.119Z",
+              "updatedAt": "2026-12-04T14:24:26.119Z",
+              "deletedAt": null,
+              "emailOptIn": true,
+              "whatsappOptIn": null,
+              "consentAt": null,
+              "consentSource": "",
+              "position": -2,
+              "companyId": null
+            }
+          ]
+        },
+        "totalCount": 5,
+        "pageInfo": {
+          "startCursor": "eyJpZCI6IjUwNzFjMDIwLTIyYTQtNDY5OS04Yzc5LTA5YTQ3YmE0YzdiOSJ9",
+          "endCursor": "eyJpZCI6ImZlMjNlNWYwLTA5OTUtNGNlMi05ZGFhLWZmNjdlZDZkODgwNyJ9",
+          "hasNextPage": false,
+          "hasPreviousPage": false
+        }
+      }
+    }
+  ],
+  "pull_paged": [
+    {
+      "method": "GET",
+      "path": "/rest/metadata/objects",
+      "status": 200,
+      "response": {
+        "data": [
+          {
+            "id": "fd2696d7-cdb0-4edd-9dd0-6f82a8437cc2",
+            "nameSingular": "opportunity",
+            "namePlural": "opportunities",
+            "labelSingular": "Opportunity",
+            "isCustom": null
+          },
+          {
+            "id": "c24941be-7540-4002-bdf1-1c67e93c4e94",
+            "nameSingular": "person",
+            "namePlural": "people",
+            "labelSingular": "Person",
+            "isCustom": null
+          },
+          {
+            "id": "5cbfd111-4943-49a8-83dd-c2b695f54387",
+            "nameSingular": "company",
+            "namePlural": "companies",
+            "labelSingular": "Company",
+            "isCustom": null
+          }
+        ],
+        "pageInfo": {
+          "hasNextPage": false,
+          "hasPreviousPage": false,
+          "startCursor": "fd2696d7-cdb0-4edd-9dd0-6f82a8437cc2",
+          "endCursor": "0848c043-5e93-4826-9686-b42e1f005991"
+        },
+        "totalCount": 37
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/rest/metadata/objects/c24941be-7540-4002-bdf1-1c67e93c4e94",
+      "status": 200,
+      "response": {
+        "id": "c24941be-7540-4002-bdf1-1c67e93c4e94",
+        "nameSingular": "person",
+        "namePlural": "people",
+        "fields": [
+          {
+            "id": "fe0aaf86-5e4f-44bc-888b-caceff1082da",
+            "name": "jobTitle",
+            "label": "Job Title",
+            "type": "TEXT",
+            "isCustom": null,
+            "isNullable": true
+          },
+          {
+            "id": "6fe76228-b546-4d9d-b09b-7bf9d9ecd25b",
+            "name": "id",
+            "label": "ID",
+            "type": "UUID",
+            "isCustom": null,
+            "isNullable": false
+          },
+          {
+            "id": "0bb7e1c2-1538-4e9e-b78e-f39dc5ee82bf",
+            "name": "createdAt",
+            "label": "Creation date",
+            "type": "DATE_TIME",
+            "isCustom": null,
+            "isNullable": false
+          },
+          {
+            "id": "e46a8895-8db7-490e-8d5b-ffdfa7aaa37d",
+            "name": "name",
+            "label": "Name",
+            "type": "FULL_NAME",
+            "isCustom": null,
+            "isNullable": true
+          },
+          {
+            "id": "aaf84b59-7c26-4832-942d-bb2cac2adb4b",
+            "name": "emails",
+            "label": "Emails",
+            "type": "EMAILS",
+            "isCustom": null,
+            "isNullable": true
+          },
+          {
+            "id": "c60d2ad7-79eb-461e-89dd-00451fb07ccc",
+            "name": "phones",
+            "label": "Phones",
+            "type": "PHONES",
+            "isCustom": null,
+            "isNullable": true
+          },
+          {
+            "id": "9195ae86-7230-46bc-81d9-2fb396780352",
+            "name": "company",
+            "label": "Company",
+            "type": "RELATION",
+            "isCustom": null,
+            "isNullable": true
+          },
+          {
+            "id": "75ad8d1e-ecf4-4fe1-bd12-4a16f3203b63",
+            "name": "consentSource",
+            "label": "Consent source",
+            "type": "TEXT",
+            "isCustom": null,
+            "isNullable": true
+          },
+          {
+            "id": "6c304efb-3336-4f27-a2ee-5d9ec15dffe3",
+            "name": "emailOptIn",
+            "label": "Email opt-in",
+            "type": "BOOLEAN",
+            "isCustom": null,
+            "isNullable": true
+          },
+          {
+            "id": "6809d811-11a5-4be6-8f1e-85913b23940e",
+            "name": "whatsappOptIn",
+            "label": "WhatsApp opt-in",
+            "type": "BOOLEAN",
+            "isCustom": null,
+            "isNullable": true
+          },
+          {
+            "id": "e05c4d64-54bf-4ff6-804e-ca9acbac9ca5",
+            "name": "consentAt",
+            "label": "Consent at",
+            "type": "DATE_TIME",
+            "isCustom": null,
+            "isNullable": true
+          }
+        ]
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/rest/metadata/views?limit=200",
+      "status": 200,
+      "response": {
+        "pageInfo": {
+          "hasNextPage": false,
+          "hasPreviousPage": false,
+          "startCursor": "073251cb-132b-48fe-add3-45c1223095d3",
+          "endCursor": "08587e8b-284d-4e5b-b946-46f47be6533c"
+        },
+        "totalCount": 66,
+        "data": [
+          {
+            "id": "1698a38c-8869-4288-a31e-9f57c0702fe7",
+            "workspaceId": "1992092d-7b37-49fc-9bc3-528a9639d7f3",
+            "name": "Segment: Email subscribers",
+            "objectMetadataId": "c24941be-7540-4002-bdf1-1c67e93c4e94",
+            "type": "TABLE",
+            "key": null,
+            "icon": "IconUsers",
+            "position": 0,
+            "anyFieldFilterValue": null,
+            "isActive": true,
+            "viewFilters": [
+              {
+                "id": "dc7f0d3f-8570-420c-88c4-f404e0d600b0",
+                "viewId": "1698a38c-8869-4288-a31e-9f57c0702fe7",
+                "fieldMetadataId": "6c304efb-3336-4f27-a2ee-5d9ec15dffe3",
+                "operand": "IS",
+                "value": "true",
+                "subFieldName": null,
+                "viewFilterGroupId": null,
+                "positionInViewFilterGroup": null,
+                "relationTargetFieldMetadataId": null
+              }
+            ]
+          },
+          {
+            "id": "2a962c18-d992-4dec-a4fd-84b300f5de49",
+            "workspaceId": "1992092d-7b37-49fc-9bc3-528a9639d7f3",
+            "name": "Segment: Wholesale buyers",
+            "objectMetadataId": "c24941be-7540-4002-bdf1-1c67e93c4e94",
+            "type": "TABLE",
+            "key": null,
+            "icon": "IconUsers",
+            "position": 0,
+            "anyFieldFilterValue": null,
+            "isActive": true,
+            "viewFilters": [
+              {
+                "id": "2a804d50-e211-4f65-8993-1f1d5a89af05",
+                "viewId": "2a962c18-d992-4dec-a4fd-84b300f5de49",
+                "fieldMetadataId": "fe0aaf86-5e4f-44bc-888b-caceff1082da",
+                "operand": "CONTAINS",
+                "value": "wholesale",
+                "subFieldName": null,
+                "viewFilterGroupId": null,
+                "positionInViewFilterGroup": null,
+                "relationTargetFieldMetadataId": null
+              }
+            ]
+          },
+          {
+            "id": "6e2341ae-6922-4df1-bcfd-bfe1aceb3746",
+            "workspaceId": "1992092d-7b37-49fc-9bc3-528a9639d7f3",
+            "name": "All People",
+            "objectMetadataId": "c24941be-7540-4002-bdf1-1c67e93c4e94",
+            "type": "TABLE",
+            "key": "INDEX",
+            "icon": "IconTable",
+            "position": 0,
+            "anyFieldFilterValue": null,
+            "isActive": true,
+            "viewFilters": []
+          },
+          {
+            "id": "8bf26543-20b0-4a89-92e4-085828848afb",
+            "workspaceId": "1992092d-7b37-49fc-9bc3-528a9639d7f3",
+            "name": "All Companies",
+            "objectMetadataId": "5cbfd111-4943-49a8-83dd-c2b695f54387",
+            "type": "TABLE",
+            "key": "INDEX",
+            "icon": "IconTable",
+            "position": 0,
+            "anyFieldFilterValue": null,
+            "isActive": true,
+            "viewFilters": []
+          },
+          {
+            "id": "a714d511-5fa7-45ad-8f64-d223dfe650be",
+            "workspaceId": "1992092d-7b37-49fc-9bc3-528a9639d7f3",
+            "name": "Segment: Recent signups",
+            "objectMetadataId": "c24941be-7540-4002-bdf1-1c67e93c4e94",
+            "type": "TABLE",
+            "key": null,
+            "icon": "IconUsers",
+            "position": 0,
+            "anyFieldFilterValue": null,
+            "isActive": true,
+            "viewFilters": [
+              {
+                "id": "d9c6d92d-ba7f-45c6-8736-71a0ae51ea19",
+                "viewId": "a714d511-5fa7-45ad-8f64-d223dfe650be",
+                "fieldMetadataId": "0bb7e1c2-1538-4e9e-b78e-f39dc5ee82bf",
+                "operand": "IS_RELATIVE",
+                "value": "PAST_7_DAY",
+                "subFieldName": null,
+                "viewFilterGroupId": null,
+                "positionInViewFilterGroup": null,
+                "relationTargetFieldMetadataId": null
+              }
+            ]
+          },
+          {
+            "id": "68cc0b78-e423-4fe9-aaf3-528aeed2c2ac",
+            "workspaceId": "1992092d-7b37-49fc-9bc3-528a9639d7f3",
+            "name": "All People",
+            "objectMetadataId": "c24941be-7540-4002-bdf1-1c67e93c4e94",
+            "type": "TABLE",
+            "key": null,
+            "icon": "IconTable",
+            "position": 1,
+            "anyFieldFilterValue": null,
+            "isActive": true,
+            "viewFilters": []
+          },
+          {
+            "id": "86f05aa4-ec0d-45c8-8b21-564b44b4f159",
+            "workspaceId": "1992092d-7b37-49fc-9bc3-528a9639d7f3",
+            "name": "All Companies",
+            "objectMetadataId": "5cbfd111-4943-49a8-83dd-c2b695f54387",
+            "type": "TABLE",
+            "key": null,
+            "icon": "IconTable",
+            "position": 1,
+            "anyFieldFilterValue": null,
+            "isActive": true,
+            "viewFilters": []
+          }
+        ]
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/rest/people?limit=200",
+      "status": 200,
+      "response": {
+        "data": {
+          "people": [
+            {
+              "id": "5071c020-22a4-4699-8c79-09a47ba4c7b9",
+              "name": {
+                "firstName": "No",
+                "lastName": "Contact"
+              },
+              "emails": {
+                "primaryEmail": "",
+                "additionalEmails": []
+              },
+              "phones": {
+                "primaryPhoneNumber": "",
+                "primaryPhoneCountryCode": "",
+                "primaryPhoneCallingCode": "",
+                "additionalPhones": []
+              },
+              "jobTitle": "",
+              "createdAt": "2026-12-04T14:24:26.189Z",
+              "updatedAt": "2026-12-04T14:24:26.189Z",
+              "deletedAt": null,
+              "emailOptIn": null,
+              "whatsappOptIn": null,
+              "consentAt": null,
+              "consentSource": "",
+              "position": -4,
+              "companyId": null
+            },
+            {
+              "id": "57fadf96-4eba-4f8b-99e6-0272e13c29ef",
+              "name": {
+                "firstName": "Meera",
+                "lastName": "Rao"
+              },
+              "emails": {
+                "primaryEmail": "meera.rao@example.test",
+                "additionalEmails": []
+              },
+              "phones": {
+                "primaryPhoneNumber": "9810000001",
+                "primaryPhoneCountryCode": "IN",
+                "primaryPhoneCallingCode": "+91",
+                "additionalPhones": []
+              },
+              "jobTitle": "Buyer",
+              "createdAt": "2026-12-04T14:24:26.081Z",
+              "updatedAt": "2026-12-04T14:24:45.829Z",
+              "deletedAt": null,
+              "emailOptIn": false,
+              "whatsappOptIn": true,
+              "consentAt": "2026-12-03T08:00:00.000Z",
+              "consentSource": "listmonk_unsubscribe",
+              "position": -1,
+              "companyId": null
+            }
+          ]
+        },
+        "totalCount": 5,
+        "pageInfo": {
+          "startCursor": "eyJpZCI6IjUwNzFjMDIwLTIyYTQtNDY5OS04Yzc5LTA5YTQ3YmE0YzdiOSJ9",
+          "endCursor": "eyJpZCI6InBhZ2UtMiJ9",
+          "hasNextPage": true,
+          "hasPreviousPage": false
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/rest/people?limit=200&starting_after=eyJpZCI6InBhZ2UtMiJ9",
+      "status": 200,
+      "response": {
+        "data": {
+          "people": [
+            {
+              "id": "734f1f06-6235-4162-a281-912414e11ee4",
+              "name": {
+                "firstName": "Asha",
+                "lastName": "Test"
+              },
+              "emails": {
+                "primaryEmail": "asha@example.test",
+                "additionalEmails": []
+              },
+              "phones": {
+                "primaryPhoneNumber": "9876543210",
+                "primaryPhoneCountryCode": "IN",
+                "primaryPhoneCallingCode": "+91",
+                "additionalPhones": []
+              },
+              "jobTitle": "",
+              "createdAt": "2026-12-04T14:21:05.984Z",
+              "updatedAt": "2026-12-04T14:21:13.375Z",
+              "deletedAt": null,
+              "emailOptIn": false,
+              "whatsappOptIn": null,
+              "consentAt": "2026-12-01T10:00:00.000Z",
+              "consentSource": "listmonk_unsubscribe",
+              "position": 0,
+              "companyId": null
+            },
+            {
+              "id": "d415c229-e266-4e99-a08b-cd33fb4d6a3f",
+              "name": {
+                "firstName": "Nila",
+                "lastName": "Iyer"
+              },
+              "emails": {
+                "primaryEmail": "",
+                "additionalEmails": []
+              },
+              "phones": {
+                "primaryPhoneNumber": "9810000003",
+                "primaryPhoneCountryCode": "IN",
+                "primaryPhoneCallingCode": "+91",
+                "additionalPhones": []
+              },
+              "jobTitle": "wholesale lead",
+              "createdAt": "2026-12-04T14:24:26.156Z",
+              "updatedAt": "2026-12-04T14:24:26.156Z",
+              "deletedAt": null,
+              "emailOptIn": null,
+              "whatsappOptIn": true,
+              "consentAt": "2026-11-15T09:00:00.000Z",
+              "consentSource": "whatsapp_keyword",
+              "position": -3,
+              "companyId": null
+            },
+            {
+              "id": "fe23e5f0-0995-4ce2-9daa-ff67ed6d8807",
+              "name": {
+                "firstName": "Kabir",
+                "lastName": "Shah"
+              },
+              "emails": {
+                "primaryEmail": "kabir.shah@example.test",
+                "additionalEmails": []
+              },
+              "phones": {
+                "primaryPhoneNumber": "",
+                "primaryPhoneCountryCode": "",
+                "primaryPhoneCallingCode": "",
+                "additionalPhones": []
+              },
+              "jobTitle": "Wholesale",
+              "createdAt": "2026-12-04T14:24:26.119Z",
+              "updatedAt": "2026-12-04T14:24:26.119Z",
+              "deletedAt": null,
+              "emailOptIn": true,
+              "whatsappOptIn": null,
+              "consentAt": null,
+              "consentSource": "",
+              "position": -2,
+              "companyId": null
+            }
+          ]
+        },
+        "totalCount": 5,
+        "pageInfo": {
+          "startCursor": "eyJpZCI6IjUwNzFjMDIwLTIyYTQtNDY5OS04Yzc5LTA5YTQ3YmE0YzdiOSJ9",
+          "endCursor": "eyJpZCI6ImZlMjNlNWYwLTA5OTUtNGNlMi05ZGFhLWZmNjdlZDZkODgwNyJ9",
+          "hasNextPage": false,
+          "hasPreviousPage": false
+        }
+      }
+    }
+  ],
+  "pull_fresh_workspace": [
+    {
+      "method": "GET",
+      "path": "/rest/metadata/objects",
+      "status": 200,
+      "response": {
+        "data": [
+          {
+            "id": "fd2696d7-cdb0-4edd-9dd0-6f82a8437cc2",
+            "nameSingular": "opportunity",
+            "namePlural": "opportunities",
+            "labelSingular": "Opportunity",
+            "isCustom": null
+          },
+          {
+            "id": "c24941be-7540-4002-bdf1-1c67e93c4e94",
+            "nameSingular": "person",
+            "namePlural": "people",
+            "labelSingular": "Person",
+            "isCustom": null
+          },
+          {
+            "id": "5cbfd111-4943-49a8-83dd-c2b695f54387",
+            "nameSingular": "company",
+            "namePlural": "companies",
+            "labelSingular": "Company",
+            "isCustom": null
+          }
+        ],
+        "pageInfo": {
+          "hasNextPage": false,
+          "hasPreviousPage": false,
+          "startCursor": "fd2696d7-cdb0-4edd-9dd0-6f82a8437cc2",
+          "endCursor": "0848c043-5e93-4826-9686-b42e1f005991"
+        },
+        "totalCount": 37
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/rest/metadata/objects/c24941be-7540-4002-bdf1-1c67e93c4e94",
+      "status": 200,
+      "response": {
+        "id": "c24941be-7540-4002-bdf1-1c67e93c4e94",
+        "nameSingular": "person",
+        "namePlural": "people",
+        "fields": [
+          {
+            "id": "fe0aaf86-5e4f-44bc-888b-caceff1082da",
+            "name": "jobTitle",
+            "label": "Job Title",
+            "type": "TEXT",
+            "isCustom": null,
+            "isNullable": true
+          },
+          {
+            "id": "6fe76228-b546-4d9d-b09b-7bf9d9ecd25b",
+            "name": "id",
+            "label": "ID",
+            "type": "UUID",
+            "isCustom": null,
+            "isNullable": false
+          },
+          {
+            "id": "0bb7e1c2-1538-4e9e-b78e-f39dc5ee82bf",
+            "name": "createdAt",
+            "label": "Creation date",
+            "type": "DATE_TIME",
+            "isCustom": null,
+            "isNullable": false
+          },
+          {
+            "id": "e46a8895-8db7-490e-8d5b-ffdfa7aaa37d",
+            "name": "name",
+            "label": "Name",
+            "type": "FULL_NAME",
+            "isCustom": null,
+            "isNullable": true
+          },
+          {
+            "id": "aaf84b59-7c26-4832-942d-bb2cac2adb4b",
+            "name": "emails",
+            "label": "Emails",
+            "type": "EMAILS",
+            "isCustom": null,
+            "isNullable": true
+          },
+          {
+            "id": "c60d2ad7-79eb-461e-89dd-00451fb07ccc",
+            "name": "phones",
+            "label": "Phones",
+            "type": "PHONES",
+            "isCustom": null,
+            "isNullable": true
+          },
+          {
+            "id": "9195ae86-7230-46bc-81d9-2fb396780352",
+            "name": "company",
+            "label": "Company",
+            "type": "RELATION",
+            "isCustom": null,
+            "isNullable": true
+          }
+        ]
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/rest/metadata/fields",
+      "status": 201,
+      "response": {
+        "id": "75ad8d1e-ecf4-4fe1-bd12-4a16f3203b63",
+        "name": "consentSource",
+        "label": "Consent source",
+        "type": "TEXT",
+        "isCustom": null,
+        "isNullable": true,
+        "objectMetadataId": "c24941be-7540-4002-bdf1-1c67e93c4e94"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/rest/metadata/fields",
+      "status": 201,
+      "response": {
+        "id": "6c304efb-3336-4f27-a2ee-5d9ec15dffe3",
+        "name": "emailOptIn",
+        "label": "Email opt-in",
+        "type": "BOOLEAN",
+        "isCustom": null,
+        "isNullable": true,
+        "objectMetadataId": "c24941be-7540-4002-bdf1-1c67e93c4e94"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/rest/metadata/fields",
+      "status": 201,
+      "response": {
+        "id": "6809d811-11a5-4be6-8f1e-85913b23940e",
+        "name": "whatsappOptIn",
+        "label": "WhatsApp opt-in",
+        "type": "BOOLEAN",
+        "isCustom": null,
+        "isNullable": true,
+        "objectMetadataId": "c24941be-7540-4002-bdf1-1c67e93c4e94"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/rest/metadata/fields",
+      "status": 201,
+      "response": {
+        "id": "e05c4d64-54bf-4ff6-804e-ca9acbac9ca5",
+        "name": "consentAt",
+        "label": "Consent at",
+        "type": "DATE_TIME",
+        "isCustom": null,
+        "isNullable": true,
+        "objectMetadataId": "c24941be-7540-4002-bdf1-1c67e93c4e94"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/rest/metadata/views?limit=200",
+      "status": 200,
+      "response": {
+        "pageInfo": {
+          "hasNextPage": false,
+          "hasPreviousPage": false,
+          "startCursor": "073251cb-132b-48fe-add3-45c1223095d3",
+          "endCursor": "08587e8b-284d-4e5b-b946-46f47be6533c"
+        },
+        "totalCount": 66,
+        "data": [
+          {
+            "id": "6e2341ae-6922-4df1-bcfd-bfe1aceb3746",
+            "workspaceId": "1992092d-7b37-49fc-9bc3-528a9639d7f3",
+            "name": "All People",
+            "objectMetadataId": "c24941be-7540-4002-bdf1-1c67e93c4e94",
+            "type": "TABLE",
+            "key": "INDEX",
+            "icon": "IconTable",
+            "position": 0,
+            "anyFieldFilterValue": null,
+            "isActive": true,
+            "viewFilters": []
+          },
+          {
+            "id": "8bf26543-20b0-4a89-92e4-085828848afb",
+            "workspaceId": "1992092d-7b37-49fc-9bc3-528a9639d7f3",
+            "name": "All Companies",
+            "objectMetadataId": "5cbfd111-4943-49a8-83dd-c2b695f54387",
+            "type": "TABLE",
+            "key": "INDEX",
+            "icon": "IconTable",
+            "position": 0,
+            "anyFieldFilterValue": null,
+            "isActive": true,
+            "viewFilters": []
+          },
+          {
+            "id": "68cc0b78-e423-4fe9-aaf3-528aeed2c2ac",
+            "workspaceId": "1992092d-7b37-49fc-9bc3-528a9639d7f3",
+            "name": "All People",
+            "objectMetadataId": "c24941be-7540-4002-bdf1-1c67e93c4e94",
+            "type": "TABLE",
+            "key": null,
+            "icon": "IconTable",
+            "position": 1,
+            "anyFieldFilterValue": null,
+            "isActive": true,
+            "viewFilters": []
+          },
+          {
+            "id": "86f05aa4-ec0d-45c8-8b21-564b44b4f159",
+            "workspaceId": "1992092d-7b37-49fc-9bc3-528a9639d7f3",
+            "name": "All Companies",
+            "objectMetadataId": "5cbfd111-4943-49a8-83dd-c2b695f54387",
+            "type": "TABLE",
+            "key": null,
+            "icon": "IconTable",
+            "position": 1,
+            "anyFieldFilterValue": null,
+            "isActive": true,
+            "viewFilters": []
+          }
+        ]
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/rest/people?limit=200",
+      "status": 200,
+      "response": {
+        "data": {
+          "people": []
+        },
+        "pageInfo": {
+          "hasNextPage": false,
+          "hasPreviousPage": false,
+          "startCursor": null,
+          "endCursor": null
+        },
+        "totalCount": 0
+      }
+    }
+  ],
+  "create_segment": [
+    {
+      "method": "GET",
+      "path": "/rest/metadata/objects",
+      "status": 200,
+      "response": {
+        "data": [
+          {
+            "id": "fd2696d7-cdb0-4edd-9dd0-6f82a8437cc2",
+            "nameSingular": "opportunity",
+            "namePlural": "opportunities",
+            "labelSingular": "Opportunity",
+            "isCustom": null
+          },
+          {
+            "id": "c24941be-7540-4002-bdf1-1c67e93c4e94",
+            "nameSingular": "person",
+            "namePlural": "people",
+            "labelSingular": "Person",
+            "isCustom": null
+          },
+          {
+            "id": "5cbfd111-4943-49a8-83dd-c2b695f54387",
+            "nameSingular": "company",
+            "namePlural": "companies",
+            "labelSingular": "Company",
+            "isCustom": null
+          }
+        ],
+        "pageInfo": {
+          "hasNextPage": false,
+          "hasPreviousPage": false,
+          "startCursor": "fd2696d7-cdb0-4edd-9dd0-6f82a8437cc2",
+          "endCursor": "0848c043-5e93-4826-9686-b42e1f005991"
+        },
+        "totalCount": 37
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/rest/metadata/objects/c24941be-7540-4002-bdf1-1c67e93c4e94",
+      "status": 200,
+      "response": {
+        "id": "c24941be-7540-4002-bdf1-1c67e93c4e94",
+        "nameSingular": "person",
+        "namePlural": "people",
+        "fields": [
+          {
+            "id": "fe0aaf86-5e4f-44bc-888b-caceff1082da",
+            "name": "jobTitle",
+            "label": "Job Title",
+            "type": "TEXT",
+            "isCustom": null,
+            "isNullable": true
+          },
+          {
+            "id": "6fe76228-b546-4d9d-b09b-7bf9d9ecd25b",
+            "name": "id",
+            "label": "ID",
+            "type": "UUID",
+            "isCustom": null,
+            "isNullable": false
+          },
+          {
+            "id": "0bb7e1c2-1538-4e9e-b78e-f39dc5ee82bf",
+            "name": "createdAt",
+            "label": "Creation date",
+            "type": "DATE_TIME",
+            "isCustom": null,
+            "isNullable": false
+          },
+          {
+            "id": "e46a8895-8db7-490e-8d5b-ffdfa7aaa37d",
+            "name": "name",
+            "label": "Name",
+            "type": "FULL_NAME",
+            "isCustom": null,
+            "isNullable": true
+          },
+          {
+            "id": "aaf84b59-7c26-4832-942d-bb2cac2adb4b",
+            "name": "emails",
+            "label": "Emails",
+            "type": "EMAILS",
+            "isCustom": null,
+            "isNullable": true
+          },
+          {
+            "id": "c60d2ad7-79eb-461e-89dd-00451fb07ccc",
+            "name": "phones",
+            "label": "Phones",
+            "type": "PHONES",
+            "isCustom": null,
+            "isNullable": true
+          },
+          {
+            "id": "9195ae86-7230-46bc-81d9-2fb396780352",
+            "name": "company",
+            "label": "Company",
+            "type": "RELATION",
+            "isCustom": null,
+            "isNullable": true
+          },
+          {
+            "id": "75ad8d1e-ecf4-4fe1-bd12-4a16f3203b63",
+            "name": "consentSource",
+            "label": "Consent source",
+            "type": "TEXT",
+            "isCustom": null,
+            "isNullable": true
+          },
+          {
+            "id": "6c304efb-3336-4f27-a2ee-5d9ec15dffe3",
+            "name": "emailOptIn",
+            "label": "Email opt-in",
+            "type": "BOOLEAN",
+            "isCustom": null,
+            "isNullable": true
+          },
+          {
+            "id": "6809d811-11a5-4be6-8f1e-85913b23940e",
+            "name": "whatsappOptIn",
+            "label": "WhatsApp opt-in",
+            "type": "BOOLEAN",
+            "isCustom": null,
+            "isNullable": true
+          },
+          {
+            "id": "e05c4d64-54bf-4ff6-804e-ca9acbac9ca5",
+            "name": "consentAt",
+            "label": "Consent at",
+            "type": "DATE_TIME",
+            "isCustom": null,
+            "isNullable": true
+          }
+        ]
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/rest/metadata/views?limit=200",
+      "status": 200,
+      "response": {
+        "pageInfo": {
+          "hasNextPage": false,
+          "hasPreviousPage": false,
+          "startCursor": "073251cb-132b-48fe-add3-45c1223095d3",
+          "endCursor": "08587e8b-284d-4e5b-b946-46f47be6533c"
+        },
+        "totalCount": 66,
+        "data": [
+          {
+            "id": "1698a38c-8869-4288-a31e-9f57c0702fe7",
+            "workspaceId": "1992092d-7b37-49fc-9bc3-528a9639d7f3",
+            "name": "Segment: Email subscribers",
+            "objectMetadataId": "c24941be-7540-4002-bdf1-1c67e93c4e94",
+            "type": "TABLE",
+            "key": null,
+            "icon": "IconUsers",
+            "position": 0,
+            "anyFieldFilterValue": null,
+            "isActive": true,
+            "viewFilters": [
+              {
+                "id": "dc7f0d3f-8570-420c-88c4-f404e0d600b0",
+                "viewId": "1698a38c-8869-4288-a31e-9f57c0702fe7",
+                "fieldMetadataId": "6c304efb-3336-4f27-a2ee-5d9ec15dffe3",
+                "operand": "IS",
+                "value": "true",
+                "subFieldName": null,
+                "viewFilterGroupId": null,
+                "positionInViewFilterGroup": null,
+                "relationTargetFieldMetadataId": null
+              }
+            ]
+          },
+          {
+            "id": "2a962c18-d992-4dec-a4fd-84b300f5de49",
+            "workspaceId": "1992092d-7b37-49fc-9bc3-528a9639d7f3",
+            "name": "Segment: Wholesale buyers",
+            "objectMetadataId": "c24941be-7540-4002-bdf1-1c67e93c4e94",
+            "type": "TABLE",
+            "key": null,
+            "icon": "IconUsers",
+            "position": 0,
+            "anyFieldFilterValue": null,
+            "isActive": true,
+            "viewFilters": [
+              {
+                "id": "2a804d50-e211-4f65-8993-1f1d5a89af05",
+                "viewId": "2a962c18-d992-4dec-a4fd-84b300f5de49",
+                "fieldMetadataId": "fe0aaf86-5e4f-44bc-888b-caceff1082da",
+                "operand": "CONTAINS",
+                "value": "wholesale",
+                "subFieldName": null,
+                "viewFilterGroupId": null,
+                "positionInViewFilterGroup": null,
+                "relationTargetFieldMetadataId": null
+              }
+            ]
+          },
+          {
+            "id": "6e2341ae-6922-4df1-bcfd-bfe1aceb3746",
+            "workspaceId": "1992092d-7b37-49fc-9bc3-528a9639d7f3",
+            "name": "All People",
+            "objectMetadataId": "c24941be-7540-4002-bdf1-1c67e93c4e94",
+            "type": "TABLE",
+            "key": "INDEX",
+            "icon": "IconTable",
+            "position": 0,
+            "anyFieldFilterValue": null,
+            "isActive": true,
+            "viewFilters": []
+          },
+          {
+            "id": "8bf26543-20b0-4a89-92e4-085828848afb",
+            "workspaceId": "1992092d-7b37-49fc-9bc3-528a9639d7f3",
+            "name": "All Companies",
+            "objectMetadataId": "5cbfd111-4943-49a8-83dd-c2b695f54387",
+            "type": "TABLE",
+            "key": "INDEX",
+            "icon": "IconTable",
+            "position": 0,
+            "anyFieldFilterValue": null,
+            "isActive": true,
+            "viewFilters": []
+          },
+          {
+            "id": "a714d511-5fa7-45ad-8f64-d223dfe650be",
+            "workspaceId": "1992092d-7b37-49fc-9bc3-528a9639d7f3",
+            "name": "Segment: Recent signups",
+            "objectMetadataId": "c24941be-7540-4002-bdf1-1c67e93c4e94",
+            "type": "TABLE",
+            "key": null,
+            "icon": "IconUsers",
+            "position": 0,
+            "anyFieldFilterValue": null,
+            "isActive": true,
+            "viewFilters": [
+              {
+                "id": "d9c6d92d-ba7f-45c6-8736-71a0ae51ea19",
+                "viewId": "a714d511-5fa7-45ad-8f64-d223dfe650be",
+                "fieldMetadataId": "0bb7e1c2-1538-4e9e-b78e-f39dc5ee82bf",
+                "operand": "IS_RELATIVE",
+                "value": "PAST_7_DAY",
+                "subFieldName": null,
+                "viewFilterGroupId": null,
+                "positionInViewFilterGroup": null,
+                "relationTargetFieldMetadataId": null
+              }
+            ]
+          },
+          {
+            "id": "68cc0b78-e423-4fe9-aaf3-528aeed2c2ac",
+            "workspaceId": "1992092d-7b37-49fc-9bc3-528a9639d7f3",
+            "name": "All People",
+            "objectMetadataId": "c24941be-7540-4002-bdf1-1c67e93c4e94",
+            "type": "TABLE",
+            "key": null,
+            "icon": "IconTable",
+            "position": 1,
+            "anyFieldFilterValue": null,
+            "isActive": true,
+            "viewFilters": []
+          },
+          {
+            "id": "86f05aa4-ec0d-45c8-8b21-564b44b4f159",
+            "workspaceId": "1992092d-7b37-49fc-9bc3-528a9639d7f3",
+            "name": "All Companies",
+            "objectMetadataId": "5cbfd111-4943-49a8-83dd-c2b695f54387",
+            "type": "TABLE",
+            "key": null,
+            "icon": "IconTable",
+            "position": 1,
+            "anyFieldFilterValue": null,
+            "isActive": true,
+            "viewFilters": []
+          }
+        ]
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/rest/metadata/views",
+      "status": 201,
+      "response": {
+        "id": "978005a2-d8d9-4b16-aec5-94dffb0dc7b0",
+        "workspaceId": "1992092d-7b37-49fc-9bc3-528a9639d7f3",
+        "name": "Segment: Buyers",
+        "objectMetadataId": "c24941be-7540-4002-bdf1-1c67e93c4e94",
+        "type": "TABLE",
+        "key": null,
+        "icon": "IconUsers",
+        "position": 0,
+        "anyFieldFilterValue": null,
+        "isActive": true,
+        "viewFilters": []
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/rest/metadata/viewFilters",
+      "status": 201,
+      "response": {
+        "id": "70c8c82e-4b38-491a-9f0e-fcc0a1b56d81",
+        "viewId": "978005a2-d8d9-4b16-aec5-94dffb0dc7b0",
+        "fieldMetadataId": "fe0aaf86-5e4f-44bc-888b-caceff1082da",
+        "operand": "CONTAINS",
+        "value": "buyer",
+        "subFieldName": null,
+        "viewFilterGroupId": null,
+        "positionInViewFilterGroup": null,
+        "relationTargetFieldMetadataId": null
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/rest/metadata/viewFilters",
+      "status": 201,
+      "response": {
+        "id": "99928a4e-2bca-4982-8a57-3ad906bb5121",
+        "viewId": "978005a2-d8d9-4b16-aec5-94dffb0dc7b0",
+        "fieldMetadataId": "aaf84b59-7c26-4832-942d-bb2cac2adb4b",
+        "operand": "IS_NOT_EMPTY",
+        "value": "",
+        "subFieldName": "primaryEmail",
+        "viewFilterGroupId": null,
+        "positionInViewFilterGroup": null,
+        "relationTargetFieldMetadataId": null
+      }
+    }
+  ],
+  "create_segment_again": [
+    {
+      "method": "GET",
+      "path": "/rest/metadata/objects",
+      "status": 200,
+      "response": {
+        "data": [
+          {
+            "id": "fd2696d7-cdb0-4edd-9dd0-6f82a8437cc2",
+            "nameSingular": "opportunity",
+            "namePlural": "opportunities",
+            "labelSingular": "Opportunity",
+            "isCustom": null
+          },
+          {
+            "id": "c24941be-7540-4002-bdf1-1c67e93c4e94",
+            "nameSingular": "person",
+            "namePlural": "people",
+            "labelSingular": "Person",
+            "isCustom": null
+          },
+          {
+            "id": "5cbfd111-4943-49a8-83dd-c2b695f54387",
+            "nameSingular": "company",
+            "namePlural": "companies",
+            "labelSingular": "Company",
+            "isCustom": null
+          }
+        ],
+        "pageInfo": {
+          "hasNextPage": false,
+          "hasPreviousPage": false,
+          "startCursor": "fd2696d7-cdb0-4edd-9dd0-6f82a8437cc2",
+          "endCursor": "0848c043-5e93-4826-9686-b42e1f005991"
+        },
+        "totalCount": 37
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/rest/metadata/objects/c24941be-7540-4002-bdf1-1c67e93c4e94",
+      "status": 200,
+      "response": {
+        "id": "c24941be-7540-4002-bdf1-1c67e93c4e94",
+        "nameSingular": "person",
+        "namePlural": "people",
+        "fields": [
+          {
+            "id": "fe0aaf86-5e4f-44bc-888b-caceff1082da",
+            "name": "jobTitle",
+            "label": "Job Title",
+            "type": "TEXT",
+            "isCustom": null,
+            "isNullable": true
+          },
+          {
+            "id": "6fe76228-b546-4d9d-b09b-7bf9d9ecd25b",
+            "name": "id",
+            "label": "ID",
+            "type": "UUID",
+            "isCustom": null,
+            "isNullable": false
+          },
+          {
+            "id": "0bb7e1c2-1538-4e9e-b78e-f39dc5ee82bf",
+            "name": "createdAt",
+            "label": "Creation date",
+            "type": "DATE_TIME",
+            "isCustom": null,
+            "isNullable": false
+          },
+          {
+            "id": "e46a8895-8db7-490e-8d5b-ffdfa7aaa37d",
+            "name": "name",
+            "label": "Name",
+            "type": "FULL_NAME",
+            "isCustom": null,
+            "isNullable": true
+          },
+          {
+            "id": "aaf84b59-7c26-4832-942d-bb2cac2adb4b",
+            "name": "emails",
+            "label": "Emails",
+            "type": "EMAILS",
+            "isCustom": null,
+            "isNullable": true
+          },
+          {
+            "id": "c60d2ad7-79eb-461e-89dd-00451fb07ccc",
+            "name": "phones",
+            "label": "Phones",
+            "type": "PHONES",
+            "isCustom": null,
+            "isNullable": true
+          },
+          {
+            "id": "9195ae86-7230-46bc-81d9-2fb396780352",
+            "name": "company",
+            "label": "Company",
+            "type": "RELATION",
+            "isCustom": null,
+            "isNullable": true
+          },
+          {
+            "id": "75ad8d1e-ecf4-4fe1-bd12-4a16f3203b63",
+            "name": "consentSource",
+            "label": "Consent source",
+            "type": "TEXT",
+            "isCustom": null,
+            "isNullable": true
+          },
+          {
+            "id": "6c304efb-3336-4f27-a2ee-5d9ec15dffe3",
+            "name": "emailOptIn",
+            "label": "Email opt-in",
+            "type": "BOOLEAN",
+            "isCustom": null,
+            "isNullable": true
+          },
+          {
+            "id": "6809d811-11a5-4be6-8f1e-85913b23940e",
+            "name": "whatsappOptIn",
+            "label": "WhatsApp opt-in",
+            "type": "BOOLEAN",
+            "isCustom": null,
+            "isNullable": true
+          },
+          {
+            "id": "e05c4d64-54bf-4ff6-804e-ca9acbac9ca5",
+            "name": "consentAt",
+            "label": "Consent at",
+            "type": "DATE_TIME",
+            "isCustom": null,
+            "isNullable": true
+          }
+        ]
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/rest/metadata/views?limit=200",
+      "status": 200,
+      "response": {
+        "pageInfo": {
+          "hasNextPage": false,
+          "hasPreviousPage": false,
+          "startCursor": "073251cb-132b-48fe-add3-45c1223095d3",
+          "endCursor": "08587e8b-284d-4e5b-b946-46f47be6533c"
+        },
+        "totalCount": 67,
+        "data": [
+          {
+            "id": "1698a38c-8869-4288-a31e-9f57c0702fe7",
+            "workspaceId": "1992092d-7b37-49fc-9bc3-528a9639d7f3",
+            "name": "Segment: Email subscribers",
+            "objectMetadataId": "c24941be-7540-4002-bdf1-1c67e93c4e94",
+            "type": "TABLE",
+            "key": null,
+            "icon": "IconUsers",
+            "position": 0,
+            "anyFieldFilterValue": null,
+            "isActive": true,
+            "viewFilters": [
+              {
+                "id": "dc7f0d3f-8570-420c-88c4-f404e0d600b0",
+                "viewId": "1698a38c-8869-4288-a31e-9f57c0702fe7",
+                "fieldMetadataId": "6c304efb-3336-4f27-a2ee-5d9ec15dffe3",
+                "operand": "IS",
+                "value": "true",
+                "subFieldName": null,
+                "viewFilterGroupId": null,
+                "positionInViewFilterGroup": null,
+                "relationTargetFieldMetadataId": null
+              }
+            ]
+          },
+          {
+            "id": "2a962c18-d992-4dec-a4fd-84b300f5de49",
+            "workspaceId": "1992092d-7b37-49fc-9bc3-528a9639d7f3",
+            "name": "Segment: Wholesale buyers",
+            "objectMetadataId": "c24941be-7540-4002-bdf1-1c67e93c4e94",
+            "type": "TABLE",
+            "key": null,
+            "icon": "IconUsers",
+            "position": 0,
+            "anyFieldFilterValue": null,
+            "isActive": true,
+            "viewFilters": [
+              {
+                "id": "2a804d50-e211-4f65-8993-1f1d5a89af05",
+                "viewId": "2a962c18-d992-4dec-a4fd-84b300f5de49",
+                "fieldMetadataId": "fe0aaf86-5e4f-44bc-888b-caceff1082da",
+                "operand": "CONTAINS",
+                "value": "wholesale",
+                "subFieldName": null,
+                "viewFilterGroupId": null,
+                "positionInViewFilterGroup": null,
+                "relationTargetFieldMetadataId": null
+              }
+            ]
+          },
+          {
+            "id": "6e2341ae-6922-4df1-bcfd-bfe1aceb3746",
+            "workspaceId": "1992092d-7b37-49fc-9bc3-528a9639d7f3",
+            "name": "All People",
+            "objectMetadataId": "c24941be-7540-4002-bdf1-1c67e93c4e94",
+            "type": "TABLE",
+            "key": "INDEX",
+            "icon": "IconTable",
+            "position": 0,
+            "anyFieldFilterValue": null,
+            "isActive": true,
+            "viewFilters": []
+          },
+          {
+            "id": "8bf26543-20b0-4a89-92e4-085828848afb",
+            "workspaceId": "1992092d-7b37-49fc-9bc3-528a9639d7f3",
+            "name": "All Companies",
+            "objectMetadataId": "5cbfd111-4943-49a8-83dd-c2b695f54387",
+            "type": "TABLE",
+            "key": "INDEX",
+            "icon": "IconTable",
+            "position": 0,
+            "anyFieldFilterValue": null,
+            "isActive": true,
+            "viewFilters": []
+          },
+          {
+            "id": "978005a2-d8d9-4b16-aec5-94dffb0dc7b0",
+            "workspaceId": "1992092d-7b37-49fc-9bc3-528a9639d7f3",
+            "name": "Segment: Buyers",
+            "objectMetadataId": "c24941be-7540-4002-bdf1-1c67e93c4e94",
+            "type": "TABLE",
+            "key": null,
+            "icon": "IconUsers",
+            "position": 0,
+            "anyFieldFilterValue": null,
+            "isActive": true,
+            "viewFilters": [
+              {
+                "id": "70c8c82e-4b38-491a-9f0e-fcc0a1b56d81",
+                "viewId": "978005a2-d8d9-4b16-aec5-94dffb0dc7b0",
+                "fieldMetadataId": "fe0aaf86-5e4f-44bc-888b-caceff1082da",
+                "operand": "CONTAINS",
+                "value": "buyer",
+                "subFieldName": null,
+                "viewFilterGroupId": null,
+                "positionInViewFilterGroup": null,
+                "relationTargetFieldMetadataId": null
+              },
+              {
+                "id": "99928a4e-2bca-4982-8a57-3ad906bb5121",
+                "viewId": "978005a2-d8d9-4b16-aec5-94dffb0dc7b0",
+                "fieldMetadataId": "aaf84b59-7c26-4832-942d-bb2cac2adb4b",
+                "operand": "IS_NOT_EMPTY",
+                "value": "",
+                "subFieldName": "primaryEmail",
+                "viewFilterGroupId": null,
+                "positionInViewFilterGroup": null,
+                "relationTargetFieldMetadataId": null
+              }
+            ]
+          },
+          {
+            "id": "a714d511-5fa7-45ad-8f64-d223dfe650be",
+            "workspaceId": "1992092d-7b37-49fc-9bc3-528a9639d7f3",
+            "name": "Segment: Recent signups",
+            "objectMetadataId": "c24941be-7540-4002-bdf1-1c67e93c4e94",
+            "type": "TABLE",
+            "key": null,
+            "icon": "IconUsers",
+            "position": 0,
+            "anyFieldFilterValue": null,
+            "isActive": true,
+            "viewFilters": [
+              {
+                "id": "d9c6d92d-ba7f-45c6-8736-71a0ae51ea19",
+                "viewId": "a714d511-5fa7-45ad-8f64-d223dfe650be",
+                "fieldMetadataId": "0bb7e1c2-1538-4e9e-b78e-f39dc5ee82bf",
+                "operand": "IS_RELATIVE",
+                "value": "PAST_7_DAY",
+                "subFieldName": null,
+                "viewFilterGroupId": null,
+                "positionInViewFilterGroup": null,
+                "relationTargetFieldMetadataId": null
+              }
+            ]
+          },
+          {
+            "id": "68cc0b78-e423-4fe9-aaf3-528aeed2c2ac",
+            "workspaceId": "1992092d-7b37-49fc-9bc3-528a9639d7f3",
+            "name": "All People",
+            "objectMetadataId": "c24941be-7540-4002-bdf1-1c67e93c4e94",
+            "type": "TABLE",
+            "key": null,
+            "icon": "IconTable",
+            "position": 1,
+            "anyFieldFilterValue": null,
+            "isActive": true,
+            "viewFilters": []
+          },
+          {
+            "id": "86f05aa4-ec0d-45c8-8b21-564b44b4f159",
+            "workspaceId": "1992092d-7b37-49fc-9bc3-528a9639d7f3",
+            "name": "All Companies",
+            "objectMetadataId": "5cbfd111-4943-49a8-83dd-c2b695f54387",
+            "type": "TABLE",
+            "key": null,
+            "icon": "IconTable",
+            "position": 1,
+            "anyFieldFilterValue": null,
+            "isActive": true,
+            "viewFilters": []
+          }
+        ]
+      }
+    }
+  ],
+  "opt_out_email": [
+    {
+      "method": "GET",
+      "path": "/rest/metadata/objects",
+      "status": 200,
+      "response": {
+        "data": [
+          {
+            "id": "fd2696d7-cdb0-4edd-9dd0-6f82a8437cc2",
+            "nameSingular": "opportunity",
+            "namePlural": "opportunities",
+            "labelSingular": "Opportunity",
+            "isCustom": null
+          },
+          {
+            "id": "c24941be-7540-4002-bdf1-1c67e93c4e94",
+            "nameSingular": "person",
+            "namePlural": "people",
+            "labelSingular": "Person",
+            "isCustom": null
+          },
+          {
+            "id": "5cbfd111-4943-49a8-83dd-c2b695f54387",
+            "nameSingular": "company",
+            "namePlural": "companies",
+            "labelSingular": "Company",
+            "isCustom": null
+          }
+        ],
+        "pageInfo": {
+          "hasNextPage": false,
+          "hasPreviousPage": false,
+          "startCursor": "fd2696d7-cdb0-4edd-9dd0-6f82a8437cc2",
+          "endCursor": "0848c043-5e93-4826-9686-b42e1f005991"
+        },
+        "totalCount": 37
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/rest/metadata/objects/c24941be-7540-4002-bdf1-1c67e93c4e94",
+      "status": 200,
+      "response": {
+        "id": "c24941be-7540-4002-bdf1-1c67e93c4e94",
+        "nameSingular": "person",
+        "namePlural": "people",
+        "fields": [
+          {
+            "id": "fe0aaf86-5e4f-44bc-888b-caceff1082da",
+            "name": "jobTitle",
+            "label": "Job Title",
+            "type": "TEXT",
+            "isCustom": null,
+            "isNullable": true
+          },
+          {
+            "id": "6fe76228-b546-4d9d-b09b-7bf9d9ecd25b",
+            "name": "id",
+            "label": "ID",
+            "type": "UUID",
+            "isCustom": null,
+            "isNullable": false
+          },
+          {
+            "id": "0bb7e1c2-1538-4e9e-b78e-f39dc5ee82bf",
+            "name": "createdAt",
+            "label": "Creation date",
+            "type": "DATE_TIME",
+            "isCustom": null,
+            "isNullable": false
+          },
+          {
+            "id": "e46a8895-8db7-490e-8d5b-ffdfa7aaa37d",
+            "name": "name",
+            "label": "Name",
+            "type": "FULL_NAME",
+            "isCustom": null,
+            "isNullable": true
+          },
+          {
+            "id": "aaf84b59-7c26-4832-942d-bb2cac2adb4b",
+            "name": "emails",
+            "label": "Emails",
+            "type": "EMAILS",
+            "isCustom": null,
+            "isNullable": true
+          },
+          {
+            "id": "c60d2ad7-79eb-461e-89dd-00451fb07ccc",
+            "name": "phones",
+            "label": "Phones",
+            "type": "PHONES",
+            "isCustom": null,
+            "isNullable": true
+          },
+          {
+            "id": "9195ae86-7230-46bc-81d9-2fb396780352",
+            "name": "company",
+            "label": "Company",
+            "type": "RELATION",
+            "isCustom": null,
+            "isNullable": true
+          },
+          {
+            "id": "75ad8d1e-ecf4-4fe1-bd12-4a16f3203b63",
+            "name": "consentSource",
+            "label": "Consent source",
+            "type": "TEXT",
+            "isCustom": null,
+            "isNullable": true
+          },
+          {
+            "id": "6c304efb-3336-4f27-a2ee-5d9ec15dffe3",
+            "name": "emailOptIn",
+            "label": "Email opt-in",
+            "type": "BOOLEAN",
+            "isCustom": null,
+            "isNullable": true
+          },
+          {
+            "id": "6809d811-11a5-4be6-8f1e-85913b23940e",
+            "name": "whatsappOptIn",
+            "label": "WhatsApp opt-in",
+            "type": "BOOLEAN",
+            "isCustom": null,
+            "isNullable": true
+          },
+          {
+            "id": "e05c4d64-54bf-4ff6-804e-ca9acbac9ca5",
+            "name": "consentAt",
+            "label": "Consent at",
+            "type": "DATE_TIME",
+            "isCustom": null,
+            "isNullable": true
+          }
+        ]
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/rest/people?filter=emails.primaryEmail%5Beq%5D%3A%22meera.rao%40example.test%22&limit=200",
+      "status": 200,
+      "response": {
+        "data": {
+          "people": [
+            {
+              "id": "57fadf96-4eba-4f8b-99e6-0272e13c29ef",
+              "name": {
+                "firstName": "Meera",
+                "lastName": "Rao"
+              },
+              "emails": {
+                "primaryEmail": "meera.rao@example.test",
+                "additionalEmails": []
+              },
+              "phones": {
+                "primaryPhoneNumber": "9810000001",
+                "primaryPhoneCountryCode": "IN",
+                "primaryPhoneCallingCode": "+91",
+                "additionalPhones": []
+              },
+              "jobTitle": "Buyer",
+              "createdAt": "2026-12-04T14:24:26.081Z",
+              "updatedAt": "2026-12-04T14:24:26.081Z",
+              "deletedAt": null,
+              "emailOptIn": true,
+              "whatsappOptIn": true,
+              "consentAt": "2026-11-02T05:30:00.000Z",
+              "consentSource": "shopify_checkout",
+              "position": -1,
+              "companyId": null
+            }
+          ]
+        },
+        "totalCount": 1,
+        "pageInfo": {
+          "startCursor": "eyJpZCI6IjU3ZmFkZjk2LTRlYmEtNGY4Yi05OWU2LTAyNzJlMTNjMjllZiJ9",
+          "endCursor": "eyJpZCI6IjU3ZmFkZjk2LTRlYmEtNGY4Yi05OWU2LTAyNzJlMTNjMjllZiJ9",
+          "hasNextPage": false,
+          "hasPreviousPage": false
+        }
+      }
+    },
+    {
+      "method": "PATCH",
+      "path": "/rest/people/57fadf96-4eba-4f8b-99e6-0272e13c29ef",
+      "status": 200,
+      "response": {
+        "data": {
+          "updatePerson": {
+            "id": "57fadf96-4eba-4f8b-99e6-0272e13c29ef",
+            "name": {
+              "firstName": "Meera",
+              "lastName": "Rao"
+            },
+            "emails": {
+              "primaryEmail": "meera.rao@example.test",
+              "additionalEmails": []
+            },
+            "phones": {
+              "primaryPhoneNumber": "9810000001",
+              "primaryPhoneCountryCode": "IN",
+              "primaryPhoneCallingCode": "+91",
+              "additionalPhones": []
+            },
+            "jobTitle": "Buyer",
+            "createdAt": "2026-12-04T14:24:26.081Z",
+            "updatedAt": "2026-12-04T14:24:45.829Z",
+            "deletedAt": null,
+            "emailOptIn": false,
+            "whatsappOptIn": true,
+            "consentAt": "2026-12-03T08:00:00.000Z",
+            "consentSource": "listmonk_unsubscribe",
+            "position": -1,
+            "companyId": null
+          }
+        }
+      }
+    }
+  ],
+  "opt_out_email_again": [
+    {
+      "method": "GET",
+      "path": "/rest/metadata/objects",
+      "status": 200,
+      "response": {
+        "data": [
+          {
+            "id": "fd2696d7-cdb0-4edd-9dd0-6f82a8437cc2",
+            "nameSingular": "opportunity",
+            "namePlural": "opportunities",
+            "labelSingular": "Opportunity",
+            "isCustom": null
+          },
+          {
+            "id": "c24941be-7540-4002-bdf1-1c67e93c4e94",
+            "nameSingular": "person",
+            "namePlural": "people",
+            "labelSingular": "Person",
+            "isCustom": null
+          },
+          {
+            "id": "5cbfd111-4943-49a8-83dd-c2b695f54387",
+            "nameSingular": "company",
+            "namePlural": "companies",
+            "labelSingular": "Company",
+            "isCustom": null
+          }
+        ],
+        "pageInfo": {
+          "hasNextPage": false,
+          "hasPreviousPage": false,
+          "startCursor": "fd2696d7-cdb0-4edd-9dd0-6f82a8437cc2",
+          "endCursor": "0848c043-5e93-4826-9686-b42e1f005991"
+        },
+        "totalCount": 37
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/rest/metadata/objects/c24941be-7540-4002-bdf1-1c67e93c4e94",
+      "status": 200,
+      "response": {
+        "id": "c24941be-7540-4002-bdf1-1c67e93c4e94",
+        "nameSingular": "person",
+        "namePlural": "people",
+        "fields": [
+          {
+            "id": "fe0aaf86-5e4f-44bc-888b-caceff1082da",
+            "name": "jobTitle",
+            "label": "Job Title",
+            "type": "TEXT",
+            "isCustom": null,
+            "isNullable": true
+          },
+          {
+            "id": "6fe76228-b546-4d9d-b09b-7bf9d9ecd25b",
+            "name": "id",
+            "label": "ID",
+            "type": "UUID",
+            "isCustom": null,
+            "isNullable": false
+          },
+          {
+            "id": "0bb7e1c2-1538-4e9e-b78e-f39dc5ee82bf",
+            "name": "createdAt",
+            "label": "Creation date",
+            "type": "DATE_TIME",
+            "isCustom": null,
+            "isNullable": false
+          },
+          {
+            "id": "e46a8895-8db7-490e-8d5b-ffdfa7aaa37d",
+            "name": "name",
+            "label": "Name",
+            "type": "FULL_NAME",
+            "isCustom": null,
+            "isNullable": true
+          },
+          {
+            "id": "aaf84b59-7c26-4832-942d-bb2cac2adb4b",
+            "name": "emails",
+            "label": "Emails",
+            "type": "EMAILS",
+            "isCustom": null,
+            "isNullable": true
+          },
+          {
+            "id": "c60d2ad7-79eb-461e-89dd-00451fb07ccc",
+            "name": "phones",
+            "label": "Phones",
+            "type": "PHONES",
+            "isCustom": null,
+            "isNullable": true
+          },
+          {
+            "id": "9195ae86-7230-46bc-81d9-2fb396780352",
+            "name": "company",
+            "label": "Company",
+            "type": "RELATION",
+            "isCustom": null,
+            "isNullable": true
+          },
+          {
+            "id": "75ad8d1e-ecf4-4fe1-bd12-4a16f3203b63",
+            "name": "consentSource",
+            "label": "Consent source",
+            "type": "TEXT",
+            "isCustom": null,
+            "isNullable": true
+          },
+          {
+            "id": "6c304efb-3336-4f27-a2ee-5d9ec15dffe3",
+            "name": "emailOptIn",
+            "label": "Email opt-in",
+            "type": "BOOLEAN",
+            "isCustom": null,
+            "isNullable": true
+          },
+          {
+            "id": "6809d811-11a5-4be6-8f1e-85913b23940e",
+            "name": "whatsappOptIn",
+            "label": "WhatsApp opt-in",
+            "type": "BOOLEAN",
+            "isCustom": null,
+            "isNullable": true
+          },
+          {
+            "id": "e05c4d64-54bf-4ff6-804e-ca9acbac9ca5",
+            "name": "consentAt",
+            "label": "Consent at",
+            "type": "DATE_TIME",
+            "isCustom": null,
+            "isNullable": true
+          }
+        ]
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/rest/people?filter=emails.primaryEmail%5Beq%5D%3A%22meera.rao%40example.test%22&limit=200",
+      "status": 200,
+      "response": {
+        "data": {
+          "people": [
+            {
+              "id": "57fadf96-4eba-4f8b-99e6-0272e13c29ef",
+              "name": {
+                "firstName": "Meera",
+                "lastName": "Rao"
+              },
+              "emails": {
+                "primaryEmail": "meera.rao@example.test",
+                "additionalEmails": []
+              },
+              "phones": {
+                "primaryPhoneNumber": "9810000001",
+                "primaryPhoneCountryCode": "IN",
+                "primaryPhoneCallingCode": "+91",
+                "additionalPhones": []
+              },
+              "jobTitle": "Buyer",
+              "createdAt": "2026-12-04T14:24:26.081Z",
+              "updatedAt": "2026-12-04T14:24:45.829Z",
+              "deletedAt": null,
+              "emailOptIn": false,
+              "whatsappOptIn": true,
+              "consentAt": "2026-12-03T08:00:00.000Z",
+              "consentSource": "listmonk_unsubscribe",
+              "position": -1,
+              "companyId": null
+            }
+          ]
+        },
+        "totalCount": 1,
+        "pageInfo": {
+          "startCursor": "eyJpZCI6IjU3ZmFkZjk2LTRlYmEtNGY4Yi05OWU2LTAyNzJlMTNjMjllZiJ9",
+          "endCursor": "eyJpZCI6IjU3ZmFkZjk2LTRlYmEtNGY4Yi05OWU2LTAyNzJlMTNjMjllZiJ9",
+          "hasNextPage": false,
+          "hasPreviousPage": false
+        }
+      }
+    }
+  ],
+  "opt_out_phone": [
+    {
+      "method": "GET",
+      "path": "/rest/metadata/objects",
+      "status": 200,
+      "response": {
+        "data": [
+          {
+            "id": "fd2696d7-cdb0-4edd-9dd0-6f82a8437cc2",
+            "nameSingular": "opportunity",
+            "namePlural": "opportunities",
+            "labelSingular": "Opportunity",
+            "isCustom": null
+          },
+          {
+            "id": "c24941be-7540-4002-bdf1-1c67e93c4e94",
+            "nameSingular": "person",
+            "namePlural": "people",
+            "labelSingular": "Person",
+            "isCustom": null
+          },
+          {
+            "id": "5cbfd111-4943-49a8-83dd-c2b695f54387",
+            "nameSingular": "company",
+            "namePlural": "companies",
+            "labelSingular": "Company",
+            "isCustom": null
+          }
+        ],
+        "pageInfo": {
+          "hasNextPage": false,
+          "hasPreviousPage": false,
+          "startCursor": "fd2696d7-cdb0-4edd-9dd0-6f82a8437cc2",
+          "endCursor": "0848c043-5e93-4826-9686-b42e1f005991"
+        },
+        "totalCount": 37
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/rest/metadata/objects/c24941be-7540-4002-bdf1-1c67e93c4e94",
+      "status": 200,
+      "response": {
+        "id": "c24941be-7540-4002-bdf1-1c67e93c4e94",
+        "nameSingular": "person",
+        "namePlural": "people",
+        "fields": [
+          {
+            "id": "fe0aaf86-5e4f-44bc-888b-caceff1082da",
+            "name": "jobTitle",
+            "label": "Job Title",
+            "type": "TEXT",
+            "isCustom": null,
+            "isNullable": true
+          },
+          {
+            "id": "6fe76228-b546-4d9d-b09b-7bf9d9ecd25b",
+            "name": "id",
+            "label": "ID",
+            "type": "UUID",
+            "isCustom": null,
+            "isNullable": false
+          },
+          {
+            "id": "0bb7e1c2-1538-4e9e-b78e-f39dc5ee82bf",
+            "name": "createdAt",
+            "label": "Creation date",
+            "type": "DATE_TIME",
+            "isCustom": null,
+            "isNullable": false
+          },
+          {
+            "id": "e46a8895-8db7-490e-8d5b-ffdfa7aaa37d",
+            "name": "name",
+            "label": "Name",
+            "type": "FULL_NAME",
+            "isCustom": null,
+            "isNullable": true
+          },
+          {
+            "id": "aaf84b59-7c26-4832-942d-bb2cac2adb4b",
+            "name": "emails",
+            "label": "Emails",
+            "type": "EMAILS",
+            "isCustom": null,
+            "isNullable": true
+          },
+          {
+            "id": "c60d2ad7-79eb-461e-89dd-00451fb07ccc",
+            "name": "phones",
+            "label": "Phones",
+            "type": "PHONES",
+            "isCustom": null,
+            "isNullable": true
+          },
+          {
+            "id": "9195ae86-7230-46bc-81d9-2fb396780352",
+            "name": "company",
+            "label": "Company",
+            "type": "RELATION",
+            "isCustom": null,
+            "isNullable": true
+          },
+          {
+            "id": "75ad8d1e-ecf4-4fe1-bd12-4a16f3203b63",
+            "name": "consentSource",
+            "label": "Consent source",
+            "type": "TEXT",
+            "isCustom": null,
+            "isNullable": true
+          },
+          {
+            "id": "6c304efb-3336-4f27-a2ee-5d9ec15dffe3",
+            "name": "emailOptIn",
+            "label": "Email opt-in",
+            "type": "BOOLEAN",
+            "isCustom": null,
+            "isNullable": true
+          },
+          {
+            "id": "6809d811-11a5-4be6-8f1e-85913b23940e",
+            "name": "whatsappOptIn",
+            "label": "WhatsApp opt-in",
+            "type": "BOOLEAN",
+            "isCustom": null,
+            "isNullable": true
+          },
+          {
+            "id": "e05c4d64-54bf-4ff6-804e-ca9acbac9ca5",
+            "name": "consentAt",
+            "label": "Consent at",
+            "type": "DATE_TIME",
+            "isCustom": null,
+            "isNullable": true
+          }
+        ]
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/rest/people?filter=phones.primaryPhoneNumber%5Blike%5D%3A%22%259810000003%22&limit=200",
+      "status": 200,
+      "response": {
+        "data": {
+          "people": [
+            {
+              "id": "d415c229-e266-4e99-a08b-cd33fb4d6a3f",
+              "name": {
+                "firstName": "Nila",
+                "lastName": "Iyer"
+              },
+              "emails": {
+                "primaryEmail": "",
+                "additionalEmails": []
+              },
+              "phones": {
+                "primaryPhoneNumber": "9810000003",
+                "primaryPhoneCountryCode": "IN",
+                "primaryPhoneCallingCode": "+91",
+                "additionalPhones": []
+              },
+              "jobTitle": "wholesale lead",
+              "createdAt": "2026-12-04T14:24:26.156Z",
+              "updatedAt": "2026-12-04T14:24:26.156Z",
+              "deletedAt": null,
+              "emailOptIn": null,
+              "whatsappOptIn": true,
+              "consentAt": "2026-11-15T09:00:00.000Z",
+              "consentSource": "whatsapp_keyword",
+              "position": -3,
+              "companyId": null
+            }
+          ]
+        },
+        "totalCount": 1,
+        "pageInfo": {
+          "startCursor": "eyJpZCI6ImQ0MTVjMjI5LWUyNjYtNGU5OS1hMDhiLWNkMzNmYjRkNmEzZiJ9",
+          "endCursor": "eyJpZCI6ImQ0MTVjMjI5LWUyNjYtNGU5OS1hMDhiLWNkMzNmYjRkNmEzZiJ9",
+          "hasNextPage": false,
+          "hasPreviousPage": false
+        }
+      }
+    },
+    {
+      "method": "PATCH",
+      "path": "/rest/people/d415c229-e266-4e99-a08b-cd33fb4d6a3f",
+      "status": 200,
+      "response": {
+        "data": {
+          "updatePerson": {
+            "id": "d415c229-e266-4e99-a08b-cd33fb4d6a3f",
+            "name": {
+              "firstName": "Nila",
+              "lastName": "Iyer"
+            },
+            "emails": {
+              "primaryEmail": "",
+              "additionalEmails": []
+            },
+            "phones": {
+              "primaryPhoneNumber": "9810000003",
+              "primaryPhoneCountryCode": "IN",
+              "primaryPhoneCallingCode": "+91",
+              "additionalPhones": []
+            },
+            "jobTitle": "wholesale lead",
+            "createdAt": "2026-12-04T14:24:26.156Z",
+            "updatedAt": "2026-12-04T14:25:05.769Z",
+            "deletedAt": null,
+            "emailOptIn": null,
+            "whatsappOptIn": false,
+            "consentAt": "2026-12-03T09:00:00.000Z",
+            "consentSource": "whatsapp_keyword",
+            "position": -3,
+            "companyId": null
+          }
+        }
+      }
+    }
+  ],
+  "consent_no_match": [
+    {
+      "method": "GET",
+      "path": "/rest/metadata/objects",
+      "status": 200,
+      "response": {
+        "data": [
+          {
+            "id": "fd2696d7-cdb0-4edd-9dd0-6f82a8437cc2",
+            "nameSingular": "opportunity",
+            "namePlural": "opportunities",
+            "labelSingular": "Opportunity",
+            "isCustom": null
+          },
+          {
+            "id": "c24941be-7540-4002-bdf1-1c67e93c4e94",
+            "nameSingular": "person",
+            "namePlural": "people",
+            "labelSingular": "Person",
+            "isCustom": null
+          },
+          {
+            "id": "5cbfd111-4943-49a8-83dd-c2b695f54387",
+            "nameSingular": "company",
+            "namePlural": "companies",
+            "labelSingular": "Company",
+            "isCustom": null
+          }
+        ],
+        "pageInfo": {
+          "hasNextPage": false,
+          "hasPreviousPage": false,
+          "startCursor": "fd2696d7-cdb0-4edd-9dd0-6f82a8437cc2",
+          "endCursor": "0848c043-5e93-4826-9686-b42e1f005991"
+        },
+        "totalCount": 37
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/rest/metadata/objects/c24941be-7540-4002-bdf1-1c67e93c4e94",
+      "status": 200,
+      "response": {
+        "id": "c24941be-7540-4002-bdf1-1c67e93c4e94",
+        "nameSingular": "person",
+        "namePlural": "people",
+        "fields": [
+          {
+            "id": "fe0aaf86-5e4f-44bc-888b-caceff1082da",
+            "name": "jobTitle",
+            "label": "Job Title",
+            "type": "TEXT",
+            "isCustom": null,
+            "isNullable": true
+          },
+          {
+            "id": "6fe76228-b546-4d9d-b09b-7bf9d9ecd25b",
+            "name": "id",
+            "label": "ID",
+            "type": "UUID",
+            "isCustom": null,
+            "isNullable": false
+          },
+          {
+            "id": "0bb7e1c2-1538-4e9e-b78e-f39dc5ee82bf",
+            "name": "createdAt",
+            "label": "Creation date",
+            "type": "DATE_TIME",
+            "isCustom": null,
+            "isNullable": false
+          },
+          {
+            "id": "e46a8895-8db7-490e-8d5b-ffdfa7aaa37d",
+            "name": "name",
+            "label": "Name",
+            "type": "FULL_NAME",
+            "isCustom": null,
+            "isNullable": true
+          },
+          {
+            "id": "aaf84b59-7c26-4832-942d-bb2cac2adb4b",
+            "name": "emails",
+            "label": "Emails",
+            "type": "EMAILS",
+            "isCustom": null,
+            "isNullable": true
+          },
+          {
+            "id": "c60d2ad7-79eb-461e-89dd-00451fb07ccc",
+            "name": "phones",
+            "label": "Phones",
+            "type": "PHONES",
+            "isCustom": null,
+            "isNullable": true
+          },
+          {
+            "id": "9195ae86-7230-46bc-81d9-2fb396780352",
+            "name": "company",
+            "label": "Company",
+            "type": "RELATION",
+            "isCustom": null,
+            "isNullable": true
+          },
+          {
+            "id": "75ad8d1e-ecf4-4fe1-bd12-4a16f3203b63",
+            "name": "consentSource",
+            "label": "Consent source",
+            "type": "TEXT",
+            "isCustom": null,
+            "isNullable": true
+          },
+          {
+            "id": "6c304efb-3336-4f27-a2ee-5d9ec15dffe3",
+            "name": "emailOptIn",
+            "label": "Email opt-in",
+            "type": "BOOLEAN",
+            "isCustom": null,
+            "isNullable": true
+          },
+          {
+            "id": "6809d811-11a5-4be6-8f1e-85913b23940e",
+            "name": "whatsappOptIn",
+            "label": "WhatsApp opt-in",
+            "type": "BOOLEAN",
+            "isCustom": null,
+            "isNullable": true
+          },
+          {
+            "id": "e05c4d64-54bf-4ff6-804e-ca9acbac9ca5",
+            "name": "consentAt",
+            "label": "Consent at",
+            "type": "DATE_TIME",
+            "isCustom": null,
+            "isNullable": true
+          }
+        ]
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/rest/people?filter=emails.primaryEmail%5Beq%5D%3A%22nobody%40example.test%22&limit=200",
+      "status": 200,
+      "response": {
+        "data": {
+          "people": []
+        },
+        "totalCount": 1,
+        "pageInfo": {
+          "startCursor": "eyJpZCI6IjU3ZmFkZjk2LTRlYmEtNGY4Yi05OWU2LTAyNzJlMTNjMjllZiJ9",
+          "endCursor": "eyJpZCI6IjU3ZmFkZjk2LTRlYmEtNGY4Yi05OWU2LTAyNzJlMTNjMjllZiJ9",
+          "hasNextPage": false,
+          "hasPreviousPage": false
+        }
+      }
+    }
+  ],
+  "health": [
+    {
+      "method": "GET",
+      "path": "/rest/people?limit=1",
+      "status": 200,
+      "response": {
+        "data": {
+          "people": [
+            {
+              "id": "5071c020-22a4-4699-8c79-09a47ba4c7b9",
+              "name": {
+                "firstName": "No",
+                "lastName": "Contact"
+              },
+              "emails": {
+                "primaryEmail": "",
+                "additionalEmails": []
+              },
+              "phones": {
+                "primaryPhoneNumber": "",
+                "primaryPhoneCountryCode": "",
+                "primaryPhoneCallingCode": "",
+                "additionalPhones": []
+              },
+              "jobTitle": "",
+              "createdAt": "2026-12-04T14:24:26.189Z",
+              "updatedAt": "2026-12-04T14:24:26.189Z",
+              "deletedAt": null,
+              "emailOptIn": null,
+              "whatsappOptIn": null,
+              "consentAt": null,
+              "consentSource": "",
+              "position": -4,
+              "companyId": null
+            }
+          ]
+        },
+        "pageInfo": {
+          "hasNextPage": true,
+          "hasPreviousPage": false,
+          "startCursor": "eyJpZCI6InBhZ2UtMiJ9",
+          "endCursor": "eyJpZCI6InBhZ2UtMiJ9"
+        },
+        "totalCount": 5
+      }
+    }
+  ],
+  "health_down": [
+    {
+      "method": "GET",
+      "path": "/rest/people?limit=1",
+      "status": 401,
+      "response": {
+        "statusCode": 401,
+        "messages": ["Token invalid."],
+        "error": "UNAUTHENTICATED"
+      }
+    }
+  ]
+}

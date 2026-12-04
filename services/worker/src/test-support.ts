@@ -3,6 +3,7 @@ import { createClient } from "@citeladder/db";
 import { createTestDatabase, type TestDatabase } from "@citeladder/db/testing";
 import { demoData } from "@citeladder/mocks-server/airbyte";
 import { createFixtureIngestor } from "@citeladder/ingest";
+import { NO_CRM_SOCIAL } from "./crm-social.ts";
 import { runJob, type JobDeps, type JobName } from "./jobs.ts";
 import { chainedJobId } from "./queues.ts";
 
@@ -25,6 +26,7 @@ export function demoDeps(demo: DemoClient): Omit<JobDeps, "enqueue"> {
     ingestor: createFixtureIngestor(demo.database.db, fixtureFor),
     engineFixtures: fixtureFor,
     messagingSources: () => [],
+    crmSocialSources: () => NO_CRM_SOCIAL,
     contactKeySecret: TEST_CONTACT_SECRET,
     logger: createLogger("worker-test", () => undefined),
     now: () => TEST_NOW,

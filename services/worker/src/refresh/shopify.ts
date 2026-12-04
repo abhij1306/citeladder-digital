@@ -2,6 +2,7 @@ import { DEFAULT_CURRENCY, LIMITS } from "@citeladder/core";
 import type { CleanTables, Database } from "@citeladder/db";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
+import { CONSENT_COLUMNS, newestConsentSet } from "../consent.ts";
 import { contactValue, type ContactKeyer } from "../contact-key.ts";
 import { eachRawBatch, type RawRead, type RawRow } from "@citeladder/ingest";
 import { excludedSet, instant, isBoundedId, lastByKey, providerId, rupeesToPaise, withinBytes } from "./values.ts";
@@ -258,7 +259,10 @@ export async function refreshContacts(scope: RefreshScope): Promise<RawRead> {
         .values(lastByKey(contacts, (contact) => contact.contactKey))
         .onConflictDoUpdate({
           target: tables.contacts.contactKey,
-          set: excludedSet(tables.contacts, ["contactKey", "segments", "lastOrderAt"]),
+          set: {
+            ...excludedSet(tables.contacts, ["contactKey", "segments", "lastOrderAt", ...CONSENT_COLUMNS]),
+            ...newestConsentSet(tables.contacts, SHOPIFY),
+          },
         });
     },
   );
