@@ -27,6 +27,8 @@
   "T053": "shellcheck deploy/*.sh deploy/*/*.sh scripts/*.sh && bash deploy/test/backup-in-container.sh --non-interactive",
   "T046": "test -n \"${TEST_DATABASE_URL:-$DATABASE_URL}\" && pnpm vitest run apps/console/lib/campaigns.test.ts apps/console/lib/campaign-writes.test.ts services/worker/src/campaign-board.test.ts && pnpm exec playwright test e2e/campaigns.spec.ts",
   "T044": "pnpm exec vitest run packages/adapters/n8n mocks/server/src/routes/engines.test.ts && bash deploy/n8n/flow-e2e.sh --non-interactive",
+  "T027": "test -n \"${TEST_DATABASE_URL:-$DATABASE_URL}\" && pnpm vitest run services/worker/src/actions",
+  "T028": "grep -q '^Bar met: yes' docs/eval-report.md && grep -Eq '^Live eval: (skipped|bar met)' docs/eval-report.md",
   "T031": "test -n \"${TEST_DATABASE_URL:-$DATABASE_URL}\" && pnpm vitest run apps/console/lib/home.test.ts services/worker/src/insights.test.ts && pnpm exec playwright test e2e/home-revenue.spec.ts e2e/shell-admin.spec.ts",
   "T033": "test -n \"${TEST_DATABASE_URL:-$DATABASE_URL}\" && pnpm vitest run apps/console/lib/revenue.test.ts services/worker/src/insights.test.ts && pnpm exec playwright test e2e/home-revenue.spec.ts e2e/ui-kit.spec.ts",
   "T047": "test -n \"${TEST_DATABASE_URL:-$DATABASE_URL}\" && pnpm vitest run apps/console/lib/flows.test.ts apps/console/lib/flow-writes.test.ts services/worker/src/crm-social.test.ts mocks/fixtures && pnpm exec playwright test e2e/flows-contacts.spec.ts -g flows",
