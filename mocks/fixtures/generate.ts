@@ -7,6 +7,7 @@ import {
   COUPONS,
   DEMO_MONTHS,
   DEMO_SEED,
+  FLOWS,
   ENGINE_CAMPAIGNS,
   FATIGUE_START,
   GOOGLE_CAMPAIGNS,
@@ -41,7 +42,28 @@ export type DemoData = {
   readonly segments: readonly DemoSegment[];
   readonly messaging: readonly DemoMessagingDay[];
   readonly socialPosts: readonly DemoSocialPost[];
+  readonly flows: readonly DemoFlowRecord[];
 };
+
+export type DemoFlowRecord =
+  | {
+      readonly kind: "flow";
+      readonly workflowId: string;
+      readonly flowRef: string;
+      readonly name: string;
+      readonly active: boolean;
+      readonly template: "abandoned_checkout" | "welcome_series";
+      readonly params: Readonly<Record<string, string | number>>;
+      readonly webhookPath: null;
+    }
+  | {
+      readonly kind: "step_day";
+      readonly flowRef: string;
+      readonly stepRef: string;
+      readonly date: string;
+      readonly entered: number;
+      readonly completed: number;
+    };
 
 export type DemoSocialPost = {
   readonly postId: string;
@@ -680,7 +702,37 @@ export function generateDemo(seed: number = DEMO_SEED): DemoData {
     segments: SEGMENTS,
     messaging: messagingDays(),
     socialPosts: socialPosts(),
+    flows: flowRecords(),
   };
+}
+
+function flowRecords(): DemoFlowRecord[] {
+  const days = daysOf(at(DEMO_MONTHS, NOVEMBER));
+  const even = days.map(() => 1);
+  return FLOWS.flatMap((flow): DemoFlowRecord[] => [
+    {
+      kind: "flow",
+      workflowId: flow.workflowId,
+      flowRef: flow.flowRef,
+      name: flow.name,
+      active: true,
+      template: flow.template,
+      params: flow.params,
+      webhookPath: null,
+    },
+    ...flow.november.flatMap((step) => {
+      const entered = splitInt(step.entered, even);
+      const completed = splitInt(step.completed, even);
+      return days.map((date, day) => ({
+        kind: "step_day" as const,
+        flowRef: flow.flowRef,
+        stepRef: step.stepRef,
+        date,
+        entered: at(entered, day),
+        completed: at(completed, day),
+      }));
+    }),
+  ]);
 }
 
 function messagingDays(): DemoMessagingDay[] {

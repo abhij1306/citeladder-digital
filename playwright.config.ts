@@ -7,6 +7,7 @@ const chromiumPath = process.env["PW_CHROMIUM_PATH"];
 
 export default defineConfig({
   testDir: "e2e",
+  globalSetup: "./e2e/seed-demo.ts",
   forbidOnly: ci,
   retries: ci ? 1 : 0,
   reporter: ci ? [["list"], ["html", { open: "never" }]] : "list",

@@ -531,6 +531,52 @@ export type DemoSegment = {
   readonly flows: readonly string[];
 };
 
+export type DemoFlowStep = { readonly stepRef: string; readonly entered: number; readonly completed: number };
+export type DemoFlowSpec = {
+  readonly flowRef: string;
+  readonly workflowId: string;
+  readonly name: string;
+  readonly template: "abandoned_checkout" | "welcome_series";
+  readonly params: Readonly<Record<string, string | number>>;
+  readonly november: readonly DemoFlowStep[];
+};
+
+export const FLOWS: readonly DemoFlowSpec[] = [
+  {
+    flowRef: "abandoned_checkout:checkout_no_order_7d",
+    workflowId: "demoAbandonedCheckout",
+    name: "Abandoned checkout",
+    template: "abandoned_checkout",
+    params: {
+      remind_after_seconds: 3_600,
+      offer_after_seconds: 86_400,
+      exit_after_seconds: 604_800,
+      offer_code: "CART5",
+      discount_percent: 5,
+    },
+    november: [
+      { stepRef: "Checkout started", entered: 412, completed: 412 },
+      { stepRef: "WhatsApp reminder", entered: 388, completed: 388 },
+      { stepRef: "Still abandoned after reminder?", entered: 388, completed: 347 },
+      { stepRef: "Email offer", entered: 301, completed: 301 },
+      { stepRef: "Add to retargeting audience", entered: 284, completed: 284 },
+      { stepRef: "Wait before exit", entered: 284, completed: 284 },
+    ],
+  },
+  {
+    flowRef: "welcome_series:new_subscribers",
+    workflowId: "demoWelcomeSeries",
+    name: "Welcome series",
+    template: "welcome_series",
+    params: { welcome_after_seconds: 300, offer_after_seconds: 259_200, offer_code: "WELCOME10", discount_percent: 10 },
+    november: [
+      { stepRef: "Customer signed up", entered: 1_300, completed: 1_300 },
+      { stepRef: "Welcome email", entered: 1_240, completed: 1_240 },
+      { stepRef: "First order offer", entered: 1_100, completed: 1_100 },
+    ],
+  },
+];
+
 export const SEGMENTS: readonly DemoSegment[] = [
   {
     segmentId: "checkout_no_order_7d",

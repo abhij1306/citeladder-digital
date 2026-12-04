@@ -13,6 +13,7 @@ export const {
   segments,
   messagingDaily,
   flowStepsDaily,
+  flows,
   socialPosts,
   feedIssues,
   visibilityWeekly,

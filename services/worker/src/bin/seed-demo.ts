@@ -1,3 +1,4 @@
+import { mcpServerUrls, type AgentRuntime } from "@citeladder/agent-runtime";
 import { createLogger, DEMO_CLIENT_SLUG } from "@citeladder/core";
 import { connect, databaseUrlFromEnv } from "@citeladder/db";
 import { createFixtureIngestor } from "@citeladder/ingest";
@@ -17,15 +18,22 @@ const secret = z
   .parse(configuredSecret === "" ? undefined : configuredSecret);
 const logger = createLogger("worker:seed-demo");
 const { db, close } = connect(databaseUrlFromEnv());
+const SEED_RUNTIME: AgentRuntime = {
+  kind: "fake",
+  runCheck: () => Promise.reject(new Error("the demo seed runs no agents")),
+};
 const fixtureFor = (clientId: string) => (clientId === DEMO_CLIENT_SLUG ? demoData() : null);
 const deps: JobDeps = {
   db,
   ingestor: createFixtureIngestor(db, fixtureFor),
+  tracking: { kind: "fixture" },
+  agents: { runtime: SEED_RUNTIME, catalog: new Map(), toolUrls: mcpServerUrls(process.env), staleAfterMs: 60_000 },
   engineFixtures: fixtureFor,
   messagingSources: () => [],
   crmSocialSources: () => NO_CRM_SOCIAL,
   contactKeySecret: secret,
   enqueue: () => Promise.resolve(),
+  followUp: () => Promise.resolve(),
   logger,
   now: () => new Date(),
 };
