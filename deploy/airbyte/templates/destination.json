@@ -1,0 +1,15 @@
+{
+  "configuration": {
+    "destinationType": "postgres",
+    "host": "{{warehouse_host}}",
+    "port": "{{warehouse_port}}",
+    "database": "{{warehouse_database}}",
+    "schema": "{{raw_schema}}",
+    "raw_data_schema": "{{raw_schema}}",
+    "disable_type_dedupe": true,
+    "username": "{{warehouse_user}}",
+    "password": "{{warehouse_password}}",
+    "ssl_mode": { "mode": "{{warehouse_ssl_mode}}" },
+    "tunnel_method": { "tunnel_method": "NO_TUNNEL" }
+  }
+}

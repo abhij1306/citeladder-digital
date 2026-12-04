@@ -47,6 +47,8 @@ export type AirbyteClient = {
   readonly triggerSync: (connectionId: string) => Promise<AirbyteJob>;
   readonly getJob: (jobId: string) => Promise<AirbyteJob>;
   readonly waitForJob: (jobId: string) => Promise<AirbyteJob>;
+  readonly getJson: (path: string) => Promise<unknown>;
+  readonly sendJson: (path: string, method: "POST" | "PATCH", body: unknown) => Promise<unknown>;
 };
 
 const TERMINAL = new Set<AirbyteJobStatus>(["failed", "succeeded", "cancelled"]);
@@ -141,7 +143,17 @@ export function createAirbyteClient(settings: AirbyteSettings): AirbyteClient {
     return poll();
   }
 
-  return { triggerSync, getJob, waitForJob };
+  async function getJson(path: string): Promise<unknown> {
+    const response = await authed(path);
+    return response.json();
+  }
+
+  async function sendJson(path: string, method: "POST" | "PATCH", body: unknown): Promise<unknown> {
+    const response = await authed(path, { method, body: JSON.stringify(body) });
+    return response.json();
+  }
+
+  return { triggerSync, getJob, waitForJob, getJson, sendJson };
 }
 
 export function createAirbyteIngestor(client: AirbyteClient, connections: AirbyteConnections): Ingestor {

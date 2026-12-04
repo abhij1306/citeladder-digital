@@ -1,0 +1,15 @@
+{
+  "source": "shopify",
+  "configuration": {
+    "sourceType": "shopify",
+    "shop": "{{shopify_shop}}",
+    "credentials": { "auth_method": "api_password", "api_password": "{{shopify_api_password}}" },
+    "start_date": "{{start_date}}"
+  },
+  "streams": [
+    { "name": "orders", "syncMode": "incremental_append" },
+    { "name": "products", "syncMode": "incremental_append" },
+    { "name": "customers", "syncMode": "incremental_append" },
+    { "name": "inventory_items", "syncMode": "incremental_append" }
+  ]
+}

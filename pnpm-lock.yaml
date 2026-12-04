@@ -159,6 +159,9 @@ importers:
 
   packages/ingest:
     dependencies:
+      '@citeladder/core':
+        specifier: workspace:*
+        version: link:../core
       '@citeladder/db':
         specifier: workspace:*
         version: link:../db

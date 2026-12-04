@@ -1,0 +1,18 @@
+{
+  "start_date": "2025-01-01",
+  "warehouse_host": "10.0.0.2",
+  "warehouse_port": 55432,
+  "warehouse_database": "citeladder",
+  "warehouse_user": "airbyte_loader",
+  "warehouse_password": "<AIRBYTE_LOADER_PASSWORD from /opt/citeladder-digital/.env>",
+  "warehouse_ssl_mode": "prefer",
+  "shopify_shop": "example-store",
+  "shopify_api_password": "<Admin API access token>",
+  "facebook_account_ids": ["<ad account id without act_>"],
+  "facebook_access_token": "<system user access token>",
+  "google_customer_id": "<customer id without dashes>",
+  "google_developer_token": "<developer token>",
+  "google_client_id": "<OAuth client id>",
+  "google_client_secret": "<OAuth client secret>",
+  "google_refresh_token": "<OAuth refresh token>"
+}

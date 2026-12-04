@@ -19,6 +19,7 @@ x-app-env: &app-env
   DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD:?}@postgres:5432/citeladder
   REDIS_URL: redis://:${REDIS_PASSWORD:?}@redis:6379/0
   APP_ENCRYPTION_KEY: ${APP_ENCRYPTION_KEY:?}
+  MCP_RUN_TOKEN_SECRET: ${MCP_RUN_TOKEN_SECRET:?}
   AGENT_RUNTIME: ${AGENT_RUNTIME:-managed}
   ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
   AUTH_MODE: access
@@ -154,6 +155,15 @@ services:
     <<: *app
     profiles: [worker]
     image: citeladder/worker:${APP_VERSION:-local}
+    environment:
+      <<: *app-env
+      INGEST_MODE: ${INGEST_MODE:-fixture}
+      AIRBYTE_API_BASE: ${AIRBYTE_API_BASE:-}
+      AIRBYTE_CLIENT_ID: ${AIRBYTE_CLIENT_ID:-}
+      AIRBYTE_CLIENT_SECRET: ${AIRBYTE_CLIENT_SECRET:-}
+      AIRBYTE_CONNECTIONS: ${AIRBYTE_CONNECTIONS:-}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     build:
       <<: *app-build
       args:
@@ -226,6 +236,21 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
+
+  uptime-kuma:
+    image: ${UPTIME_KUMA_IMAGE:?set in deploy/versions.env}
+    restart: unless-stopped
+    environment:
+      UPTIME_KUMA_DB_TYPE: sqlite
+      TZ: Etc/UTC
+    volumes:
+      - uptime-kuma-data:/app/data
+    healthcheck:
+      test: ["CMD", "extra/healthcheck"]
+      interval: 15s
+      timeout: 10s
+      retries: 20
+      start_period: 60s
 
   cloudflared:
     profiles: [tunnel]
@@ -510,3 +535,4 @@ volumes:
   chatwoot-data:
   postiz-uploads:
   temporal-elasticsearch-data:
+  uptime-kuma-data:
