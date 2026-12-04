@@ -1,0 +1,702 @@
+{
+  "currency": "INR",
+  "timeZone": "Asia/Kolkata",
+  "accounts": {
+    "shopifyShop": "demo-home-textiles.myshopify.com",
+    "googleAdsCustomerId": "1234567890",
+    "metaAdAccountId": "100000000001",
+    "whatsappBusinessAccountId": "200000000001",
+    "whatsappPhoneNumberId": "200000000002",
+    "whatsappDisplayPhoneNumber": "+91 90000 00000",
+    "ga4PropertyId": "300000001",
+    "citeladderProjectId": "demo_home_textiles"
+  },
+  "shopify": {
+    "locationId": "7100000001",
+    "products": [
+      {
+        "id": "8000000001",
+        "title": "Melange knitted king bed cover set (6 pcs)",
+        "handle": "melange-king-bed-cover-set",
+        "productType": "Bed cover sets",
+        "status": "active",
+        "createdAt": "2026-01-10T04:30:00Z",
+        "imageUrl": "https://cdn.example.invalid/products/melange-king.jpg",
+        "variants": [
+          {
+            "id": "8100000001",
+            "title": "King",
+            "sku": "BCS-MEL-K",
+            "pricePaise": 1299900,
+            "compareAtPricePaise": null,
+            "inventoryItemId": "8200000001",
+            "available": 3
+          }
+        ]
+      },
+      {
+        "id": "8000000002",
+        "title": "Cotton cushion covers (set of 5)",
+        "handle": "cotton-cushion-covers-5",
+        "productType": "Cushion covers",
+        "status": "active",
+        "createdAt": "2026-02-01T04:30:00Z",
+        "imageUrl": "https://cdn.example.invalid/products/cushion-5.jpg",
+        "variants": [
+          {
+            "id": "8100000002",
+            "title": "16 x 16",
+            "sku": "CC-COT-16",
+            "pricePaise": 149900,
+            "compareAtPricePaise": 199900,
+            "inventoryItemId": "8200000002",
+            "available": 120
+          }
+        ]
+      }
+    ],
+    "customers": [
+      {
+        "id": "7000010001",
+        "firstName": "Customer",
+        "lastName": "10001",
+        "email": "customer10001@example.invalid",
+        "phone": "+919000010001",
+        "city": "Pune",
+        "createdAt": "2026-03-02T06:00:00Z",
+        "emailConsent": "subscribed",
+        "smsConsent": "subscribed",
+        "consentUpdatedAt": "2026-03-02T06:00:00Z"
+      },
+      {
+        "id": "7000010002",
+        "firstName": "Customer",
+        "lastName": "10002",
+        "email": "customer10002@example.invalid",
+        "phone": null,
+        "city": "Bengaluru",
+        "createdAt": "2026-06-15T06:00:00Z",
+        "emailConsent": "not_subscribed",
+        "smsConsent": "not_subscribed",
+        "consentUpdatedAt": null
+      },
+      {
+        "id": "7000010003",
+        "firstName": "Customer",
+        "lastName": "10003",
+        "email": null,
+        "phone": "+919000010003",
+        "city": null,
+        "createdAt": "2026-11-03T06:00:00Z",
+        "emailConsent": "not_subscribed",
+        "smsConsent": "subscribed",
+        "consentUpdatedAt": "2026-11-03T06:00:00Z"
+      }
+    ],
+    "orders": [
+      {
+        "id": "6000000001",
+        "number": 1001,
+        "createdAt": "2026-11-02T08:15:00Z",
+        "cancelledAt": null,
+        "closedAt": "2026-11-08T10:00:00Z",
+        "financialStatus": "paid",
+        "customerId": "7000010001",
+        "checkoutToken": "ck-0001",
+        "sourceName": "web",
+        "landingSite": "/products/melange-king-bed-cover-set?utm_source=facebook&utm_medium=paid_social&utm_campaign=bedcover_nov",
+        "referringSite": "https://l.facebook.com/",
+        "discountCodes": [],
+        "lines": [
+          {
+            "id": "9100000001",
+            "productId": "8000000001",
+            "variantId": "8100000001",
+            "title": "Melange knitted king bed cover set (6 pcs)",
+            "sku": "BCS-MEL-K",
+            "quantity": 1,
+            "pricePaise": 1299900
+          }
+        ],
+        "refunds": []
+      },
+      {
+        "id": "6000000002",
+        "number": 1002,
+        "createdAt": "2026-11-02T11:40:00Z",
+        "cancelledAt": null,
+        "closedAt": null,
+        "financialStatus": "paid",
+        "customerId": "7000010002",
+        "checkoutToken": "ck-0002",
+        "sourceName": "web",
+        "landingSite": "/collections/cushion-covers",
+        "referringSite": "https://www.google.com/",
+        "discountCodes": [
+          {
+            "code": "GOOGLE10",
+            "amountPaise": 29980,
+            "type": "percentage"
+          }
+        ],
+        "lines": [
+          {
+            "id": "9100000002",
+            "productId": "8000000002",
+            "variantId": "8100000002",
+            "title": "Cotton cushion covers (set of 5)",
+            "sku": "CC-COT-16",
+            "quantity": 2,
+            "pricePaise": 149900
+          }
+        ],
+        "refunds": []
+      },
+      {
+        "id": "6000000003",
+        "number": 1003,
+        "createdAt": "2026-11-03T05:05:00Z",
+        "cancelledAt": null,
+        "closedAt": null,
+        "financialStatus": "partially_refunded",
+        "customerId": "7000010003",
+        "checkoutToken": "ck-0003",
+        "sourceName": "web",
+        "landingSite": "/",
+        "referringSite": "https://chatgpt.com/",
+        "discountCodes": [],
+        "lines": [
+          {
+            "id": "9100000003",
+            "productId": "8000000001",
+            "variantId": "8100000001",
+            "title": "Melange knitted king bed cover set (6 pcs)",
+            "sku": "BCS-MEL-K",
+            "quantity": 1,
+            "pricePaise": 1299900
+          },
+          {
+            "id": "9100000004",
+            "productId": "8000000002",
+            "variantId": "8100000002",
+            "title": "Cotton cushion covers (set of 5)",
+            "sku": "CC-COT-16",
+            "quantity": 1,
+            "pricePaise": 149900
+          }
+        ],
+        "refunds": [
+          {
+            "id": "9200000001",
+            "createdAt": "2026-11-10T09:00:00Z",
+            "lines": [
+              {
+                "lineItemId": "9100000004",
+                "quantity": 1,
+                "subtotalPaise": 149900
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "6000000004",
+        "number": 1004,
+        "createdAt": "2026-11-03T12:00:00Z",
+        "cancelledAt": "2026-11-03T15:00:00Z",
+        "closedAt": "2026-11-03T15:00:00Z",
+        "financialStatus": "voided",
+        "customerId": "7000010001",
+        "checkoutToken": null,
+        "sourceName": "web",
+        "landingSite": "/products/cotton-cushion-covers-5",
+        "referringSite": null,
+        "discountCodes": [],
+        "lines": [
+          {
+            "id": "9100000005",
+            "productId": "8000000002",
+            "variantId": "8100000002",
+            "title": "Cotton cushion covers (set of 5)",
+            "sku": "CC-COT-16",
+            "quantity": 1,
+            "pricePaise": 149900
+          }
+        ],
+        "refunds": []
+      }
+    ]
+  },
+  "googleAds": {
+    "campaigns": [
+      {
+        "id": "5000000001",
+        "name": "Search - Cushion covers",
+        "status": "ENABLED",
+        "channelType": "SEARCH",
+        "dailyBudgetPaise": 150000
+      },
+      {
+        "id": "5000000002",
+        "name": "PMax - Bed cover sets",
+        "status": "ENABLED",
+        "channelType": "PERFORMANCE_MAX",
+        "dailyBudgetPaise": 300000
+      }
+    ],
+    "ads": [
+      {
+        "id": "5100000001",
+        "adGroupId": "5200000001",
+        "campaignId": "5000000001",
+        "name": "Cushion covers RSA",
+        "status": "ENABLED"
+      },
+      {
+        "id": "5100000002",
+        "adGroupId": "5200000002",
+        "campaignId": "5000000002",
+        "name": "Bed cover sets asset group",
+        "status": "ENABLED"
+      }
+    ],
+    "adDaily": [
+      {
+        "adId": "5100000001",
+        "date": "2026-11-02",
+        "spendPaise": 142000,
+        "impressions": 5200,
+        "clicks": 160,
+        "conversions": 2.0,
+        "conversionsValuePaise": 299800
+      },
+      {
+        "adId": "5100000001",
+        "date": "2026-11-03",
+        "spendPaise": 150000,
+        "impressions": 5400,
+        "clicks": 171,
+        "conversions": 1.0,
+        "conversionsValuePaise": 149900
+      },
+      {
+        "adId": "5100000002",
+        "date": "2026-11-02",
+        "spendPaise": 298000,
+        "impressions": 12000,
+        "clicks": 210,
+        "conversions": 1.5,
+        "conversionsValuePaise": 1949850
+      },
+      {
+        "adId": "5100000002",
+        "date": "2026-11-03",
+        "spendPaise": 300000,
+        "impressions": 11800,
+        "clicks": 205,
+        "conversions": 0.0,
+        "conversionsValuePaise": 0
+      }
+    ],
+    "campaignDaily": [
+      {
+        "campaignId": "5000000001",
+        "date": "2026-11-02",
+        "budgetLostImpressionShare": 0.22
+      },
+      {
+        "campaignId": "5000000001",
+        "date": "2026-11-03",
+        "budgetLostImpressionShare": 0.26
+      }
+    ],
+    "searchTerms": [
+      {
+        "campaignId": "5000000001",
+        "adGroupId": "5200000001",
+        "date": "2026-11-02",
+        "searchTerm": "cotton cushion covers set of 5",
+        "status": "NONE",
+        "impressions": 900,
+        "clicks": 41,
+        "spendPaise": 36000,
+        "conversions": 1.0
+      },
+      {
+        "campaignId": "5000000001",
+        "adGroupId": "5200000001",
+        "date": "2026-11-03",
+        "searchTerm": "cushion covers 16x16",
+        "status": "ADDED",
+        "impressions": 1300,
+        "clicks": 52,
+        "spendPaise": 45000,
+        "conversions": 0.0
+      }
+    ]
+  },
+  "meta": {
+    "campaigns": [
+      {
+        "id": "120000000001",
+        "name": "Bed cover sets - Sales",
+        "objective": "OUTCOME_SALES",
+        "status": "ACTIVE",
+        "dailyBudgetPaise": 500000,
+        "createdTime": "2026-09-01T04:30:00Z"
+      },
+      {
+        "id": "120000000002",
+        "name": "Retargeting - Cart",
+        "objective": "OUTCOME_SALES",
+        "status": "ACTIVE",
+        "dailyBudgetPaise": null,
+        "createdTime": "2026-09-15T04:30:00Z"
+      }
+    ],
+    "adsets": [
+      {
+        "id": "120000000101",
+        "campaignId": "120000000001",
+        "name": "Broad - Women 25-45",
+        "status": "ACTIVE",
+        "dailyBudgetPaise": null,
+        "optimizationGoal": "OFFSITE_CONVERSIONS"
+      },
+      {
+        "id": "120000000102",
+        "campaignId": "120000000002",
+        "name": "Cart abandoners 7d",
+        "status": "ACTIVE",
+        "dailyBudgetPaise": 150000,
+        "optimizationGoal": "OFFSITE_CONVERSIONS"
+      }
+    ],
+    "ads": [
+      {
+        "id": "120000000201",
+        "adsetId": "120000000101",
+        "campaignId": "120000000001",
+        "creativeId": "120000000301",
+        "name": "Melange set - carousel",
+        "status": "ACTIVE",
+        "createdTime": "2026-09-01T05:00:00Z"
+      },
+      {
+        "id": "120000000202",
+        "adsetId": "120000000101",
+        "campaignId": "120000000001",
+        "creativeId": "120000000302",
+        "name": "Melange set - reel",
+        "status": "ACTIVE",
+        "createdTime": "2026-09-20T05:00:00Z"
+      },
+      {
+        "id": "120000000203",
+        "adsetId": "120000000102",
+        "campaignId": "120000000002",
+        "creativeId": "120000000303",
+        "name": "Cart reminder - static",
+        "status": "ACTIVE",
+        "createdTime": "2026-09-15T05:00:00Z"
+      }
+    ],
+    "creatives": [
+      {
+        "id": "120000000301",
+        "name": "Melange carousel",
+        "objectType": "SHARE",
+        "title": "Knitted king bed cover set",
+        "body": "Six pieces, one calm bedroom.",
+        "thumbnailUrl": "https://cdn.example.invalid/products/c-301.jpg"
+      },
+      {
+        "id": "120000000302",
+        "name": "Melange reel",
+        "objectType": "VIDEO",
+        "title": "Bedroom in 15 seconds",
+        "body": "Watch the set come together.",
+        "thumbnailUrl": "https://cdn.example.invalid/products/c-302.jpg"
+      },
+      {
+        "id": "120000000303",
+        "name": "Cart reminder",
+        "objectType": "PHOTO",
+        "title": "Still thinking it over?",
+        "body": "Your bed cover set is waiting.",
+        "thumbnailUrl": "https://cdn.example.invalid/products/c-303.jpg"
+      }
+    ],
+    "insights": [
+      {
+        "adId": "120000000201",
+        "date": "2026-11-02",
+        "spendPaise": 210000,
+        "impressions": 18000,
+        "reach": 15000,
+        "clicks": 270,
+        "purchases": 2,
+        "purchaseValuePaise": 2599800
+      },
+      {
+        "adId": "120000000201",
+        "date": "2026-11-03",
+        "spendPaise": 205000,
+        "impressions": 17500,
+        "reach": 14800,
+        "clicks": 240,
+        "purchases": 1,
+        "purchaseValuePaise": 1299900
+      },
+      {
+        "adId": "120000000202",
+        "date": "2026-11-02",
+        "spendPaise": 95000,
+        "impressions": 9000,
+        "reach": 8200,
+        "clicks": 150,
+        "purchases": 1,
+        "purchaseValuePaise": 1299900
+      },
+      {
+        "adId": "120000000203",
+        "date": "2026-11-02",
+        "spendPaise": 60000,
+        "impressions": 4000,
+        "reach": 2100,
+        "clicks": 80,
+        "purchases": 0,
+        "purchaseValuePaise": 0
+      }
+    ],
+    "customAudiences": [
+      {
+        "id": "120000000401",
+        "name": "Buyers - last 180 days",
+        "description": "Shopify buyers, hashed",
+        "subtype": "CUSTOM",
+        "approximateCount": 1000
+      }
+    ]
+  },
+  "whatsapp": {
+    "templates": [
+      {
+        "id": "400000000001",
+        "name": "abandoned_checkout_reminder",
+        "language": "en",
+        "category": "MARKETING",
+        "status": "APPROVED",
+        "bodyText": "Hi {{1}}, your cart is waiting. Complete your order here: {{2}}"
+      },
+      {
+        "id": "400000000002",
+        "name": "order_confirmation",
+        "language": "en",
+        "category": "UTILITY",
+        "status": "APPROVED",
+        "bodyText": "Thanks for your order {{1}}. We will share tracking soon."
+      },
+      {
+        "id": "400000000003",
+        "name": "festive_offer",
+        "language": "en",
+        "category": "MARKETING",
+        "status": "REJECTED",
+        "bodyText": "Flat {{1}} off this week."
+      },
+      {
+        "id": "400000000004",
+        "name": "win_back_offer",
+        "language": "hi",
+        "category": "MARKETING",
+        "status": "PENDING",
+        "bodyText": "{{1}}, aapke liye ek naya offer."
+      }
+    ]
+  },
+  "ga4": {
+    "daily": [
+      {
+        "date": "2026-11-02",
+        "sessionSource": "chatgpt.com",
+        "sessionMedium": "referral",
+        "landingPage": "/",
+        "sessions": 14,
+        "ecommercePurchases": 1
+      },
+      {
+        "date": "2026-11-02",
+        "sessionSource": "perplexity.ai",
+        "sessionMedium": "referral",
+        "landingPage": "/collections/bed-cover-sets",
+        "sessions": 5,
+        "ecommercePurchases": 0
+      },
+      {
+        "date": "2026-11-02",
+        "sessionSource": "google",
+        "sessionMedium": "organic",
+        "landingPage": "/",
+        "sessions": 220,
+        "ecommercePurchases": 3
+      },
+      {
+        "date": "2026-11-02",
+        "sessionSource": "facebook",
+        "sessionMedium": "paid_social",
+        "landingPage": "/products/melange-king-bed-cover-set",
+        "sessions": 310,
+        "ecommercePurchases": 2
+      },
+      {
+        "date": "2026-11-03",
+        "sessionSource": "chatgpt.com",
+        "sessionMedium": "referral",
+        "landingPage": "/",
+        "sessions": 14,
+        "ecommercePurchases": 1
+      },
+      {
+        "date": "2026-11-03",
+        "sessionSource": "perplexity.ai",
+        "sessionMedium": "referral",
+        "landingPage": "/collections/bed-cover-sets",
+        "sessions": 5,
+        "ecommercePurchases": 0
+      },
+      {
+        "date": "2026-11-03",
+        "sessionSource": "google",
+        "sessionMedium": "organic",
+        "landingPage": "/",
+        "sessions": 220,
+        "ecommercePurchases": 3
+      },
+      {
+        "date": "2026-11-03",
+        "sessionSource": "facebook",
+        "sessionMedium": "paid_social",
+        "landingPage": "/products/melange-king-bed-cover-set",
+        "sessions": 310,
+        "ecommercePurchases": 2
+      }
+    ]
+  },
+  "citeladder": {
+    "runs": [
+      {
+        "runId": "run_2026_11_23",
+        "week": "2026-11-23",
+        "topics": [
+          {
+            "topic": "bed cover sets",
+            "mentionRate": 0.4,
+            "ownedCitationRate": 0.24,
+            "topCompetitor": "Rival Linen Co",
+            "competitorRate": 0.6
+          },
+          {
+            "topic": "cushion covers",
+            "mentionRate": 0.2,
+            "ownedCitationRate": 0.08,
+            "topCompetitor": "Rival Linen Co",
+            "competitorRate": 0.5
+          },
+          {
+            "topic": "baby gift sets",
+            "mentionRate": 0.2,
+            "ownedCitationRate": 0.08,
+            "topCompetitor": "Little Nest Store",
+            "competitorRate": 0.4
+          },
+          {
+            "topic": "ac blankets",
+            "mentionRate": 0.08,
+            "ownedCitationRate": 0.0,
+            "topCompetitor": "Cosy Weave",
+            "competitorRate": 0.55
+          }
+        ],
+        "sources": [
+          {
+            "topic": "bed cover sets",
+            "url": "https://shop.example.invalid/products/melange-king-bed-cover-set",
+            "domain": "shop.example.invalid",
+            "owned": true,
+            "citations": 3
+          }
+        ],
+        "objections": [
+          {
+            "objection": "Does the colour fade after washing?",
+            "pages": 4,
+            "exampleUrls": ["https://forum.example.invalid/t/1"]
+          }
+        ]
+      },
+      {
+        "runId": "run_2026_11_30",
+        "week": "2026-11-30",
+        "topics": [
+          {
+            "topic": "bed cover sets",
+            "mentionRate": 0.5,
+            "ownedCitationRate": 0.3,
+            "topCompetitor": "Rival Linen Co",
+            "competitorRate": 0.6
+          },
+          {
+            "topic": "cushion covers",
+            "mentionRate": 0.25,
+            "ownedCitationRate": 0.1,
+            "topCompetitor": "Rival Linen Co",
+            "competitorRate": 0.5
+          },
+          {
+            "topic": "baby gift sets",
+            "mentionRate": 0.25,
+            "ownedCitationRate": 0.1,
+            "topCompetitor": "Little Nest Store",
+            "competitorRate": 0.4
+          },
+          {
+            "topic": "ac blankets",
+            "mentionRate": 0.1,
+            "ownedCitationRate": 0.0,
+            "topCompetitor": "Cosy Weave",
+            "competitorRate": 0.55
+          }
+        ],
+        "sources": [
+          {
+            "topic": "bed cover sets",
+            "url": "https://shop.example.invalid/products/melange-king-bed-cover-set",
+            "domain": "shop.example.invalid",
+            "owned": true,
+            "citations": 5
+          },
+          {
+            "topic": "cushion covers",
+            "url": "https://reviews.example.invalid/best-cushion-covers",
+            "domain": "reviews.example.invalid",
+            "owned": false,
+            "citations": 7
+          }
+        ],
+        "objections": [
+          {
+            "objection": "Does the colour fade after washing?",
+            "pages": 6,
+            "exampleUrls": ["https://forum.example.invalid/t/1", "https://reviews.example.invalid/r/2"]
+          },
+          {
+            "objection": "Is the fabric too warm for summer?",
+            "pages": 3,
+            "exampleUrls": ["https://forum.example.invalid/t/7"]
+          }
+        ]
+      }
+    ]
+  }
+}

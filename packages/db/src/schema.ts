@@ -1,0 +1,256 @@
+import {
+  ACTION_EVENT_TYPES,
+  ACTION_STATUSES,
+  CHECK_KEYS,
+  CLIENT_SLUG_PATTERN,
+  CONFIDENCES,
+  CONNECTION_KINDS,
+  CONNECTION_STATES,
+  DEFAULT_CURRENCY,
+  DEFAULT_TIMEZONE,
+  IMPACT_KINDS,
+  LIMITS,
+  OPEN_ACTION_STATUSES,
+  PRIORITIES,
+  RUN_STATUSES,
+  USER_ROLES,
+} from "@citeladder/core";
+import { sql, type SQL } from "drizzle-orm";
+import {
+  bigint,
+  boolean,
+  check,
+  foreignKey,
+  index,
+  integer,
+  jsonb,
+  pgSchema,
+  text,
+  timestamp,
+  unique,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
+
+export const core = pgSchema("core");
+
+type Named = { readonly name: string };
+
+function literal(value: string): string {
+  return `'${value.replaceAll("'", "''")}'`;
+}
+
+function oneOf(column: Named, values: readonly string[]): SQL {
+  return sql.raw(`"${column.name}" in (${values.map(literal).join(", ")})`);
+}
+
+function maxBytes(column: Named, bytes: number): SQL {
+  return sql.raw(`octet_length("${column.name}") <= ${bytes}`);
+}
+
+const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
+
+export const clients = core.table(
+  "clients",
+  {
+    id: text("id").primaryKey(),
+    name: text("name").notNull(),
+    currency: text("currency").notNull().default(DEFAULT_CURRENCY),
+    timezone: text("timezone").notNull().default(DEFAULT_TIMEZONE),
+    active: boolean("active").notNull().default(true),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    check("clients_id_slug", sql.raw(`"${t.id.name}" ~ ${literal(CLIENT_SLUG_PATTERN.source)}`)),
+    check("clients_currency_inr", oneOf(t.currency, [DEFAULT_CURRENCY])),
+    check("clients_name_length", sql.raw(`char_length("${t.name.name}") between 1 and ${LIMITS.clientNameChars}`)),
+  ],
+);
+
+export const users = core.table(
+  "users",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    email: text("email").notNull().unique(),
+    name: text("name").notNull(),
+    role: text("role", { enum: USER_ROLES }).notNull(),
+    active: boolean("active").notNull().default(true),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    check("users_role", oneOf(t.role, USER_ROLES)),
+    check("users_email_bytes", maxBytes(t.email, LIMITS.emailBytes)),
+    check("users_email_lower", sql.raw(`"${t.email.name}" = lower("${t.email.name}")`)),
+  ],
+);
+
+export const connections = core.table(
+  "connections",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    clientId: text("client_id")
+      .notNull()
+      .references(() => clients.id),
+    kind: text("kind", { enum: CONNECTION_KINDS }).notNull(),
+    externalRef: text("external_ref").notNull(),
+    method: text("method").notNull(),
+    scopes: text("scopes")
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    secretRef: text("secret_ref"),
+    state: text("state", { enum: CONNECTION_STATES }).notNull().default("off"),
+    lastSyncAt: timestamp("last_sync_at", { withTimezone: true }),
+    lastError: text("last_error"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    check("connections_kind", oneOf(t.kind, CONNECTION_KINDS)),
+    check("connections_state", oneOf(t.state, CONNECTION_STATES)),
+    unique("connections_client_kind_ref").on(t.clientId, t.kind, t.externalRef),
+  ],
+);
+
+export const checks = core.table(
+  "checks",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    clientId: text("client_id")
+      .notNull()
+      .references(() => clients.id),
+    checkKey: text("check_key", { enum: CHECK_KEYS }).notNull(),
+    enabled: boolean("enabled").notNull().default(true),
+    scheduleCron: text("schedule_cron").notNull(),
+    thresholds: jsonb("thresholds").$type<Record<string, number>>().notNull().default({}),
+    tokenBudget: integer("token_budget").notNull(),
+  },
+  (t) => [
+    unique("checks_client_check").on(t.clientId, t.checkKey),
+    check("checks_check_key", oneOf(t.checkKey, CHECK_KEYS)),
+    check("checks_token_budget", sql.raw(`"${t.tokenBudget.name}" > 0`)),
+    check("checks_thresholds_object", sql.raw(`jsonb_typeof("${t.thresholds.name}") = 'object'`)),
+  ],
+);
+
+export const agentRuns = core.table(
+  "agent_runs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    clientId: text("client_id").notNull(),
+    checkKey: text("check_key", { enum: CHECK_KEYS }).notNull(),
+    startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+    status: text("status", { enum: RUN_STATUSES }).notNull().default("running"),
+    tokensIn: integer("tokens_in").notNull().default(0),
+    tokensOut: integer("tokens_out").notNull().default(0),
+    costUsdMicros: bigint("cost_usd_micros", { mode: "number" }).notNull().default(0),
+    actionsRaised: integer("actions_raised").notNull().default(0),
+    error: text("error"),
+    transcriptRef: text("transcript_ref"),
+  },
+  (t) => [
+    unique("agent_runs_client_id").on(t.clientId, t.id),
+    foreignKey({
+      name: "agent_runs_check_fk",
+      columns: [t.clientId, t.checkKey],
+      foreignColumns: [checks.clientId, checks.checkKey],
+    }),
+    index("agent_runs_client_check_started").on(t.clientId, t.checkKey, t.startedAt.desc()),
+    check("agent_runs_status", oneOf(t.status, RUN_STATUSES)),
+    check("agent_runs_finished_when_done", sql.raw(`("status" = 'running') = ("finished_at" is null)`)),
+    check(
+      "agent_runs_counts",
+      sql.raw(`"tokens_in" >= 0 and "tokens_out" >= 0 and "cost_usd_micros" >= 0 and "actions_raised" >= 0`),
+    ),
+  ],
+);
+
+export const actions = core.table(
+  "actions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    clientId: text("client_id").notNull(),
+    checkKey: text("check_key", { enum: CHECK_KEYS }).notNull(),
+    runId: uuid("run_id"),
+    title: text("title").notNull(),
+    priority: text("priority", { enum: PRIORITIES }).notNull(),
+    estImpactPaiseMonth: bigint("est_impact_paise_month", { mode: "number" }),
+    impactKind: text("impact_kind", { enum: IMPACT_KINDS }).notNull(),
+    confidence: text("confidence", { enum: CONFIDENCES }).notNull(),
+    finding: text("finding").notNull(),
+    evidence: jsonb("evidence").notNull(),
+    reasoning: jsonb("reasoning").notNull(),
+    proposal: jsonb("proposal").notNull(),
+    measurement: jsonb("measurement").notNull(),
+    fingerprint: text("fingerprint").notNull(),
+    status: text("status", { enum: ACTION_STATUSES }).notNull().default("to_review"),
+    ownerId: uuid("owner_id").references(() => users.id),
+    createdAt: createdAt(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique("actions_client_id").on(t.clientId, t.id),
+    foreignKey({
+      name: "actions_check_fk",
+      columns: [t.clientId, t.checkKey],
+      foreignColumns: [checks.clientId, checks.checkKey],
+    }),
+    foreignKey({
+      name: "actions_run_fk",
+      columns: [t.clientId, t.runId],
+      foreignColumns: [agentRuns.clientId, agentRuns.id],
+    }),
+    index("actions_client_status_created").on(t.clientId, t.status, t.createdAt.desc()),
+    uniqueIndex("actions_open_fingerprint").on(t.clientId, t.fingerprint).where(oneOf(t.status, OPEN_ACTION_STATUSES)),
+    check("actions_status", oneOf(t.status, ACTION_STATUSES)),
+    check("actions_priority", oneOf(t.priority, PRIORITIES)),
+    check("actions_impact_kind", oneOf(t.impactKind, IMPACT_KINDS)),
+    check("actions_confidence", oneOf(t.confidence, CONFIDENCES)),
+    check("actions_fingerprint_bytes", maxBytes(t.fingerprint, LIMITS.actionFingerprintBytes)),
+    check(
+      "actions_est_impact_nonnegative",
+      sql.raw(`"est_impact_paise_month" is null or "est_impact_paise_month" >= 0`),
+    ),
+    check(
+      "actions_json_shapes",
+      sql.raw(
+        `jsonb_typeof("evidence") = 'array' and jsonb_typeof("reasoning") = 'array' and jsonb_typeof("proposal") = 'object' and jsonb_typeof("measurement") = 'object'`,
+      ),
+    ),
+  ],
+);
+
+export const actionEvents = core.table(
+  "action_events",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    clientId: text("client_id").notNull(),
+    actionId: uuid("action_id").notNull(),
+    type: text("type", { enum: ACTION_EVENT_TYPES }).notNull(),
+    actor: text("actor").notNull(),
+    payload: jsonb("payload").notNull().default({}),
+    at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    foreignKey({
+      name: "action_events_action_fk",
+      columns: [t.clientId, t.actionId],
+      foreignColumns: [actions.clientId, actions.id],
+    }),
+    index("action_events_action_at").on(t.actionId, t.at),
+    check("action_events_type", oneOf(t.type, ACTION_EVENT_TYPES)),
+  ],
+);
+
+export const auditLog = core.table(
+  "audit_log",
+  {
+    id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    actor: text("actor").notNull(),
+    verb: text("verb").notNull(),
+    target: text("target").notNull(),
+    payload: jsonb("payload").notNull().default({}),
+    at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("audit_log_at").on(t.at.desc())],
+);
