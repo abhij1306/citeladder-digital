@@ -49,6 +49,14 @@ function parsed(row: Row): StoredAction {
   };
 }
 
+function readable(row: Row): StoredAction[] {
+  const proposal = proposalSchema.safeParse(row.proposal);
+  const measurement = measurementSchema.safeParse(row.measurement);
+  return proposal.success && measurement.success
+    ? [{ ...row, proposal: proposal.data, measurement: measurement.data }]
+    : [];
+}
+
 export async function loadAction(db: Database, ref: ActionRef): Promise<StoredAction | null> {
   const [row] = await db
     .select(columns)
@@ -60,14 +68,15 @@ export async function loadAction(db: Database, ref: ActionRef): Promise<StoredAc
 export async function actionsIn(
   db: Database,
   input: { readonly clientId: string; readonly statuses: readonly ActionStatus[]; readonly limit: number },
-): Promise<StoredAction[]> {
+): Promise<{ readonly actions: StoredAction[]; readonly unreadable: number }> {
   const rows = await db
     .select(columns)
     .from(schema.actions)
     .where(and(eq(schema.actions.clientId, input.clientId), inArray(schema.actions.status, [...input.statuses])))
     .orderBy(schema.actions.updatedAt, schema.actions.id)
     .limit(input.limit);
-  return rows.map(parsed);
+  const actions = rows.flatMap(readable);
+  return { actions, unreadable: rows.length - actions.length };
 }
 
 export type NewEvent = {
@@ -140,7 +149,15 @@ export async function latestEvents(
     .orderBy(desc(schema.actionEvents.at));
 }
 
-export async function approvedInput(db: Database, ref: ActionRef): Promise<ExecutionInput | null> {
+export type Approval =
+  | { readonly kind: "none" }
+  | { readonly kind: "input"; readonly input: ExecutionInput }
+  | { readonly kind: "invalid"; readonly note: string };
+
+export async function approvedInput(db: Database, ref: ActionRef): Promise<Approval> {
   const [approved] = await latestEvents(db, { ...ref, type: "approved" });
-  return approvalPayloadSchema.parse(approved?.payload ?? {}).execution ?? null;
+  const parsed = approvalPayloadSchema.safeParse(approved?.payload ?? {});
+  if (!parsed.success) return { kind: "invalid", note: "the approval's execution input does not parse" };
+  const input = parsed.data.execution;
+  return input === undefined ? { kind: "none" } : { kind: "input", input };
 }

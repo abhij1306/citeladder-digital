@@ -42,6 +42,7 @@ function budgetPlan(proposal: Extract<Proposal, { type: "budget_shift" }>): Plan
   const ids = metaIds([proposal.from, proposal.to]);
   if (ids === null) return { kind: "refused", note: "a Meta budget shift needs two Meta campaigns (meta:<id>)" };
   const dailyPaise = Math.round(proposal.amount_paise_month / LIMITS.budgetShiftDaysPerMonth);
+  if (dailyPaise < 1) return { kind: "refused", note: "the monthly amount is less than one paisa a day" };
   return { kind: "meta_budget", from: proposal.from, to: proposal.to, dailyPaise };
 }
 

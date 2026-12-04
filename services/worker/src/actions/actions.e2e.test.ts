@@ -293,6 +293,69 @@ describe.skipIf(adminUrl === undefined)("Action execution and measurement on the
     });
   });
 
+  it("records a budget shift that stopped after lowering the source as partly applied", async () => {
+    clock = new Date("2026-11-07T07:30:00Z");
+    await mocks.request("/_admin/scenario/demo", { method: "POST" });
+    const raw = await scenarioAction("revenue_truth", "revenue_truth:budget_shift:meta:120000001001>google:5000001001");
+    const proposal = { ...z.object({ proposal: z.record(z.string(), z.unknown()) }).parse(raw).proposal };
+    const toBefore = await metaBudget("120000001002");
+    await mocks.request("/meta/v27.0/120000001002", {
+      method: "POST",
+      headers: { authorization: "Bearer t", "content-type": "application/json" },
+      body: JSON.stringify({ daily_budget: toBefore + 1_000 }),
+    });
+    const actionId = await approved("revenue_truth", {
+      ...raw,
+      fingerprint: "revenue_truth:budget_shift:meta:120000001001>meta:120000001002:partial",
+      proposal: { ...proposal, executor: "meta_mcp", to: "meta:120000001002" },
+    });
+    await sweep();
+    const aborted = await state(actionId);
+    expect(aborted.status).toBe("failed");
+    expect(aborted.events.find((event) => event.type === "execution_failed")?.payload).toMatchObject({
+      outcome: "drifted",
+      note: expect.stringMatching(/^partly applied \(applyBudget meta:120000001001\): /),
+    });
+  });
+
+  it("fails an execution after the allowed attempts and refuses a send the engine cannot make", async () => {
+    clock = new Date("2026-11-05T06:30:00Z");
+    const raw = await scenarioAction("lifecycle_gaps", "lifecycle_gaps:create_flow:lapsed_12m");
+    const actionId = await approved("lifecycle_gaps", raw);
+    const broken = inlineDeps({
+      ...demoDeps(demo),
+      executionTargets: () => {
+        throw new Error("N8N_FLOW_SETTINGS_DEMO is not valid JSON");
+      },
+      now: () => clock,
+    });
+    const attempt = () =>
+      runJob(broken, {
+        name: "execute_action",
+        id: "broken",
+        payload: { clientId: demo.clientId, actionId },
+        retried: true,
+      });
+    await expect(attempt()).rejects.toThrow("not valid JSON");
+    await expect(attempt()).rejects.toThrow("not valid JSON");
+    expect(await attempt()).toEqual({ aborted: "error" });
+    expect((await state(actionId)).status).toBe("failed");
+
+    const send = await scenarioAction("lifecycle_gaps", "lifecycle_gaps:segment_campaign:baby_buyers");
+    const sendId = await approved(
+      "lifecycle_gaps",
+      { ...send, fingerprint: "lifecycle_gaps:segment_campaign:baby_buyers:scheduled" },
+      { execution: { engine: "listmonk", campaign_id: 7, send_at: "2026-11-06T04:30:00Z" } },
+    );
+    await sweep();
+    const refused = await state(sendId);
+    expect(refused.status).toBe("failed");
+    expect(refused.events.at(-1)).toMatchObject({
+      type: "execution_failed",
+      payload: { outcome: "refused", note: "Listmonk is not configured" },
+    });
+  });
+
   it("never executes an Action through another client's job", async () => {
     clock = new Date("2026-11-05T06:30:00Z");
     const raw = await scenarioAction("creative_fatigue", "creative_fatigue:retire_creative:meta:120000004004");

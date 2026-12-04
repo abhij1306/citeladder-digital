@@ -3,14 +3,23 @@ import type { WriteResult } from "@citeladder/adapters/kit";
 import { scheduleCampaign } from "@citeladder/adapters/listmonk";
 import { applyBudget, pauseAd, retireCreative, type MetaAdsConfig } from "@citeladder/adapters/meta-ads";
 import { createFromTemplate, setActive, templateDefaults } from "@citeladder/adapters/n8n";
-import type { Logger } from "@citeladder/core";
+import { LIMITS, type ExecutionInput, type Logger } from "@citeladder/core";
 import { cleanTablesFor, type Database } from "@citeladder/db";
 import { z } from "zod";
 import { clientTimeZone } from "../clients.ts";
 import { consentGate } from "../consent.ts";
 import { contactKeyer } from "../contact-key.ts";
 import { budgetRefs, metaId, planFor, type Plan } from "./plan.ts";
-import { approvedInput, latestEvents, loadAction, transition, type ActionRef, type StoredAction } from "./store.ts";
+import {
+  addNote,
+  approvedInput,
+  latestEvents,
+  loadAction,
+  transition,
+  type ActionRef,
+  type Approval,
+  type StoredAction,
+} from "./store.ts";
 import type { ExecutionTargets, ExecutionTargetSource } from "./targets.ts";
 import { campaignStates } from "./warehouse.ts";
 
@@ -44,20 +53,26 @@ export async function startedBaseline(db: Database, ref: ActionRef): Promise<Bas
   return started?.data?.baseline ?? null;
 }
 
-async function baselineFor(deps: ActionDeps, input: { readonly clientId: string; readonly plan: Plan }) {
+async function baselineFor(deps: ActionDeps, input: { readonly clientId: string; readonly plan: Ready }) {
   const refs = budgetRefs(input.plan);
   const states = await campaignStates(deps.db, { clientId: input.clientId, refs });
   return Object.fromEntries(refs.map((ref) => [ref, states.get(ref)?.dailyBudgetPaise ?? null]));
 }
 
-async function sequence(writes: readonly (readonly [string, () => Promise<WriteResult>])[]): Promise<Outcome> {
-  const steps: Step[] = [];
+function abortedAfter(steps: readonly Step[], result: Extract<WriteResult, { kind: "drifted" | "refused" }>): Outcome {
+  const applied = steps.flatMap((step) => (step.result.kind === "applied" ? [step.write] : []));
+  const note = applied.length === 0 ? result.note : `partly applied (${applied.join(", ")}): ${result.note}`;
+  return { kind: "aborted", outcome: result.kind, note, steps };
+}
+
+type Write = readonly [string, () => Promise<WriteResult>];
+
+async function applyInOrderStopOnDrift(writes: readonly Write[], prior: readonly Step[] = []): Promise<Outcome> {
+  const steps: Step[] = [...prior];
   for (const [write, run] of writes) {
     const result = await run();
     steps.push({ write, result });
-    if (result.kind === "drifted" || result.kind === "refused") {
-      return { kind: "aborted", outcome: result.kind, note: result.note, steps };
-    }
+    if (result.kind === "drifted" || result.kind === "refused") return abortedAfter(steps, result);
   }
   return { kind: "executed", steps };
 }
@@ -84,7 +99,7 @@ function metaBudget(meta: MetaAdsConfig, run: Run, plan: Extract<Plan, { kind: "
   if (from - plan.dailyPaise <= 0) {
     return Promise.resolve(refused(`${plan.from} has ${from} paise a day, less than the ${plan.dailyPaise} to move`));
   }
-  return sequence([
+  return applyInOrderStopOnDrift([
     [
       `applyBudget ${plan.from}`,
       () =>
@@ -120,30 +135,26 @@ async function flow(run: Run, plan: Extract<Plan, { kind: "n8n_flow" }>): Promis
     idempotencyKey: run.key("create"),
   });
   const first: Step = { write: `createFromTemplate ${plan.template}:${plan.segmentId}`, result: created };
-  if (created.kind === "drifted" || created.kind === "refused") {
-    return { kind: "aborted", outcome: created.kind, note: created.note, steps: [first] };
-  }
-  const activated = await sequence([
+  if (created.kind === "drifted" || created.kind === "refused") return abortedAfter([first], created);
+  return applyInOrderStopOnDrift(
     [
-      `setActive ${created.ref}`,
-      () => setActive(target.cfg, { workflowId: created.ref, active: true, idempotencyKey: run.key("activate") }),
+      [
+        `setActive ${created.ref}`,
+        () => setActive(target.cfg, { workflowId: created.ref, active: true, idempotencyKey: run.key("activate") }),
+      ],
     ],
-  ]);
-  return { ...activated, steps: [first, ...activated.steps] };
+    [first],
+  );
 }
 
-async function messaging(deps: ActionDeps, run: Run, plan: Extract<Plan, { kind: "messaging" }>) {
+async function messaging(deps: ActionDeps, run: Run, plan: Extract<Ready, { kind: "messaging" }>) {
   const ref = { clientId: run.action.clientId, actionId: run.action.id };
-  const input = await approvedInput(deps.db, ref);
-  if (input === null) return null;
-  if (input.engine !== plan.engine) {
-    return refused(`the approval names ${input.engine}, the proposal sends with ${plan.engine}`);
-  }
+  const { input } = plan;
   switch (input.engine) {
     case "listmonk": {
       const listmonk = run.targets.listmonk;
       if (listmonk === null) return refused("Listmonk is not configured");
-      return sequence([
+      return applyInOrderStopOnDrift([
         [
           `scheduleCampaign ${input.campaign_id}`,
           () =>
@@ -163,7 +174,7 @@ async function messaging(deps: ActionDeps, run: Run, plan: Extract<Plan, { kind:
         tables: cleanTablesFor(ref.clientId),
         contactKey: contactKeyer(deps.contactKeySecret, ref.clientId),
       });
-      return sequence([
+      return applyInOrderStopOnDrift([
         [
           `scheduleWhatsappCampaign ${plan.segmentId}`,
           () =>
@@ -190,7 +201,33 @@ async function messaging(deps: ActionDeps, run: Run, plan: Extract<Plan, { kind:
   }
 }
 
-async function automatic(deps: ActionDeps, run: Run, plan: Plan): Promise<Outcome | null> {
+type Ready =
+  Exclude<Plan, { kind: "messaging" }> | (Extract<Plan, { kind: "messaging" }> & { readonly input: ExecutionInput });
+
+const MARKETER: Ready = { kind: "manual", detect: { kind: "marketer" } };
+
+function ready(plan: Plan, approval: Approval): Ready {
+  if (plan.kind !== "messaging") return plan;
+  switch (approval.kind) {
+    case "none":
+      return MARKETER;
+    case "invalid":
+      return { kind: "refused", note: approval.note };
+    case "input":
+      return approval.input.engine === plan.engine
+        ? { ...plan, input: approval.input }
+        : {
+            kind: "refused",
+            note: `the approval names ${approval.input.engine}, the proposal sends with ${plan.engine}`,
+          };
+    default: {
+      const unreachable: never = approval;
+      return unreachable;
+    }
+  }
+}
+
+async function automatic(deps: ActionDeps, run: Run, plan: Ready): Promise<Outcome | null> {
   const meta = run.targets.meta;
   switch (plan.kind) {
     case "meta_budget":
@@ -198,7 +235,7 @@ async function automatic(deps: ActionDeps, run: Run, plan: Plan): Promise<Outcom
     case "meta_pause":
       return meta === null
         ? refused("Meta Ads is not connected for this client")
-        : sequence(
+        : applyInOrderStopOnDrift(
             plan.adIds.map((adId) => [
               `pauseAd ${adId}`,
               () => pauseAd(meta, { adId, idempotencyKey: run.key(`pause:${adId}`) }),
@@ -207,7 +244,7 @@ async function automatic(deps: ActionDeps, run: Run, plan: Plan): Promise<Outcom
     case "meta_retire":
       return meta === null
         ? refused("Meta Ads is not connected for this client")
-        : sequence([
+        : applyInOrderStopOnDrift([
             [
               `retireCreative ${plan.creativeId}`,
               () => retireCreative(meta, { creativeId: plan.creativeId, idempotencyKey: run.key("retire") }),
@@ -228,7 +265,7 @@ async function automatic(deps: ActionDeps, run: Run, plan: Plan): Promise<Outcom
   }
 }
 
-async function begin(deps: ActionDeps, input: { readonly action: StoredAction; readonly plan: Plan }) {
+async function begin(deps: ActionDeps, input: { readonly action: StoredAction; readonly plan: Ready }) {
   const ref = { clientId: input.action.clientId, actionId: input.action.id };
   if (input.action.status === "executing") return startedBaseline(deps.db, ref);
   const baseline = await baselineFor(deps, { clientId: ref.clientId, plan: input.plan });
@@ -245,28 +282,14 @@ function describeError(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-export async function executeAction(deps: ActionDeps, ref: ActionRef): Promise<Counts> {
-  const action = await loadAction(deps.db, ref);
-  if (action === null) return { skipped: "action missing" };
-  if (action.status !== "approved" && action.status !== "executing") return { skipped: `action is ${action.status}` };
-  const plan = planFor(action);
-  if (plan.kind === "manual" && action.status === "executing") return { skipped: "waiting for completion" };
-  const baseline = await begin(deps, { action, plan });
-  if (baseline === null) return { skipped: "another execution started first" };
-  const timeZone = await clientTimeZone(deps.db, ref.clientId);
-  const run: Run = {
-    action,
-    targets: deps.executionTargets({ clientId: ref.clientId, timeZone }),
-    baseline,
-    key: (step) => `action:${action.id}:${step}`,
-  };
-  const outcome = await automatic(deps, run, plan).catch((error: unknown): Outcome => ({
-    kind: "aborted",
-    outcome: "error",
-    note: describeError(error),
-    steps: [],
-  }));
-  if (outcome === null) return { awaiting: plan.kind === "manual" ? plan.detect.kind : "approval input" };
+export const ERROR_NOTE = "execution_error";
+const errorNoteSchema = z.object({ kind: z.literal(ERROR_NOTE) });
+
+async function finish(
+  deps: ActionDeps,
+  input: { readonly ref: ActionRef; readonly plan: Ready; readonly outcome: Outcome },
+) {
+  const { ref, plan, outcome } = input;
   const done = outcome.kind === "executed";
   await transition(deps.db, ref, {
     from: ["executing"],
@@ -286,4 +309,42 @@ export async function executeAction(deps: ActionDeps, ref: ActionRef): Promise<C
     steps: outcome.steps.length,
   });
   return done ? { executed: outcome.steps.length } : { aborted: outcome.outcome };
+}
+
+async function failedAttempt(
+  deps: ActionDeps,
+  input: { readonly ref: ActionRef; readonly plan: Ready; readonly error: unknown },
+) {
+  const notes = await latestEvents(deps.db, { ...input.ref, type: "note" });
+  const attempts = notes.filter((note) => errorNoteSchema.safeParse(note.payload).success).length + 1;
+  const note = describeError(input.error);
+  if (attempts >= LIMITS.executionAttempts) {
+    return finish(deps, { ...input, outcome: { kind: "aborted", outcome: "error", note, steps: [] } });
+  }
+  await addNote(deps.db, input.ref, { payload: { kind: ERROR_NOTE, attempt: attempts, error: note }, at: deps.now() });
+  throw input.error;
+}
+
+export async function executeAction(deps: ActionDeps, ref: ActionRef): Promise<Counts> {
+  const action = await loadAction(deps.db, ref);
+  if (action === null) return { skipped: "action missing" };
+  if (action.status !== "approved" && action.status !== "executing") return { skipped: `action is ${action.status}` };
+  const plan = ready(planFor(action), await approvedInput(deps.db, ref));
+  if (plan.kind === "manual" && action.status === "executing") return { skipped: "waiting for completion" };
+  const baseline = await begin(deps, { action, plan });
+  if (baseline === null) return { skipped: "another execution started first" };
+  try {
+    const timeZone = await clientTimeZone(deps.db, ref.clientId);
+    const run: Run = {
+      action,
+      targets: deps.executionTargets({ clientId: ref.clientId, timeZone }),
+      baseline,
+      key: (step) => `action:${action.id}:${step}`,
+    };
+    const outcome = await automatic(deps, run, plan);
+    if (outcome === null) return { awaiting: plan.kind === "manual" ? plan.detect.kind : plan.kind };
+    return await finish(deps, { ref, plan, outcome });
+  } catch (error) {
+    return failedAttempt(deps, { ref, plan, error });
+  }
 }

@@ -44,4 +44,5 @@ export const LIMITS = {
   actionSweepRows: 100,
   budgetShiftDaysPerMonth: 30,
   measureMinChangePct: 5,
+  executionAttempts: 3,
 } as const;

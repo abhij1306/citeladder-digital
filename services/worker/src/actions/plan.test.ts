@@ -41,6 +41,10 @@ describe("execution plans for approved Actions", () => {
     });
   });
 
+  it("refuses a Meta budget shift too small to move a paisa a day", () => {
+    expect(planFor(action({ ...shift("meta_mcp"), amount_paise_month: 10 })).kind).toBe("refused");
+  });
+
   it("refuses a Meta budget shift that touches a Google campaign, and waits for a manual one", () => {
     expect(planFor(action(shift("meta_mcp", "google:5000001001"))).kind).toBe("refused");
     expect(planFor(action(shift("manual_google", "google:5000001001")))).toEqual({
