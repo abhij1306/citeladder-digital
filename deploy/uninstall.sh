@@ -31,12 +31,7 @@ done
 if [[ ! -t 0 ]]; then interactive=false; fi
 
 dir="$(realpath -m "$dir")"
-case "$dir" in
-  / | /opt | /usr | /usr/* | /etc | /etc/* | /var | /home | /root | /tmp | /bin | /sbin | /lib* | /boot | /srv | /mnt | "$HOME")
-    die "refusing to use $dir as the install directory"
-    ;;
-  *) ;;
-esac
+dedicated_dir "$dir" || die "refusing to use $dir as the install directory: use a dedicated directory such as /opt/citeladder-digital"
 env_file="$dir/.env"
 if [[ "$interactive" == true ]]; then
   if [[ "$purge" == true ]]; then

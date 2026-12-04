@@ -3,6 +3,18 @@
 CITELADDER_MARKER=.citeladder-install
 export CITELADDER_MARKER
 
+dedicated_dir() {
+  local dir="$1" home
+  home="$(realpath -m "${HOME:-/root}")"
+  [[ "$dir" == /*/* ]] || return 1
+  [[ "$dir" != /home/* || "$dir" == /home/*/* ]] || return 1
+  [[ "$home/" != "$dir/"* ]] || return 1
+  case "$dir" in
+    /usr/* | /etc/* | /bin/* | /sbin/* | /lib*/* | /boot/* | /proc/* | /sys/* | /dev/* | /run/* | /var/lib/docker*) return 1 ;;
+    *) return 0 ;;
+  esac
+}
+
 install_dir() { printf '%s' "${CITELADDER_DIR:-/opt/citeladder-digital}"; }
 CITELADDER_ENGINE_PROFILES=(mail flows crm wa social bi)
 CITELADDER_APP_PACKAGES=(console:apps/console worker:services/worker actions-mcp:services/actions-mcp warehouse-mcp:services/warehouse-mcp)

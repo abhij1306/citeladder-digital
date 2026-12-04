@@ -58,7 +58,7 @@ check_host() {
   mkdir -p "$dir"
   disk_gb="$(df -BG --output=avail "$dir" | tail -n 1 | tr -dc 0-9)"
   log "host: ${cpus} vCPU, ${mem_mb} MiB RAM, ${disk_gb} GB free"
-  if ((cpus < 2 || mem_mb < 3800 || disk_gb < 20)); then die "at least 2 vCPU, 4 GB RAM and 20 GB free disk are needed"; fi
+  if ((cpus < 2 || mem_mb < 3800 || disk_gb < 10)); then die "at least 2 vCPU, 4 GB RAM and 10 GB free disk are needed"; fi
   if ((cpus < 8 || mem_mb < 30000 || disk_gb < 200)); then warn "8 vCPU, 32 GB RAM and 200 GB disk are recommended"; fi
 }
 

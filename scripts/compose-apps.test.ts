@@ -158,6 +158,21 @@ describe("deploy/lib/common.sh", () => {
     expect(parsed.services.x.environment.P.replaceAll("$$", "$")).toBe("pa$sw0rd #1");
   });
 
+  it.each(["/", "/opt", "/home", "/home/alice", "/root", "/usr/local/x", "/etc/citeladder", "/tmp", "/var/lib/docker"])(
+    "refuses %s as a purgeable install directory",
+    (dir) => {
+      expect(() => bash(`HOME=/home/alice dedicated_dir "${dir}"`)).toThrow();
+    },
+  );
+
+  it("refuses the home directory and its ancestors but accepts dedicated directories", () => {
+    expect(() => bash(`HOME=/srv/team/me dedicated_dir /srv/team`)).toThrow();
+    expect(() => bash(`HOME=/srv/team/me dedicated_dir /srv/team/me`)).toThrow();
+    for (const dir of ["/opt/citeladder-digital", "/home/alice/citeladder", "/tmp/clinstall.x/opt"]) {
+      expect(() => bash(`HOME=/home/alice dedicated_dir "${dir}"`), dir).not.toThrow();
+    }
+  });
+
   it("rejects unknown engine profiles", () => {
     expect(() => bash("validate_engines mail,nope")).toThrow(/unknown engine profile: nope/);
     expect(() => bash("validate_engines mail,bi")).not.toThrow();
