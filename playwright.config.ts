@@ -1,6 +1,9 @@
 import { defineConfig, devices } from "@playwright/test";
 
 const ci = Boolean(process.env["CI"]);
+const port = process.env["CONSOLE_PORT"] ?? "3000";
+const externalBaseUrl = process.env["CONSOLE_BASE_URL"];
+const chromiumPath = process.env["PW_CHROMIUM_PATH"];
 
 export default defineConfig({
   testDir: "e2e",
@@ -8,8 +11,28 @@ export default defineConfig({
   retries: ci ? 1 : 0,
   reporter: ci ? [["list"], ["html", { open: "never" }]] : "list",
   use: {
-    baseURL: process.env["CONSOLE_BASE_URL"] ?? "http://localhost:3000",
+    baseURL: externalBaseUrl ?? `http://localhost:${port}`,
     trace: "retain-on-failure",
   },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  projects: [
+    {
+      name: "chromium",
+      use: {
+        ...devices["Desktop Chrome"],
+        deviceScaleFactor: 1,
+        ...(chromiumPath ? { launchOptions: { executablePath: chromiumPath } } : {}),
+      },
+    },
+  ],
+  ...(externalBaseUrl
+    ? {}
+    : {
+        webServer: {
+          command: `pnpm --filter @citeladder/console build && pnpm --filter @citeladder/console exec next start -p ${port}`,
+          url: `http://localhost:${port}/ui`,
+          reuseExistingServer: !ci,
+          timeout: 240_000,
+          env: { NEXT_TELEMETRY_DISABLED: "1" },
+        },
+      }),
 });
