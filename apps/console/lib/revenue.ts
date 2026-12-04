@@ -61,7 +61,11 @@ const PAID_CHANNELS = new Set(["meta_ads", "google_ads"]);
 export function overClaim(row: ChannelSummary): OverClaim {
   if (row.claimedOrders === null) return { kind: "absent" };
   const claimed = Math.round(row.claimedOrders);
-  if (row.orders === 0) return claimed === 0 ? { kind: "measured", tone: "positive", text: "0%" } : { kind: "absent" };
+  if (row.orders === 0) {
+    return claimed === 0
+      ? { kind: "measured", tone: "positive", text: "0%" }
+      : { kind: "measured", tone: "warning", text: "None matched" };
+  }
   const percent = Math.max(0, Math.round(((claimed - row.orders) / row.orders) * 100));
   return percent === 0
     ? { kind: "measured", tone: "positive", text: "0%" }
@@ -140,9 +144,9 @@ function unmatched(totals: RevenueTotals): RevenueView["unmatched"] {
 
 function summary(
   data: RevenueTruthData,
-  scope: { readonly clientId: string; readonly timeZone: string },
+  scope: { readonly clientId: string; readonly timeZone: string; readonly window: InsightWindow },
 ): RevenueView["summary"] {
-  if (data.summary === null) return null;
+  if (data.summary === null || !scope.window.latest) return null;
   const meta = `Revenue truth check · ${formatLocalDateTime(data.summary.finishedAt, scope.timeZone)}`;
   const [only, ...more] = data.summary.actionIds;
   if (only === undefined) return { text: data.summary.text, meta };

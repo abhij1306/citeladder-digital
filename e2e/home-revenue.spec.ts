@@ -153,6 +153,7 @@ test.describe("Home and Revenue truth on the demo client", () => {
     const truth = await page.request.get(`/api/c/${demo}/revenue?period=2026-11`);
     expect(await truth.json()).toMatchObject({ data: { totals: { shopifyOrders: 402, overClaimedOrders: 38 } } });
     expect((await page.request.get(`/api/c/${demo}/home?period=November`)).status()).toBe(400);
+    expect((await page.request.get(`/api/c/${demo}/revenue?period=2099-01`)).status()).toBe(400);
     expect((await page.request.get("/api/c/no_such_client/revenue")).status()).toBe(404);
   });
 });

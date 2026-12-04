@@ -28,6 +28,7 @@ export type InsightWindow = {
   readonly monthName: string;
   readonly previousName: string;
   readonly comparison: string;
+  readonly latest: boolean;
 };
 
 const monthLong = new Intl.DateTimeFormat("en-IN", { timeZone: "UTC", month: "long" });
@@ -47,7 +48,8 @@ export function insightWindow(
   scope: { readonly today: string; readonly timeZone: string },
 ): InsightWindow {
   const parsed = monthSchema.safeParse(requested);
-  const month = parsed.success ? parsed.data : previousMonth(scope.today.slice(0, 7));
+  const latest = previousMonth(scope.today.slice(0, 7));
+  const month = parsed.success && parsed.data < scope.today.slice(0, 7) ? parsed.data : latest;
   const period = periodRange({ kind: "month", month }, scope.timeZone);
   const previous = periodRange({ kind: "month", month: previousMonth(month) }, scope.timeZone);
   const to = utcDay(period.to);
@@ -59,6 +61,7 @@ export function insightWindow(
     monthName: monthLong.format(to),
     previousName: monthLong.format(utcDay(previous.from)),
     comparison: `${label} · vs ${monthShort.format(utcDay(previous.from))}`,
+    latest: month === latest,
   };
 }
 

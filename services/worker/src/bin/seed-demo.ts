@@ -43,76 +43,79 @@ function stop(server: ServerType): Promise<void> {
   return new Promise((resolve) => server.close(() => resolve()));
 }
 
-async function localAgents(): Promise<{ readonly agents: AgentDeps; readonly shutdown: () => Promise<void> }> {
-  const warehouse = createWarehouse({ url: databaseUrl, logger });
-  const queryIds = await loadMeasurementQueryIds(MEASUREMENT_QUERIES_DIR);
+type Closers = (() => Promise<void>)[];
+
+async function listenMocks(closers: Closers): Promise<string> {
   const mocksApp = createApp();
-  await mocksApp.request("/_admin/scenario/demo", { method: "POST" });
+  const scenario = await mocksApp.request("/_admin/scenario/demo", { method: "POST" });
+  if (!scenario.ok) throw new Error(`mocks scenario switch answered ${scenario.status}`);
   const mocks = await new Promise<ServerType>((resolve) => {
     const server = serve({ fetch: mocksApp.fetch, port: 0, hostname: HOST }, () => resolve(server));
   });
-  const [actions, warehouseServer] = await Promise.all([
-    listenMcp({
-      secret: runSecret,
-      logger,
-      port: 0,
-      host: HOST,
-      factory: (run) => createActionsServer({ db, queryIds }, run),
-    }),
-    listenMcp({
-      secret: runSecret,
-      logger,
-      port: 0,
-      host: HOST,
-      factory: (run) => createWarehouseServer(warehouse, run),
-    }),
+  closers.push(() => stop(mocks));
+  return origin(mocks);
+}
+
+async function localAgents(closers: Closers): Promise<AgentDeps> {
+  const warehouse = createWarehouse({ url: databaseUrl, logger });
+  closers.push(() => warehouse.close());
+  const [queryIds, catalog, mocksOrigin] = await Promise.all([
+    loadMeasurementQueryIds(MEASUREMENT_QUERIES_DIR),
+    loadCatalog(),
+    listenMocks(closers),
   ]);
-  const catalog = await loadCatalog();
-  const mocksOrigin = origin(mocks);
+  const listen = async (factory: Parameters<typeof listenMcp>[0]["factory"]) => {
+    const server = await listenMcp({ secret: runSecret, logger, port: 0, host: HOST, factory });
+    closers.push(() => stop(server));
+    return `${origin(server)}/mcp`;
+  };
+  const [actions, warehouseUrl] = await Promise.all([
+    listen((run) => createActionsServer({ db, queryIds }, run)),
+    listen((run) => createWarehouseServer(warehouse, run)),
+  ]);
   return {
-    agents: {
-      runtime: createFakeRuntime({
-        secret: runSecret,
-        scripts: catalogFakeScripts(catalog, (clientId) => clientId === DEMO_CLIENT_SLUG),
-      }),
-      catalog,
-      staleAfterMs: AGENT_RUN_LIMIT_MS,
-      toolUrls: {
-        actions: `${origin(actions)}/mcp`,
-        warehouse: `${origin(warehouseServer)}/mcp`,
-        google_ads: `${mocksOrigin}/mcp/google-ads`,
-        meta_ads: `${mocksOrigin}/mcp/meta-ads`,
-        ga4: `${mocksOrigin}/mcp/ga4`,
-        citeladder: `${mocksOrigin}/mcp/citeladder`,
-      },
-    },
-    shutdown: async () => {
-      await Promise.all([actions, warehouseServer, mocks].map(stop));
-      await warehouse.close();
+    runtime: createFakeRuntime({
+      secret: runSecret,
+      scripts: catalogFakeScripts(catalog, (clientId) => clientId === DEMO_CLIENT_SLUG),
+    }),
+    catalog,
+    staleAfterMs: AGENT_RUN_LIMIT_MS,
+    toolUrls: {
+      actions,
+      warehouse: warehouseUrl,
+      google_ads: `${mocksOrigin}/mcp/google-ads`,
+      meta_ads: `${mocksOrigin}/mcp/meta-ads`,
+      ga4: `${mocksOrigin}/mcp/ga4`,
+      citeladder: `${mocksOrigin}/mcp/citeladder`,
     },
   };
 }
 
-const local = await localAgents();
-const deps: JobDeps = {
-  db,
-  ingestor: createFixtureIngestor(db, fixtureFor),
-  tracking: { kind: "fixture" },
-  agents: local.agents,
-  engineFixtures: fixtureFor,
-  messagingSources: () => [],
-  crmSocialSources: () => NO_CRM_SOCIAL,
-  contactKeySecret: secret,
-  enqueue: () => Promise.resolve(),
-  followUp: async (job) => {
-    if (job.name === "agent_run")
-      await runJob(deps, { name: job.name, id: job.jobId, payload: job.payload, retried: false });
-  },
-  logger,
-  now: () => new Date(),
-};
+function seedDeps(agents: AgentDeps): JobDeps {
+  const deps: JobDeps = {
+    db,
+    ingestor: createFixtureIngestor(db, fixtureFor),
+    tracking: { kind: "fixture" },
+    agents,
+    engineFixtures: fixtureFor,
+    messagingSources: () => [],
+    crmSocialSources: () => NO_CRM_SOCIAL,
+    contactKeySecret: secret,
+    enqueue: () => Promise.resolve(),
+    followUp: async (job) => {
+      if (job.name === "agent_run") {
+        await runJob(deps, { name: job.name, id: job.jobId, payload: job.payload, retried: false });
+      }
+    },
+    logger,
+    now: () => new Date(),
+  };
+  return deps;
+}
 
+const closers: Closers = [];
 try {
+  const deps = seedDeps(await localAgents(closers));
   await SEED_JOBS.reduce<Promise<unknown>>(
     (previous, name) =>
       previous
@@ -127,6 +130,6 @@ try {
   logger.error("demo seed failed", { error: error instanceof Error ? error.message : String(error) });
   process.exitCode = 1;
 } finally {
-  await local.shutdown();
+  await Promise.allSettled(closers.map((closeOne) => closeOne()));
   await close();
 }

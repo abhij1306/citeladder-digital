@@ -76,7 +76,11 @@ describe("Home view", () => {
       comparison: "1–30 Nov 2026 · vs Oct",
       monthName: "November",
       previousName: "October",
+      latest: true,
     });
+    const current = insightWindow("2026-12", { today: "2026-12-04", timeZone: "Asia/Kolkata" });
+    expect(current).toMatchObject({ label: "1–30 Nov 2026", latest: true });
+    expect(insightWindow("2026-10", { today: "2026-12-04", timeZone: "Asia/Kolkata" }).latest).toBe(false);
     expect(months.period).toMatchObject({ from: "2026-11-01", to: "2026-11-30" });
     expect(insightWindow("2026-02", { today: "2026-12-04", timeZone: "Asia/Kolkata" }).label).toBe("1–28 Feb 2026");
     expect(insightWindow("bad", { today: "2026-03-02", timeZone: "Asia/Kolkata" }).label).toBe("1–28 Feb 2026");

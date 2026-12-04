@@ -1,14 +1,5 @@
-import {
-  addDays,
-  CHANNELS,
-  LIMITS,
-  OPEN_ACTION_STATUSES,
-  PLATFORMS,
-  PRIORITIES,
-  type CheckKey,
-  type PeriodRange,
-} from "@citeladder/core";
-import { and, desc, eq, inArray, isNotNull, sql, type SQL } from "drizzle-orm";
+import { addDays, CHANNELS, LIMITS, PLATFORMS, PRIORITIES, type CheckKey, type PeriodRange } from "@citeladder/core";
+import { and, desc, eq, isNotNull, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { cleanSchemaName } from "./clean.ts";
 import type { Database } from "./connection.ts";
@@ -253,13 +244,7 @@ async function latestSummary(db: Database, clientId: string): Promise<CheckSumma
   const raised = await db
     .select({ id: actions.id })
     .from(actions)
-    .where(
-      and(
-        eq(actions.clientId, clientId),
-        eq(actions.runId, run.id),
-        inArray(actions.status, [...OPEN_ACTION_STATUSES]),
-      ),
-    )
+    .where(and(eq(actions.clientId, clientId), eq(actions.runId, run.id), eq(actions.status, "to_review")))
     .limit(LIMITS.actionsPerRun);
   return { text: run.summary, finishedAt: run.finishedAt, actionIds: raised.map((row) => row.id) };
 }

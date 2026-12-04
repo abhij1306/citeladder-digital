@@ -83,6 +83,8 @@ describe("Revenue truth view", () => {
     const many = revenueView({ ...data, summary: { ...summary, actionIds: ["a1", "a2"] } }, scope);
     expect(many.summary?.action).toEqual({ label: "See Actions", href: "/c/demo_home_textiles/actions" });
     expect(revenueView({ ...data, summary: null }, scope).summary).toBeNull();
+    const october = insightWindow("2026-10", { today: "2026-12-04", timeZone: "Asia/Kolkata" });
+    expect(revenueView(data, { ...scope, window: october }).summary).toBeNull();
   });
 
   it("charts claims in rupees with gaps for channels that report none, and describes the same numbers", () => {
@@ -139,7 +141,11 @@ describe("Revenue truth view", () => {
       tone: "positive",
       text: "0%",
     });
-    expect(overClaim(channel({ channel: "email", claimedOrders: 3, orders: 0 }))).toEqual({ kind: "absent" });
+    expect(overClaim(channel({ channel: "email", claimedOrders: 3, orders: 0 }))).toEqual({
+      kind: "measured",
+      tone: "warning",
+      text: "None matched",
+    });
     expect(overClaim(channel({ channel: "email", claimedOrders: 20, orders: 22 }))).toMatchObject({ text: "0%" });
   });
 });
