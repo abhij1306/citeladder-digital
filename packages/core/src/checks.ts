@@ -46,12 +46,17 @@ export const CHECK_DEFAULTS: Readonly<Record<CheckKey, CheckDefaults>> = {
   customer_voice_copy: {
     scheduleCron: "0 6 1 * *",
     tokenBudget: DEFAULT_TOKEN_BUDGET,
-    thresholds: { min_pages: 5 },
+    thresholds: { min_pages: 5, sales_window_days: 30 },
   },
   lifecycle_gaps: {
     scheduleCron: "0 6 * * 5",
     tokenBudget: DEFAULT_TOKEN_BUDGET,
-    thresholds: { min_reachable_contacts: 500, flow_conversion_vs_median: 0.5, median_window_days: 30 },
+    thresholds: {
+      min_reachable_contacts: 500,
+      flow_conversion_vs_median: 0.5,
+      median_window_days: 30,
+      recent_window_days: 7,
+    },
   },
   budget_anomalies: {
     scheduleCron: "0 * * * *",
@@ -61,7 +66,7 @@ export const CHECK_DEFAULTS: Readonly<Record<CheckKey, CheckDefaults>> = {
   incrementality_plan: {
     scheduleCron: "0 6 1 1,4,7,10 *",
     tokenBudget: DEFAULT_TOKEN_BUDGET,
-    thresholds: { min_history_weeks: 104, min_channel_spend_share_pct: 20 },
+    thresholds: { min_history_weeks: 104, min_channel_spend_share_pct: 20, share_window_days: 91 },
   },
 };
 

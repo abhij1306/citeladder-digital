@@ -1,0 +1,8 @@
+{
+  "schedule_cron": "0 * * * *",
+  "token_budget": 30000,
+  "thresholds": {
+    "move_pct": 50,
+    "median_window_days": 14
+  }
+}

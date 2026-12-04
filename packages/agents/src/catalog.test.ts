@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { CHECK_DEFAULTS } from "@citeladder/core";
+import { CHECK_DEFAULTS, CHECK_KEYS } from "@citeladder/core";
 import { describe, expect, it } from "vitest";
 import {
   installedChecks,
@@ -15,7 +15,6 @@ import {
 const keys = await installedChecks();
 const checks: readonly CheckDefinition[] = await Promise.all(keys.map((key) => loadCheck(key)));
 
-const PR_09_CHECKS = ["revenue_truth", "profit_by_product", "feed_audit", "paid_vs_ai_answers", "creative_fatigue"];
 const REQUIRED_SECTIONS = [
   "## Role",
   "## Data",
@@ -27,8 +26,8 @@ const REQUIRED_SECTIONS = [
 ];
 
 describe("check catalog", () => {
-  it("installs the revenue, product, feed, paid-vs-AI and creative checks", () => {
-    expect(keys).toEqual(expect.arrayContaining(PR_09_CHECKS));
+  it("installs all nine checks", () => {
+    expect(keys).toEqual(CHECK_KEYS);
   });
 
   describe.each(checks.map((check) => [check.key, check] as const))("%s", (key, check) => {
