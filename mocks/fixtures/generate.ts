@@ -12,6 +12,7 @@ import {
   FATIGUE_START,
   GOOGLE_CAMPAIGNS,
   META_CAMPAIGNS,
+  META_RETARGETING,
   META_REACH_NOVEMBER,
   MONTH_FACTORS,
   NOVEMBER_BUCKETS,
@@ -435,34 +436,64 @@ function meta(rng: Rng): Dataset["meta"] {
   const reachOf = new Map(novemberRows.map((row, index) => [row, at(novemberReach, index)]));
   const created = "2025-10-15T10:00:00+05:30";
   const status = (campaign: CampaignSpec): "ACTIVE" | "PAUSED" => (campaign.ended ? "PAUSED" : "ACTIVE");
+  const retargeting = META_RETARGETING.campaign;
   return {
-    campaigns: META_CAMPAIGNS.map((campaign) => ({
-      id: campaign.id,
-      name: campaign.name,
-      objective: campaign.kind,
-      status: status(campaign),
-      dailyBudgetPaise: Math.round(campaign.ads.reduce((sum, ad) => sum + ad.spend, 0) / 30) * PAISE,
-      createdTime: created,
-    })),
-    adsets: META_CAMPAIGNS.map((campaign) => ({
-      id: campaign.groupId,
-      campaignId: campaign.id,
-      name: `${campaign.name}, broad`,
-      status: status(campaign),
-      dailyBudgetPaise: null,
-      optimizationGoal: "OFFSITE_CONVERSIONS",
-    })),
-    ads: META_CAMPAIGNS.flatMap((campaign) =>
-      campaign.ads.map((ad) => ({
-        id: ad.id,
-        adsetId: campaign.groupId,
-        campaignId: campaign.id,
-        creativeId: ad.creativeId,
-        name: ad.name,
+    campaigns: [
+      ...META_CAMPAIGNS.map((campaign) => ({
+        id: campaign.id,
+        name: campaign.name,
+        objective: campaign.kind,
         status: status(campaign),
+        dailyBudgetPaise: Math.round(campaign.ads.reduce((sum, ad) => sum + ad.spend, 0) / 30) * PAISE,
         createdTime: created,
       })),
-    ),
+      {
+        id: retargeting.id,
+        name: retargeting.name,
+        objective: "OUTCOME_SALES",
+        status: "ACTIVE" as const,
+        dailyBudgetPaise: META_RETARGETING.dailyBudgetPaise,
+        createdTime: created,
+      },
+    ],
+    adsets: [
+      ...META_CAMPAIGNS.map((campaign) => ({
+        id: campaign.groupId,
+        campaignId: campaign.id,
+        name: `${campaign.name}, broad`,
+        status: status(campaign),
+        dailyBudgetPaise: null,
+        optimizationGoal: "OFFSITE_CONVERSIONS",
+      })),
+      {
+        id: retargeting.groupId,
+        campaignId: retargeting.id,
+        name: `${retargeting.name}, site visitors`,
+        status: "ACTIVE" as const,
+        dailyBudgetPaise: null,
+        optimizationGoal: "OFFSITE_CONVERSIONS",
+      },
+    ],
+    ads: [
+      ...META_CAMPAIGNS.flatMap((campaign) =>
+        campaign.ads.map((ad) => ({
+          id: ad.id,
+          adsetId: campaign.groupId,
+          campaignId: campaign.id,
+          creativeId: ad.creativeId,
+          name: ad.name,
+          status: status(campaign),
+          createdTime: created,
+        })),
+      ),
+      {
+        ...META_RETARGETING.ad,
+        adsetId: retargeting.groupId,
+        campaignId: retargeting.id,
+        status: "ACTIVE" as const,
+        createdTime: created,
+      },
+    ],
     creatives: META_CAMPAIGNS.flatMap((campaign) =>
       campaign.ads.map((ad) => ({
         id: ad.creativeId,

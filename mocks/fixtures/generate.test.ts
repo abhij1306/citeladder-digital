@@ -109,6 +109,14 @@ describe("demo_home_textiles generator", () => {
     }).toMatchSnapshot();
   });
 
+  it("keeps the demo Actions' Meta targets live", () => {
+    const campaign = dataset.meta.campaigns.find((entry) => entry.id === "120000001003");
+    expect(campaign?.status).toBe("ACTIVE");
+    const reels = dataset.meta.ads.filter((ad) => ad.creativeId === "120000004004");
+    expect(reels.map((ad) => ad.status)).toEqual(["PAUSED", "ACTIVE"]);
+    expect(dataset.meta.insights.some((row) => row.adId === "120000003007")).toBe(false);
+  });
+
   it("hits the November 2026 Shopify targets", () => {
     const november = monthTotals("2026-11");
     expect(november.orders).toBe(402);

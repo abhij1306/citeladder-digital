@@ -128,6 +128,36 @@ function metaBudget(meta: MetaAdsConfig, run: Run, plan: Extract<Plan, { kind: "
   ]);
 }
 
+function unraisable(run: Run, plan: Extract<Plan, { kind: "meta_source" }>): Outcome | null {
+  const to = run.baseline[plan.to] ?? null;
+  return to === null
+    ? refused(`the last sync has no daily budget for ${plan.to}, so its raise cannot be detected`)
+    : null;
+}
+
+function metaSource(meta: MetaAdsConfig, run: Run, plan: Extract<Plan, { kind: "meta_source" }>): Promise<Outcome> {
+  const from = run.baseline[plan.from] ?? null;
+  const fromId = metaId(plan.from);
+  if (from === null || fromId === null) {
+    return Promise.resolve(refused(`the last sync has no daily budget for ${plan.from}`));
+  }
+  if (from - plan.dailyPaise <= 0) {
+    return Promise.resolve(refused(`${plan.from} has ${from} paise a day, less than the ${plan.dailyPaise} to move`));
+  }
+  return applyInOrderStopOnDrift(run.log, [
+    [
+      `applyBudget ${plan.from}`,
+      () =>
+        applyBudget(meta, {
+          campaignId: fromId,
+          dailyBudgetPaise: from - plan.dailyPaise,
+          expectedPaise: from,
+          idempotencyKey: run.key("from"),
+        }),
+    ],
+  ]);
+}
+
 async function flow(run: Run, plan: Extract<Plan, { kind: "n8n_flow" }>): Promise<Outcome> {
   const target = run.targets.n8n;
   if (target === null) return refused("n8n flows are not configured for this client");
@@ -245,6 +275,8 @@ async function automatic(deps: ActionDeps, run: Run, plan: Ready): Promise<Outco
   switch (plan.kind) {
     case "meta_budget":
       return meta === null ? refused("Meta Ads is not connected for this client") : metaBudget(meta, run, plan);
+    case "meta_source":
+      return unraisable(run, plan) ?? (meta === null ? { kind: "executed", steps: [] } : metaSource(meta, run, plan));
     case "meta_pause":
       return meta === null
         ? refused("Meta Ads is not connected for this client")
@@ -294,6 +326,37 @@ async function begin(deps: ActionDeps, input: { readonly action: StoredAction; r
 
 function describeError(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+export const META_SOURCE_NOTE = "meta_source_lowered";
+const metaSourceNoteSchema = z.object({ kind: z.literal(META_SOURCE_NOTE), by_hand: z.boolean() });
+
+export async function metaSourceNote(db: Database, ref: ActionRef): Promise<{ readonly byHand: boolean } | null> {
+  const notes = await latestEvents(db, { ...ref, type: "note" });
+  const found = notes.map((note) => metaSourceNoteSchema.safeParse(note.payload)).find((parsed) => parsed.success);
+  return found?.data === undefined ? null : { byHand: found.data.by_hand };
+}
+
+async function awaitRaise(
+  deps: ActionDeps,
+  input: {
+    readonly ref: ActionRef;
+    readonly plan: Extract<Plan, { kind: "meta_source" }>;
+    readonly steps: readonly Step[];
+  },
+): Promise<Counts> {
+  const { plan } = input;
+  await addNote(deps.db, input.ref, {
+    payload: {
+      kind: META_SOURCE_NOTE,
+      by_hand: input.steps.length === 0,
+      raise: { ref: plan.to, daily_paise: plan.dailyPaise },
+      lower: { ref: plan.from, daily_paise: plan.dailyPaise },
+      steps: input.steps,
+    },
+    at: deps.now(),
+  });
+  return { awaiting: "budget_raised" };
 }
 
 export const ERROR_NOTE = "execution_error";
@@ -361,6 +424,9 @@ export async function executeAction(deps: ActionDeps, ref: ActionRef): Promise<C
   const plan = ready(planFor(action), await approvedInput(deps.db, ref));
   if (plan.kind === "manual" && action.status === "executing") return { skipped: "waiting for completion" };
   if (action.status === "approved" && beforeSendWindow(plan, deps.now())) return { skipped: "waiting for send window" };
+  if (plan.kind === "meta_source" && (await metaSourceNote(deps.db, ref)) !== null) {
+    return { skipped: "waiting for completion" };
+  }
   const baseline = await begin(deps, { action, plan });
   if (baseline === null) return { skipped: "another execution started first" };
   const log: Step[] = [];
@@ -375,6 +441,9 @@ export async function executeAction(deps: ActionDeps, ref: ActionRef): Promise<C
     };
     const outcome = await automatic(deps, run, plan);
     if (outcome === null) return { awaiting: plan.kind === "manual" ? plan.detect.kind : plan.kind };
+    if (plan.kind === "meta_source" && outcome.kind === "executed") {
+      return await awaitRaise(deps, { ref, plan, steps: outcome.steps });
+    }
     return await finish(deps, { ref, plan, outcome });
   } catch (error) {
     return failedAttempt(deps, { ref, plan, error, steps: log });

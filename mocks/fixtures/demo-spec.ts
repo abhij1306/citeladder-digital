@@ -329,6 +329,12 @@ export const META_CAMPAIGNS: readonly CampaignSpec[] = [
   },
 ];
 
+export const META_RETARGETING = {
+  campaign: { id: "120000001003", groupId: "120000002003", name: "ZOLA king set, retargeting" },
+  dailyBudgetPaise: 20_000,
+  ad: { id: "120000003007", name: "Gifting reel v2, retargeting", creativeId: "120000004004" },
+} as const;
+
 export const GOOGLE_CAMPAIGNS: readonly CampaignSpec[] = [
   {
     id: "5000001001",

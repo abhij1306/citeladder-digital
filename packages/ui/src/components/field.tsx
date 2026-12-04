@@ -56,6 +56,49 @@ export function Field({
   );
 }
 
+export type TextAreaFieldProps = Omit<ComponentPropsWithoutRef<"textarea">, "id"> & {
+  id: string;
+  label: string;
+  error?: string | undefined;
+};
+
+export function TextAreaField({
+  id,
+  label,
+  error,
+  className,
+  "aria-describedby": extraDescription,
+  ...props
+}: Readonly<TextAreaFieldProps>) {
+  const errorId = `${id}-error`;
+  const describedBy = [error === undefined ? undefined : errorId, extraDescription]
+    .filter((part) => part !== undefined && part !== "")
+    .join(" ");
+  return (
+    <div className="flex min-w-0 flex-col gap-1">
+      <Text as="label" variant="label" htmlFor={id}>
+        {label}
+      </Text>
+      <textarea
+        rows={3}
+        {...props}
+        id={id}
+        aria-invalid={error === undefined ? undefined : true}
+        aria-describedby={describedBy === "" ? undefined : describedBy}
+        className={cn(
+          "w-full min-w-0 resize-y rounded-md border border-input bg-card px-3 py-2 text-sm leading-5 text-foreground aria-[invalid=true]:border-negative",
+          className,
+        )}
+      />
+      {error === undefined ? null : (
+        <Text as="p" id={errorId} variant="caption" className="m-0 text-negative">
+          {error}
+        </Text>
+      )}
+    </div>
+  );
+}
+
 export type ChoiceProps = Omit<ComponentPropsWithoutRef<"input">, "type"> & { label: string };
 
 export function Choice({ label, className, ...props }: Readonly<ChoiceProps>) {

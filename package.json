@@ -28,6 +28,7 @@
     "@playwright/test": "1.65.2",
     "@types/node": "22.20.7",
     "eslint": "10.16.0",
+    "postgres": "3.4.9",
     "prettier": "3.10.2",
     "turbo": "2.11.13",
     "typescript": "6.0.3",
