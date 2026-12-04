@@ -3,23 +3,22 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requireClient } from "@/lib/clients";
 
-export const metadata: Metadata = { title: "Not available yet" };
+export const metadata: Metadata = { title: "Page not found", robots: { index: false, follow: false } };
 
-export default async function UnbuiltSectionPage({ params }: Readonly<PageProps<"/c/[client]/[...section]">>) {
+export default async function UnknownSectionPage({ params }: Readonly<PageProps<"/c/[client]/[...section]">>) {
   const client = await requireClient((await params).client);
   return (
-    <PageFrame header={<PageHeader title="Not available yet" crumbs={[{ label: client.name }]} />}>
+    <PageFrame header={<PageHeader title="Page not found" crumbs={[{ label: client.name }]} />}>
       <Card>
         <EmptyState
-          title="This page is not in the Console yet"
+          title="There is no page at this address"
           action={
             <Button asChild>
               <Link href={`/c/${client.id}`}>Back to Home</Link>
             </Button>
           }
         >
-          Home, Revenue truth, Campaigns and Admin work today. The other sections in the sidebar arrive in the next
-          releases.
+          Check the link, or choose a section from the sidebar.
         </EmptyState>
       </Card>
     </PageFrame>
