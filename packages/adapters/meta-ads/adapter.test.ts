@@ -160,7 +160,7 @@ describe("Meta Ads adapter contract (mock Marketing API v27.0)", () => {
   it("retries a throttled answer and reports health", async () => {
     const { cfg, requests } = await setup("throttled");
     await expect(pauseAd(cfg, { adId: AD, idempotencyKey: "p" })).resolves.toEqual({ kind: "applied", ref: AD });
-    expect(requests.filter((request) => request.url.includes(AD)).length).toBe(3);
+    expect(requests.filter((request) => request.url.includes(AD))).toHaveLength(3);
     await expect(metaAdsHealth(cfg)).resolves.toMatchObject({ kind: "ok" });
   });
 

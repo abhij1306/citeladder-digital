@@ -8,7 +8,7 @@ import { AD_DAY_STREAMS } from "../refresh/ads.ts";
 export type PlatformLoad = { readonly lastDay: string; readonly extractedAt: Date | null };
 
 function earliest(days: readonly string[]): string | undefined {
-  return days.toSorted()[0];
+  return days.toSorted((left, right) => left.localeCompare(right))[0];
 }
 
 export function asOfFrom(

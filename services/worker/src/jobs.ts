@@ -104,7 +104,8 @@ const TARGET_OF_JOB: Readonly<Record<"ingest_shopify" | "ingest_ads", IngestTarg
 type ClientRun = JobRun & JobPayload;
 
 function syncWaitJobId(wait: SyncWait): string {
-  return ["ingest_wait", wait.clientId, wait.target, wait.runs[0]?.jobId ?? "none", String(wait.polls)].join("--");
+  const jobs = wait.runs.map((run) => run.jobId).toSorted((left, right) => left.localeCompare(right));
+  return ["ingest_wait", wait.clientId, wait.target, jobs.join("_"), String(wait.polls)].join("--");
 }
 
 type IngestRun = ClientRun & { readonly target: IngestTarget };
@@ -261,7 +262,7 @@ async function matchThenStartChecks(deps: JobDeps, run: ClientRun): Promise<JobC
     first.map((checkKey) =>
       deps.followUp({
         name: "agent_run",
-        jobId: `agent_run--${run.clientId}--${checkKey}--first`,
+        jobId: `agent_run--${run.clientId}--${checkKey}--first-${deps.now().toISOString().slice(0, 10)}`,
         payload: { clientId: run.clientId, checkKey },
       }),
     ),

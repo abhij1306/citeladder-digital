@@ -130,15 +130,17 @@ async function hasRunningRun(tx: Tx, check: CheckOf): Promise<boolean> {
   return row !== undefined;
 }
 
-function startRunOnce(scope: AgentRunScope, check: CheckOf & { readonly now: Date }): Promise<string | null> {
-  const before = new Date(check.now.getTime() - scope.agents.staleAfterMs);
+function startRunOnce(scope: AgentRunScope, check: CheckOf): Promise<string | null> {
+  const lockKey = ["agent_run", check.clientId, check.checkKey].join(":");
   return scope.db.transaction(async (tx) => {
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`agent_run:${check.clientId}:${check.checkKey}`}))`);
-    await closeAbandonedRuns(tx, { ...check, before });
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${lockKey}))`);
+    const now = scope.now();
+    const before = new Date(now.getTime() - scope.agents.staleAfterMs);
+    await closeAbandonedRuns(tx, { ...check, before, now });
     if (await hasRunningRun(tx, check)) return null;
     const [created] = await tx
       .insert(schema.agentRuns)
-      .values({ clientId: check.clientId, checkKey: check.checkKey, startedAt: check.now })
+      .values({ clientId: check.clientId, checkKey: check.checkKey, startedAt: now })
       .returning({ id: schema.agentRuns.id });
     if (created === undefined) throw new Error("agent run insert returned no row");
     return created.id;
@@ -199,7 +201,7 @@ export async function runAgentCheck(scope: AgentRunScope, job: AgentRunPayload):
       decline_reasons: reasons,
     }),
   };
-  const runId = await startRunOnce(scope, { ...job, now });
+  const runId = await startRunOnce(scope, job);
   if (runId === null) return { skipped: "a run of this check is in progress" };
 
   const result = await runOrFail(scope.agents.runtime, { ...request, runId });
