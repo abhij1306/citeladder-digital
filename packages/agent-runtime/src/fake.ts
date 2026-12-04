@@ -7,10 +7,14 @@ import {
   MCP_SERVER_NAMES,
   mintRunToken,
   runCheckInputSchema,
+  runSkillInputSchema,
   type AgentRuntime,
   type McpServerName,
   type RunCheckInput,
+  type RunInput,
   type RunResult,
+  type RunSkillInput,
+  type SkillRunResult,
 } from "./types.ts";
 
 export const fakeScriptSchema = z.object({
@@ -22,10 +26,12 @@ export const fakeScriptSchema = z.object({
     }),
   ),
   actions: z.array(z.record(z.string(), z.unknown())),
+  report: z.unknown().optional(),
 });
 export type FakeScript = z.infer<typeof fakeScriptSchema>;
 
 export type FakeScriptSource = (input: RunCheckInput) => FakeScript | undefined;
+export type FakeSkillScriptSource = (input: RunSkillInput) => FakeScript | undefined;
 
 export type TranscriptEntry = {
   readonly server: McpServerName;
@@ -42,6 +48,7 @@ export type FakeRuntime = AgentRuntime & {
 export type FakeRuntimeOptions = {
   readonly secret: string;
   readonly scripts: FakeScriptSource;
+  readonly skillScripts?: FakeSkillScriptSource;
   readonly tokenTtlSeconds?: number;
   readonly now?: () => number;
 };
@@ -59,7 +66,18 @@ type FakeRun = {
   tokensOut: number;
 };
 
-function connector(input: RunCheckInput, token: string) {
+function noScript(runId: string, what: string): RunResult {
+  return {
+    status: "failed",
+    error: `no fake script for ${what}`,
+    tokensIn: 0,
+    tokensOut: 0,
+    costUsdMicros: 0,
+    transcriptRef: `fake:${runId}`,
+  };
+}
+
+function connector(input: RunInput, token: string) {
   const clients = new Map<McpServerName, Client>();
   const get = async (server: McpServerName): Promise<Client> => {
     const existing = clients.get(server);
@@ -89,15 +107,13 @@ export function createFakeRuntime(options: FakeRuntimeOptions): FakeRuntime {
     if (transcripts.size > FAKE_TRANSCRIPTS_KEPT && oldest.done !== true) transcripts.delete(oldest.value);
   };
 
-  const runCheck = async (raw: RunCheckInput): Promise<RunResult> => {
-    const input = runCheckInputSchema.parse(raw);
+  const replay = async (
+    input: RunInput & { readonly tokenBudget: number; readonly allowed: (tool: string) => boolean },
+    script: FakeScript,
+  ): Promise<RunResult> => {
     const transcriptRef = `fake:${input.runId}`;
     const run: FakeRun = { entries: [], tokensIn: 0, tokensOut: 0 };
     const usage = () => ({ tokensIn: run.tokensIn, tokensOut: run.tokensOut, costUsdMicros: 0, transcriptRef });
-    const script = options.scripts(input);
-    if (script === undefined) {
-      return { status: "failed", error: `no fake script for ${input.checkKey} on ${input.clientId}`, ...usage() };
-    }
     const token = mintRunToken(input, {
       secret: options.secret,
       ttlSeconds: options.tokenTtlSeconds ?? DEFAULT_RUN_TOKEN_TTL_SECONDS,
@@ -106,6 +122,10 @@ export function createFakeRuntime(options: FakeRuntimeOptions): FakeRuntime {
     const mcp = connector(input, token);
 
     const call = async (server: McpServerName, tool: string, args: Record<string, unknown>) => {
+      if (!input.allowed(tool)) {
+        run.entries.push({ server, tool, arguments: args, isError: true, result: { error: `${tool} is not enabled` } });
+        return true;
+      }
       const client = await mcp.get(server);
       const result = await client.callTool({ name: tool, arguments: args });
       run.tokensOut += estimateTokens({ tool, args });
@@ -150,5 +170,22 @@ export function createFakeRuntime(options: FakeRuntimeOptions): FakeRuntime {
     }
   };
 
-  return { kind: "fake", runCheck, transcript: (ref) => transcripts.get(ref) };
+  const runCheck = async (raw: RunCheckInput): Promise<RunResult> => {
+    const input = runCheckInputSchema.parse(raw);
+    const script = options.scripts(input);
+    if (script === undefined) return noScript(input.runId, `${input.checkKey} on ${input.clientId}`);
+    return replay({ ...input, allowed: () => true }, script);
+  };
+
+  const runSkill = async (raw: RunSkillInput): Promise<SkillRunResult> => {
+    const input = runSkillInputSchema.parse(raw);
+    const script = options.skillScripts?.(input);
+    if (script === undefined)
+      return { ...noScript(input.runId, `${input.skillKey} on ${input.clientId}`), finalText: null };
+    const allowed = new Set(input.allowedTools);
+    const result = await replay({ ...input, allowed: (tool) => allowed.has(tool) }, script);
+    return { ...result, finalText: script.report === undefined ? null : JSON.stringify(script.report) };
+  };
+
+  return { kind: "fake", runCheck, runSkill, transcript: (ref) => transcripts.get(ref) };
 }

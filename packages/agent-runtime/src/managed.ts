@@ -1,18 +1,30 @@
 import { createHash } from "node:crypto";
 import type Anthropic from "@anthropic-ai/sdk";
-import type { CheckKey, Logger } from "@citeladder/core";
+import type { Logger } from "@citeladder/core";
 import {
   DEFAULT_RUN_TOKEN_TTL_SECONDS,
   errorMessage,
   mintRunToken,
   runCheckInputSchema,
+  runSkillInputSchema,
   type AgentRuntime,
+  type McpServerName,
   type RunCheckInput,
+  type RunInput,
   type RunResult,
+  type RunSkillInput,
+  type SkillRunResult,
   type ToolBinding,
 } from "./types.ts";
 
 type AgentCreate = Anthropic.Beta.Agents.AgentCreateParams;
+type SessionJob = {
+  readonly input: RunInput & Pick<RunCheckInput, "instructions" | "tokenBudget">;
+  readonly agentKey: string;
+  readonly kickoff: string;
+  readonly maxRunSeconds: number;
+  readonly allowedTools: readonly string[] | undefined;
+};
 type StreamEvent = Anthropic.Beta.Sessions.BetaManagedAgentsStreamSessionEvents;
 type SessionUsage = Anthropic.Beta.Sessions.BetaManagedAgentsSessionUsage;
 
@@ -40,31 +52,60 @@ export type ManagedAgentsRuntimeOptions = {
 type Outcome =
   { readonly kind: "ok" } | { readonly kind: "budget_stopped" } | { readonly kind: "failed"; readonly error: string };
 
-type Tally = { tokensIn: number; tokensOut: number; lastError: string | undefined };
+type Tally = { tokensIn: number; tokensOut: number; lastError: string | undefined; finalText: string | null };
+
+function newTally(): Tally {
+  return { tokensIn: 0, tokensOut: 0, lastError: undefined, finalText: null };
+}
+
+const ALLOW = { type: "always_allow" as const };
+
+const TOOL_PREFIX_SERVER: Readonly<Record<string, McpServerName>> = { sql: "warehouse" };
+
+function serverOfTool(tool: string): string {
+  const prefix = tool.split(".")[0] ?? tool;
+  return TOOL_PREFIX_SERVER[prefix] ?? prefix;
+}
+
+function toolset(server: string, allowedTools: readonly string[] | undefined) {
+  if (allowedTools === undefined) {
+    return {
+      type: "mcp_toolset" as const,
+      mcp_server_name: server,
+      default_config: { enabled: true, permission_policy: ALLOW },
+    };
+  }
+  return {
+    type: "mcp_toolset" as const,
+    mcp_server_name: server,
+    default_config: { enabled: false, permission_policy: ALLOW },
+    configs: allowedTools
+      .filter((name) => serverOfTool(name) === server)
+      .toSorted()
+      .map((name) => ({ name, enabled: true })),
+  };
+}
 
 export function agentDefinition(options: {
-  readonly checkKey: CheckKey;
+  readonly agentKey: string;
   readonly tools: readonly ToolBinding[];
   readonly model: string;
   readonly namePrefix: string;
+  readonly allowedTools?: readonly string[];
 }): AgentCreate {
   const servers = options.tools.toSorted((a, b) => a.server.localeCompare(b.server));
   const config = {
     model: options.model,
     mcp_servers: servers.map((tool) => ({ type: "url" as const, name: tool.server, url: tool.url })),
-    tools: servers.map((tool) => ({
-      type: "mcp_toolset" as const,
-      mcp_server_name: tool.server,
-      default_config: { enabled: true, permission_policy: { type: "always_allow" as const } },
-    })),
+    tools: servers.map((tool) => toolset(tool.server, options.allowedTools)),
   };
   const configHash = createHash("sha256").update(JSON.stringify(config)).digest("hex").slice(0, 32);
   return {
     ...config,
-    name: `${options.namePrefix}-${options.checkKey}-${configHash.slice(0, 8)}`,
-    description: `CiteLadder ${options.checkKey} check. Read-only tools plus actions.create; instructions arrive per session.`,
-    system: `You run the CiteLadder ${options.checkKey} check. The session's instructions replace this text.`,
-    metadata: { app: AGENT_APP, prefix: options.namePrefix, check_key: options.checkKey, config_hash: configHash },
+    name: `${options.namePrefix}-${options.agentKey}-${configHash.slice(0, 8)}`,
+    description: `CiteLadder ${options.agentKey}. Read-only tools plus actions.create; instructions arrive per session.`,
+    system: `You run the CiteLadder ${options.agentKey} analysis. The session's instructions replace this text.`,
+    metadata: { app: AGENT_APP, prefix: options.namePrefix, check_key: options.agentKey, config_hash: configHash },
   };
 }
 
@@ -79,6 +120,19 @@ export function kickoffMessage(input: RunCheckInput): string {
     JSON.stringify(input.context),
     "Your only output is actions.create calls. If nothing meets the thresholds, create no Action and end your turn.",
   ].join("\n");
+}
+
+export function skillKickoffMessage(input: RunSkillInput): string {
+  return [
+    `Run the ${input.skillKey} skill for client ${input.clientId} (run ${input.runId}).`,
+    "Run context (JSON):",
+    JSON.stringify(input.context),
+    "Raise Actions only through actions.create. End with one message that is only the report JSON object described in your instructions, with no other text.",
+  ].join("\n");
+}
+
+function messageText(content: readonly { readonly type: string; readonly text?: string }[]): string {
+  return content.flatMap((block) => (block.type === "text" && block.text !== undefined ? [block.text] : [])).join("");
 }
 
 function costMicros(usage: SessionUsage | undefined): number {
@@ -154,9 +208,15 @@ export function createManagedAgentsRuntime(options: ManagedAgentsRuntimeOptions)
     return { id: created.id, version: created.version };
   };
 
-  const agentFor = (input: RunCheckInput) => {
-    const definition = agentDefinition({ checkKey: input.checkKey, tools: input.tools, model, namePrefix });
-    const key = `${input.checkKey}:${definition.metadata?.["config_hash"] ?? ""}`;
+  const agentFor = (job: SessionJob) => {
+    const definition = agentDefinition({
+      agentKey: job.agentKey,
+      tools: job.input.tools,
+      model,
+      namePrefix,
+      ...(job.allowedTools === undefined ? {} : { allowedTools: job.allowedTools }),
+    });
+    const key = `${job.agentKey}:${definition.metadata?.["config_hash"] ?? ""}`;
     const cached = agents.get(key) ?? findOrCreateAgent(definition);
     agents.set(key, cached);
     cached.catch(() => agents.delete(key));
@@ -171,7 +231,7 @@ export function createManagedAgentsRuntime(options: ManagedAgentsRuntimeOptions)
     return environment;
   };
 
-  const createVault = async (input: RunCheckInput) => {
+  const createVault = async (input: RunInput) => {
     const vault = await client.beta.vaults.create({
       display_name: `citeladder run ${input.runId}`,
       metadata: { app: AGENT_APP, client_id: input.clientId, run_id: input.runId },
@@ -179,14 +239,14 @@ export function createManagedAgentsRuntime(options: ManagedAgentsRuntimeOptions)
     return vault.id;
   };
 
-  const addRunCredentials = async (vaultId: string, input: RunCheckInput) => {
-    const token = mintRunToken(input, {
+  const addRunCredentials = async (vaultId: string, job: SessionJob) => {
+    const token = mintRunToken(job.input, {
       secret: options.secret,
-      ttlSeconds: Math.max(DEFAULT_RUN_TOKEN_TTL_SECONDS, maxRunSeconds * 2),
+      ttlSeconds: Math.max(DEFAULT_RUN_TOKEN_TTL_SECONDS, job.maxRunSeconds * 2),
       nowMs: now(),
     });
     await Promise.all(
-      input.tools.map((tool) =>
+      job.input.tools.map((tool) =>
         client.beta.vaults.credentials.create(vaultId, {
           display_name: `${tool.server} run token`,
           auth: { type: "static_bearer", mcp_server_url: tool.url, token },
@@ -203,11 +263,11 @@ export function createManagedAgentsRuntime(options: ManagedAgentsRuntimeOptions)
       },
     );
 
-  const drive = async (sessionId: string, input: RunCheckInput, tally: Tally): Promise<Outcome> => {
-    const signal = AbortSignal.timeout(maxRunSeconds * 1000);
+  const drive = async (sessionId: string, job: SessionJob, tally: Tally): Promise<Outcome> => {
+    const signal = AbortSignal.timeout(job.maxRunSeconds * 1000);
     const stream = await client.beta.sessions.events.stream(sessionId, {}, { signal });
     await client.beta.sessions.events.send(sessionId, {
-      events: [{ type: "user.message", content: [{ type: "text", text: kickoffMessage(input) }] }],
+      events: [{ type: "user.message", content: [{ type: "text", text: job.kickoff }] }],
     });
     let overBudget = false;
     for await (const event of stream) {
@@ -215,11 +275,16 @@ export function createManagedAgentsRuntime(options: ManagedAgentsRuntimeOptions)
         case "span.model_request_end":
           tally.tokensIn += event.model_usage.input_tokens + event.model_usage.cache_creation_input_tokens;
           tally.tokensOut += event.model_usage.output_tokens;
-          if (!overBudget && tally.tokensIn + tally.tokensOut > input.tokenBudget) {
+          if (!overBudget && tally.tokensIn + tally.tokensOut > job.input.tokenBudget) {
             overBudget = true;
             await client.beta.sessions.events.send(sessionId, { events: [{ type: "user.interrupt" }] });
           }
           break;
+        case "agent.message": {
+          const text = messageText(event.content);
+          if (text.trim() !== "") tally.finalText = text;
+          break;
+        }
         case "session.error":
           tally.lastError = event.error.message;
           break;
@@ -233,33 +298,32 @@ export function createManagedAgentsRuntime(options: ManagedAgentsRuntimeOptions)
     }
     return {
       kind: "failed",
-      error: signal.aborted ? `the run passed ${maxRunSeconds} s` : "the event stream ended early",
+      error: signal.aborted ? `the run passed ${job.maxRunSeconds} s` : "the event stream ended early",
     };
   };
 
-  const runCheck = async (raw: RunCheckInput): Promise<RunResult> => {
-    const input = runCheckInputSchema.parse(raw);
-    const tally: Tally = { tokensIn: 0, tokensOut: 0, lastError: undefined };
+  const runSession = async (job: SessionJob, tally: Tally): Promise<RunResult> => {
+    const { input } = job;
     let sessionId: string | undefined;
     let vaultId: string | undefined;
     let outcome: Outcome;
     try {
-      const [agent, environmentIdValue] = await Promise.all([agentFor(input), environmentId()]);
+      const [agent, environmentIdValue] = await Promise.all([agentFor(job), environmentId()]);
       vaultId = await createVault(input);
-      await addRunCredentials(vaultId, input);
+      await addRunCredentials(vaultId, job);
       const session = await client.beta.sessions.create({
         agent: { type: "agent_with_overrides", id: agent.id, version: agent.version, system: input.instructions },
         environment_id: environmentIdValue,
         vault_ids: [vaultId],
-        title: `${input.checkKey} ${input.clientId} ${input.runId}`,
+        title: `${job.agentKey} ${input.clientId} ${input.runId}`,
         budget: {
           type: "limit",
           max_list_cost: { amount: String(budgetCents(input.tokenBudget, usdCap)), currency: "USD" },
         },
-        metadata: { client_id: input.clientId, run_id: input.runId, check_key: input.checkKey },
+        metadata: { client_id: input.clientId, run_id: input.runId, check_key: job.agentKey },
       });
       sessionId = session.id;
-      outcome = await drive(session.id, input, tally);
+      outcome = await drive(session.id, job, tally);
     } catch (error) {
       outcome = { kind: "failed", error: errorMessage(error) };
     }
@@ -287,10 +351,10 @@ export function createManagedAgentsRuntime(options: ManagedAgentsRuntimeOptions)
       costUsdMicros: costMicros(finalUsage),
       transcriptRef: sessionId === undefined ? `managed:none:${input.runId}` : `managed:${sessionId}`,
     };
-    logger.info("check run finished", {
+    logger.info("agent run finished", {
       client_id: input.clientId,
       run_id: input.runId,
-      check_key: input.checkKey,
+      agent: job.agentKey,
       status: outcome.kind,
       session_id: sessionId ?? null,
     });
@@ -308,5 +372,35 @@ export function createManagedAgentsRuntime(options: ManagedAgentsRuntimeOptions)
     }
   };
 
-  return { kind: "managed", runCheck };
+  const runCheck = (raw: RunCheckInput): Promise<RunResult> => {
+    const input = runCheckInputSchema.parse(raw);
+    return runSession(
+      {
+        input,
+        agentKey: input.checkKey,
+        kickoff: kickoffMessage(input),
+        maxRunSeconds,
+        allowedTools: undefined,
+      },
+      newTally(),
+    );
+  };
+
+  const runSkill = async (raw: RunSkillInput): Promise<SkillRunResult> => {
+    const input = runSkillInputSchema.parse(raw);
+    const tally = newTally();
+    const result = await runSession(
+      {
+        input,
+        agentKey: `skill_${input.skillKey}`,
+        kickoff: skillKickoffMessage(input),
+        maxRunSeconds: Math.min(maxRunSeconds, input.maxRunSeconds),
+        allowedTools: input.allowedTools,
+      },
+      tally,
+    );
+    return { ...result, finalText: tally.finalText };
+  };
+
+  return { kind: "managed", runCheck, runSkill };
 }

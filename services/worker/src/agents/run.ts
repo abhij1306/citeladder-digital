@@ -6,7 +6,13 @@ import {
   type RunCheckInput,
   type RunResult,
 } from "@citeladder/agent-runtime";
-import { checkContextSchema, DECLINE_REASONS_SHOWN, renderInstructions, type Catalog } from "@citeladder/agents";
+import {
+  checkContextSchema,
+  DECLINE_REASONS_SHOWN,
+  renderInstructions,
+  type Catalog,
+  type SkillCatalog,
+} from "@citeladder/agents";
 import { LIMITS, PRIORITIES, thresholdsFor, type AgentRunPayload, type CheckKey, type Logger } from "@citeladder/core";
 import { schema, type Database } from "@citeladder/db";
 import { and, count, desc, eq, lt, sql } from "drizzle-orm";
@@ -17,6 +23,8 @@ import { dataAsOf } from "./as-of.ts";
 export type AgentDeps = {
   readonly runtime: AgentRuntime;
   readonly catalog: Catalog;
+  readonly skills: SkillCatalog;
+  readonly inrPerUsd: number;
   readonly toolUrls: Readonly<Record<McpServerName, string>>;
   readonly staleAfterMs: number;
 };

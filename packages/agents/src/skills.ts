@@ -1,0 +1,147 @@
+import { readdir, readFile } from "node:fs/promises";
+import { join } from "node:path";
+import type { FakeScript, FakeSkillScriptSource } from "@citeladder/agent-runtime";
+import {
+  CHECK_KEYS,
+  clientSlugSchema,
+  LIMITS,
+  SCHEDULE_TIMEZONE,
+  SKILL_KEY_PATTERN,
+  skillInputsSchema,
+  skillReportDraftSchema,
+  type SkillInputs,
+} from "@citeladder/core";
+import { z } from "zod";
+import { AGENTS_ROOT, checkToolsSchema, readJson, scenarioSchema, type CheckTools } from "./catalog.ts";
+
+export const SKILLS_ROOT = join(AGENTS_ROOT, "skills");
+
+export const skillMetaSchema = z.object({
+  title: z.string().trim().min(1).max(LIMITS.skillTitleChars),
+  description: z.string().trim().min(1).max(LIMITS.skillDescriptionChars),
+  check_key: z.enum(CHECK_KEYS),
+  version: z.number().int().positive(),
+});
+
+export const skillBudgetSchema = z.object({
+  token_budget: z.number().int().positive(),
+  max_run_seconds: z.number().int().positive().max(LIMITS.skillRunSeconds),
+});
+
+export const SKILL_READ_TOOLS: ReadonlySet<string> = new Set([
+  "sql.schema",
+  "sql.query",
+  "actions.list_open",
+  "google_ads.campaign_performance",
+  "google_ads.impression_share",
+  "google_ads.search_terms",
+  "meta_ads.campaign_insights",
+  "meta_ads.creative_insights",
+  "ga4.landing_pages",
+  "ga4.sessions_by_source",
+  "citeladder.visibility",
+  "citeladder.sources",
+  "citeladder.objections",
+]);
+
+export const skillToolsSchema = checkToolsSchema.refine(
+  (value) => value.tools.every((tool) => tool === "actions.create" || SKILL_READ_TOOLS.has(tool)),
+  { message: "skills use the listed read tools plus actions.create only" },
+);
+
+const skillScenarioExtras = {
+  inputs: z.record(z.string(), z.union([z.string(), z.number(), z.null()])).default({}),
+  report: skillReportDraftSchema,
+};
+
+export const skillScenarioSchema = z.intersection(scenarioSchema, z.object(skillScenarioExtras));
+export type SkillScenario = z.infer<typeof skillScenarioSchema> & { readonly name: string };
+
+export const skillContextSchema = z.object({
+  client_id: clientSlugSchema,
+  as_of: z.iso.date(),
+  timezone: z.string().min(1).default(SCHEDULE_TIMEZONE),
+  inputs: z.record(z.string(), z.union([z.string(), z.number(), z.null()])),
+});
+
+export type SkillDefinition = {
+  readonly key: string;
+  readonly meta: z.infer<typeof skillMetaSchema>;
+  readonly instructions: string;
+  readonly inputs: SkillInputs;
+  readonly tools: CheckTools;
+  readonly budget: z.infer<typeof skillBudgetSchema>;
+  readonly scenarios: readonly SkillScenario[];
+};
+
+export type SkillCatalog = ReadonlyMap<string, SkillDefinition>;
+
+async function loadSkillScenarios(folder: string): Promise<readonly SkillScenario[]> {
+  const files = (await readdir(folder)).filter((file) => file.endsWith(".json")).toSorted();
+  return Promise.all(
+    files.map(async (file) => ({
+      ...(await readJson(join(folder, file), skillScenarioSchema)),
+      name: file.replace(/\.json$/, ""),
+    })),
+  );
+}
+
+export async function loadSkill(key: string, root: string = SKILLS_ROOT): Promise<SkillDefinition> {
+  const folder = join(root, key);
+  const [meta, instructions, inputs, tools, budget, scenarios] = await Promise.all([
+    readJson(join(folder, "skill.json"), skillMetaSchema),
+    readFile(join(folder, "instructions.md"), "utf8"),
+    readJson(join(folder, "inputs.json"), skillInputsSchema),
+    readJson(join(folder, "tools.json"), skillToolsSchema),
+    readJson(join(folder, "budget.json"), skillBudgetSchema),
+    loadSkillScenarios(join(folder, "scenarios")),
+  ]);
+  return { key, meta, instructions, inputs, tools, budget, scenarios };
+}
+
+export async function installedSkills(root: string = SKILLS_ROOT): Promise<readonly string[]> {
+  const entries = await readdir(root, { withFileTypes: true }).catch(() => []);
+  return entries
+    .filter((entry) => entry.isDirectory() && SKILL_KEY_PATTERN.test(entry.name))
+    .map((entry) => entry.name)
+    .toSorted();
+}
+
+export async function loadSkillCatalog(root: string = SKILLS_ROOT): Promise<SkillCatalog> {
+  const keys = await installedSkills(root);
+  const loaded = await Promise.all(keys.map((key) => loadSkill(key, root)));
+  return new Map(loaded.map((skill) => [skill.key, skill]));
+}
+
+export function skillRows(catalog: SkillCatalog) {
+  return [...catalog.values()].map((skill) => ({
+    skillKey: skill.key,
+    title: skill.meta.title,
+    description: skill.meta.description,
+    checkKey: skill.meta.check_key,
+    inputsSchema: skill.inputs,
+    tokenBudget: skill.budget.token_budget,
+    version: skill.meta.version,
+  }));
+}
+
+export function skillScript(skill: SkillDefinition, scenario: SkillScenario, clientId: string): FakeScript {
+  return {
+    calls: scenario.calls.map((call) => ({ server: call.server, tool: call.tool, arguments: call.arguments })),
+    actions: scenario.actions.map((action) => ({ ...action, client_id: clientId, check: skill.meta.check_key })),
+    report: scenario.report,
+  };
+}
+
+export function catalogSkillScripts(
+  catalog: SkillCatalog,
+  isDemoClient: (clientId: string) => boolean,
+): FakeSkillScriptSource {
+  return (input) => {
+    const skill = catalog.get(input.skillKey);
+    if (skill === undefined) return undefined;
+    const kind = isDemoClient(input.clientId) ? "positive" : "negative";
+    const scenario = skill.scenarios.find((candidate) => candidate.kind === kind);
+    return scenario === undefined ? undefined : skillScript(skill, scenario, input.clientId);
+  };
+}

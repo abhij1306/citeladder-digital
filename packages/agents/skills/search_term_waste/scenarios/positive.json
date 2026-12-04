@@ -1,0 +1,142 @@
+{
+  "kind": "positive",
+  "description": "Three search terms on Search: brand and bed covers spent from 1 to 30 Nov with no conversions",
+  "as_of": "2026-12-01",
+  "inputs": { "campaign": "all", "period_days": 30 },
+  "fixture": [],
+  "calls": [
+    { "server": "actions", "tool": "actions.list_open", "arguments": {}, "expect": { "count": 0 } },
+    {
+      "server": "google_ads",
+      "tool": "google_ads.search_terms",
+      "arguments": { "start_date": "2026-11-01", "end_date": "2026-11-30" },
+      "expect": { "total_rows": 3, "truncated": false }
+    },
+    {
+      "server": "google_ads",
+      "tool": "google_ads.campaign_performance",
+      "arguments": { "start_date": "2026-11-01", "end_date": "2026-11-30" }
+    }
+  ],
+  "actions": [
+    {
+      "title": "Add 3 negative keywords to Search: brand and bed covers",
+      "priority": "medium",
+      "est_impact_paise_month": 104959,
+      "impact_kind": "protects_spend",
+      "confidence": "medium",
+      "finding": "From 1 to 30 Nov, king size bed cover set spent ₹365.73, knitted bed cover ₹352.70 and bed cover set online ₹331.16 on Search: brand and bed covers, each with 0 conversions.",
+      "reasoning": [
+        "Each term passed ₹200 of spend and 10 clicks without a single conversion in 30 days.",
+        "Adding them as negatives stops paying for these clicks; the campaign's other terms keep running.",
+        "Campaign spend is watched over 14 days to confirm the saving."
+      ],
+      "evidence": [
+        {
+          "source": "google_ads",
+          "call": "google_ads.search_terms",
+          "result": {
+            "window": { "start_date": "2026-11-01", "end_date": "2026-11-30" },
+            "total_rows": 3,
+            "terms": [
+              {
+                "campaign_id": "5000001002",
+                "search_term": "king size bed cover set",
+                "spend_paise": 36573,
+                "conversions": 0
+              },
+              {
+                "campaign_id": "5000001002",
+                "search_term": "knitted bed cover",
+                "spend_paise": 35270,
+                "conversions": 0
+              },
+              {
+                "campaign_id": "5000001002",
+                "search_term": "bed cover set online",
+                "spend_paise": 33116,
+                "conversions": 0
+              }
+            ]
+          }
+        },
+        {
+          "source": "google_ads",
+          "call": "google_ads.campaign_performance",
+          "result": {
+            "campaigns": [{ "campaign_id": "5000001002", "name": "Search: brand and bed covers", "status": "ENABLED" }]
+          }
+        }
+      ],
+      "proposal": {
+        "type": "add_negative",
+        "executor": "manual_google",
+        "campaign": "google:5000001002",
+        "terms": ["king size bed cover set", "knitted bed cover", "bed cover set online"]
+      },
+      "measurement": {
+        "window_days": 14,
+        "metric": "spend_paise",
+        "query_id": "campaign_spend",
+        "params": { "campaigns": ["google:5000001002"] }
+      },
+      "fingerprint": "skill:add_negative:google:5000001002"
+    }
+  ],
+  "expected_fingerprints": ["skill:add_negative:google:5000001002"],
+  "report": {
+    "answer": "3 search terms on Search: brand and bed covers had 0 conversions in the period; the largest, king size bed cover set, spent ₹365.73.",
+    "findings": [
+      {
+        "title": "king size bed cover set",
+        "detail": "Spent ₹365.73 on 93 clicks with 0 conversions.",
+        "evidence": [
+          {
+            "source": "google_ads",
+            "call": "google_ads.search_terms",
+            "result": {
+              "total_rows": 3,
+              "terms": [
+                {
+                  "search_term": "king size bed cover set",
+                  "clicks": 93,
+                  "spend_paise": 36573,
+                  "conversions": 0
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "title": "knitted bed cover",
+        "detail": "Spent ₹352.70 on 90 clicks with 0 conversions.",
+        "evidence": [
+          {
+            "source": "google_ads",
+            "call": "google_ads.search_terms",
+            "result": {
+              "terms": [{ "search_term": "knitted bed cover", "clicks": 90, "spend_paise": 35270, "conversions": 0 }]
+            }
+          }
+        ]
+      },
+      {
+        "title": "bed cover set online",
+        "detail": "Spent ₹331.16 on 85 clicks with 0 conversions.",
+        "evidence": [
+          {
+            "source": "google_ads",
+            "call": "google_ads.search_terms",
+            "result": {
+              "terms": [{ "search_term": "bed cover set online", "clicks": 85, "spend_paise": 33116, "conversions": 0 }]
+            }
+          }
+        ]
+      }
+    ],
+    "caveats": [
+      "Google Ads cannot tie a Shopify order to a search term, so a term with no matched orders means Google recorded no conversion for it."
+    ]
+  }
+}

@@ -1,0 +1,168 @@
+{
+  "kind": "positive",
+  "description": "Search: brand and bed covers spends with no matched orders while its three search terms never convert; Shopping pays back",
+  "as_of": "2026-12-01",
+  "inputs": { "period_days": 30 },
+  "fixture": [
+    "insert into campaigns (platform, campaign_id, name, status, daily_budget_paise, utm_campaign) values ('google', '5000001001', 'Shopping: knitted bed cover sets', 'ENABLED', 96700, 'shopping_knitted_bed_cover_sets'), ('google', '5000001002', 'Search: brand and bed covers', 'ENABLED', 7300, 'search_brand_bed_covers')",
+    "insert into ad_daily (platform, campaign_id, ad_id, date, spend_paise, impressions, clicks, platform_orders, platform_revenue_paise) select 'google', '5000001001', '5100001001', date '2026-10-31' + g, 100000, 6000, 70, 2, 500000 from generate_series(1, 30) g",
+    "insert into ad_daily (platform, campaign_id, ad_id, date, spend_paise, impressions, clicks, platform_orders, platform_revenue_paise) select 'google', '5000001002', '5100001002', date '2026-10-31' + g, 7300, 330, 17, 1, 150000 from generate_series(1, 30) g",
+    "insert into orders (order_id, created_at, total_paise, financial_status, utm_source, utm_campaign) select 'google-' || g, timestamptz '2026-11-01 06:00:00+00' + ((g - 1) % 30) * interval '1 day', 250000, 'paid', 'google', 'shopping_knitted_bed_cover_sets' from generate_series(1, 42) g",
+    "insert into order_attribution (order_id, channel, platform, campaign_id, method, landing_source) select order_id, 'google_ads', 'google', '5000001001', 'utm', 'organic' from orders where order_id like 'google-%'"
+  ],
+  "calls": [
+    { "server": "actions", "tool": "actions.list_open", "arguments": {}, "expect": { "count": 0 } },
+    {
+      "server": "warehouse",
+      "tool": "sql.query",
+      "arguments": {
+        "sql": "with spend as (select campaign_id, sum(spend_paise) as spend_paise, sum(clicks) as clicks, sum(platform_orders) as platform_orders from ad_daily where platform = 'google' and date >= date '2026-12-01' - 30 and date < date '2026-12-01' group by campaign_id), matched as (select a.campaign_id, count(*) as matched_orders, sum(p.total_paise) as matched_revenue_paise from period_orders(date '2026-12-01' - 30, date '2026-12-01') p join order_attribution a on a.order_id = p.order_id where a.platform = 'google' and a.method in ('utm', 'coupon') group by a.campaign_id) select 'google:' || s.campaign_id as campaign, k.name, s.spend_paise, s.clicks, s.platform_orders, coalesce(m.matched_orders, 0) as matched_orders, coalesce(m.matched_revenue_paise, 0) as matched_revenue_paise, round(coalesce(m.matched_revenue_paise, 0)::numeric / nullif(s.spend_paise, 0), 2) as matched_return from spend s join campaigns k on k.platform = 'google' and k.campaign_id = s.campaign_id left join matched m on m.campaign_id = s.campaign_id order by s.spend_paise desc"
+      }
+    },
+    {
+      "server": "google_ads",
+      "tool": "google_ads.search_terms",
+      "arguments": { "start_date": "2026-11-01", "end_date": "2026-11-30", "campaign_id": "5000001002" },
+      "expect": { "total_rows": 3 }
+    }
+  ],
+  "actions": [
+    {
+      "title": "Add 3 negative keywords to Search: brand and bed covers",
+      "priority": "medium",
+      "est_impact_paise_month": 104959,
+      "impact_kind": "protects_spend",
+      "confidence": "medium",
+      "finding": "Search: brand and bed covers spent ₹2,190 with 0 matched orders (matched return 0.00×), and its 3 search terms king size bed cover set (₹365.73), knitted bed cover (₹352.70) and bed cover set online (₹331.16) had 0 conversions.",
+      "reasoning": [
+        "The campaign brought no Shopify order in 30 days while Google claims conversions for it.",
+        "Its biggest search terms never converted, so adding them as negatives cuts spend without losing orders.",
+        "Campaign spend is watched over 14 days to confirm the saving."
+      ],
+      "evidence": [
+        {
+          "source": "sql",
+          "query": "with spend as (select campaign_id, sum(spend_paise) as spend_paise, sum(clicks) as clicks, sum(platform_orders) as platform_orders from ad_daily where platform = 'google' and date >= date '2026-12-01' - 30 and date < date '2026-12-01' group by campaign_id), matched as (select a.campaign_id, count(*) as matched_orders, sum(p.total_paise) as matched_revenue_paise from period_orders(date '2026-12-01' - 30, date '2026-12-01') p join order_attribution a on a.order_id = p.order_id where a.platform = 'google' and a.method in ('utm', 'coupon') group by a.campaign_id) select 'google:' || s.campaign_id as campaign, k.name, s.spend_paise, s.clicks, s.platform_orders, coalesce(m.matched_orders, 0) as matched_orders, coalesce(m.matched_revenue_paise, 0) as matched_revenue_paise, round(coalesce(m.matched_revenue_paise, 0)::numeric / nullif(s.spend_paise, 0), 2) as matched_return from spend s join campaigns k on k.platform = 'google' and k.campaign_id = s.campaign_id left join matched m on m.campaign_id = s.campaign_id order by s.spend_paise desc",
+          "rows": 2,
+          "snapshot": [
+            {
+              "campaign": "google:5000001002",
+              "name": "Search: brand and bed covers",
+              "spend_paise": "219000",
+              "matched_orders": "0",
+              "matched_return": "0.00"
+            }
+          ]
+        },
+        {
+          "source": "google_ads",
+          "call": "google_ads.search_terms",
+          "result": {
+            "window": { "start_date": "2026-11-01", "end_date": "2026-11-30" },
+            "total_rows": 3,
+            "terms": [
+              {
+                "campaign_id": "5000001002",
+                "search_term": "king size bed cover set",
+                "spend_paise": 36573,
+                "conversions": 0
+              },
+              {
+                "campaign_id": "5000001002",
+                "search_term": "knitted bed cover",
+                "spend_paise": 35270,
+                "conversions": 0
+              },
+              {
+                "campaign_id": "5000001002",
+                "search_term": "bed cover set online",
+                "spend_paise": 33116,
+                "conversions": 0
+              }
+            ]
+          }
+        }
+      ],
+      "proposal": {
+        "type": "add_negative",
+        "executor": "manual_google",
+        "campaign": "google:5000001002",
+        "terms": ["king size bed cover set", "knitted bed cover", "bed cover set online"]
+      },
+      "measurement": {
+        "window_days": 14,
+        "metric": "spend_paise",
+        "query_id": "campaign_spend",
+        "params": { "campaigns": ["google:5000001002"] }
+      },
+      "fingerprint": "skill:add_negative:google:5000001002"
+    }
+  ],
+  "expected_fingerprints": ["skill:add_negative:google:5000001002"],
+  "report": {
+    "answer": "Search: brand and bed covers returned 0.00× on ₹2,190 of spend with 0 matched orders, and its 3 search terms never converted, so they are proposed as negative keywords.",
+    "findings": [
+      {
+        "title": "Search: brand and bed covers does not pay back",
+        "detail": "₹2,190 of spend, 0 matched orders and a matched return of 0.00×, while Google claims 30 conversions.",
+        "evidence": [
+          {
+            "source": "sql",
+            "query": "with spend as (select campaign_id, sum(spend_paise) as spend_paise, sum(clicks) as clicks, sum(platform_orders) as platform_orders from ad_daily where platform = 'google' and date >= date '2026-12-01' - 30 and date < date '2026-12-01' group by campaign_id), matched as (select a.campaign_id, count(*) as matched_orders, sum(p.total_paise) as matched_revenue_paise from period_orders(date '2026-12-01' - 30, date '2026-12-01') p join order_attribution a on a.order_id = p.order_id where a.platform = 'google' and a.method in ('utm', 'coupon') group by a.campaign_id) select 'google:' || s.campaign_id as campaign, k.name, s.spend_paise, s.clicks, s.platform_orders, coalesce(m.matched_orders, 0) as matched_orders, coalesce(m.matched_revenue_paise, 0) as matched_revenue_paise, round(coalesce(m.matched_revenue_paise, 0)::numeric / nullif(s.spend_paise, 0), 2) as matched_return from spend s join campaigns k on k.platform = 'google' and k.campaign_id = s.campaign_id left join matched m on m.campaign_id = s.campaign_id order by s.spend_paise desc",
+            "rows": 2,
+            "snapshot": [
+              {
+                "campaign": "google:5000001002",
+                "spend_paise": "219000",
+                "platform_orders": 30,
+                "matched_orders": "0",
+                "matched_return": "0.00"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "title": "Shopping: knitted bed cover sets pays back",
+        "detail": "42 matched orders worth ₹1,05,000 on ₹30,000 of spend, a matched return of 3.50×.",
+        "evidence": [
+          {
+            "source": "sql",
+            "query": "with spend as (select campaign_id, sum(spend_paise) as spend_paise, sum(clicks) as clicks, sum(platform_orders) as platform_orders from ad_daily where platform = 'google' and date >= date '2026-12-01' - 30 and date < date '2026-12-01' group by campaign_id), matched as (select a.campaign_id, count(*) as matched_orders, sum(p.total_paise) as matched_revenue_paise from period_orders(date '2026-12-01' - 30, date '2026-12-01') p join order_attribution a on a.order_id = p.order_id where a.platform = 'google' and a.method in ('utm', 'coupon') group by a.campaign_id) select 'google:' || s.campaign_id as campaign, k.name, s.spend_paise, s.clicks, s.platform_orders, coalesce(m.matched_orders, 0) as matched_orders, coalesce(m.matched_revenue_paise, 0) as matched_revenue_paise, round(coalesce(m.matched_revenue_paise, 0)::numeric / nullif(s.spend_paise, 0), 2) as matched_return from spend s join campaigns k on k.platform = 'google' and k.campaign_id = s.campaign_id left join matched m on m.campaign_id = s.campaign_id order by s.spend_paise desc",
+            "rows": 2,
+            "snapshot": [
+              {
+                "campaign": "google:5000001001",
+                "spend_paise": "3000000",
+                "matched_orders": "42",
+                "matched_revenue_paise": "10500000",
+                "matched_return": "3.50"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "title": "3 search terms with no conversions",
+        "detail": "king size bed cover set spent ₹365.73, knitted bed cover ₹352.70 and bed cover set online ₹331.16, each with 0 conversions.",
+        "evidence": [
+          {
+            "source": "google_ads",
+            "call": "google_ads.search_terms",
+            "result": {
+              "total_rows": 3,
+              "terms": [
+                { "search_term": "king size bed cover set", "spend_paise": 36573, "conversions": 0 },
+                { "search_term": "knitted bed cover", "spend_paise": 35270, "conversions": 0 },
+                { "search_term": "bed cover set online", "spend_paise": 33116, "conversions": 0 }
+              ]
+            }
+          }
+        ]
+      }
+    ],
+    "caveats": [
+      "Matched orders come from coupon and UTM matches; Google cannot tie an order to a search term, so term-level waste uses Google's own conversion count."
+    ]
+  }
+}

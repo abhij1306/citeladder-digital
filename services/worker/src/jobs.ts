@@ -4,6 +4,7 @@ import {
   clientSlugSchema,
   LIMITS,
   localDate,
+  skillRunPayloadSchema,
   zonedMidnight,
   type CheckKey,
   type Logger,
@@ -26,6 +27,7 @@ import { sweepActions, type ActionJob } from "./actions/sweep.ts";
 import type { ExecutionTargetSource } from "./actions/targets.ts";
 import { hasAdData } from "./agents/as-of.ts";
 import { checksNeverRun, runAgentCheck, type AgentDeps } from "./agents/run.ts";
+import { runSkillJob } from "./skills/run.ts";
 import { activeClient, clientTimeZone } from "./clients.ts";
 import { fixtureCrmSocial, pullCrmSocial, type CrmSocialResult, type CrmSocialSources } from "./crm-social.ts";
 import {
@@ -47,6 +49,7 @@ export const JOB_NAMES = [
   "refresh",
   "match_orders",
   "agent_run",
+  "skill_run",
   "actions_sweep",
   "execute_action",
   "measure_action",
@@ -295,6 +298,8 @@ async function dispatch(deps: JobDeps, run: ClientRun): Promise<JobCounts> {
       return matchThenStartChecks(deps, run);
     case "agent_run":
       return runAgentCheck(deps, agentRunPayloadSchema.parse(run.payload));
+    case "skill_run":
+      return runSkillJob(deps, skillRunPayloadSchema.parse(run.payload));
     case "actions_sweep":
       return sweepActions({ ...deps, queue: deps.followUp }, run.clientId);
     case "execute_action":

@@ -1,0 +1,6 @@
+{
+  "title": "Keyword audit",
+  "description": "Google campaigns scored by matched return, wasted spend and the negative keywords they are missing.",
+  "check_key": "paid_vs_ai_answers",
+  "version": 1
+}
