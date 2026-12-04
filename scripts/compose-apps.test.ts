@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 
@@ -18,7 +18,10 @@ const serviceSchema = z.object({
   build: z.object({ dockerfile: z.string(), args: z.record(z.string(), z.string()).optional() }).optional(),
   environment: z.record(z.string(), z.string().nullable()).optional(),
 });
-const composeSchema = z.object({ services: z.record(z.string(), serviceSchema) });
+const composeSchema = z.object({
+  services: z.record(z.string(), serviceSchema),
+  secrets: z.record(z.string(), z.object({ file: z.string() })).optional(),
+});
 const packageSchema = z.object({ name: z.string(), scripts: z.record(z.string(), z.string()).optional() });
 
 const dockerAvailable = spawnSync("docker", ["compose", "version"]).status === 0;
@@ -27,7 +30,7 @@ function run(command: string, args: readonly string[], env: Record<string, strin
   return spawnSync(command, args, { cwd: root, encoding: "utf8", env: { ...process.env, ...env } });
 }
 
-function appsConfig(profiles: string) {
+function appsCompose(profiles: string, extraCaFile = "") {
   const result = run(
     "docker",
     [
@@ -42,10 +45,14 @@ function appsConfig(profiles: string) {
       "--format",
       "json",
     ],
-    { COMPOSE_PROFILES: profiles },
+    { COMPOSE_PROFILES: profiles, EXTRA_CA_FILE: extraCaFile },
   );
   if (result.status !== 0) throw new Error(result.stderr);
-  return composeSchema.parse(JSON.parse(result.stdout)).services;
+  return composeSchema.parse(JSON.parse(result.stdout));
+}
+
+function appsConfig(profiles: string) {
+  return appsCompose(profiles).services;
 }
 
 function pinnedImages(): Set<string> {
@@ -116,6 +123,16 @@ describe.skipIf(!dockerAvailable)("production compose", () => {
     expect(holders("ANTHROPIC_API_KEY")).toEqual(["worker"]);
     expect(holders("APP_ENCRYPTION_KEY")).toEqual(["worker"]);
     expect(holders("CONTACT_KEY_SECRET")).toEqual(["console", "worker"]);
+  });
+
+  it("reads build secrets from inside the repository unless a CA bundle is given", () => {
+    const secrets = appsCompose("*").secrets ?? {};
+    expect(Object.keys(secrets)).toEqual(["extra_ca"]);
+    for (const secret of Object.values(secrets)) {
+      expect(relative(root, secret.file)).toBe("deploy/docker/no-extra-ca.crt");
+      expect(readFileSync(secret.file, "utf8")).toBe("");
+    }
+    expect(appsCompose("*", "/etc/ssl/certs/proxy.pem").secrets?.extra_ca?.file).toBe("/etc/ssl/certs/proxy.pem");
   });
 
   it("connects every engine except Temporal to its own database with its own role", () => {

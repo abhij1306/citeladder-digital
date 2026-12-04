@@ -22,6 +22,7 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 source "$root/deploy/lib/common.sh"
 
 dir="$(install_dir)"
+[[ "$dir" == /* ]] || dir="$PWD/$dir"
 env_file="$dir/.env"
 action="${1:-}"
 if [[ $# -gt 0 ]]; then shift; fi
@@ -45,8 +46,8 @@ compose=(docker compose --project-name "${project:-citeladder}" --env-file "$ver
 if [[ -n "$(env_get "$env_file" AIRBYTE_LINK_ADDRESS)" ]]; then compose+=(-f "$root/deploy/airbyte/postgres-link.yaml"); fi
 
 case "$action" in
-  up) exec "${compose[@]}" up --detach --wait --wait-timeout "${wait_timeout:-1800}" --remove-orphans "$@" ;;
-  build) exec "${compose[@]}" build "$@" ;;
+  up) cd "$root" && exec "${compose[@]}" up --detach --wait --wait-timeout "${wait_timeout:-1800}" --remove-orphans "$@" ;;
+  build) cd "$root" && exec "${compose[@]}" build "$@" ;;
   pull) exec "${compose[@]}" pull --ignore-buildable --policy missing "$@" ;;
   down) COMPOSE_PROFILES='*' exec "${compose[@]}" down --remove-orphans "$@" ;;
   exec) exec "${compose[@]}" exec -T "$@" ;;
