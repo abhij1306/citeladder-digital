@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatCompact, formatInr, formatInrCompact, paiseToRupees, rupeesToPaise } from "./money.ts";
+import { formatCompact, formatInr, formatInrCell, formatInrCompact, paiseToRupees, rupeesToPaise } from "./money.ts";
 
 describe("paise conversion", () => {
   it("stores rupees as whole paise", () => {
@@ -28,6 +28,20 @@ describe("formatInr", () => {
     [-1_500_000, "−₹15,000"],
   ])("formats %i paise as %s", (paise, expected) => {
     expect(formatInr(paise)).toBe(expected);
+  });
+});
+
+describe("formatInrCell", () => {
+  it.each([
+    [210_000, "₹2,100"],
+    [3_800_000, "₹38,000"],
+    [9_999_900, "₹99,999"],
+    [10_000_000, "₹1.0L"],
+    [11_000_000, "₹1.1L"],
+    [11_400_000, "₹1.14L"],
+    [-400_000, "−₹4,000"],
+  ])("shows %i paise as %s: whole rupees below a lakh, lakh above", (paise, text) => {
+    expect(formatInrCell(paise)).toBe(text);
   });
 });
 

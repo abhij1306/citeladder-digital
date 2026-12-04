@@ -129,7 +129,7 @@ async function writePosts(
     .onConflictDoUpdate({
       target: input.tables.socialPosts.postId,
       set: {
-        ...excludedSet(table, ["postId", "reach", "clicks"]),
+        ...excludedSet(table, ["postId", "title", "campaignRef", "reach", "clicks"]),
         ...(input.measured ? stats : {}),
       },
     });

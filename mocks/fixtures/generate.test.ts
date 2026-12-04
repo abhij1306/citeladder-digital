@@ -209,7 +209,11 @@ describe("demo_home_textiles generator", () => {
   });
 
   it("publishes Instagram posts three times a week with 62K reach and 840 clicks in November", () => {
-    const november = demo.socialPosts.filter((post) => inNovember(post.publishedAt));
+    const november = demo.socialPosts.flatMap((post) =>
+      post.publishedAt !== null && inNovember(post.publishedAt)
+        ? [{ reach: post.reach ?? NaN, clicks: post.clicks ?? NaN }]
+        : [],
+    );
     expect(november).toHaveLength(13);
     expect(sum(november, (post) => post.reach)).toBe(62_000);
     expect(sum(november, (post) => post.clicks)).toBe(840);

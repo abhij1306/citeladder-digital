@@ -454,6 +454,8 @@ export type DemoCampaign = {
   readonly status: string;
   readonly utmCampaign: string | null;
   readonly couponCode: string | null;
+  readonly audience: string | null;
+  readonly scheduledAt: string | null;
 };
 
 export const ENGINE_CAMPAIGNS: readonly DemoCampaign[] = [
@@ -464,6 +466,8 @@ export const ENGINE_CAMPAIGNS: readonly DemoCampaign[] = [
     status: "live",
     utmCampaign: null,
     couponCode: "COMEBACK10",
+    audience: "Checkout started, no order",
+    scheduledAt: null,
   },
   {
     platform: "whatsapp",
@@ -472,6 +476,8 @@ export const ENGINE_CAMPAIGNS: readonly DemoCampaign[] = [
     status: "scheduled",
     utmCampaign: "winter_throws_repeat",
     couponCode: null,
+    audience: "Repeat buyers, opted in",
+    scheduledAt: "2026-12-02T11:00:00+05:30",
   },
   {
     platform: "email",
@@ -480,6 +486,8 @@ export const ENGINE_CAMPAIGNS: readonly DemoCampaign[] = [
     status: "live",
     utmCampaign: "welcome_series",
     couponCode: null,
+    audience: "New subscribers",
+    scheduledAt: null,
   },
   {
     platform: "email",
@@ -488,6 +496,8 @@ export const ENGINE_CAMPAIGNS: readonly DemoCampaign[] = [
     status: "live",
     utmCampaign: "weekend_sale_reminder",
     couponCode: null,
+    audience: "Email opted in",
+    scheduledAt: "2026-12-05T10:00:00+05:30",
   },
   {
     platform: "email",
@@ -496,6 +506,8 @@ export const ENGINE_CAMPAIGNS: readonly DemoCampaign[] = [
     status: "scheduled",
     utmCampaign: "baby_gift_sets_launch",
     couponCode: null,
+    audience: "Baby product buyers",
+    scheduledAt: "2026-12-01T10:00:00+05:30",
   },
   {
     platform: "social",
@@ -504,6 +516,8 @@ export const ENGINE_CAMPAIGNS: readonly DemoCampaign[] = [
     status: "live",
     utmCampaign: "cushion_styling_reels",
     couponCode: null,
+    audience: "Instagram, Pinterest",
+    scheduledAt: null,
   },
 ];
 
@@ -586,6 +600,12 @@ export const SEGMENTS: readonly DemoSegment[] = [
 export const SOCIAL_NOVEMBER = { reach: 62_000, clicks: 840 } as const;
 export const SOCIAL_POST_WEEKDAYS: readonly number[] = [1, 3, 5];
 export const SOCIAL_POST_MINUTES = 19 * 60;
+export const SOCIAL_REELS = { title: "Reel: cushion cover styling", campaignRef: "social_cushion_reels" } as const;
+export const UPCOMING_SOCIAL_POSTS: readonly {
+  readonly postId: string;
+  readonly title: string;
+  readonly scheduledAt: string;
+}[] = [{ postId: "ig_20261203_carousel", title: "Carousel: bed cover sets", scheduledAt: "2026-12-03T19:00:00+05:30" }];
 
 export type MessagingSpec = {
   readonly channel: "whatsapp" | "email";

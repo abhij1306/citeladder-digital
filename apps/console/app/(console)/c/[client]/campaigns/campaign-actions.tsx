@@ -1,0 +1,299 @@
+"use client";
+
+import {
+  Button,
+  Dialog,
+  DialogClose,
+  DialogContent,
+  Field,
+  Menu,
+  MenuContent,
+  MenuItem,
+  MenuLabel,
+  MenuSeparator,
+  MenuTrigger,
+  Text,
+} from "@citeladder/ui";
+import { ChevronDown, ExternalLink, MoreHorizontal } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useRef, useState, type FormEvent } from "react";
+import { z } from "zod";
+import type { RowMenu } from "@/lib/campaigns";
+
+const VERBS = ["schedule", "pause", "test"] as const;
+type Verb = (typeof VERBS)[number];
+type CampaignTarget = { readonly ref: string; readonly name: string };
+
+const outcomeSchema = z.object({
+  outcome: z.discriminatedUnion("kind", [
+    z.object({ kind: z.enum(["applied", "unchanged"]), ref: z.string() }),
+    z.object({ kind: z.enum(["drifted", "refused"]), note: z.string() }),
+    z.object({ kind: z.enum(["not_connected", "unsupported", "past"]) }),
+  ]),
+});
+const problemSchema = z.object({ error: z.object({ fields: z.array(z.string()).default([]) }) });
+
+type Sent =
+  | { readonly kind: "done" }
+  | { readonly kind: "field"; readonly text: string }
+  | { readonly kind: "notice"; readonly text: string };
+
+const FAILED = "The change was not sent. Check your connection and try again.";
+
+type VerbCopy = { readonly item: string; readonly title: string; readonly submit: string; readonly invalid: string };
+
+const copy: Record<Verb, VerbCopy> = {
+  schedule: { item: "Schedule…", title: "Schedule", submit: "Schedule", invalid: "Choose a date and time." },
+  pause: { item: "Pause", title: "Pause", submit: "Pause campaign", invalid: "" },
+  test: {
+    item: "Send test…",
+    title: "Send a test of",
+    submit: "Send test",
+    invalid: "Enter 1 to 5 email addresses, separated by commas.",
+  },
+};
+
+async function sendChange(url: string, body: unknown, verb: Verb): Promise<Sent> {
+  try {
+    const response = await fetch(url, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const json: unknown = await response.json().catch(() => undefined);
+    if (!response.ok) {
+      const fields = problemSchema.safeParse(json);
+      return fields.success && fields.data.error.fields.length > 0
+        ? { kind: "field", text: copy[verb].invalid }
+        : { kind: "notice", text: FAILED };
+    }
+    const parsed = outcomeSchema.safeParse(json);
+    return parsed.success ? outcomeText(parsed.data.outcome) : { kind: "notice", text: FAILED };
+  } catch {
+    return { kind: "notice", text: FAILED };
+  }
+}
+
+function outcomeText(outcome: z.output<typeof outcomeSchema>["outcome"]): Sent {
+  switch (outcome.kind) {
+    case "applied":
+    case "unchanged":
+      return { kind: "done" };
+    case "drifted":
+      return { kind: "notice", text: `The campaign changed in Listmonk: ${outcome.note}. Reload to see it.` };
+    case "refused":
+      return { kind: "notice", text: `Listmonk did not accept the change: ${outcome.note}` };
+    case "not_connected":
+      return { kind: "notice", text: "Listmonk is not connected for this client." };
+    case "unsupported":
+      return { kind: "notice", text: "Change this campaign through Actions or in its own tool." };
+    case "past":
+      return { kind: "field", text: "Choose a time in the future." };
+    default: {
+      const unreachable: never = outcome;
+      return unreachable;
+    }
+  }
+}
+
+function bodyFor(verb: Verb, input: { value: string; key: string }) {
+  switch (verb) {
+    case "schedule":
+      return { at: input.value, key: input.key };
+    case "pause":
+      return { key: input.key };
+    case "test":
+      return {
+        to: input.value
+          .split(",")
+          .map((address) => address.trim())
+          .filter((address) => address !== ""),
+        key: input.key,
+      };
+    default: {
+      const unreachable: never = verb;
+      return unreachable;
+    }
+  }
+}
+
+function ChangeForm({
+  verb,
+  url,
+  timeZone,
+  onDone,
+}: Readonly<{ verb: Verb; url: string; timeZone: string; onDone: () => void }>) {
+  const [key] = useState(() => crypto.randomUUID());
+  const [value, setValue] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<Sent | undefined>();
+  const fieldId = `campaign-${verb}-field`;
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (verb !== "pause" && value.trim() === "") {
+      setResult({ kind: "field", text: copy[verb].invalid });
+      document.getElementById(fieldId)?.focus();
+      return;
+    }
+    setBusy(true);
+    const sent = await sendChange(url, bodyFor(verb, { value, key }), verb);
+    setBusy(false);
+    setResult(sent);
+    if (sent.kind === "done") onDone();
+    if (sent.kind === "field") document.getElementById(fieldId)?.focus();
+  };
+  const fieldError = result?.kind === "field" ? result.text : undefined;
+  return (
+    <form noValidate onSubmit={submit} className="flex flex-col gap-4">
+      {verb === "schedule" ? (
+        <Field
+          id={fieldId}
+          type="datetime-local"
+          label="Send at"
+          help={`Time in ${timeZone}.`}
+          error={fieldError}
+          value={value}
+          onChange={(event) => setValue(event.target.value)}
+        />
+      ) : null}
+      {verb === "test" ? (
+        <Field
+          id={fieldId}
+          type="text"
+          inputMode="email"
+          autoComplete="off"
+          label="Send to"
+          help="Up to 5 email addresses, separated by commas."
+          error={fieldError}
+          value={value}
+          onChange={(event) => setValue(event.target.value)}
+        />
+      ) : null}
+      {result?.kind === "notice" ? (
+        <Text as="p" role="alert" className="m-0 text-negative">
+          {result.text}
+        </Text>
+      ) : null}
+      <div className="flex justify-end gap-2">
+        <DialogClose asChild>
+          <Button variant="ghost">Cancel</Button>
+        </DialogClose>
+        <Button type="submit" variant="primary" disabled={busy}>
+          {copy[verb].submit}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+function EngineLinkItem({ label, href }: Readonly<{ label: string; href: string }>) {
+  return (
+    <MenuItem asChild>
+      <a href={href} target="_blank" rel="noreferrer">
+        <ExternalLink aria-hidden />
+        {label}
+      </a>
+    </MenuItem>
+  );
+}
+
+export function CampaignRowActions({
+  clientId,
+  timeZone,
+  campaign,
+  menu,
+}: Readonly<{ clientId: string; timeZone: string; campaign: CampaignTarget; menu: RowMenu }>) {
+  const router = useRouter();
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [verb, setVerb] = useState<Verb | undefined>();
+  if (menu.kind === "none") return null;
+  const url = (chosen: Verb) => `/api/c/${clientId}/campaigns/${encodeURIComponent(campaign.ref)}/${chosen}`;
+  return (
+    <>
+      <Menu>
+        <MenuTrigger asChild>
+          <Button ref={trigger} variant="ghost" size="icon" aria-label={`More for ${campaign.name}`}>
+            <MoreHorizontal aria-hidden />
+          </Button>
+        </MenuTrigger>
+        <MenuContent align="end">
+          {menu.kind === "link" ? <EngineLinkItem label={menu.label} href={menu.href} /> : null}
+          {menu.kind === "email" && !menu.connected ? (
+            <MenuLabel>Connect Listmonk to change this campaign</MenuLabel>
+          ) : null}
+          {menu.kind === "email"
+            ? VERBS.map((choice) => (
+                <MenuItem key={choice} disabled={!menu.connected} onSelect={() => setVerb(choice)}>
+                  {copy[choice].item}
+                </MenuItem>
+              ))
+            : null}
+          {menu.kind === "email" && menu.editor !== null ? (
+            <>
+              <MenuSeparator />
+              <EngineLinkItem label="Open in Listmonk" href={menu.editor} />
+            </>
+          ) : null}
+        </MenuContent>
+      </Menu>
+      <Dialog
+        open={verb !== undefined}
+        onOpenChange={(open) => {
+          if (!open) setVerb(undefined);
+        }}
+      >
+        {verb === undefined ? null : (
+          <DialogContent
+            key={verb}
+            title={`${copy[verb].title} ${campaign.name}`}
+            description={verb === "pause" ? "Listmonk stops sending it. You can resume it in Listmonk." : undefined}
+            onCloseAutoFocus={(event) => {
+              event.preventDefault();
+              trigger.current?.focus();
+            }}
+          >
+            <ChangeForm
+              verb={verb}
+              url={url(verb)}
+              timeZone={timeZone}
+              onDone={() => {
+                setVerb(undefined);
+                router.refresh();
+              }}
+            />
+          </DialogContent>
+        )}
+      </Dialog>
+    </>
+  );
+}
+
+export type NewCampaignLinks = { readonly email: string | null; readonly social: string | null };
+
+export function NewCampaignMenu({ links }: Readonly<{ links: NewCampaignLinks }>) {
+  const choices = [
+    { key: "email", label: "Email in Listmonk", href: links.email },
+    { key: "social", label: "Social post in Postiz", href: links.social },
+  ];
+  return (
+    <Menu>
+      <MenuTrigger asChild>
+        <Button variant="primary">
+          New campaign
+          <ChevronDown aria-hidden />
+        </Button>
+      </MenuTrigger>
+      <MenuContent align="end">
+        {choices.map((choice) =>
+          choice.href === null ? (
+            <MenuItem key={choice.key} disabled>
+              {`${choice.label}: not connected`}
+            </MenuItem>
+          ) : (
+            <EngineLinkItem key={choice.key} label={choice.label} href={choice.href} />
+          ),
+        )}
+      </MenuContent>
+    </Menu>
+  );
+}

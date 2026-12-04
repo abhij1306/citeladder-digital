@@ -1,0 +1,42 @@
+import { createLogger, DEMO_CLIENT_SLUG } from "@citeladder/core";
+import { connect, databaseUrlFromEnv } from "@citeladder/db";
+import { createFixtureIngestor } from "@citeladder/ingest";
+import { demoData } from "@citeladder/mocks-server/airbyte";
+import { z } from "zod";
+import { NO_CRM_SOCIAL } from "../crm-social.ts";
+import { runJob, type JobDeps, type JobName } from "../jobs.ts";
+
+const DEMO_ONLY_SECRET = "demo-fixture-contact-key-secret";
+const SEED_JOBS: readonly JobName[] = ["ingest_shopify", "ingest_ads", "pull_engines", "refresh", "match_orders"];
+
+const secret = z.string().min(16).catch(DEMO_ONLY_SECRET).parse(process.env["CONTACT_KEY_SECRET"]);
+const logger = createLogger("worker:seed-demo");
+const { db, close } = connect(databaseUrlFromEnv());
+const fixtureFor = (clientId: string) => (clientId === DEMO_CLIENT_SLUG ? demoData() : null);
+const deps: JobDeps = {
+  db,
+  ingestor: createFixtureIngestor(db, fixtureFor),
+  engineFixtures: fixtureFor,
+  messagingSources: () => [],
+  crmSocialSources: () => NO_CRM_SOCIAL,
+  contactKeySecret: secret,
+  enqueue: () => Promise.resolve(),
+  logger,
+  now: () => new Date(),
+};
+
+try {
+  await SEED_JOBS.reduce<Promise<unknown>>(
+    (previous, name) =>
+      previous.then(() =>
+        runJob(deps, { name, id: `${name}-seed`, payload: { clientId: DEMO_CLIENT_SLUG }, retried: false }),
+      ),
+    Promise.resolve(),
+  );
+  logger.info("demo client data loaded", { clientId: DEMO_CLIENT_SLUG });
+} catch (error) {
+  logger.error("demo seed failed", { error: error instanceof Error ? error.message : String(error) });
+  process.exitCode = 1;
+} finally {
+  await close();
+}

@@ -129,6 +129,8 @@ export function cleanTables(schemaName: string) {
       dailyBudgetPaise: paise("daily_budget_paise"),
       utmCampaign: text("utm_campaign"),
       couponCode: text("coupon_code"),
+      audience: text("audience"),
+      scheduledAt: instant("scheduled_at"),
     },
     (t) => [
       primaryKey({ name: "campaigns_pk", columns: [t.platform, t.campaignId] }),
@@ -137,6 +139,7 @@ export function cleanTables(schemaName: string) {
       check("campaigns_utm_bytes", maxBytes(t.utmCampaign, LIMITS.externalIdBytes)),
       check("campaigns_coupon_bytes", maxBytes(t.couponCode, LIMITS.externalIdBytes)),
       check("campaigns_budget", nonNegative(t.dailyBudgetPaise)),
+      check("campaigns_audience_bytes", maxBytes(t.audience, LIMITS.externalTextBytes)),
       index("campaigns_utm").on(sql`lower(${t.utmCampaign})`),
       index("campaigns_coupon").on(sql`upper(${t.couponCode})`),
     ],
@@ -328,12 +331,20 @@ export function cleanTables(schemaName: string) {
     {
       postId: text("post_id").primaryKey(),
       channel: text("channel").notNull(),
+      title: text("title"),
+      campaignRef: text("campaign_ref"),
       scheduledAt: instant("scheduled_at"),
       publishedAt: instant("published_at"),
       reach: integer("reach"),
       clicks: integer("clicks"),
     },
-    (t) => [idBound("social_posts", t.postId), check("social_posts_metrics", nonNegative(t.reach, t.clicks))],
+    (t) => [
+      idBound("social_posts", t.postId),
+      idBound("social_posts", t.campaignRef),
+      check("social_posts_title_bytes", maxBytes(t.title, LIMITS.externalTextBytes)),
+      check("social_posts_metrics", nonNegative(t.reach, t.clicks)),
+      index("social_posts_scheduled_at").on(t.scheduledAt),
+    ],
   );
 
   const feedIssues = clean.table(

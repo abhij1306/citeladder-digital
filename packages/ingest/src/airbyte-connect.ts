@@ -14,13 +14,15 @@ import {
   type ProvisionedConnection,
 } from "./airbyte-setup.ts";
 
-export const DEFAULT_TEMPLATE_DIR = join(import.meta.dirname, "../../../deploy/airbyte/templates");
+export function defaultTemplateDir(): string {
+  return join(import.meta.dirname, "../../../deploy/airbyte/templates");
+}
 
 const argsSchema = z.object({
   client: z.string().min(1),
   source: z.enum(AIRBYTE_SOURCES),
   values: z.string().min(1),
-  templates: z.string().min(1).default(DEFAULT_TEMPLATE_DIR),
+  templates: z.string().min(1).default(defaultTemplateDir),
 });
 export type ConnectArgs = z.infer<typeof argsSchema>;
 

@@ -31,4 +31,6 @@ export const LIMITS = {
   consentSourceChars: 80,
   socialAnalyticsPerPull: 10,
   socialHorizonDays: 30,
+  campaignRows: 500,
+  calendarItems: 200,
 } as const;

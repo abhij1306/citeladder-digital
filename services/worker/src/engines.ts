@@ -62,6 +62,8 @@ export async function pullEngineFixtures(
             status: campaign.status,
             utmCampaign: campaign.utmCampaign,
             couponCode: campaign.couponCode,
+            audience: campaign.audience,
+            scheduledAt: campaign.scheduledAt === null ? null : new Date(campaign.scheduledAt),
           })),
         )
         .onConflictDoUpdate({
@@ -100,7 +102,7 @@ export async function pullEngineFixtures(
               batch.map((post) => ({
                 ...post,
                 scheduledAt: new Date(post.scheduledAt),
-                publishedAt: new Date(post.publishedAt),
+                publishedAt: post.publishedAt === null ? null : new Date(post.publishedAt),
               })),
             )
             .onConflictDoUpdate({
