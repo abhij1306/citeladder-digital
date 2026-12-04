@@ -417,16 +417,24 @@ async function failedAttempt(
   throw input.error;
 }
 
+async function waiting(
+  deps: ActionDeps,
+  input: { readonly ref: ActionRef; readonly action: StoredAction; readonly plan: Ready },
+): Promise<string | null> {
+  const { ref, action, plan } = input;
+  if (plan.kind === "manual" && action.status === "executing") return "waiting for completion";
+  if (action.status === "approved" && beforeSendWindow(plan, deps.now())) return "waiting for send window";
+  if (plan.kind === "meta_source" && (await metaSourceNote(deps.db, ref)) !== null) return "waiting for completion";
+  return null;
+}
+
 export async function executeAction(deps: ActionDeps, ref: ActionRef): Promise<Counts> {
   const action = await loadAction(deps.db, ref);
   if (action === null) return { skipped: "action missing" };
   if (action.status !== "approved" && action.status !== "executing") return { skipped: `action is ${action.status}` };
   const plan = ready(planFor(action), await approvedInput(deps.db, ref));
-  if (plan.kind === "manual" && action.status === "executing") return { skipped: "waiting for completion" };
-  if (action.status === "approved" && beforeSendWindow(plan, deps.now())) return { skipped: "waiting for send window" };
-  if (plan.kind === "meta_source" && (await metaSourceNote(deps.db, ref)) !== null) {
-    return { skipped: "waiting for completion" };
-  }
+  const reason = await waiting(deps, { ref, action, plan });
+  if (reason !== null) return { skipped: reason };
   const baseline = await begin(deps, { action, plan });
   if (baseline === null) return { skipped: "another execution started first" };
   const log: Step[] = [];
