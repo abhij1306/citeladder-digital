@@ -512,7 +512,7 @@ function sourceMedium(order: Shopify["orders"][number]): readonly [string, strin
 function ga4(shopifyOrders: Shopify["orders"], rng: Rng): Dataset["ga4"] {
   const groups = new Map<string, { date: string; source: string; medium: string; page: string; purchases: number }>();
   for (const order of shopifyOrders) {
-    if (order.financialStatus === "voided" || order.financialStatus === "refunded") continue;
+    if (order.financialStatus === "voided") continue;
     const [source, medium] = sourceMedium(order);
     const page = order.landingSite?.split("?")[0] ?? "/";
     const date = order.createdAt.slice(0, 10);

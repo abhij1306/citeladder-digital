@@ -128,6 +128,12 @@ describe("demo_home_textiles generator", () => {
     expect(new Set(dataset.meta.insights.map((row) => row.date.slice(0, 7))).size).toBe(13);
   });
 
+  it("counts every order that was not voided as a GA4 purchase, refunded ones included", () => {
+    const purchased = dataset.shopify.orders.filter((order) => order.financialStatus !== "voided");
+    expect(purchased.some((order) => order.financialStatus === "refunded")).toBe(true);
+    expect(sum(dataset.ga4.daily, (row) => row.ecommercePurchases)).toBe(purchased.length);
+  });
+
   it("has the contact and consent counts", () => {
     const people = dataset.shopify.customers;
     expect(people).toHaveLength(18_420);
