@@ -92,7 +92,7 @@
         300
       ],
       "parameters": {
-        "jsCode": "const start = $('Load flow settings').first().json;\nconst customer = ($input.first().json.customers ?? [])[0];\nif (!customer) return [];\nif (Number(customer.orders_count ?? 0) > start.orders_count) return [];\nconst email = typeof customer.email === 'string' ? customer.email.trim().toLowerCase() : '';\nconst phone = typeof customer.phone === 'string' ? customer.phone.trim() : '';\nconst contact = {\n  first_name: customer.first_name ?? '',\n  email,\n  phone,\n  email_ok: email !== '' && customer.email_marketing_consent?.state === 'subscribed',\n  whatsapp_ok: phone !== '' && customer.sms_marketing_consent?.state === 'subscribed',\n};\nreturn [{ json: { ...start, contact } }];"
+        "jsCode": "const start = $('Load flow settings').first().json;\nconst customer = ($input.first().json.customers ?? [])[0];\nif (!customer) return [];\nif (Number(customer.orders_count ?? 0) > start.orders_count) return [];\nconst email = typeof customer.email === 'string' ? customer.email.trim().toLowerCase() : '';\nconst phone = typeof customer.phone === 'string' ? customer.phone.replace(/[\\s().-]/g, '') : '';\nconst contact = {\n  first_name: customer.first_name ?? '',\n  email,\n  phone,\n  email_ok: email !== '' && customer.email_marketing_consent?.state === 'subscribed',\n  whatsapp_ok: /^\\+\\d{8,15}$/.test(phone) && customer.sms_marketing_consent?.state === 'subscribed',\n};\nreturn [{ json: { ...start, contact } }];"
       }
     },
     {
@@ -313,7 +313,7 @@
         300
       ],
       "parameters": {
-        "jsCode": "const start = $('Load flow settings').first().json;\nconst customer = ($input.first().json.customers ?? [])[0];\nif (!customer) return [];\nif (Number(customer.orders_count ?? 0) > start.orders_count) return [];\nconst email = typeof customer.email === 'string' ? customer.email.trim().toLowerCase() : '';\nconst phone = typeof customer.phone === 'string' ? customer.phone.trim() : '';\nconst contact = {\n  first_name: customer.first_name ?? '',\n  email,\n  phone,\n  email_ok: email !== '' && customer.email_marketing_consent?.state === 'subscribed',\n  whatsapp_ok: phone !== '' && customer.sms_marketing_consent?.state === 'subscribed',\n};\nreturn [{ json: { ...start, contact } }];"
+        "jsCode": "const start = $('Load flow settings').first().json;\nconst customer = ($input.first().json.customers ?? [])[0];\nif (!customer) return [];\nif (Number(customer.orders_count ?? 0) > start.orders_count) return [];\nconst email = typeof customer.email === 'string' ? customer.email.trim().toLowerCase() : '';\nconst phone = typeof customer.phone === 'string' ? customer.phone.replace(/[\\s().-]/g, '') : '';\nconst contact = {\n  first_name: customer.first_name ?? '',\n  email,\n  phone,\n  email_ok: email !== '' && customer.email_marketing_consent?.state === 'subscribed',\n  whatsapp_ok: /^\\+\\d{8,15}$/.test(phone) && customer.sms_marketing_consent?.state === 'subscribed',\n};\nreturn [{ json: { ...start, contact } }];"
       }
     },
     {

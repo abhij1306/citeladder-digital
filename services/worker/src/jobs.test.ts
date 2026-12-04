@@ -150,20 +150,24 @@ describe.skipIf(adminUrl === undefined || redisUrl === undefined)("worker jobs o
     WAIT_MS * 2,
   );
 
-  it("re-matches every order when a refresh is retried, since a failed attempt may already have stored new campaigns", async () => {
-    const chained: ChainInput[] = [];
-    const deps = {
-      ...demoDeps(demo),
-      enqueue: (_: JobName, input: ChainInput) => {
-        chained.push(input);
-        return Promise.resolve();
-      },
-    };
-    const payload = { clientId: demo.clientId };
-    await runJob(deps, { name: "refresh", id: "refresh-first-attempt", payload, retried: false });
-    await runJob(deps, { name: "refresh", id: "refresh-retried", payload, retried: true });
-    expect(chained.map((input) => input.rematchAll)).toEqual([false, true]);
-  }, WAIT_MS);
+  it(
+    "re-matches every order when a refresh is retried, since a failed attempt may already have stored new campaigns",
+    async () => {
+      const chained: ChainInput[] = [];
+      const deps = {
+        ...demoDeps(demo),
+        enqueue: (_: JobName, input: ChainInput) => {
+          chained.push(input);
+          return Promise.resolve();
+        },
+      };
+      const payload = { clientId: demo.clientId };
+      await runJob(deps, { name: "refresh", id: "refresh-first-attempt", payload, retried: false });
+      await runJob(deps, { name: "refresh", id: "refresh-retried", payload, retried: true });
+      expect(chained.map((input) => input.rematchAll)).toEqual([false, true]);
+    },
+    WAIT_MS,
+  );
 
   it("refreshes when a raw batch holds two versions of the same order", async () => {
     const raw = `"${clientObjects(demo.clientId).rawSchema}".shopify_raw__stream_orders`;

@@ -166,27 +166,34 @@ async function syncFlowSteps(
   }
   const unique = lastByKey(rows, (row) => `${row.flowRef}\u0000${row.stepRef}\u0000${row.date}`);
   const table = input.tables.flowStepsDaily;
-  await db.transaction(async (tx) => {
-    for (let start = 0; start < unique.length; start += RAW_BATCH) {
-      await tx
-        .insert(table)
-        .values(
-          unique.slice(start, start + RAW_BATCH).map((row) => ({
-            flowRef: row.flowRef,
-            stepRef: row.stepRef,
-            date: row.date,
-            entered: row.entered,
-            completed: row.completed,
-          })),
-        )
-        .onConflictDoUpdate({
-          target: [table.flowRef, table.stepRef, table.date],
-          set: Object.fromEntries(
-            (["entered", "completed"] as const).map((key) => [key, sql.raw(`excluded."${table[key].name}"`)]),
-          ),
-        });
-    }
-  });
+  const batches = Array.from({ length: Math.ceil(unique.length / RAW_BATCH) }, (_, index) =>
+    unique.slice(index * RAW_BATCH, (index + 1) * RAW_BATCH),
+  );
+  await db.transaction((tx) =>
+    batches.reduce<Promise<unknown>>(
+      (previous, batch) =>
+        previous.then(() =>
+          tx
+            .insert(table)
+            .values(
+              batch.map((row) => ({
+                flowRef: row.flowRef,
+                stepRef: row.stepRef,
+                date: row.date,
+                entered: row.entered,
+                completed: row.completed,
+              })),
+            )
+            .onConflictDoUpdate({
+              target: [table.flowRef, table.stepRef, table.date],
+              set: Object.fromEntries(
+                (["entered", "completed"] as const).map((key) => [key, sql.raw(`excluded."${table[key].name}"`)]),
+              ),
+            }),
+        ),
+      Promise.resolve(),
+    ),
+  );
   return unique.length;
 }
 

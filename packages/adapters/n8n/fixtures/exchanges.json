@@ -3609,7 +3609,6 @@
                 }
               },
               "binaryDataAccess": [],
-              "resumeToken": "a848cfabe578fa88bc30a8e353f487a49d7ad6704d29d7f8a49f074a1730b491",
               "redactionInfo": {
                 "isRedacted": true,
                 "reason": "user_requested",
@@ -3930,7 +3929,6 @@
                 }
               },
               "binaryDataAccess": [],
-              "resumeToken": "6a5e71ce28217f62c8f2ae24e5e2486f88e1001548c01cb02a004444e0d89ed6",
               "redactionInfo": {
                 "isRedacted": true,
                 "reason": "user_requested",

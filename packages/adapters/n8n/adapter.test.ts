@@ -124,11 +124,24 @@ describe("n8n adapter contract", () => {
     const { cfg, replay } = setup("create_again");
     await expect(createFromTemplate(cfg, CREATE)).resolves.toEqual({ kind: "unchanged", ref: WORKFLOW });
     expect(replay.calls.every((call) => call.method === "GET")).toBe(true);
+    const changed = setup("create_again");
+    await expect(
+      createFromTemplate(changed.cfg, { ...CREATE, params: { ...CREATE.params, offer_code: "CART9" } }),
+    ).resolves.toEqual({
+      kind: "drifted",
+      note: `flow ${WORKFLOW} (abandoned_checkout:cart_abandoners) exists with other params or settings`,
+    });
   });
 
   it("re-tags a flow it created whose tagging failed instead of creating a second one", async () => {
     const { cfg, replay } = setup("create_orphan");
-    await expect(createFromTemplate(cfg, { ...CREATE, idempotencyKey: "act-retag" })).resolves.toEqual({
+    await expect(
+      createFromTemplate(cfg, {
+        ...CREATE,
+        params: { ...CREATE.params, offer_code: "CART7" },
+        idempotencyKey: "act-retag",
+      }),
+    ).resolves.toEqual({
       kind: "applied",
       ref: WORKFLOW,
     });
@@ -187,7 +200,8 @@ describe("n8n adapter contract", () => {
     const put = replay.calls.at(-1);
     const body = templateFileSchema.parse(put?.body);
     expect(body.staticData.global.params).toMatchObject({ offer_code: "CART7", discount_percent: 5 });
-    expect(body.nodes.length).toBe(loadTemplate("abandoned_checkout").nodes.length);
+    expect(body.staticData.global).toMatchObject({ lookback_seconds: 3 });
+    expect(body.nodes).toHaveLength(loadTemplate("abandoned_checkout").nodes.length);
     expect(put?.headers["idempotency-key"]).toBe("act-params");
     await expect(updateParams(setup("update_params_again").cfg, input)).resolves.toEqual({
       kind: "unchanged",

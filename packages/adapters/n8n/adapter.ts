@@ -27,7 +27,14 @@ import {
   type N8nNodeRun,
   type N8nWorkflow,
 } from "./schemas.ts";
-import { buildWorkflow, flowRefFor, parseParams, WEBHOOK_NODE_TYPE, webhookPath } from "./templates.ts";
+import {
+  buildWorkflow,
+  flowRefFor,
+  parseParams,
+  WEBHOOK_NODE_TYPE,
+  webhookPath,
+  type TemplateWorkflow,
+} from "./templates.ts";
 
 export type N8nConfig = {
   readonly http: EngineHttp;
@@ -209,10 +216,14 @@ async function tallyWorkflow(
   return [...tally.values()];
 }
 
-function flowSpanMs(workflow: N8nWorkflow): number {
-  const params = flowStatic(workflow)?.global.params ?? {};
+function waitSeconds(params: Readonly<Record<string, unknown>>): number {
   const waits = Object.entries(params).filter(([key]) => key.endsWith("_after_seconds"));
-  const seconds = waits.reduce((sum, [, value]) => sum + (typeof value === "number" ? value : 0), 0);
+  return waits.reduce((sum, [, value]) => sum + (typeof value === "number" ? value : 0), 0);
+}
+
+function flowSpanMs(workflow: N8nWorkflow): number {
+  const global = flowStatic(workflow)?.global;
+  const seconds = Math.max(waitSeconds(global?.params ?? {}), global?.lookback_seconds ?? 0);
   return seconds * 1_000 + LIMITS.flowExecutionLookbackDays * DAY_MS;
 }
 
@@ -316,7 +327,14 @@ export async function updateParams(cfg: N8nConfig, input: UpdateParams): Promise
       nodes: workflow.nodes,
       connections: workflow.connections,
       settings: workflow.settings,
-      staticData: { ...workflow.staticData, global: { ...data.global, params: next.params } },
+      staticData: {
+        ...workflow.staticData,
+        global: {
+          ...data.global,
+          params: next.params,
+          lookback_seconds: Math.max(data.global.lookback_seconds ?? 0, waitSeconds(current), waitSeconds(next.params)),
+        },
+      },
     },
     idempotencyKey: input.idempotencyKey,
     schema: workflowSchema.pick({ id: true }),
@@ -348,6 +366,22 @@ async function clientTagId(cfg: N8nConfig): Promise<string | null> {
     (rows) => tags.push(...rows),
   );
   return tags.find((tag) => tag.name === clientTag(cfg.clientSlug))?.id ?? null;
+}
+
+function sameValues(a: Readonly<Record<string, unknown>>, b: Readonly<Record<string, unknown>>): boolean {
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+  return [...keys].every((key) => a[key] === b[key]);
+}
+
+function sameConfig(existing: N8nWorkflow, wanted: TemplateWorkflow): boolean {
+  const global = flowStatic(existing)?.global;
+  if (global === undefined) return false;
+  const target = wanted.staticData.global;
+  return (
+    global.template === target.template &&
+    sameValues(global.params, target.params) &&
+    sameValues(global.settings, target.settings)
+  );
 }
 
 function ownedOrCreatedBy(workflow: N8nWorkflow, slug: string): boolean {
@@ -403,6 +437,9 @@ export async function createFromTemplate(cfg: N8nConfig, input: CreateFromTempla
   const [existing, tagId] = await Promise.all([workflowsNamed(cfg, flowRef), clientTagId(cfg)]);
   if (tagId === null) return { kind: "refused", note: `n8n has no tag ${clientTag(cfg.clientSlug)}` };
   const same = existing.find((workflow) => flowRefOf(workflow) === flowRef);
+  if (same !== undefined && !sameConfig(same, built.workflow)) {
+    return { kind: "drifted", note: `flow ${same.id} (${flowRef}) exists with other params or settings` };
+  }
   if (same !== undefined && ownedBy(same, cfg.clientSlug)) return { kind: "unchanged", ref: same.id };
   if (same !== undefined) {
     await tagFlow(cfg, { workflowId: same.id, tagId, key: input.idempotencyKey });

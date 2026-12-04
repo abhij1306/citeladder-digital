@@ -15,7 +15,11 @@ export const chatwootPlatform: Platform = {
 
 export const listmonkPlatform: Platform = {
   prefix: "/listmonk",
-  authorized: (c) => /^token \S+:\S+$/.test(c.req.header("authorization") ?? ""),
+  authorized: (c) => {
+    const header = c.req.header("authorization") ?? "";
+    const [user = "", token = ""] = header.startsWith("token ") ? header.slice("token ".length).split(":") : [];
+    return user.length > 0 && token.length > 0 && !/\s/.test(header.slice("token ".length));
+  },
   error: engineError,
 };
 

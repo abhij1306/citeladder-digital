@@ -92,7 +92,8 @@ export type FlowParamValue = string | number;
 
 const httpUrl = z.url({ protocol: /^https?$/ });
 const positiveId = z.number().int().positive();
-const externalId = z.string().min(1).max(LIMITS.externalIdBytes);
+const withinBytes = (value: string) => Buffer.byteLength(value, "utf8") <= LIMITS.externalIdBytes;
+const externalId = z.string().min(1).refine(withinBytes, `at most ${LIMITS.externalIdBytes} bytes`);
 
 export const flowSettingsSchema = z.strictObject({
   shop_domain: externalId.regex(/^[a-z0-9][a-z0-9.-]*$/),
@@ -117,7 +118,8 @@ export const flowStaticSchema = z.object({
   global: z.looseObject({
     template: z.enum(FLOW_TEMPLATES),
     client: z.string().optional(),
-    flow_ref: z.string().min(1).max(LIMITS.externalIdBytes).optional(),
+    flow_ref: externalId.optional(),
+    lookback_seconds: z.number().int().nonnegative().optional(),
     params: json,
     settings: json,
   }),
