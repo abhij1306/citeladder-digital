@@ -4,11 +4,12 @@ import type { Database } from "@citeladder/db";
 import { toolError, toolResult, type RunContext } from "@citeladder/mcp-host";
 import { McpServer, type StandardSchemaWithJSON } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import { createAction, listOpenActions } from "./actions.ts";
+import { createAction, listOpenActions, type CreateOutcome } from "./actions.ts";
 
 export type ActionsDeps = {
   readonly db: Database;
   readonly queryIds: ReadonlySet<string>;
+  readonly onCreate?: (run: RunContext, outcome: CreateOutcome) => void;
 };
 
 const QUERY_FILE = /^([a-z0-9_]+)\.sql$/;
@@ -47,6 +48,7 @@ export function createActionsServer(deps: ActionsDeps, run: RunContext): McpServ
     },
     async (input) => {
       const outcome = await createAction(deps.db, { run, input, queryIds: deps.queryIds });
+      deps.onCreate?.(run, outcome);
       return outcome.accepted
         ? toolResult({ accepted: true, action_id: outcome.actionId, remaining_in_run: outcome.remainingInRun })
         : toolError({ accepted: false, rejections: outcome.rejections });

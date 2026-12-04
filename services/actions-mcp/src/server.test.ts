@@ -284,4 +284,27 @@ describe.skipIf(adminUrl === undefined)("actions-mcp rules", () => {
     expect(fingerprints).not.toContain("revenue_truth:theirs");
     expect(feed.structuredContent).toEqual({ open: [], count: 0 });
   });
+
+  it("reports every create outcome, accepted or rejected, to an observer such as the eval harness", async () => {
+    const run = await newRun(slug);
+    const seen: { runId: string; accepted: boolean }[] = [];
+    const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+    await createActionsServer(
+      {
+        db: database.db,
+        queryIds,
+        onCreate: (observed, outcome) => seen.push({ runId: observed.runId, accepted: outcome.accepted }),
+      },
+      run,
+    ).connect(serverSide);
+    const client = new Client({ name: "test", version: "0.0.0" });
+    await client.connect(clientSide);
+    await client.callTool({ name: "actions.create", arguments: action({ fingerprint: "revenue_truth:observed" }) });
+    await client.callTool({ name: "actions.create", arguments: action({ title: "Move ₹99,999 somewhere" }) });
+    await client.close();
+    expect(seen).toEqual([
+      { runId: run.runId, accepted: true },
+      { runId: run.runId, accepted: false },
+    ]);
+  });
 });

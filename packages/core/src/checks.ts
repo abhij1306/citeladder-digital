@@ -64,3 +64,7 @@ export const CHECK_DEFAULTS: Readonly<Record<CheckKey, CheckDefaults>> = {
     thresholds: { min_history_weeks: 104, min_channel_spend_share_pct: 20 },
   },
 };
+
+export function thresholdsFor(checkKey: CheckKey, stored: Thresholds): Thresholds {
+  return { ...CHECK_DEFAULTS[checkKey].thresholds, ...stored };
+}

@@ -91,13 +91,13 @@ describe("quality bar", () => {
     expect(meetsBar(summarize("fake", []))).toBe(false);
   });
 
-  it("needs 80 % of expected fingerprints, no rejections and no stopped runs with the managed runtime", () => {
-    const fourOfFive = [
-      outcome({ expected: ["a", "b", "c", "d", "e"], missing: ["e"], passed: false, rejections: null }),
-    ];
+  it("needs 80 % of expected fingerprints, no rejections, no Actions in negatives and no stopped runs with the managed runtime", () => {
+    const fourOfFive = [outcome({ expected: ["a", "b", "c", "d", "e"], missing: ["e"], passed: false })];
     expect(meetsBar(summarize("managed", fourOfFive))).toBe(true);
-    expect(meetsBar(summarize("managed", [outcome({ missing: ["a", "b"], rejections: null })]))).toBe(false);
+    expect(meetsBar(summarize("managed", [outcome({ missing: ["a", "b"] })]))).toBe(false);
     expect(meetsBar(summarize("managed", [outcome({ rejections: 1 })]))).toBe(false);
     expect(meetsBar(summarize("managed", [outcome({ status: "budget_stopped" })]))).toBe(false);
+    expect(meetsBar(summarize("managed", [outcome({ kind: "negative", expected: [], found: ["x"] })]))).toBe(false);
+    expect(meetsBar(summarize("managed", []))).toBe(false);
   });
 });

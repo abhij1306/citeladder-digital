@@ -1,10 +1,12 @@
 import { readFile } from "node:fs/promises";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
-import { createActionsServer, loadMeasurementQueryIds } from "@citeladder/actions-mcp";
+import { createActionsServer, loadMeasurementQueryIds, type CreateOutcome } from "@citeladder/actions-mcp";
 import {
   createFakeRuntime,
+  errorMessage,
   type AgentRuntime,
+  type RunCheckInput,
   type McpServerName,
   type RunResult,
   type TranscriptEntry,
@@ -12,7 +14,7 @@ import {
 import { addDays, measurementSchema, type CheckKey, type Logger } from "@citeladder/core";
 import { createClient, schema } from "@citeladder/db";
 import { createTestDatabase, type TestDatabase } from "@citeladder/db/testing";
-import { listenMcp } from "@citeladder/mcp-host";
+import { listenMcp, type RunContext } from "@citeladder/mcp-host";
 import { createApp } from "@citeladder/mocks-server";
 import { createWarehouse, createWarehouseServer } from "@citeladder/warehouse-mcp";
 import { serve, type ServerType } from "@hono/node-server";
@@ -44,7 +46,7 @@ export type ScenarioOutcome = {
   readonly found: readonly string[];
   readonly missing: readonly string[];
   readonly unexpected: readonly string[];
-  readonly rejections: number | null;
+  readonly rejections: number;
   readonly problems: readonly string[];
   readonly tokens: number;
   readonly tokenBudget: number;
@@ -68,6 +70,7 @@ type Stack = {
   readonly sql: postgres.Sql;
   readonly urls: Readonly<Record<McpServerName, string>>;
   readonly setMocks: (scenario: string) => Promise<void>;
+  readonly rejectionsIn: (runId: string) => number;
   readonly stop: () => Promise<void>;
 };
 
@@ -99,6 +102,10 @@ async function startStack(options: EvalOptions): Promise<Stack> {
   const ports = options.ports ?? NO_PORTS;
   const database = await createTestDatabase(options.adminUrl);
   const queryIds = await loadMeasurementQueryIds(MEASUREMENT_QUERIES_DIR);
+  const rejections = new Map<string, number>();
+  const onCreate = (run: RunContext, outcome: CreateOutcome) => {
+    if (!outcome.accepted) rejections.set(run.runId, (rejections.get(run.runId) ?? 0) + 1);
+  };
   const warehouse = createWarehouse({ url: database.url, logger: options.logger });
   const [actions, warehouseServer, mocks] = await Promise.all([
     listenMcp({
@@ -106,7 +113,7 @@ async function startStack(options: EvalOptions): Promise<Stack> {
       logger: options.logger,
       port: ports.actions,
       host: HOST,
-      factory: (run) => createActionsServer({ db: database.db, queryIds }, run),
+      factory: (run) => createActionsServer({ db: database.db, queryIds, onCreate }, run),
     }),
     listenMcp({
       secret: options.secret,
@@ -132,6 +139,7 @@ async function startStack(options: EvalOptions): Promise<Stack> {
     sql,
     urls: options.publicUrls ?? local,
     setMocks: mocks.setMocks,
+    rejectionsIn: (runId) => rejections.get(runId) ?? 0,
     stop: async () => {
       await Promise.all([close(actions), close(warehouseServer), close(mocks.server)]);
       await Promise.all([warehouse.close(), sql.end({ timeout: 5 })]);
@@ -169,10 +177,12 @@ async function measurementProblems(
   stack: Stack,
   input: { readonly slug: string; readonly asOf: string; readonly measurement: unknown },
 ): Promise<readonly string[]> {
-  const measurement = measurementSchema.parse(input.measurement);
-  const text = await readFile(join(MEASUREMENT_QUERIES_DIR, `${measurement.query_id}.sql`), "utf8");
+  const parsed = measurementSchema.safeParse(input.measurement);
+  if (!parsed.success) return ["the stored measurement does not parse"];
+  const measurement = parsed.data;
   const from = addDays(input.asOf, -measurement.window_days);
   try {
+    const text = await readFile(join(MEASUREMENT_QUERIES_DIR, `${measurement.query_id}.sql`), "utf8");
     const rows = await stack.sql.begin("read only", async (tx) => {
       await tx.unsafe(`set local search_path to "c_${input.slug}"`);
       return tx.unsafe(text, [from, input.asOf, JSON.stringify(measurement.params)]);
@@ -183,9 +193,7 @@ async function measurementProblems(
     }
     return [];
   } catch (error) {
-    return [
-      `measurement query ${measurement.query_id} failed: ${error instanceof Error ? error.message : String(error)}`,
-    ];
+    return [`measurement query ${measurement.query_id} failed: ${errorMessage(error)}`];
   }
 }
 
@@ -200,6 +208,21 @@ function scriptProblems(scenario: Scenario, transcript: readonly TranscriptEntry
     unsupportedEvidence(action, reads).map((problem) => `action ${index}: ${problem}`),
   );
   return [...expectations, ...evidence];
+}
+
+async function runCheckOrFail(runtime: AgentRuntime, input: RunCheckInput): Promise<RunResult> {
+  try {
+    return await runtime.runCheck(input);
+  } catch (error) {
+    return {
+      status: "failed",
+      error: errorMessage(error),
+      tokensIn: 0,
+      tokensOut: 0,
+      costUsdMicros: 0,
+      transcriptRef: `failed:${input.runId}`,
+    };
+  }
 }
 
 async function runScenario(
@@ -221,7 +244,7 @@ async function runScenario(
   if (run === undefined) throw new Error("agent run insert returned no row");
 
   const scenarioRuntime = (options.forScenario ?? fakeScenarioRuntime(options.secret))(scenario);
-  const result = await scenarioRuntime.runtime.runCheck({
+  const result = await runCheckOrFail(scenarioRuntime.runtime, {
     clientId: slug,
     runId: run.id,
     checkKey: check.key,
@@ -265,7 +288,7 @@ async function runScenario(
     ...(transcript === undefined ? [] : scriptProblems(scenario, transcript)),
     ...measurement.flat(),
   ];
-  const rejections = transcript?.filter((entry) => entry.tool === "actions.create" && entry.isError).length ?? null;
+  const rejections = stack.rejectionsIn(run.id);
   const missing = expected.filter((fingerprint) => !found.includes(fingerprint));
   const unexpected = found.filter((fingerprint) => !expected.includes(fingerprint));
   return {
@@ -286,7 +309,7 @@ async function runScenario(
       result.status === "ok" &&
       missing.length === 0 &&
       unexpected.length === 0 &&
-      (rejections ?? 0) === 0 &&
+      rejections === 0 &&
       problems.length === 0,
   };
 }

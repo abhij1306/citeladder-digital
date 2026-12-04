@@ -10,7 +10,8 @@ export type EvalSummary = {
   readonly expected: number;
   readonly found: number;
   readonly recall: number;
-  readonly rejections: number | null;
+  readonly rejections: number;
+  readonly falsePositives: number;
   readonly failedRuns: number;
   readonly overBudget: number;
   readonly costUsdMicros: number;
@@ -19,7 +20,6 @@ export type EvalSummary = {
 export function summarize(runtime: RuntimeKind, outcomes: readonly ScenarioOutcome[]): EvalSummary {
   const expected = outcomes.reduce((sum, outcome) => sum + outcome.expected.length, 0);
   const found = outcomes.reduce((sum, outcome) => sum + outcome.expected.length - outcome.missing.length, 0);
-  const rejectionCounts = outcomes.map((outcome) => outcome.rejections);
   return {
     runtime,
     scenarios: outcomes.length,
@@ -27,9 +27,10 @@ export function summarize(runtime: RuntimeKind, outcomes: readonly ScenarioOutco
     expected,
     found,
     recall: expected === 0 ? 1 : found / expected,
-    rejections: rejectionCounts.includes(null)
-      ? null
-      : rejectionCounts.reduce<number>((sum, count) => sum + (count ?? 0), 0),
+    rejections: outcomes.reduce((sum, outcome) => sum + outcome.rejections, 0),
+    falsePositives: outcomes
+      .filter((outcome) => outcome.kind === "negative")
+      .reduce((sum, outcome) => sum + outcome.found.length, 0),
     failedRuns: outcomes.filter((outcome) => outcome.status === "failed").length,
     overBudget: outcomes.filter((outcome) => outcome.status === "budget_stopped").length,
     costUsdMicros: outcomes.reduce((sum, outcome) => sum + outcome.costUsdMicros, 0),
@@ -42,8 +43,10 @@ export function meetsBar(summary: EvalSummary): boolean {
       return summary.scenarios > 0 && summary.passed === summary.scenarios;
     case "managed":
       return (
+        summary.scenarios > 0 &&
         summary.recall >= LIVE_RECALL_BAR &&
-        (summary.rejections ?? 0) === 0 &&
+        summary.rejections === 0 &&
+        summary.falsePositives === 0 &&
         summary.failedRuns === 0 &&
         summary.overBudget === 0
       );
@@ -70,7 +73,7 @@ function row(outcome: ScenarioOutcome): string {
     outcome.status,
     `${outcome.expected.length - outcome.missing.length}/${outcome.expected.length}`,
     list(outcome.unexpected),
-    outcome.rejections ?? "n/a",
+    outcome.rejections,
     `${outcome.tokens} / ${outcome.tokenBudget}`,
     outcome.passed ? "pass" : `fail: ${outcome.problems.join("; ") || "fingerprints differ"}`,
   ].join(" | ");
@@ -81,7 +84,7 @@ export function formatReport(summary: EvalSummary, outcomes: readonly ScenarioOu
     `Runtime: ${summary.runtime}`,
     `Scenarios passed: ${summary.passed}/${summary.scenarios} (${percent(summary.passed, summary.scenarios)})`,
     `Expected fingerprints found: ${summary.found}/${summary.expected} (${percent(summary.found, summary.expected)})`,
-    `Contract rejections: ${summary.rejections ?? "n/a"}`,
+    `Contract rejections: ${summary.rejections}; Actions in negative scenarios: ${summary.falsePositives}`,
     `Runs failed: ${summary.failedRuns}; stopped at budget: ${summary.overBudget}`,
     `Cost: $${(summary.costUsdMicros / MICROS_PER_USD).toFixed(2)}`,
     `Bar met: ${meetsBar(summary) ? "yes" : "no"}`,
