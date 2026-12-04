@@ -172,6 +172,15 @@ services:
     <<: *app
     profiles: [worker]
     image: citeladder/worker:${APP_VERSION:-local}
+    environment:
+      <<: *app-env
+      INGEST_MODE: ${INGEST_MODE:-fixture}
+      AIRBYTE_API_BASE: ${AIRBYTE_API_BASE:-}
+      AIRBYTE_CLIENT_ID: ${AIRBYTE_CLIENT_ID:-}
+      AIRBYTE_CLIENT_SECRET: ${AIRBYTE_CLIENT_SECRET:-}
+      AIRBYTE_CONNECTIONS: ${AIRBYTE_CONNECTIONS:-}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     build:
       <<: *app-build
       args:
@@ -244,6 +253,21 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
+
+  uptime-kuma:
+    image: ${UPTIME_KUMA_IMAGE:?set in deploy/versions.env}
+    restart: unless-stopped
+    environment:
+      UPTIME_KUMA_DB_TYPE: sqlite
+      TZ: Etc/UTC
+    volumes:
+      - uptime-kuma-data:/app/data
+    healthcheck:
+      test: ["CMD", "extra/healthcheck"]
+      interval: 15s
+      timeout: 10s
+      retries: 20
+      start_period: 60s
 
   cloudflared:
     profiles: [tunnel]
@@ -528,3 +552,4 @@ volumes:
   chatwoot-data:
   postiz-uploads:
   temporal-elasticsearch-data:
+  uptime-kuma-data:

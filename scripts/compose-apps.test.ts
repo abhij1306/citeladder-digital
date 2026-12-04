@@ -6,7 +6,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 
 const root = join(import.meta.dirname, "..");
-const coreServices = ["postgres", "redis", "engine-db", "migrate", "caddy"];
+const coreServices = ["postgres", "redis", "engine-db", "migrate", "caddy", "uptime-kuma"];
 const appServices = ["console", "worker", "actions-mcp", "warehouse-mcp"];
 
 const serviceSchema = z.object({
