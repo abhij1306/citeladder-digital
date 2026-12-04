@@ -1,23 +1,15 @@
 import {
   CHECK_DEFAULTS,
   CHECK_KEYS,
-  DEFAULT_TIMEZONE,
-  LIMITS,
   clientSlugSchema,
-  timeZoneSchema,
+  newClientSchema,
   type ClientSlug,
+  type NewClient,
 } from "@citeladder/core";
 import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "./connection.ts";
 import { auditLog, checks, clients } from "./schema.ts";
-
-export const newClientSchema = z.object({
-  slug: clientSlugSchema,
-  name: z.string().trim().min(1).max(LIMITS.clientNameChars),
-  timezone: timeZoneSchema.default(DEFAULT_TIMEZONE),
-});
-export type NewClient = z.input<typeof newClientSchema>;
 
 export type ClientObjects = {
   readonly rawSchema: string;
@@ -124,12 +116,14 @@ export async function createClient(db: Database, input: { client: NewClient; act
 export async function archiveClient(db: Database, input: { slug: ClientSlug; actor: string }): Promise<void> {
   const slug = clientSlugSchema.parse(input.slug);
   await db.transaction(async (tx) => {
-    const updated = await tx
-      .update(clients)
-      .set({ active: false })
+    const [current] = await tx
+      .select({ active: clients.active })
+      .from(clients)
       .where(eq(clients.id, slug))
-      .returning({ id: clients.id });
-    if (updated.length === 0) throw new UnknownClientError(slug);
+      .for("update");
+    if (current === undefined) throw new UnknownClientError(slug);
+    if (!current.active) return;
+    await tx.update(clients).set({ active: false }).where(eq(clients.id, slug));
     await tx.update(checks).set({ enabled: false }).where(eq(checks.clientId, slug));
     await tx.insert(auditLog).values({ actor: input.actor, verb: "client.archive", target: `client:${slug}` });
   });

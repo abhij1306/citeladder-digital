@@ -16,4 +16,7 @@ export const LIMITS = {
   sqlQueryChars: 10_000,
   clientNameChars: 120,
   emailBytes: 320,
+  userNameChars: 120,
+  auditLogRows: 50,
+  adminListRows: 500,
 } as const;

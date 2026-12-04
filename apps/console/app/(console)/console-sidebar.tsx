@@ -1,0 +1,207 @@
+"use client";
+
+import {
+  Menu,
+  MenuContent,
+  MenuItem,
+  MenuLabel,
+  MenuRadioGroup,
+  MenuRadioItem,
+  MenuSeparator,
+  MenuTrigger,
+  Sidebar,
+  SidebarClient,
+  SidebarGroup,
+  SidebarItem,
+  SidebarNav,
+  SidebarUser,
+} from "@citeladder/ui";
+import type { LucideIcon } from "lucide-react";
+import {
+  House,
+  Image,
+  Megaphone,
+  Package,
+  Plug,
+  Receipt,
+  ShieldCheck,
+  Sparkles,
+  Users,
+  Workflow,
+  Zap,
+} from "lucide-react";
+import Link from "next/link";
+import { useParams, usePathname, useRouter } from "next/navigation";
+import { useState } from "react";
+import { THEME_COOKIE } from "@/lib/auth/config";
+import { THEMES, themeAttribute, themeSchema, type Theme } from "@/lib/theme";
+
+export type SidebarClientEntry = { readonly id: string; readonly name: string; readonly open: number };
+
+export type ConsoleSidebarProps = {
+  readonly clients: readonly SidebarClientEntry[];
+  readonly user: { readonly name: string; readonly email: string; readonly role: "admin" | "marketer" };
+  readonly mode: "dev" | "access";
+  readonly theme: Theme;
+};
+
+type Section =
+  | { readonly kind: "page"; readonly path: string; readonly label: string; readonly icon: LucideIcon }
+  | { readonly kind: "external"; readonly href: string; readonly label: string; readonly icon: LucideIcon };
+
+const groups: readonly { readonly label: string; readonly sections: readonly Section[] }[] = [
+  {
+    label: "Insights",
+    sections: [
+      { kind: "page", path: "revenue", label: "Revenue truth", icon: Receipt },
+      { kind: "page", path: "products", label: "Products", icon: Package },
+      { kind: "page", path: "creatives", label: "Creatives", icon: Image },
+      { kind: "external", href: "https://citeladder.com", label: "AI visibility", icon: Sparkles },
+    ],
+  },
+  {
+    label: "Run",
+    sections: [
+      { kind: "page", path: "campaigns", label: "Campaigns", icon: Megaphone },
+      { kind: "page", path: "flows", label: "Flows", icon: Workflow },
+      { kind: "page", path: "contacts", label: "Contacts and segments", icon: Users },
+    ],
+  },
+  { label: "Settings", sections: [{ kind: "page", path: "settings", label: "Connections and agents", icon: Plug }] },
+];
+
+const themeLabels: Record<Theme, string> = { system: "Match system", light: "Light", dark: "Dark" };
+const ONE_YEAR_SECONDS = 31_536_000;
+
+function clientCount(count: number): string {
+  return count === 1 ? "1 client" : `${count.toLocaleString("en-IN")} clients`;
+}
+
+function href(client: string, path: string): string {
+  return path === "" ? `/c/${client}` : `/c/${client}/${path}`;
+}
+
+function ClientSwitcher({ clients, current }: Readonly<{ clients: ConsoleSidebarProps["clients"]; current?: string }>) {
+  const router = useRouter();
+  const section = usePathname().split("/")[3] ?? "";
+  const selected = clients.find((client) => client.id === current);
+  return (
+    <Menu>
+      <MenuTrigger asChild>
+        <SidebarClient name={selected?.name ?? "Choose a client"} meta={clientCount(clients.length)} />
+      </MenuTrigger>
+      <MenuContent align="start">
+        <MenuLabel>Clients</MenuLabel>
+        <MenuRadioGroup value={current ?? ""} onValueChange={(id) => router.push(href(id, section))}>
+          {clients.map((client) => (
+            <MenuRadioItem key={client.id} value={client.id}>
+              <span className="min-w-0 truncate">{client.name}</span>
+            </MenuRadioItem>
+          ))}
+        </MenuRadioGroup>
+      </MenuContent>
+    </Menu>
+  );
+}
+
+function UserMenu({ user, mode, theme }: Readonly<Omit<ConsoleSidebarProps, "clients">>) {
+  const [chosen, setChosen] = useState(theme);
+  const choose = (value: string) => {
+    const next = themeSchema.parse(value);
+    setChosen(next);
+    const attribute = themeAttribute(next);
+    if (attribute === undefined) delete document.documentElement.dataset["theme"];
+    else document.documentElement.dataset["theme"] = attribute;
+    document.cookie = `${THEME_COOKIE}=${next}; path=/; max-age=${ONE_YEAR_SECONDS}; samesite=lax`;
+  };
+  return (
+    <Menu>
+      <MenuTrigger asChild>
+        <SidebarUser name={user.name} meta={user.email} />
+      </MenuTrigger>
+      <MenuContent side="top" align="start">
+        <MenuLabel>Theme</MenuLabel>
+        <MenuRadioGroup value={chosen} onValueChange={choose}>
+          {THEMES.map((value) => (
+            <MenuRadioItem key={value} value={value}>
+              {themeLabels[value]}
+            </MenuRadioItem>
+          ))}
+        </MenuRadioGroup>
+        <MenuSeparator />
+        <MenuItem asChild>
+          {mode === "dev" ? <Link href="/login">Switch user</Link> : <a href="/cdn-cgi/access/logout">Sign out</a>}
+        </MenuItem>
+      </MenuContent>
+    </Menu>
+  );
+}
+
+export function ConsoleSidebar({ clients, user, mode, theme }: Readonly<ConsoleSidebarProps>) {
+  const params = useParams<{ client?: string }>();
+  const pathname = usePathname();
+  const current = clients.find((client) => client.id === params.client);
+  const section = pathname.split("/")[3] ?? "";
+  return (
+    <Sidebar>
+      <ClientSwitcher clients={clients} {...(current === undefined ? {} : { current: current.id })} />
+      <SidebarNav label="Main navigation">
+        {current === undefined ? null : (
+          <>
+            <SidebarGroup>
+              <SidebarItem as={Link} href={href(current.id, "")} icon={House} label="Home" current={section === ""} />
+              <SidebarItem
+                as={Link}
+                href={href(current.id, "actions")}
+                icon={Zap}
+                label="Actions"
+                count={current.open}
+                current={section === "actions"}
+              />
+            </SidebarGroup>
+            {groups.map((group) => (
+              <SidebarGroup key={group.label} label={group.label}>
+                {group.sections.map((item) =>
+                  item.kind === "page" ? (
+                    <SidebarItem
+                      key={item.path}
+                      as={Link}
+                      href={href(current.id, item.path)}
+                      icon={item.icon}
+                      label={item.label}
+                      current={section === item.path}
+                    />
+                  ) : (
+                    <SidebarItem
+                      key={item.href}
+                      href={item.href}
+                      target="_blank"
+                      rel="noreferrer"
+                      icon={item.icon}
+                      label={item.label}
+                      trailing="CiteLadder"
+                    />
+                  ),
+                )}
+              </SidebarGroup>
+            ))}
+          </>
+        )}
+        {user.role === "admin" ? (
+          <SidebarGroup>
+            <SidebarItem
+              as={Link}
+              href="/admin"
+              icon={ShieldCheck}
+              label="Admin"
+              current={pathname.startsWith("/admin")}
+            />
+          </SidebarGroup>
+        ) : null}
+      </SidebarNav>
+      <div className="mt-auto">
+        <UserMenu user={user} mode={mode} theme={theme} />
+      </div>
+    </Sidebar>
+  );
+}
