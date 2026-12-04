@@ -8,6 +8,8 @@ Each builder updates its PR's row inside its own PR before merging. A new sessio
 | PR | Tasks | Status | PR URL | Merged | Date | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 | PR-01 | T001, T002 | merged | https://github.com/abhij1306/citeladder-digital/pull/3 | yes | 2026-12-04 | pnpm + Turborepo scaffold, ESLint/Prettier/Vitest/Playwright, `pnpm gate`, dev stack `core` (postgres, redis, mocks) and Hono mock server skeleton. `eval`/`test:e2e` are green placeholders until their PRs. Branch protection set by owner. |
+| PR-03 | T005 | merged | https://github.com/abhij1306/citeladder-digital/pull/6 | yes | 2026-12-04 | `docs/design/direction.md` (BoardUI-inspired look, shell geometry, component anatomy, 10 screen layouts, screenshots); `packages/ui` theme (light/dark tokens, contrast test) and components; minimal `apps/console` with the `/ui` route; Playwright + axe e2e. `Absence` deferred to the core format PR. |
+| PR-04 | T010 (core + Shopify, GA4, CiteLadder) | merged | https://github.com/abhij1306/citeladder-digital/pull/5 | yes | 2026-12-04 | Mock core: typed dataset + seed fixture, data-provider seam for the generator, scenarios (`default`, `empty`, `throttled`), per-prefix faults, write log with prefix filter, Shopify webhook emit (signed). Gate `pnpm gate T010` = `vitest run mocks/server`. Google Ads, Meta, WhatsApp split to PR-04b (decision). |
 
 Statuses: `todo`, `open` (PR exists), `merged`, `blocked`. Add rows as PRs open; the PR plan is in `docs/10-plan.md`.
 

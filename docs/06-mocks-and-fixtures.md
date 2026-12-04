@@ -19,6 +19,23 @@ One service, path-prefixed per platform, stateful in memory with a reset endpoin
 
 Writes to mocks (budget changes, pauses, sends) are recorded and queryable at `/_admin/log` so tests can assert execution happened.
 
+### What is implemented
+
+Data lives in one typed dataset (`mocks/server/src/dataset.ts`, zod-parsed; money in paise, dates ISO) and each route renders the platform's real response shape from it. The seed fixture is `mocks/fixtures/seed.json`; the demo generator plugs in as another dataset: `createStore({ datasets, scenarios, scenario })`, or `MOCKS_SCENARIO` for the server.
+
+| Path | Real API | Notes |
+| --- | --- | --- |
+| `/shopify/admin/api/:version/{orders,orders/count,products,customers,inventory_levels,webhooks}.json`, `DELETE …/webhooks/:id.json` | Shopify Admin REST 2026-10 | `X-Shopify-Access-Token`; `status`, `created_at_min/max`, `updated_at_min`, `since_id`, `ids`, `limit` (≤ 250); `Link` header with opaque `page_info` |
+| `POST /google-ads/:version/customers/:customerId/googleAds:{search,searchStream}` | Google Ads API v26 (GAQL) | Bearer + `developer-token`; `FROM campaign`, `ad_group_ad`, `search_term_view`; `WHERE` (`=`, `!=`, `<`, `>`, `<=`, `>=`, `IN`, `AND`), `ORDER BY`, `LIMIT`; `segments.date` splits by day, otherwise metrics aggregate; camelCase results, int64 as strings, `cost_micros`; errors as `GoogleAdsFailure`. Read-only |
+| `GET /meta/:version/act_:id/{campaigns,adsets,ads,adcreatives,customaudiences,insights}`, `GET /meta/:version/:id` | Meta Graph / Marketing API v27.0 | Bearer or `access_token`; `fields`, `limit`, cursor paging (`after`); insights `level` (account/campaign/adset/ad), `time_increment=1`, `time_range`, `date_preset`; spend in rupee strings, `actions`/`action_values` for `purchase` |
+| `POST /meta/:version/:id` (`daily_budget`, `status`, `name`), `POST /meta/:version/act_:id/customaudiences`, `POST /meta/:version/:audienceId/users` | Meta Marketing API v27.0 | Budget change, pause, audience create and hashed-user upload (SHA-256 hex only; others counted in `num_invalid_entries`); every write is in `/_admin/log` |
+| `GET /whatsapp/:version/:wabaId/message_templates`, `POST /whatsapp/:version/:phoneNumberId/messages` | WhatsApp Cloud API v27.0 | Bearer; templates with `status`/`name` filters; sends accept `template` (approved, matching language) or `text`, return a `wamid`, and are recorded in `/_admin/log` |
+| `POST /_admin/emit/whatsapp` `{ message_id, status, callback_url }` | WhatsApp status webhooks | Posts a `messages` change with `statuses[]` (`sent`, `delivered`, `read`, `failed`) for a sent message to `callback_url` |
+| `/ga4/:version/properties/:id:runReport` | GA4 Data API v1beta | Bearer; one date range (`YYYY-MM-DD`, `today`, `yesterday`, `NdaysAgo`); dimensions `date`, `sessionSource`, `sessionMedium`, `sessionSourceMedium`, `landingPage`; metrics `sessions`, `ecommercePurchases` |
+| `/citeladder/v1/projects/:projectId/{visibility,sources,objections}` | CiteLadder (no public REST; shape mirrors `visibility_weekly`) | Bearer; `week=YYYY-MM-DD` (latest run by default), `sources?topic=` |
+| `/_admin/reset`, `/_admin/log?prefix=`, `GET /_admin/scenario`, `POST /_admin/scenario/:name` | — | Scenarios: `default`, `empty`, `throttled` (each of the six platform prefixes answers 429 once, in that platform's error shape) |
+| `POST /_admin/emit/shopify` `{ topic, order_id }` | Shopify webhooks | Posts the order or checkout payload to every registered webhook for the topic, signed with `X-Shopify-Hmac-Sha256` (`MOCKS_SHOPIFY_WEBHOOK_SECRET`) |
+
 ## Demo client and data generator
 
 `mocks/fixtures/generate.ts` builds deterministic data (seeded RNG) for client **`demo_home_textiles`**: an Indian D2C home-textiles brand (bed cover sets, cushion covers, AC blankets, baby gift sets). Use the numbers in `docs/design/mockups/` as the November 2026 targets so every screen matches the mockup:

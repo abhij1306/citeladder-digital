@@ -42,9 +42,9 @@ function gid(kind: string, id: string): string {
 }
 
 function orderUpdatedAt(order: ShopifyOrder): string {
-  return [order.createdAt, order.cancelledAt, ...order.refunds.map((refund) => refund.createdAt)]
+  return [order.cancelledAt, order.closedAt, ...order.refunds.map((refund) => refund.createdAt)]
     .filter((value): value is string => value !== null)
-    .reduce((latest, value) => (Date.parse(value) > Date.parse(latest) ? value : latest));
+    .reduce((latest, value) => (Date.parse(value) > Date.parse(latest) ? value : latest), order.createdAt);
 }
 
 function customerJson(customer: ShopifyCustomer, orders: readonly ShopifyOrder[]) {
@@ -99,6 +99,7 @@ function orderJson(order: ShopifyOrder, data: MockDataset) {
     processed_at: order.createdAt,
     cancelled_at: order.cancelledAt,
     cancel_reason: order.cancelledAt === null ? null : "customer",
+    closed_at: order.closedAt,
     currency: "INR",
     presentment_currency: "INR",
     financial_status: order.financialStatus,
@@ -173,12 +174,21 @@ function productJson(product: MockDataset["shopify"]["products"][number]) {
   };
 }
 
-function inWindow(at: string, query: ListQuery): boolean {
-  const time = Date.parse(at);
-  return (
-    (query.created_at_min === undefined || time >= Date.parse(query.created_at_min)) &&
-    (query.created_at_max === undefined || time <= Date.parse(query.created_at_max))
-  );
+type Stamped = { readonly id: string; readonly createdAt: string; readonly updatedAt: string };
+
+function filterRows<T>(rows: readonly T[], query: ListQuery, stamp: (row: T) => Stamped): readonly T[] {
+  const ids = query.ids === undefined ? undefined : new Set(query.ids.split(","));
+  const after = (at: string, bound: string | undefined) => bound === undefined || Date.parse(at) >= Date.parse(bound);
+  const before = (at: string, bound: string | undefined) => bound === undefined || Date.parse(at) <= Date.parse(bound);
+  return rows
+    .map((row) => ({ row, stamp: stamp(row) }))
+    .filter((entry) => ids === undefined || ids.has(entry.stamp.id))
+    .filter((entry) => query.since_id === undefined || BigInt(entry.stamp.id) > query.since_id)
+    .filter((entry) => after(entry.stamp.createdAt, query.created_at_min))
+    .filter((entry) => before(entry.stamp.createdAt, query.created_at_max))
+    .filter((entry) => after(entry.stamp.updatedAt, query.updated_at_min))
+    .toSorted((x, y) => (BigInt(x.stamp.id) < BigInt(y.stamp.id) ? -1 : 1))
+    .map((entry) => entry.row);
 }
 
 function matchesStatus(order: ShopifyOrder, status: ListQuery["status"]): boolean {
@@ -187,9 +197,10 @@ function matchesStatus(order: ShopifyOrder, status: ListQuery["status"]): boolea
       return true;
     case "cancelled":
       return order.cancelledAt !== null;
-    case "open":
     case "closed":
-      return order.cancelledAt === null;
+      return order.closedAt !== null;
+    case "open":
+      return order.closedAt === null && order.cancelledAt === null;
     default: {
       const unreachable: never = status;
       return unreachable;
@@ -197,13 +208,12 @@ function matchesStatus(order: ShopifyOrder, status: ListQuery["status"]): boolea
   }
 }
 
-function byIdFilters<T extends { readonly id: string }>(rows: readonly T[], query: ListQuery): readonly T[] {
-  const ids = query.ids === undefined ? undefined : new Set(query.ids.split(","));
-  const sinceId = query.since_id;
-  return rows
-    .filter((row) => ids === undefined || ids.has(row.id))
-    .filter((row) => sinceId === undefined || BigInt(row.id) > sinceId)
-    .toSorted((a, b) => (BigInt(a.id) < BigInt(b.id) ? -1 : 1));
+function filterOrders(orders: readonly ShopifyOrder[], query: ListQuery): readonly ShopifyOrder[] {
+  return filterRows(orders, query, (order) => ({
+    id: order.id,
+    createdAt: order.createdAt,
+    updatedAt: orderUpdatedAt(order),
+  })).filter((order) => matchesStatus(order, query.status));
 }
 
 function listParams(c: Context): Record<string, string> {
@@ -240,25 +250,24 @@ export function shopifyRoutes(store: MockStore) {
     const query = parseList(c);
     if (query === undefined) return invalid(c);
     const data = store.state().data;
-    const rows = byIdFilters(data.shopify.orders, query)
-      .filter((order) => matchesStatus(order, query.status) && inWindow(order.createdAt, query))
-      .filter((order) => query.updated_at_min === undefined || orderUpdatedAt(order) >= query.updated_at_min);
+    const rows = filterOrders(data.shopify.orders, query);
     return c.json({ orders: page(c, rows, query).map((order) => orderJson(order, data)) });
   });
 
   app.get("/admin/api/:version/orders/count.json", (c) => {
     const query = parseList(c);
     if (query === undefined) return invalid(c);
-    const orders = store.state().data.shopify.orders;
-    return c.json({
-      count: orders.filter((order) => matchesStatus(order, query.status) && inWindow(order.createdAt, query)).length,
-    });
+    return c.json({ count: filterOrders(store.state().data.shopify.orders, query).length });
   });
 
   app.get("/admin/api/:version/products.json", (c) => {
     const query = parseList(c);
     if (query === undefined) return invalid(c);
-    const rows = byIdFilters(store.state().data.shopify.products, query);
+    const rows = filterRows(store.state().data.shopify.products, query, (product) => ({
+      id: product.id,
+      createdAt: product.createdAt,
+      updatedAt: product.createdAt,
+    }));
     return c.json({ products: page(c, rows, query).map(productJson) });
   });
 
@@ -266,14 +275,18 @@ export function shopifyRoutes(store: MockStore) {
     const query = parseList(c);
     if (query === undefined) return invalid(c);
     const data = store.state().data;
-    const rows = byIdFilters(data.shopify.customers, query).filter((customer) => inWindow(customer.createdAt, query));
+    const rows = filterRows(data.shopify.customers, query, (customer) => ({
+      id: customer.id,
+      createdAt: customer.createdAt,
+      updatedAt: customer.consentUpdatedAt ?? customer.createdAt,
+    }));
     return c.json({ customers: page(c, rows, query).map((customer) => customerJson(customer, data.shopify.orders)) });
   });
 
   app.get("/admin/api/:version/inventory_levels.json", (c) => {
     const query = parseList(c);
-    if (query?.inventory_item_ids === undefined)
-      return c.json({ errors: { inventory_item_ids: ["is required"] } }, 422);
+    if (query === undefined) return invalid(c);
+    if (query.inventory_item_ids === undefined) return c.json({ errors: { inventory_item_ids: ["is required"] } }, 422);
     const wanted = new Set(query.inventory_item_ids.split(","));
     const data = store.state().data;
     const levels = data.shopify.products
@@ -289,12 +302,12 @@ export function shopifyRoutes(store: MockStore) {
           `${data.shopify.locationId}?inventory_item_id=${variant.inventoryItemId}`,
         ),
       }));
-    return c.json({ inventory_levels: levels });
+    return c.json({ inventory_levels: page(c, levels, query) });
   });
 
   app.get("/admin/api/:version/webhooks.json", (c) =>
     c.json({
-      webhooks: store.state().webhooks.map((hook) => webhookJson(hook, c.req.param("version"))),
+      webhooks: store.state().webhooks.map(webhookJson),
     }),
   );
 
@@ -306,10 +319,11 @@ export function shopifyRoutes(store: MockStore) {
       topic: parsed.data.webhook.topic,
       address: parsed.data.webhook.address,
       createdAt: store.now().toISOString(),
+      apiVersion: c.req.param("version"),
     };
     store.update((state) => ({ ...state, webhooks: [...state.webhooks, hook] }));
     store.record({ method: "POST", path: c.req.path, body: parsed.data });
-    return c.json({ webhook: webhookJson(hook, c.req.param("version")) }, 201);
+    return c.json({ webhook: webhookJson(hook) }, 201);
   });
 
   app.delete("/admin/api/:version/webhooks/:file", (c) => {
@@ -323,7 +337,7 @@ export function shopifyRoutes(store: MockStore) {
   return app;
 }
 
-function webhookJson(hook: ShopifyWebhook, version: string) {
+function webhookJson(hook: ShopifyWebhook) {
   return {
     id: Number(hook.id),
     address: hook.address,
@@ -333,7 +347,7 @@ function webhookJson(hook: ShopifyWebhook, version: string) {
     format: "json",
     fields: [],
     metafield_namespaces: [],
-    api_version: version,
+    api_version: hook.apiVersion,
   };
 }
 

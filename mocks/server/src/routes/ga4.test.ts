@@ -65,6 +65,30 @@ describe("GA4 data API mock", () => {
     });
   });
 
+  it("resolves today in the property time zone, not UTC", async () => {
+    const { send } = mockApp({ store: { clock: () => new Date("2026-11-02T20:00:00Z") } });
+    const { body } = await send(
+      report,
+      request({ dateRanges: [{ startDate: "yesterday", endDate: "yesterday" }], metrics: [{ name: "sessions" }] }),
+    );
+    expect(body).toMatchObject({ rows: [{ metricValues: [{ value: "549" }] }], rowCount: 1 });
+  });
+
+  it("keeps rowCount when the offset is past the last row", async () => {
+    const { send } = mockApp();
+    const { body } = await send(
+      report,
+      request({
+        dateRanges: [{ startDate: "2026-11-01", endDate: "2026-11-30" }],
+        dimensions: [{ name: "sessionSource" }],
+        metrics: [{ name: "sessions" }],
+        offset: 10,
+      }),
+    );
+    expect(body).not.toHaveProperty("rows");
+    expect(body).toMatchObject({ rowCount: 4 });
+  });
+
   it("omits rows for an empty window and rejects unknown fields and properties", async () => {
     const { send } = mockApp();
     const empty = await send(
@@ -83,5 +107,12 @@ describe("GA4 data API mock", () => {
     expect(unknown.status).toBe(400);
     expect(unknown.body).toMatchObject({ error: { status: "INVALID_ARGUMENT" } });
     expect(other.status).toBe(403);
+  });
+
+  it("answers 404 for an unsupported version or a malformed method", async () => {
+    const { send } = mockApp();
+    const body = request({ dateRanges: [{ startDate: "today", endDate: "today" }], metrics: [{ name: "sessions" }] });
+    expect((await send("/ga4/v9/properties/300000001:runReport", body)).status).toBe(404);
+    expect((await send("/ga4/v1beta/properties/300000001:runReport:extra", body)).status).toBe(404);
   });
 });

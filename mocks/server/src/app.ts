@@ -11,6 +11,7 @@ import { createStore, type MockStore } from "./store.ts";
 
 export type AppOptions = Partial<AdminOptions>;
 
+const DELIVERY_TIMEOUT_MS = 5_000;
 const DEFAULT_WEBHOOK_SECRET = "mock-shopify-webhook-secret";
 
 export function createApp(store: MockStore = createStore(), options: AppOptions = {}) {
@@ -21,7 +22,7 @@ export function createApp(store: MockStore = createStore(), options: AppOptions 
   app.route(
     "/_admin",
     adminRoutes(store, {
-      deliver: options.deliver ?? ((request) => fetch(request)),
+      deliver: options.deliver ?? ((request) => fetch(request, { signal: AbortSignal.timeout(DELIVERY_TIMEOUT_MS) })),
       shopifyWebhookSecret: options.shopifyWebhookSecret ?? DEFAULT_WEBHOOK_SECRET,
     }),
   );
