@@ -23,12 +23,12 @@ Runtime: fake. Scenarios passed: 18/18 (100 %). Expected fingerprints found: 16/
 | creative_fatigue | negative | negative | ok | 0/0 | 0 | 520 / 150000 | pass |
 | creative_fatigue | positive | positive | ok | 2/2 | 0 | 1643 / 150000 | pass |
 | customer_voice_copy | negative | negative | ok | 0/0 | 0 | 168 / 150000 | pass |
-| customer_voice_copy | positive | positive | ok | 1/1 | 0 | 1131 / 150000 | pass |
+| customer_voice_copy | positive | positive | ok | 1/1 | 0 | 1148 / 150000 | pass |
 | lifecycle_gaps | negative | negative | ok | 0/0 | 0 | 599 / 150000 | pass |
-| lifecycle_gaps | positive | positive | ok | 3/3 | 0 | 1917 / 150000 | pass |
+| lifecycle_gaps | positive | positive | ok | 3/3 | 0 | 1920 / 150000 | pass |
 | budget_anomalies | negative | negative | ok | 0/0 | 0 | 1045 / 30000 | pass |
 | budget_anomalies | positive | positive | ok | 3/3 | 0 | 3981 / 30000 | pass |
 | incrementality_plan | negative | negative | ok | 0/0 | 0 | 160 / 150000 | pass |
-| incrementality_plan | positive | positive | ok | 1/1 | 0 | 1124 / 150000 | pass |
+| incrementality_plan | positive | positive | ok | 1/1 | 0 | 1136 / 150000 | pass |
 
 Fake tokens are estimated (characters / 4) and cost is 0. The harness prints this report to stdout; this file is assembled from it by hand.

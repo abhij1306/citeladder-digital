@@ -49,7 +49,7 @@
       "server": "warehouse",
       "tool": "sql.query",
       "arguments": {
-        "sql": "select p.product_id, p.title, p.url, sum(l.qty - l.refunded_qty) as units, sum((l.qty - l.refunded_qty) * l.price_paise) as revenue_paise from period_orders(date '2026-12-01' - 30, date '2026-12-01', 'Asia/Kolkata') o join order_lines l on l.order_id = o.order_id join products p on p.product_id = l.product_id where p.status = 'active' group by p.product_id, p.title, p.url order by revenue_paise desc limit 5"
+        "sql": "select p.product_id, p.title, p.url, sum(l.qty - l.refunded_qty) as units, sum((l.qty - l.refunded_qty) * l.price_paise) as line_revenue_paise from period_orders(date '2026-12-01' - 30, date '2026-12-01', 'Asia/Kolkata') o join order_lines l on l.order_id = o.order_id join products p on p.product_id = l.product_id where p.status = 'active' group by p.product_id, p.title, p.url order by units desc, line_revenue_paise desc limit 5"
       }
     }
   ],
@@ -86,14 +86,14 @@
         },
         {
           "source": "sql",
-          "query": "select p.product_id, p.title, p.url, sum(l.qty - l.refunded_qty) as units, sum((l.qty - l.refunded_qty) * l.price_paise) as revenue_paise from period_orders(date '2026-12-01' - 30, date '2026-12-01', 'Asia/Kolkata') o join order_lines l on l.order_id = o.order_id join products p on p.product_id = l.product_id where p.status = 'active' group by p.product_id, p.title, p.url order by revenue_paise desc limit 5",
+          "query": "select p.product_id, p.title, p.url, sum(l.qty - l.refunded_qty) as units, sum((l.qty - l.refunded_qty) * l.price_paise) as line_revenue_paise from period_orders(date '2026-12-01' - 30, date '2026-12-01', 'Asia/Kolkata') o join order_lines l on l.order_id = o.order_id join products p on p.product_id = l.product_id where p.status = 'active' group by p.product_id, p.title, p.url order by units desc, line_revenue_paise desc limit 5",
           "rows": 2,
           "snapshot": [
             {
               "product_id": "9000000006",
               "title": "ZOLA knitted king bed cover set",
               "units": "12",
-              "revenue_paise": "15598800"
+              "line_revenue_paise": "15598800"
             }
           ]
         }

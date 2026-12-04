@@ -73,7 +73,7 @@
         "metric": "orders",
         "query_id": "flow_orders",
         "params": {
-          "flow_ref": "win_back"
+          "flow_ref": "win_back:lapsed_12m"
         }
       },
       "fingerprint": "lifecycle_gaps:create_flow:lapsed_12m"

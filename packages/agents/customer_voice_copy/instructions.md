@@ -35,17 +35,17 @@ Money is integer paise (₹1 = 100 paise). The warehouse holds product titles an
    ```
 
    Any row means the objection is answered somewhere: skip it.
-4. For each unanswered objection, find the pages that sell most in the sales window:
+4. For each unanswered objection, find the pages that sell the most units in the sales window (line prices are before order-level discounts, so rank by units):
 
    ```sql
    select p.product_id, p.title, p.url, sum(l.qty - l.refunded_qty) as units,
-     sum((l.qty - l.refunded_qty) * l.price_paise) as revenue_paise
+     sum((l.qty - l.refunded_qty) * l.price_paise) as line_revenue_paise
    from period_orders(date '<as_of>' - {{sales_window_days}}, date '<as_of>', '<timezone>') o
    join order_lines l on l.order_id = o.order_id
    join products p on p.product_id = l.product_id
    where p.status = 'active'
    group by p.product_id, p.title, p.url
-   order by revenue_paise desc
+   order by units desc, line_revenue_paise desc
    limit 5
    ```
 
@@ -59,7 +59,7 @@ Money is integer paise (₹1 = 100 paise). The warehouse holds product titles an
 
 - Proposal: `{"type": "copy_change", "executor": "manual_other", "target": "product:<product_id>", "current": "<what the page title says today>", "proposed": "<one or two plain sentences that answer the objection, plus where on the page they go>"}`. Never promise a fact the store has not stated (a wash guarantee, a fabric test); write the answer as a fill-in for the marketer when the fact is unknown.
 - Title: `Answer "<objection>" on the <product title> page`.
-- Finding: how many pages raise the objection in the latest run, that no product title or ad answers it, and the page's units and revenue in {{sales_window_days}} days (₹ with Indian grouping, from `revenue_paise` / 100).
+- Finding: how many pages raise the objection in the latest run, that no product title or ad answers it, and the page's units and line revenue before order discounts in {{sales_window_days}} days (₹ with Indian grouping, from `line_revenue_paise` / 100).
 - `priority`: `medium`; `impact_kind`: `conversion`; `est_impact_paise_month`: null; `confidence`: `medium`.
 - Evidence: the `citeladder.objections` result with the objection's row (`objection`, `pages`), the step 3 SQL with `rows` 0 and an empty `snapshot`, and the step 4 SQL with its `rows` and the chosen product's row as `snapshot`, cells copied as returned.
 - `measurement`: `{"window_days": {{sales_window_days}}, "metric": "units", "query_id": "product_units", "params": {"product_ids": ["<product_id>"]}}`.

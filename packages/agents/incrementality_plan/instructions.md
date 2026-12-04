@@ -47,13 +47,13 @@ Money is integer paise (₹1 = 100 paise). A platform's channel is `<platform>_a
      group by a.channel
    )
    select s.channel, s.spend_paise, r.matched_revenue_paise,
-     round(100.0 * s.spend_paise / sum(s.spend_paise) over ()) as spend_share_pct,
-     100.0 * s.spend_paise / sum(s.spend_paise) over () >= {{min_channel_spend_share_pct}} as qualifies
+     round(100.0 * s.spend_paise / nullif(sum(s.spend_paise) over (), 0)) as spend_share_pct,
+     100.0 * s.spend_paise / nullif(sum(s.spend_paise) over (), 0) >= {{min_channel_spend_share_pct}} as qualifies
    from spend s left join revenue r on r.channel = s.channel
    order by s.spend_paise desc
    ```
 
-   Decide on `qualifies`, never on the rounded share.
+   Decide on `qualifies`, never on the rounded share; a null `qualifies` (no spend in the window) means no channel qualifies.
 
 ## Thresholds
 
