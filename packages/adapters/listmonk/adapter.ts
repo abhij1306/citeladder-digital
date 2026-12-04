@@ -23,6 +23,7 @@ import {
   campaignStatusResponseSchema,
   listsResponseSchema,
   okResponseSchema,
+  subscribersResponseSchema,
   type AnalyticsType,
   type ListmonkCampaign,
   type ListmonkCampaignDetail,
@@ -256,9 +257,64 @@ function drifted(campaign: ListmonkCampaignDetail, expected: string): WriteResul
   return { kind: "drifted", note: `campaign ${campaign.id} is ${campaign.status}, expected ${expected}` };
 }
 
+export type EmailConsentCheck = {
+  readonly withoutEmailConsent: (emails: readonly string[]) => Promise<number>;
+};
+
+type Audience = { readonly kind: "read"; readonly emails: readonly string[] } | { readonly kind: "too_large" };
+
+async function audienceEmails(cfg: ListmonkConfig, listIds: readonly number[]): Promise<Audience> {
+  const size = LIMITS.listmonkSubscribersPerPage;
+  const lists = new Set(listIds);
+  let total = 0;
+  const fetchPage = async (page: number) => {
+    const response = await requestJson(cfg.http, {
+      method: "GET",
+      path: "/api/subscribers",
+      query: [
+        ...listIds.map((id): [string, string] => ["list_id", String(id)]),
+        ["per_page", String(size)],
+        ["page", String(page)],
+      ],
+      schema: subscribersResponseSchema,
+    });
+    total = response.data.total;
+    return response.data.results;
+  };
+  const subscribers = await collectPages(fetchPage, (page) => page * size < total);
+  if (subscribers.length < total) return { kind: "too_large" };
+  const reachable = subscribers.filter(
+    (row) =>
+      row.status !== "blocklisted" &&
+      row.lists.some((list) => lists.has(list.id) && list.subscription_status !== "unsubscribed"),
+  );
+  return { kind: "read", emails: reachable.map((row) => row.email) };
+}
+
+async function consentRefusal(
+  cfg: ListmonkConfig,
+  input: { readonly campaign: ListmonkCampaignDetail; readonly consent: EmailConsentCheck },
+): Promise<WriteResult | null> {
+  const listIds = input.campaign.lists.flatMap((list) => (list.id === null ? [] : [list.id]));
+  const audience = await audienceEmails(cfg, listIds);
+  if (audience.kind === "too_large") {
+    return { kind: "refused", note: `the audience of campaign ${input.campaign.id} is too large to check consent` };
+  }
+  const missing = await input.consent.withoutEmailConsent(audience.emails);
+  if (missing === 0) return null;
+  return {
+    kind: "refused",
+    note: `${missing} subscribers of campaign ${input.campaign.id} have no stored email consent`,
+  };
+}
+
 export type ScheduleCampaign = { readonly campaignId: number; readonly sendAt: Date; readonly idempotencyKey: string };
 
-export async function scheduleCampaign(cfg: ListmonkConfig, input: ScheduleCampaign): Promise<WriteResult> {
+export async function scheduleCampaign(
+  cfg: ListmonkConfig,
+  input: ScheduleCampaign,
+  consent: EmailConsentCheck,
+): Promise<WriteResult> {
   const scoped = await scopedCampaign(cfg, input.campaignId);
   if (scoped.kind !== "found") return scoped;
   const { campaign } = scoped;
@@ -266,6 +322,8 @@ export async function scheduleCampaign(cfg: ListmonkConfig, input: ScheduleCampa
   const sameTime = campaign.send_at !== null && Date.parse(campaign.send_at) === input.sendAt.getTime();
   if (campaign.status === "scheduled" && sameTime) return { kind: "unchanged", ref };
   if (campaign.status !== "draft") return drifted(campaign, "draft");
+  const refusal = await consentRefusal(cfg, { campaign, consent });
+  if (refusal !== null) return refusal;
   await requestJson(cfg.http, {
     method: "PUT",
     path: `/api/campaigns/${campaign.id}`,

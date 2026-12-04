@@ -7,7 +7,7 @@ import {
   type CheckKey,
   type Logger,
 } from "@citeladder/core";
-import { cleanTablesFor, type CleanTables, type Database } from "@citeladder/db";
+import { cleanTablesFor, contactKeyer, type CleanTables, type Database } from "@citeladder/db";
 import {
   INGEST_TARGETS,
   type AirbyteSyncs,
@@ -26,7 +26,6 @@ import type { ExecutionTargetSource } from "./actions/targets.ts";
 import { hasAdData } from "./agents/as-of.ts";
 import { agentRunPayloadSchema, checksNeverRun, runAgentCheck, type AgentDeps } from "./agents/run.ts";
 import { activeClient, clientTimeZone } from "./clients.ts";
-import { contactKeyer } from "./contact-key.ts";
 import { fixtureCrmSocial, pullCrmSocial, type CrmSocialResult, type CrmSocialSources } from "./crm-social.ts";
 import {
   pullEngineFixtures,

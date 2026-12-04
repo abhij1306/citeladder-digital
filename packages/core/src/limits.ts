@@ -54,4 +54,9 @@ export const LIMITS = {
   segmentCityChars: 80,
   connectionRows: 100,
   agentStatsDays: 30,
+  messagingSendWindowMinutes: 90,
+  listmonkSubscribersPerPage: 1_000,
+  secretNameChars: 120,
+  secretValueBytes: 8_192,
+  secretRotationDays: 90,
 } as const;

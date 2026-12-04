@@ -1,9 +1,8 @@
 import { DEFAULT_CURRENCY, LIMITS } from "@citeladder/core";
-import type { CleanTables, Database } from "@citeladder/db";
+import { contactValue, type CleanTables, type ContactKeyer, type Database } from "@citeladder/db";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 import { CONSENT_COLUMNS, newestConsentSet } from "../consent.ts";
-import { contactValue, type ContactKeyer } from "../contact-key.ts";
 import { eachRawBatch, type RawRead, type RawRow } from "@citeladder/ingest";
 import { excludedSet, instant, isBoundedId, lastByKey, providerId, rupeesToPaise, withinBytes } from "./values.ts";
 

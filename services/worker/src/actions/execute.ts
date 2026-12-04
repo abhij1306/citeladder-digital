@@ -4,11 +4,9 @@ import { scheduleCampaign } from "@citeladder/adapters/listmonk";
 import { applyBudget, pauseAd, retireCreative, type MetaAdsConfig } from "@citeladder/adapters/meta-ads";
 import { createFromTemplate, setActive, templateDefaults } from "@citeladder/adapters/n8n";
 import { LIMITS, type ExecutionInput, type Logger } from "@citeladder/core";
-import { cleanTablesFor, type Database } from "@citeladder/db";
+import { cleanTablesFor, consentGate, contactKeyer, type Database } from "@citeladder/db";
 import { z } from "zod";
 import { clientTimeZone } from "../clients.ts";
-import { consentGate } from "../consent.ts";
-import { contactKeyer } from "../contact-key.ts";
 import { budgetRefs, metaId, planFor, type Plan } from "./plan.ts";
 import {
   addNote,
@@ -153,8 +151,13 @@ async function flow(run: Run, plan: Extract<Plan, { kind: "n8n_flow" }>): Promis
 }
 
 async function messaging(deps: ActionDeps, run: Run, plan: Extract<Ready, { kind: "messaging" }>) {
-  const ref = { clientId: run.action.clientId, actionId: run.action.id };
+  const { clientId } = run.action;
   const { input } = plan;
+  const consent = consentGate({
+    db: deps.db,
+    tables: cleanTablesFor(clientId),
+    contactKey: contactKeyer(deps.contactKeySecret, clientId),
+  });
   switch (input.engine) {
     case "listmonk": {
       const listmonk = run.targets.listmonk;
@@ -163,22 +166,17 @@ async function messaging(deps: ActionDeps, run: Run, plan: Extract<Ready, { kind
         [
           `scheduleCampaign ${input.campaign_id}`,
           () =>
-            scheduleCampaign(listmonk, {
-              campaignId: input.campaign_id,
-              sendAt: new Date(input.send_at),
-              idempotencyKey: run.key("schedule"),
-            }),
+            scheduleCampaign(
+              listmonk,
+              { campaignId: input.campaign_id, sendAt: new Date(input.send_at), idempotencyKey: run.key("schedule") },
+              consent,
+            ),
         ],
       ]);
     }
     case "chatwoot": {
       const chatwoot = run.targets.chatwoot;
       if (chatwoot === null) return refused("Chatwoot is not configured for this client");
-      const consent = consentGate({
-        db: deps.db,
-        tables: cleanTablesFor(ref.clientId),
-        contactKey: contactKeyer(deps.contactKeySecret, ref.clientId),
-      });
       return applyInOrderStopOnDrift(run.log, [
         [
           `scheduleWhatsappCampaign ${plan.segmentId}`,
@@ -230,6 +228,13 @@ function ready(plan: Plan, approval: Approval): Ready {
       return unreachable;
     }
   }
+}
+
+const SEND_WINDOW_MS = LIMITS.messagingSendWindowMinutes * 60_000;
+
+export function beforeSendWindow(plan: Ready, now: Date): boolean {
+  if (plan.kind !== "messaging") return false;
+  return Date.parse(plan.input.send_at) - now.getTime() > SEND_WINDOW_MS;
 }
 
 async function automatic(deps: ActionDeps, run: Run, plan: Ready): Promise<Outcome | null> {
@@ -352,6 +357,7 @@ export async function executeAction(deps: ActionDeps, ref: ActionRef): Promise<C
   if (action.status !== "approved" && action.status !== "executing") return { skipped: `action is ${action.status}` };
   const plan = ready(planFor(action), await approvedInput(deps.db, ref));
   if (plan.kind === "manual" && action.status === "executing") return { skipped: "waiting for completion" };
+  if (action.status === "approved" && beforeSendWindow(plan, deps.now())) return { skipped: "waiting for send window" };
   const baseline = await begin(deps, { action, plan });
   if (baseline === null) return { skipped: "another execution started first" };
   const log: Step[] = [];

@@ -256,3 +256,25 @@ export const cleanMigrations = core.table(
   },
   (t) => [primaryKey({ name: "clean_migrations_pk", columns: [t.clientId, t.tag] })],
 );
+
+export const SECRET_NAME_PATTERN = /^[A-Z][A-Z0-9_]*$/;
+export const SEALED_PREFIX = "v1.";
+
+export const secrets = core.table(
+  "secrets",
+  {
+    name: text("name").primaryKey(),
+    sealed: text("sealed").notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    check(
+      "secrets_name",
+      sql.raw(
+        `"${t.name.name}" ~ ${literal(SECRET_NAME_PATTERN.source)} and char_length("${t.name.name}") <= ${LIMITS.secretNameChars}`,
+      ),
+    ),
+    check("secrets_sealed", sql.raw(`starts_with("${t.sealed.name}", ${literal(SEALED_PREFIX)})`)),
+  ],
+);

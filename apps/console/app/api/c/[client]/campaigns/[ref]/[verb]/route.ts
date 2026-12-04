@@ -8,6 +8,7 @@ import {
   CAMPAIGN_VERBS,
   campaignRefSchema,
   changeSchemas,
+  storedEmailConsent,
   writeCampaign,
   type CampaignChange,
 } from "@/lib/campaign-writes";
@@ -32,7 +33,14 @@ export async function POST(request: Request, context: RouteContext<"/api/c/[clie
   if (body.kind === "denied") return body.response;
   const change: CampaignChange = body.data;
   const outcome = await writeCampaign(
-    { env: process.env, fetch, logger, now: () => new Date(), ledger },
+    {
+      env: process.env,
+      fetch,
+      logger,
+      now: () => new Date(),
+      ledger,
+      consent: storedEmailConsent(db, { clientId: client.id, secret: process.env["CONTACT_KEY_SECRET"] }),
+    },
     { client: { id: client.id, timeZone: client.timezone }, ref: ref.data, change },
   );
   await db.insert(schema.auditLog).values({

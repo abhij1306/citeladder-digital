@@ -18,32 +18,11 @@ x-app-env: &app-env
   TZ: Etc/UTC
   DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD:?}@postgres:5432/citeladder
   REDIS_URL: redis://:${REDIS_PASSWORD:?}@redis:6379/0
-  APP_ENCRYPTION_KEY: ${APP_ENCRYPTION_KEY:?}
-  CONTACT_KEY_SECRET: ${CONTACT_KEY_SECRET:?}
-  INGEST_MODE: ${INGEST_MODE:-fixture}
-  AIRBYTE_API_BASE: ${AIRBYTE_API_BASE:-}
-  AIRBYTE_CLIENT_ID: ${AIRBYTE_CLIENT_ID:-}
-  AIRBYTE_CLIENT_SECRET: ${AIRBYTE_CLIENT_SECRET:-}
-  AIRBYTE_CONNECTIONS: ${AIRBYTE_CONNECTIONS:-}
-  MCP_RUN_TOKEN_SECRET: ${MCP_RUN_TOKEN_SECRET:?}
-  AGENT_RUNTIME: ${AGENT_RUNTIME:-managed}
-  ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
-  ACTIONS_MCP_URL: ${ACTIONS_MCP_URL:-http://actions-mcp:8080/mcp}
-  WAREHOUSE_MCP_URL: ${WAREHOUSE_MCP_URL:-http://warehouse-mcp:8080/mcp}
-  GOOGLE_ADS_MCP_URL: ${GOOGLE_ADS_MCP_URL:-}
-  META_ADS_MCP_URL: ${META_ADS_MCP_URL:-}
-  GA4_MCP_URL: ${GA4_MCP_URL:-}
-  CITELADDER_MCP_URL: ${CITELADDER_MCP_URL:-}
-  MOCKS_BASE_URL: ${MOCKS_BASE_URL:-}
-  AGENT_MODEL: ${AGENT_MODEL:-}
-  AGENT_ENVIRONMENT_ID: ${AGENT_ENVIRONMENT_ID:-}
-  AGENT_MAX_RUN_SECONDS: ${AGENT_MAX_RUN_SECONDS:-}
-  AGENT_USD_PER_MILLION_TOKENS_CAP: ${AGENT_USD_PER_MILLION_TOKENS_CAP:-}
-  AUTH_MODE: access
-  CF_ACCESS_TEAM_DOMAIN: ${CF_ACCESS_TEAM_DOMAIN:-}
-  CF_ACCESS_AUD: ${CF_ACCESS_AUD:-}
-  CONSOLE_ADMIN_EMAIL: ${ADMIN_EMAIL:?}
   BASE_DOMAIN: ${BASE_DOMAIN:?}
+
+x-mcp-env: &mcp-env
+  <<: *app-env
+  MCP_RUN_TOKEN_SECRET: ${MCP_RUN_TOKEN_SECRET:?}
 
 x-app: &app
   restart: unless-stopped
@@ -70,8 +49,8 @@ x-chatwoot-env: &chatwoot-env
   FRONTEND_URL: https://wa.${BASE_DOMAIN:?}
   ENABLE_ACCOUNT_SIGNUP: "false"
   POSTGRES_HOST: postgres
-  POSTGRES_USERNAME: postgres
-  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+  POSTGRES_USERNAME: chatwoot
+  POSTGRES_PASSWORD: ${ENGINE_DB_PASSWORD_CHATWOOT:?}
   POSTGRES_DATABASE: chatwoot
   REDIS_URL: redis://:${REDIS_PASSWORD:?}@redis:6379/2
   ACTIVE_STORAGE_SERVICE: local
@@ -79,7 +58,7 @@ x-chatwoot-env: &chatwoot-env
 x-twenty-env: &twenty-env
   NODE_PORT: "3000"
   SERVER_URL: https://crm.${BASE_DOMAIN:?}
-  PG_DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD:?}@postgres:5432/twenty
+  PG_DATABASE_URL: postgres://twenty:${ENGINE_DB_PASSWORD_TWENTY:?}@postgres:5432/twenty
   REDIS_URL: redis://:${REDIS_PASSWORD:?}@redis:6379/1
   APP_SECRET: ${TWENTY_APP_SECRET:?}
   STORAGE_TYPE: local
@@ -128,6 +107,12 @@ services:
       PGPASSWORD: ${POSTGRES_PASSWORD:?}
       PGDATABASE: citeladder
       ENGINE_DATABASES: listmonk n8n twenty chatwoot postiz metabase
+      ENGINE_DB_PASSWORD_LISTMONK: ${ENGINE_DB_PASSWORD_LISTMONK:?}
+      ENGINE_DB_PASSWORD_N8N: ${ENGINE_DB_PASSWORD_N8N:?}
+      ENGINE_DB_PASSWORD_TWENTY: ${ENGINE_DB_PASSWORD_TWENTY:?}
+      ENGINE_DB_PASSWORD_CHATWOOT: ${ENGINE_DB_PASSWORD_CHATWOOT:?}
+      ENGINE_DB_PASSWORD_POSTIZ: ${ENGINE_DB_PASSWORD_POSTIZ:?}
+      ENGINE_DB_PASSWORD_METABASE: ${ENGINE_DB_PASSWORD_METABASE:?}
     volumes:
       - ./engines/create-databases.sh:/usr/local/bin/create-databases.sh:ro
     command: ["bash", "/usr/local/bin/create-databases.sh"]
@@ -143,7 +128,9 @@ services:
     restart: "no"
     init: true
     command: ["node", "--run", "db:migrate"]
-    environment: *app-env
+    environment:
+      <<: *app-env
+      CONSOLE_ADMIN_EMAIL: ${ADMIN_EMAIL:?}
     depends_on:
       postgres:
         condition: service_healthy
@@ -152,6 +139,13 @@ services:
     <<: *app
     profiles: [console]
     image: citeladder/console:${APP_VERSION:-local}
+    environment:
+      <<: *app-env
+      AUTH_MODE: access
+      CF_ACCESS_TEAM_DOMAIN: ${CF_ACCESS_TEAM_DOMAIN:-}
+      CF_ACCESS_AUD: ${CF_ACCESS_AUD:-}
+      CONSOLE_ADMIN_EMAIL: ${ADMIN_EMAIL:?}
+      CONTACT_KEY_SECRET: ${CONTACT_KEY_SECRET:?}
     build:
       <<: *app-build
       args:
@@ -173,12 +167,27 @@ services:
     profiles: [worker]
     image: citeladder/worker:${APP_VERSION:-local}
     environment:
-      <<: *app-env
+      <<: *mcp-env
+      APP_ENCRYPTION_KEY: ${APP_ENCRYPTION_KEY:?}
+      CONTACT_KEY_SECRET: ${CONTACT_KEY_SECRET:?}
       INGEST_MODE: ${INGEST_MODE:-fixture}
       AIRBYTE_API_BASE: ${AIRBYTE_API_BASE:-}
       AIRBYTE_CLIENT_ID: ${AIRBYTE_CLIENT_ID:-}
       AIRBYTE_CLIENT_SECRET: ${AIRBYTE_CLIENT_SECRET:-}
       AIRBYTE_CONNECTIONS: ${AIRBYTE_CONNECTIONS:-}
+      AGENT_RUNTIME: ${AGENT_RUNTIME:-managed}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      ACTIONS_MCP_URL: ${ACTIONS_MCP_URL:-http://actions-mcp:8080/mcp}
+      WAREHOUSE_MCP_URL: ${WAREHOUSE_MCP_URL:-http://warehouse-mcp:8080/mcp}
+      GOOGLE_ADS_MCP_URL: ${GOOGLE_ADS_MCP_URL:-}
+      META_ADS_MCP_URL: ${META_ADS_MCP_URL:-}
+      GA4_MCP_URL: ${GA4_MCP_URL:-}
+      CITELADDER_MCP_URL: ${CITELADDER_MCP_URL:-}
+      MOCKS_BASE_URL: ${MOCKS_BASE_URL:-}
+      AGENT_MODEL: ${AGENT_MODEL:-}
+      AGENT_ENVIRONMENT_ID: ${AGENT_ENVIRONMENT_ID:-}
+      AGENT_MAX_RUN_SECONDS: ${AGENT_MAX_RUN_SECONDS:-}
+      AGENT_USD_PER_MILLION_TOKENS_CAP: ${AGENT_USD_PER_MILLION_TOKENS_CAP:-}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     build:
@@ -201,6 +210,7 @@ services:
     <<: *app
     profiles: [actions-mcp]
     image: citeladder/actions-mcp:${APP_VERSION:-local}
+    environment: *mcp-env
     build:
       <<: *app-build
       args:
@@ -221,6 +231,7 @@ services:
     <<: *app
     profiles: [warehouse-mcp]
     image: citeladder/warehouse-mcp:${APP_VERSION:-local}
+    environment: *mcp-env
     build:
       <<: *app-build
       args:
@@ -301,8 +312,8 @@ services:
       LISTMONK_app__root_url: https://mail.${BASE_DOMAIN:?}
       LISTMONK_db__host: postgres
       LISTMONK_db__port: "5432"
-      LISTMONK_db__user: postgres
-      LISTMONK_db__password: ${POSTGRES_PASSWORD:?}
+      LISTMONK_db__user: listmonk
+      LISTMONK_db__password: ${ENGINE_DB_PASSWORD_LISTMONK:?}
       LISTMONK_db__database: listmonk
       LISTMONK_db__ssl_mode: disable
       LISTMONK_ADMIN_USER: ${ENGINE_ADMIN_USER:-citeladder}
@@ -326,8 +337,8 @@ services:
       DB_POSTGRESDB_HOST: postgres
       DB_POSTGRESDB_PORT: "5432"
       DB_POSTGRESDB_DATABASE: n8n
-      DB_POSTGRESDB_USER: postgres
-      DB_POSTGRESDB_PASSWORD: ${POSTGRES_PASSWORD:?}
+      DB_POSTGRESDB_USER: n8n
+      DB_POSTGRESDB_PASSWORD: ${ENGINE_DB_PASSWORD_N8N:?}
       N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY:?}
       N8N_PORT: "5678"
       N8N_LISTEN_ADDRESS: 0.0.0.0
@@ -487,7 +498,7 @@ services:
       NEXT_PUBLIC_BACKEND_URL: https://social.${BASE_DOMAIN:?}/api
       BACKEND_INTERNAL_URL: http://localhost:3000
       JWT_SECRET: ${POSTIZ_JWT_SECRET:?}
-      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:?}@postgres:5432/postiz
+      DATABASE_URL: postgresql://postiz:${ENGINE_DB_PASSWORD_POSTIZ:?}@postgres:5432/postiz
       REDIS_URL: redis://:${REDIS_PASSWORD:?}@redis:6379/3
       TEMPORAL_ADDRESS: temporal:7233
       IS_GENERAL: "true"
@@ -522,8 +533,8 @@ services:
       MB_DB_HOST: postgres
       MB_DB_PORT: "5432"
       MB_DB_DBNAME: metabase
-      MB_DB_USER: postgres
-      MB_DB_PASS: ${POSTGRES_PASSWORD:?}
+      MB_DB_USER: metabase
+      MB_DB_PASS: ${ENGINE_DB_PASSWORD_METABASE:?}
       MB_SITE_URL: https://bi.${BASE_DOMAIN:?}
       MB_ANON_TRACKING_ENABLED: "false"
       MB_CHECK_FOR_UPDATES: "false"

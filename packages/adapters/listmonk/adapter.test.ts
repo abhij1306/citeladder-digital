@@ -19,6 +19,20 @@ const SINCE = zonedMidnight("2026-11-27", TZ);
 const scenario = loadScenarios(new URL("./fixtures/exchanges.json", import.meta.url));
 const EMAIL_CAMPAIGN = { kind: "campaign", channel: "email", scheduledAt: null, audience: "demo" } as const;
 
+function consentFor(withoutConsent: ReadonlySet<string>) {
+  const asked: string[][] = [];
+  return {
+    asked,
+    check: {
+      withoutEmailConsent: (emails: readonly string[]) => {
+        asked.push([...emails]);
+        return Promise.resolve(emails.filter((email) => withoutConsent.has(email)).length);
+      },
+    },
+  };
+}
+const ALL_CONSENTED = consentFor(new Set()).check;
+
 function setup(name: string) {
   const { http, replay } = replayHttp(
     { engine: "listmonk", baseUrl: BASE, headers: { authorization: "token citeladder-api:secret" } },
@@ -75,10 +89,11 @@ describe("Listmonk adapter contract", () => {
   it("schedules a draft by setting send_at and then the scheduled status, with the idempotency key", async () => {
     const { cfg, replay } = setup("schedule_draft");
     const sendAt = new Date("2026-12-10T04:30:00Z");
-    await expect(scheduleCampaign(cfg, { campaignId: 12, sendAt, idempotencyKey: "act-1" })).resolves.toEqual({
-      kind: "applied",
-      ref: "12",
-    });
+    const consent = consentFor(new Set());
+    await expect(
+      scheduleCampaign(cfg, { campaignId: 12, sendAt, idempotencyKey: "act-1" }, consent.check),
+    ).resolves.toEqual({ kind: "applied", ref: "12" });
+    expect(consent.asked).toEqual([["asha@example.invalid", "ravi@example.invalid"]]);
     const writes = replay.calls.filter((call) => call.method === "PUT");
     expect(writes.map((call) => call.path)).toEqual(["/api/campaigns/12", "/api/campaigns/12/status"]);
     expect(writes[0]?.body).toMatchObject({ send_at: "2026-12-10T04:30:00.000Z", lists: [4], name: "Winter sale" });
@@ -89,7 +104,9 @@ describe("Listmonk adapter contract", () => {
   it("leaves a campaign already scheduled for the same time unchanged", async () => {
     const { cfg, replay } = setup("schedule_already");
     const sendAt = new Date("2026-12-10T04:30:00Z");
-    await expect(scheduleCampaign(cfg, { campaignId: 12, sendAt, idempotencyKey: "act-1" })).resolves.toEqual({
+    await expect(
+      scheduleCampaign(cfg, { campaignId: 12, sendAt, idempotencyKey: "act-1" }, ALL_CONSENTED),
+    ).resolves.toEqual({
       kind: "unchanged",
       ref: "12",
     });
@@ -99,8 +116,25 @@ describe("Listmonk adapter contract", () => {
   it("aborts with a note when the campaign drifted from the approved state", async () => {
     const { cfg } = setup("schedule_running");
     await expect(
-      scheduleCampaign(cfg, { campaignId: 11, sendAt: new Date("2026-12-10T04:30:00Z"), idempotencyKey: "act-2" }),
+      scheduleCampaign(
+        cfg,
+        { campaignId: 11, sendAt: new Date("2026-12-10T04:30:00Z"), idempotencyKey: "act-2" },
+        ALL_CONSENTED,
+      ),
     ).resolves.toEqual({ kind: "drifted", note: "campaign 11 is running, expected draft" });
+  });
+
+  it("refuses to schedule when a reachable subscriber has no stored email consent, before any write", async () => {
+    const { cfg, replay } = setup("schedule_unconsented");
+    const consent = consentFor(new Set(["ravi@example.invalid"]));
+    await expect(
+      scheduleCampaign(
+        cfg,
+        { campaignId: 12, sendAt: new Date("2026-12-10T04:30:00Z"), idempotencyKey: "act-4" },
+        consent.check,
+      ),
+    ).resolves.toEqual({ kind: "refused", note: "1 subscribers of campaign 12 have no stored email consent" });
+    expect(replay.calls.every((call) => call.method === "GET")).toBe(true);
   });
 
   it("pauses a running campaign and treats an already paused one as done", async () => {

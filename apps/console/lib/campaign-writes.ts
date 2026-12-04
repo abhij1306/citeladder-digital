@@ -5,9 +5,11 @@ import {
   scheduleCampaign,
   sendTest,
   testRecipientsSchema,
+  type EmailConsentCheck,
   type ListmonkConfig,
 } from "@citeladder/adapters/listmonk";
 import { localDateSchema, PLATFORMS, zonedInstant, type Logger, type Platform } from "@citeladder/core";
+import { cleanTablesFor, consentGate, contactKeyer, type Database } from "@citeladder/db";
 import { z } from "zod";
 import type { EngineLinks } from "./campaigns";
 
@@ -63,7 +65,19 @@ export type WriteDeps = {
   readonly logger: Logger;
   readonly now: () => Date;
   readonly ledger: IdempotencyLedger;
+  readonly consent: EmailConsentCheck;
 };
+
+export const NOBODY_CONSENTED: EmailConsentCheck = { withoutEmailConsent: (emails) => Promise.resolve(emails.length) };
+
+export function storedEmailConsent(
+  db: Database,
+  input: { readonly clientId: string; readonly secret: string | undefined },
+): EmailConsentCheck {
+  const secret = blankToNull(input.secret);
+  if (secret === null) return NOBODY_CONSENTED;
+  return consentGate({ db, tables: cleanTablesFor(input.clientId), contactKey: contactKeyer(secret, input.clientId) });
+}
 
 export type WriteRequest = {
   readonly client: { readonly id: string; readonly timeZone: string };
@@ -89,13 +103,13 @@ export function localTimeToInstant(value: string, timeZone: string): Date | null
 
 function listmonkChange(
   cfg: ListmonkConfig,
-  input: { campaignId: number; change: CampaignChange },
+  input: { campaignId: number; change: CampaignChange; consent: EmailConsentCheck },
 ): Promise<WriteResult> {
   const { campaignId, change } = input;
   switch (change.verb) {
     case "schedule": {
       const sendAt = localTimeToInstant(change.at, cfg.timeZone) ?? cfg.now();
-      return scheduleCampaign(cfg, { campaignId, sendAt, idempotencyKey: change.key });
+      return scheduleCampaign(cfg, { campaignId, sendAt, idempotencyKey: change.key }, input.consent);
     }
     case "pause":
       return pauseCampaign(cfg, { campaignId, idempotencyKey: change.key });
@@ -130,7 +144,11 @@ export async function writeCampaign(deps: WriteDeps, request: WriteRequest): Pro
     ledger: deps.ledger,
   };
   try {
-    return await listmonkChange(cfg, { campaignId: Number(request.ref.campaignId), change: request.change });
+    return await listmonkChange(cfg, {
+      campaignId: Number(request.ref.campaignId),
+      change: request.change,
+      consent: deps.consent,
+    });
   } catch (error) {
     deps.logger.error("listmonk write failed", {
       clientId: request.client.id,

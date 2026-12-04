@@ -352,6 +352,9 @@ describe.skipIf(adminUrl === undefined)("Action execution and measurement on the
       { execution: { engine: "listmonk", campaign_id: 7, send_at: "2026-11-06T04:30:00Z" } },
     );
     await sweep();
+    expect((await state(sendId)).status).toBe("approved");
+    clock = new Date("2026-11-06T03:15:00Z");
+    await sweep();
     const refused = await state(sendId);
     expect(refused.status).toBe("failed");
     expect(refused.events.at(-1)).toMatchObject({
@@ -389,6 +392,21 @@ describe.skipIf(adminUrl === undefined)("Action execution and measurement on the
       outcome: "error",
       note: expect.stringMatching(/^partly applied \(applyBudget meta:120000001001\): /),
     });
+  });
+
+  it("aborts a pause without any Meta write when the ad no longer exists as proposed", async () => {
+    clock = new Date("2026-11-08T06:30:00Z");
+    await mocks.request("/_admin/scenario/demo", { method: "POST" });
+    const raw = await scenarioAction("profit_by_product", "profit_by_product:pause_ads:9000000006");
+    const actionId = await approved("profit_by_product", raw);
+    await sweep();
+    const aborted = await state(actionId);
+    expect(aborted.status).toBe("failed");
+    expect(aborted.events.find((event) => event.type === "execution_failed")?.payload).toMatchObject({
+      outcome: "drifted",
+      note: "ad 120000001003 no longer exists in Meta",
+    });
+    expect((await metaWrites()).filter((write) => write.method === "POST")).toEqual([]);
   });
 
   it("never executes an Action through another client's job", async () => {

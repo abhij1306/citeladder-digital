@@ -29,6 +29,13 @@
       "when": 1796398452667,
       "tag": "0003_agent_run_summary",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796410034177,
+      "tag": "0004_secrets",
+      "breakpoints": true
     }
   ]
 }

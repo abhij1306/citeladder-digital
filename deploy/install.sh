@@ -177,6 +177,7 @@ write_settings() {
   for key in POSTGRES_PASSWORD REDIS_PASSWORD APP_ENCRYPTION_KEY CONTACT_KEY_SECRET MCP_RUN_TOKEN_SECRET N8N_ENCRYPTION_KEY TWENTY_APP_SECRET POSTIZ_JWT_SECRET; do
     keep_secret "$key" "$(random_hex 32)"
   done
+  ensure_engine_db_passwords "$env_file"
   keep_secret CHATWOOT_SECRET_KEY_BASE "$(random_hex 64)"
   keep_secret ENGINE_ADMIN_PASSWORD "Cl-$(random_hex 16)-A1!"
   keep_or ENGINE_ADMIN_USER citeladder
@@ -238,6 +239,7 @@ start_stack() {
       bash "$root/deploy/engines/bootstrap.sh" "${engines[@]}" --env-file "$env_file" --non-interactive
   fi
   if [[ ",$(env_get "$env_file" ENGINES)," == *,mail,* && -n "$(env_get "$env_file" SMTP_HOST)" ]]; then listmonk_smtp; fi
+  store_platform_tokens "$root" "$env_file"
 }
 
 listmonk_smtp() {

@@ -12,3 +12,6 @@ export * from "./insights.ts";
 export * from "./contact-board.ts";
 export * from "./flow-board.ts";
 export * from "./settings-board.ts";
+export * from "./secrets.ts";
+export * from "./contact-key.ts";
+export * from "./consent-gate.ts";

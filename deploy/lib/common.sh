@@ -51,6 +51,25 @@ random_hex() {
   openssl rand -hex "${1:-32}"
 }
 
+CITELADDER_ENGINE_DB_ROLES=(listmonk n8n twenty chatwoot postiz metabase)
+CITELADDER_TOKEN_PREFIXES='META|GOOGLE_ADS|SHOPIFY|GA4|LISTMONK|CHATWOOT|N8N|TWENTY|POSTIZ|WHATSAPP'
+
+ensure_engine_db_passwords() {
+  local env_file="$1" role key
+  for role in "${CITELADDER_ENGINE_DB_ROLES[@]}"; do
+    key="ENGINE_DB_PASSWORD_${role^^}"
+    [[ -n "$(env_get "$env_file" "$key")" ]] || env_set "$env_file" "$key" "$(random_hex 32)"
+  done
+}
+
+store_platform_tokens() {
+  local root="$1" env_file="$2"
+  [[ ",$(env_get "$env_file" COMPOSE_PROFILES)," == *,worker,* ]] || return 0
+  log "sealing engine and platform tokens into the encrypted store"
+  { grep -E "^(${CITELADDER_TOKEN_PREFIXES})_" "$env_file" || true; } |
+    bash "$root/deploy/apps.sh" exec worker node src/bin/secrets.ts import
+}
+
 app_profiles() {
   local root="$1" entry
   for entry in "${CITELADDER_APP_PACKAGES[@]}"; do

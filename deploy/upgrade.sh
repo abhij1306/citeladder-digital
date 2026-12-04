@@ -31,9 +31,10 @@ if [[ ! -t 0 ]]; then interactive=false; fi
 
 env_file="$dir/.env"
 [[ -f "$env_file" ]] || die "$env_file not found: run deploy/install.sh first"
-for key in CONTACT_KEY_SECRET MCP_RUN_TOKEN_SECRET; do
+for key in APP_ENCRYPTION_KEY CONTACT_KEY_SECRET MCP_RUN_TOKEN_SECRET; do
   [[ -n "$(env_get "$env_file" "$key")" ]] || env_set "$env_file" "$key" "$(random_hex 32)"
 done
+ensure_engine_db_passwords "$env_file"
 export CITELADDER_DIR="$dir"
 apps=(bash "$root/deploy/apps.sh")
 stamp="$(date -u +%Y%m%dT%H%M%SZ)"
@@ -47,7 +48,6 @@ if [[ "$interactive" == true ]]; then
   [[ "$answer" =~ ^[Yy]$ ]] || die "cancelled"
 fi
 
-if [[ -z "$(env_get "$env_file" MCP_RUN_TOKEN_SECRET)" ]]; then env_set "$env_file" MCP_RUN_TOKEN_SECRET "$(random_hex 32)"; fi
 install -d -m 700 "$backups"
 log "backing up all databases to $dump"
 "${apps[@]}" exec postgres pg_dumpall -U postgres | gzip >"$dump"
@@ -76,4 +76,5 @@ log "building CiteLadder images (version $next)"
 "${apps[@]}" build || rollback
 log "starting $(env_get "$env_file" COMPOSE_PROFILES), running migrations and waiting for health"
 "${apps[@]}" up || rollback
+store_platform_tokens "$root" "$env_file" || warn "tokens were not sealed into the store; re-run deploy/upgrade.sh"
 log "upgraded to $next; backup kept at $dump"

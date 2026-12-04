@@ -7,6 +7,7 @@ import {
   changeSchemas,
   engineLinks,
   localTimeToInstant,
+  NOBODY_CONSENTED,
   writeCampaign,
   type WriteRequest,
 } from "./campaign-writes";
@@ -24,12 +25,13 @@ const KEY = "4f8e2b7a-1c3d-4e5f-8a9b-0c1d2e3f4a5b";
 const logger = createLogger("console-test", () => undefined);
 const scenario = loadScenarios(new URL("../../../packages/adapters/listmonk/fixtures/exchanges.json", import.meta.url));
 const client = { id: "demo", timeZone: "Asia/Kolkata" };
+const consented = { withoutEmailConsent: () => Promise.resolve(0) };
 
 function deps(name: string | null, env: NodeJS.ProcessEnv = ENV) {
   const recorded = replay(BASE, name === null ? [] : scenario(name));
   return {
     recorded,
-    deps: { env, fetch: recorded.fetch, logger, now: () => NOW, ledger: memoryLedger() },
+    deps: { env, fetch: recorded.fetch, logger, now: () => NOW, ledger: memoryLedger(), consent: consented },
   };
 }
 
@@ -56,16 +58,33 @@ describe("campaign writes from the Console", () => {
 
   it("reports a failed write when Listmonk rejects the second step", async () => {
     const recorded = replay(BASE, [
-      ...scenario("schedule_draft").slice(0, 3),
+      ...scenario("schedule_draft").slice(0, 4),
       { method: "PUT", path: "/api/campaigns/12/status", status: 400, response: { message: "bad state" } },
     ]);
-    const ready = { env: ENV, fetch: recorded.fetch, logger, now: () => NOW, ledger: memoryLedger() };
+    const ready = {
+      env: ENV,
+      fetch: recorded.fetch,
+      logger,
+      now: () => NOW,
+      ledger: memoryLedger(),
+      consent: consented,
+    };
     const outcome = await writeCampaign(
       ready,
       request("email:12", { verb: "schedule", at: "2026-12-08T10:00", key: KEY }),
     );
     expect(outcome).toEqual({ kind: "failed" });
     expect(recorded.calls.map((call) => `${call.method} ${call.path}`)).toContain("PUT /api/campaigns/12");
+  });
+
+  it("refuses to schedule when the audience holds subscribers without stored email consent", async () => {
+    const { deps: ready, recorded } = deps("schedule_unconsented");
+    const outcome = await writeCampaign(
+      { ...ready, consent: NOBODY_CONSENTED },
+      request("email:12", { verb: "schedule", at: "2026-12-08T10:00", key: KEY }),
+    );
+    expect(outcome).toEqual({ kind: "refused", note: "2 subscribers of campaign 12 have no stored email consent" });
+    expect(recorded.calls.every((call) => call.method === "GET")).toBe(true);
   });
 
   it("refuses campaigns that belong to another client's lists", async () => {
