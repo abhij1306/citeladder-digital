@@ -3,7 +3,7 @@ import { createLogger } from "@citeladder/core";
 import { connect } from "@citeladder/db";
 import { DEFAULT_MCP_PORT, listenMcp, RUN_TOKEN_SECRET_MIN_BYTES } from "@citeladder/mcp-host";
 import { z } from "zod";
-import { createActionsServer, loadMeasurementQueryIds } from "./server.ts";
+import { createActionsServer, loadMeasurementQueryIds, NoMeasurementQueriesError } from "./server.ts";
 
 const env = z
   .object({
@@ -21,7 +21,11 @@ const env = z
 
 const logger = createLogger("actions-mcp");
 const { db, close } = connect(env.DATABASE_URL);
-const queryIds = await loadMeasurementQueryIds(env.MEASUREMENT_QUERIES_DIR);
+const queryIds = await loadMeasurementQueryIds(env.MEASUREMENT_QUERIES_DIR).catch((error: unknown) => {
+  if (!(error instanceof NoMeasurementQueriesError)) throw error;
+  logger.error("actions-mcp not started", { reason: error.message });
+  return process.exit(1);
+});
 logger.info("measurement queries loaded", { count: queryIds.size, folder: env.MEASUREMENT_QUERIES_DIR });
 
 const server = await listenMcp({

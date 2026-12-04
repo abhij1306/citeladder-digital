@@ -1,0 +1,64 @@
+import { CHECK_KEYS, clientSlugSchema } from "@citeladder/core";
+import { signRunToken } from "@citeladder/mcp-host";
+import { z } from "zod";
+
+export const MCP_SERVER_NAMES = ["warehouse", "actions", "google_ads", "meta_ads", "ga4", "citeladder"] as const;
+export type McpServerName = (typeof MCP_SERVER_NAMES)[number];
+
+export const toolBindingSchema = z.object({
+  server: z.enum(MCP_SERVER_NAMES),
+  url: z.url({ protocol: /^https?$/ }),
+});
+export type ToolBinding = z.infer<typeof toolBindingSchema>;
+
+export const runCheckInputSchema = z.object({
+  clientId: clientSlugSchema,
+  runId: z.uuid(),
+  checkKey: z.enum(CHECK_KEYS),
+  instructions: z.string().trim().min(1),
+  tools: z
+    .array(toolBindingSchema)
+    .min(1)
+    .refine((tools) => new Set(tools.map((tool) => tool.server)).size === tools.length, "each server is bound once"),
+  tokenBudget: z.number().int().positive(),
+  context: z.record(z.string(), z.unknown()),
+});
+export type RunCheckInput = z.infer<typeof runCheckInputSchema>;
+
+export type RunUsage = {
+  readonly tokensIn: number;
+  readonly tokensOut: number;
+  readonly costUsdMicros: number;
+  readonly transcriptRef: string;
+};
+
+export type RunResult =
+  | (RunUsage & { readonly status: "ok" })
+  | (RunUsage & { readonly status: "budget_stopped" })
+  | (RunUsage & { readonly status: "failed"; readonly error: string });
+
+export type AgentRuntime = {
+  readonly kind: "fake" | "managed";
+  readonly runCheck: (input: RunCheckInput) => Promise<RunResult>;
+};
+
+export const DEFAULT_RUN_TOKEN_TTL_SECONDS = 3_600;
+
+export type RunTokenOptions = {
+  readonly secret: string;
+  readonly ttlSeconds: number;
+  readonly nowMs: number;
+};
+
+export function mintRunToken(input: Pick<RunCheckInput, "clientId" | "runId">, options: RunTokenOptions): string {
+  const expiresAt = Math.floor(options.nowMs / 1000) + options.ttlSeconds;
+  return signRunToken({ clientId: input.clientId, runId: input.runId, expiresAt }, options.secret);
+}
+
+export function bindingFor(input: RunCheckInput, server: McpServerName): ToolBinding | undefined {
+  return input.tools.find((tool) => tool.server === server);
+}
+
+export function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}

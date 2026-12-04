@@ -64,6 +64,7 @@ rollback() {
 cp "$root/deploy/versions.env" "$dir/versions.env"
 chmod 600 "$dir/versions.env"
 env_set "$env_file" APP_VERSION "$next"
+if [[ -z "$(env_get "$env_file" MCP_RUN_TOKEN_SECRET)" ]]; then env_set "$env_file" MCP_RUN_TOKEN_SECRET "$(random_hex 32)"; fi
 refresh_profiles "$root" "$env_file"
 
 log "pulling pinned engine images"
