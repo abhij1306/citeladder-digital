@@ -16,6 +16,7 @@ type FakeApiOptions = {
   readonly events?: readonly Json[];
   readonly usage?: Json;
   readonly failSessionCreate?: boolean;
+  readonly failCredential?: boolean;
 };
 
 const USAGE = {
@@ -79,6 +80,9 @@ function fakeApi(options: FakeApiOptions = {}) {
       case "POST /v1/vaults":
         return json({ id: `vlt_${ids}` });
       case "POST /v1/vaults/:id/credentials":
+        return options.failCredential === true
+          ? json({ type: "error", error: { type: "api_error", message: "vault down" } }, 500)
+          : json({ id: `cred_${ids}` });
       case "POST /v1/vaults/:id/archive":
         return json({ id: `cred_${ids}` });
       case "POST /v1/sessions":
@@ -146,7 +150,7 @@ describe("ManagedAgentsRuntime", () => {
 
     const [agent] = api.find("POST", /^\/v1\/agents$/);
     expect(agent?.body).toMatchObject({
-      name: "citeladder-revenue_truth",
+      name: expect.stringMatching(/^citeladder-revenue_truth-[0-9a-f]{8}$/),
       model: "claude-sonnet-5-5",
       mcp_servers: [
         { type: "url", name: "actions", url: "https://mcp.example.test/actions/mcp" },
@@ -200,7 +204,7 @@ describe("ManagedAgentsRuntime", () => {
     expect(api.find("POST", /^\/v1\/sessions$/)).toHaveLength(2);
   });
 
-  it("updates an existing agent for the check when its tool configuration changed", async () => {
+  it("reuses the agent with the same tool configuration and keeps one agent per configuration", async () => {
     const run = input();
     const definition = agentDefinition({
       checkKey: run.checkKey,
@@ -208,13 +212,19 @@ describe("ManagedAgentsRuntime", () => {
       model: "claude-sonnet-5-5",
       namePrefix: "citeladder",
     });
-    const stale = { ...definition.metadata, config_hash: "stale" };
-    const api = fakeApi({ agents: [{ id: "agent_old", version: 7, archived_at: null, metadata: stale }] });
-    await runtimeFor(api).runCheck(run);
-    const [update] = api.find("POST", /^\/v1\/agents\/agent_old$/);
-    expect(update?.body).toMatchObject({ version: 7, metadata: definition.metadata });
-    expect(api.find("POST", /^\/v1\/agents$/)).toHaveLength(0);
-    expect(api.find("POST", /^\/v1\/sessions$/)[0]?.body).toMatchObject({ agent: { id: "agent_old", version: 8 } });
+    const other = { ...definition.metadata, config_hash: "other" };
+    const api = fakeApi({
+      agents: [
+        { id: "agent_other", version: 2, archived_at: null, metadata: other },
+        { id: "agent_match", version: 3, archived_at: null, metadata: definition.metadata },
+      ],
+    });
+    const runtime = runtimeFor(api);
+    await runtime.runCheck(run);
+    expect(api.find("POST", /^\/v1\/sessions$/)[0]?.body).toMatchObject({ agent: { id: "agent_match", version: 3 } });
+    await runtime.runCheck(input({ tools: [{ server: "actions", url: "https://mcp.example.test/actions/mcp" }] }));
+    expect(api.find("POST", /^\/v1\/agents$/)).toHaveLength(1);
+    expect(api.find("POST", /^\/v1\/agents\/agent_/)).toHaveLength(0);
   });
 
   it("interrupts the session once the run passes its token budget", async () => {
@@ -264,6 +274,22 @@ describe("ManagedAgentsRuntime", () => {
     expect(result).toMatchObject({ status: "failed", tokensIn: 0, costUsdMicros: 0 });
     expect(result.transcriptRef).toMatch(/^managed:none:/);
     expect(api.find("POST", /^\/v1\/vaults\/vlt_\w+\/archive$/)).toHaveLength(1);
+  });
+
+  it("archives the run vault when a credential cannot be stored", async () => {
+    const api = fakeApi({ failCredential: true });
+    const result = await runtimeFor(api).runCheck(input());
+    expect(result).toMatchObject({ status: "failed", error: expect.stringMatching(/vault down/) });
+    expect(api.find("POST", /^\/v1\/vaults\/vlt_\w+\/archive$/)).toHaveLength(1);
+    expect(api.find("POST", /^\/v1\/sessions$/)).toHaveLength(0);
+  });
+
+  it("interrupts a failed session so it stops spending", async () => {
+    const idle = { type: "session.status_idle", stop_reason: { type: "requires_action", event_ids: ["sevt_1"] } };
+    const api = fakeApi({ events: [{ ...idle, stop_details: null }] });
+    await runtimeFor(api).runCheck(input());
+    const sent = api.find("POST", /^\/v1\/sessions\/sesn_1\/events$/).map((entry) => JSON.stringify(entry.body));
+    expect(sent.filter((body) => body.includes("user.interrupt"))).toHaveLength(1);
   });
 
   it("caps the session's list cost from the token budget", () => {

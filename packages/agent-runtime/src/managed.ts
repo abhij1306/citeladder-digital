@@ -61,7 +61,7 @@ export function agentDefinition(options: {
   const configHash = createHash("sha256").update(JSON.stringify(config)).digest("hex").slice(0, 32);
   return {
     ...config,
-    name: `${options.namePrefix}-${options.checkKey}`,
+    name: `${options.namePrefix}-${options.checkKey}-${configHash.slice(0, 8)}`,
     description: `CiteLadder ${options.checkKey} check. Read-only tools plus actions.create; instructions arrive per session.`,
     system: `You run the CiteLadder ${options.checkKey} check. The session's instructions replace this text.`,
     metadata: { app: AGENT_APP, prefix: options.namePrefix, check_key: options.checkKey, config_hash: configHash },
@@ -142,15 +142,13 @@ export function createManagedAgentsRuntime(options: ManagedAgentsRuntimeOptions)
     return created.id;
   };
 
-  const findOrSyncAgent = async (definition: AgentCreate) => {
-    const meta = definition.metadata ?? {};
+  const findOrCreateAgent = async (definition: AgentCreate) => {
+    const wanted = definition.metadata ?? {};
+    const matches = (metadata: Readonly<Record<string, string>>) =>
+      ["app", "prefix", "check_key", "config_hash"].every((key) => metadata[key] === wanted[key]);
     for await (const existing of client.beta.agents.list()) {
-      const same = existing.metadata["app"] === AGENT_APP && existing.metadata["prefix"] === meta["prefix"];
-      if (!same || existing.metadata["check_key"] !== meta["check_key"] || existing.archived_at !== null) continue;
-      if (existing.metadata["config_hash"] === meta["config_hash"])
+      if (existing.archived_at === null && matches(existing.metadata))
         return { id: existing.id, version: existing.version };
-      const updated = await client.beta.agents.update(existing.id, { ...definition, version: existing.version });
-      return { id: updated.id, version: updated.version };
     }
     const created = await client.beta.agents.create(definition);
     return { id: created.id, version: created.version };
@@ -159,7 +157,7 @@ export function createManagedAgentsRuntime(options: ManagedAgentsRuntimeOptions)
   const agentFor = (input: RunCheckInput) => {
     const definition = agentDefinition({ checkKey: input.checkKey, tools: input.tools, model, namePrefix });
     const key = `${input.checkKey}:${definition.metadata?.["config_hash"] ?? ""}`;
-    const cached = agents.get(key) ?? findOrSyncAgent(definition);
+    const cached = agents.get(key) ?? findOrCreateAgent(definition);
     agents.set(key, cached);
     cached.catch(() => agents.delete(key));
     return cached;
@@ -173,26 +171,37 @@ export function createManagedAgentsRuntime(options: ManagedAgentsRuntimeOptions)
     return environment;
   };
 
-  const runVault = async (input: RunCheckInput) => {
+  const createVault = async (input: RunCheckInput) => {
+    const vault = await client.beta.vaults.create({
+      display_name: `citeladder run ${input.runId}`,
+      metadata: { app: AGENT_APP, client_id: input.clientId, run_id: input.runId },
+    });
+    return vault.id;
+  };
+
+  const addRunCredentials = async (vaultId: string, input: RunCheckInput) => {
     const token = mintRunToken(input, {
       secret: options.secret,
       ttlSeconds: Math.max(DEFAULT_RUN_TOKEN_TTL_SECONDS, maxRunSeconds * 2),
       nowMs: now(),
     });
-    const vault = await client.beta.vaults.create({
-      display_name: `citeladder run ${input.runId}`,
-      metadata: { app: AGENT_APP, client_id: input.clientId, run_id: input.runId },
-    });
     await Promise.all(
       input.tools.map((tool) =>
-        client.beta.vaults.credentials.create(vault.id, {
+        client.beta.vaults.credentials.create(vaultId, {
           display_name: `${tool.server} run token`,
           auth: { type: "static_bearer", mcp_server_url: tool.url, token },
         }),
       ),
     );
-    return vault.id;
   };
+
+  const interrupt = (sessionId: string) =>
+    client.beta.sessions.events.send(sessionId, { events: [{ type: "user.interrupt" }] }).then(
+      () => undefined,
+      (error: unknown) => {
+        logger.warn("session not interrupted", { session_id: sessionId, error: errorMessage(error) });
+      },
+    );
 
   const drive = async (sessionId: string, input: RunCheckInput, tally: Tally): Promise<Outcome> => {
     const signal = AbortSignal.timeout(maxRunSeconds * 1000);
@@ -215,9 +224,6 @@ export function createManagedAgentsRuntime(options: ManagedAgentsRuntimeOptions)
           tally.lastError = event.error.message;
           break;
         case "session.status_idle":
-          if (event.stop_reason.type === "requires_action") {
-            await client.beta.sessions.events.send(sessionId, { events: [{ type: "user.interrupt" }] });
-          }
           return idleOutcome(event, overBudget);
         case "session.status_terminated":
           return { kind: "failed", error: tally.lastError ?? "the session terminated" };
@@ -239,7 +245,8 @@ export function createManagedAgentsRuntime(options: ManagedAgentsRuntimeOptions)
     let outcome: Outcome;
     try {
       const [agent, environmentIdValue] = await Promise.all([agentFor(input), environmentId()]);
-      vaultId = await runVault(input);
+      vaultId = await createVault(input);
+      await addRunCredentials(vaultId, input);
       const session = await client.beta.sessions.create({
         agent: { type: "agent_with_overrides", id: agent.id, version: agent.version, system: input.instructions },
         environment_id: environmentIdValue,
@@ -256,6 +263,7 @@ export function createManagedAgentsRuntime(options: ManagedAgentsRuntimeOptions)
     } catch (error) {
       outcome = { kind: "failed", error: errorMessage(error) };
     }
+    if (sessionId !== undefined && outcome.kind === "failed") await interrupt(sessionId);
 
     const finalUsage =
       sessionId === undefined

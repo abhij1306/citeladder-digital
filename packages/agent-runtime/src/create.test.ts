@@ -35,8 +35,9 @@ describe("runtime selection", () => {
 });
 
 describe("MCP server URLs", () => {
-  it("points platform servers at the mock server and ours at their dev ports by default", () => {
-    expect(mcpServerUrls({})).toEqual({
+  it("points platform servers at the mock server and ours at the ports the services listen on", () => {
+    expect(mcpServerUrls({}).actions).toBe("http://localhost:8080/mcp");
+    expect(mcpServerUrls({ ACTIONS_MCP_PORT: "4100", WAREHOUSE_MCP_PORT: "4101", MOCKS_BASE_URL: "" })).toEqual({
       actions: "http://localhost:4100/mcp",
       warehouse: "http://localhost:4101/mcp",
       google_ads: "http://localhost:4010/mcp/google-ads",

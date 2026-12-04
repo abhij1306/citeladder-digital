@@ -1,6 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import type { Logger } from "@citeladder/core";
-import { RUN_TOKEN_SECRET_MIN_BYTES } from "@citeladder/mcp-host";
+import { DEFAULT_MCP_PORT, RUN_TOKEN_SECRET_MIN_BYTES } from "@citeladder/mcp-host";
 import { z } from "zod";
 import { createFakeRuntime, type FakeScriptSource } from "./fake.ts";
 import {
@@ -17,7 +17,7 @@ const optionalText = z
   .transform((value) => (value === undefined || value.trim() === "" ? undefined : value.trim()));
 
 export const runtimeEnvSchema = z.object({
-  AGENT_RUNTIME: z.enum(["managed", "sdk", "fake"]).optional(),
+  AGENT_RUNTIME: optionalText.pipe(z.enum(["managed", "sdk", "fake"]).optional()),
   ANTHROPIC_API_KEY: optionalText,
   MCP_RUN_TOKEN_SECRET: z.string().min(RUN_TOKEN_SECRET_MIN_BYTES),
   AGENT_MODEL: z.string().min(1).default(DEFAULT_AGENT_MODEL),
@@ -61,12 +61,18 @@ export function createRuntime(options: CreateRuntimeOptions): AgentRuntime {
   });
 }
 
+const optionalPort = z.preprocess(
+  (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
+  z.coerce.number().int().positive().optional(),
+);
+
 const urlEnvSchema = z.object({
   ACTIONS_MCP_URL: optionalText.pipe(z.url().optional()),
   WAREHOUSE_MCP_URL: optionalText.pipe(z.url().optional()),
-  ACTIONS_MCP_PORT: z.coerce.number().int().positive().default(4100),
-  WAREHOUSE_MCP_PORT: z.coerce.number().int().positive().default(4101),
-  MOCKS_BASE_URL: z.url().default("http://localhost:4010"),
+  ACTIONS_MCP_PORT: optionalPort,
+  WAREHOUSE_MCP_PORT: optionalPort,
+  HEALTH_PORT: optionalPort,
+  MOCKS_BASE_URL: optionalText.pipe(z.url().default("http://localhost:4010")),
   GOOGLE_ADS_MCP_URL: optionalText.pipe(z.url().optional()),
   META_ADS_MCP_URL: optionalText.pipe(z.url().optional()),
   GA4_MCP_URL: optionalText.pipe(z.url().optional()),
@@ -77,8 +83,10 @@ export function mcpServerUrls(rawEnv: Readonly<Record<string, string | undefined
   const env = urlEnvSchema.parse(rawEnv);
   const mock = (path: string) => `${env.MOCKS_BASE_URL.replace(/\/+$/, "")}/mcp/${path}`;
   return {
-    actions: env.ACTIONS_MCP_URL ?? `http://localhost:${env.ACTIONS_MCP_PORT}/mcp`,
-    warehouse: env.WAREHOUSE_MCP_URL ?? `http://localhost:${env.WAREHOUSE_MCP_PORT}/mcp`,
+    actions:
+      env.ACTIONS_MCP_URL ?? `http://localhost:${env.ACTIONS_MCP_PORT ?? env.HEALTH_PORT ?? DEFAULT_MCP_PORT}/mcp`,
+    warehouse:
+      env.WAREHOUSE_MCP_URL ?? `http://localhost:${env.WAREHOUSE_MCP_PORT ?? env.HEALTH_PORT ?? DEFAULT_MCP_PORT}/mcp`,
     google_ads: env.GOOGLE_ADS_MCP_URL ?? mock("google-ads"),
     meta_ads: env.META_ADS_MCP_URL ?? mock("meta-ads"),
     ga4: env.GA4_MCP_URL ?? mock("ga4"),

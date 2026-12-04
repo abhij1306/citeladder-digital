@@ -112,6 +112,22 @@ describe("FakeRuntime", () => {
     expect(result).toMatchObject({ status: "failed", error: "the script calls ga4, which this check is not bound to" });
   });
 
+  it("fails a run whose scripted read call returns a tool error, and keeps Action rejections in the transcript", async () => {
+    const broken = createFakeRuntime({
+      secret,
+      scripts: () => ({
+        calls: [{ server: "google_ads", tool: "google_ads.impression_share", arguments: { start_date: "x" } }],
+        actions: [],
+      }),
+    });
+    const result = await broken.runCheck(input());
+    expect(result).toMatchObject({
+      status: "failed",
+      error: "scripted call google_ads.impression_share returned an error",
+    });
+    expect(broken.transcript(result.transcriptRef)?.[0]?.isError).toBe(true);
+  });
+
   it("fails a run without a script", async () => {
     const result = await createFakeRuntime({ secret, scripts: () => undefined }).runCheck(input());
     expect(result).toMatchObject({ status: "failed", error: "no fake script for revenue_truth on demo_home_textiles" });

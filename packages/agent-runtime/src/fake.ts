@@ -117,11 +117,14 @@ export function createFakeRuntime(options: FakeRuntimeOptions): FakeRuntime {
         isError: result.isError === true,
         result: result.structuredContent ?? result.content,
       });
+      return result.isError === true;
     };
 
     try {
       for (const step of script.calls) {
-        await call(step.server, step.tool, step.arguments);
+        if (await call(step.server, step.tool, step.arguments)) {
+          return { status: "failed", error: `scripted call ${step.tool} returned an error`, ...usage() };
+        }
         if (run.tokensIn + run.tokensOut > input.tokenBudget) return { status: "budget_stopped", ...usage() };
       }
       for (const action of script.actions) await call("actions", "actions.create", action);
