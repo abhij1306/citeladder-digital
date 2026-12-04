@@ -7,3 +7,5 @@ export * from "./errors.ts";
 export * as schema from "./schema.ts";
 export * from "./seed.ts";
 export * from "./users.ts";
+export * from "./contact-board.ts";
+export * from "./flow-board.ts";

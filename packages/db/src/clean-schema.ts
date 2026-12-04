@@ -323,6 +323,20 @@ export function cleanTables(schemaName: string) {
     ],
   );
 
+  const flows = clean.table(
+    "flows",
+    {
+      flowRef: text("flow_ref").primaryKey(),
+      workflowId: text("workflow_id").notNull(),
+      name: text("name").notNull(),
+      template: text("template"),
+      active: boolean("active").notNull(),
+      params: jsonb("params"),
+      syncedAt: instant("synced_at").notNull().defaultNow(),
+    },
+    (t) => [idBound("flows", t.flowRef), idBound("flows", t.workflowId)],
+  );
+
   const socialPosts = clean.table(
     "social_posts",
     {
@@ -401,6 +415,7 @@ export function cleanTables(schemaName: string) {
     segments,
     messagingDaily,
     flowStepsDaily,
+    flows,
     socialPosts,
     feedIssues,
     visibilityWeekly,

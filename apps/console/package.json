@@ -10,6 +10,7 @@
     "typecheck": "next typegen && tsc -p tsconfig.json"
   },
   "dependencies": {
+    "@citeladder/adapters": "workspace:*",
     "@citeladder/core": "workspace:*",
     "@citeladder/db": "workspace:*",
     "@citeladder/ui": "workspace:*",
@@ -25,6 +26,7 @@
     "@tailwindcss/postcss": "4.3.5",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
+    "drizzle-orm": "0.45.4",
     "tailwindcss": "4.3.5",
     "typescript": "6.0.3"
   }

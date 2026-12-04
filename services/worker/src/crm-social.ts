@@ -1,4 +1,4 @@
-import type { FlowStepDay } from "@citeladder/adapters/n8n";
+import type { FlowStepDay, FlowSummary } from "@citeladder/adapters/n8n";
 import type { SocialPostRecord } from "@citeladder/adapters/postiz";
 import type { ContactRecord, CrmRecord, SegmentRecord } from "@citeladder/adapters/twenty";
 import type { Logger } from "@citeladder/core";
@@ -11,8 +11,10 @@ import { excludedSet, isBoundedId, lastByKey } from "./refresh/values.ts";
 export type CrmSocialSource = {
   readonly contacts: (() => AsyncIterable<CrmRecord>) | null;
   readonly social: ((since: Date) => AsyncIterable<SocialPostRecord>) | null;
-  readonly flows: ((since: Date) => AsyncIterable<FlowStepDay>) | null;
+  readonly flows: ((since: Date) => AsyncIterable<FlowRecord>) | null;
 };
+export type FlowListed = FlowSummary & { readonly kind: "flow" };
+export type FlowRecord = FlowStepDay | FlowListed;
 export type CrmSocialSources = (client: { readonly clientId: string; readonly timeZone: string }) => CrmSocialSource;
 
 export type CrmSocialResult =
@@ -156,14 +158,39 @@ async function syncSocial(
   return unique.length;
 }
 
+async function writeFlows(db: Database, tables: CleanTables, listed: readonly FlowListed[]): Promise<void> {
+  const rows = lastByKey(
+    listed.filter((flow) => isBoundedId(flow.flowRef) && isBoundedId(flow.workflowId)),
+    (flow) => flow.flowRef,
+  );
+  if (rows.length === 0) return;
+  await db
+    .insert(tables.flows)
+    .values(
+      rows.map((flow) => ({
+        flowRef: flow.flowRef,
+        workflowId: flow.workflowId,
+        name: flow.name,
+        template: flow.template,
+        active: flow.active,
+        params: flow.params,
+        syncedAt: new Date(),
+      })),
+    )
+    .onConflictDoUpdate({ target: tables.flows.flowRef, set: excludedSet(tables.flows, ["flowRef"]) });
+}
+
 async function syncFlowSteps(
   db: Database,
-  input: { readonly tables: CleanTables; readonly pull: () => AsyncIterable<FlowStepDay> },
+  input: { readonly tables: CleanTables; readonly pull: () => AsyncIterable<FlowRecord> },
 ): Promise<number> {
   const rows: FlowStepDay[] = [];
-  for await (const day of input.pull()) {
-    if (isBoundedId(day.flowRef) && isBoundedId(day.stepRef)) rows.push(day);
+  const listed: FlowListed[] = [];
+  for await (const record of input.pull()) {
+    if (record.kind === "flow") listed.push(record);
+    else if (isBoundedId(record.flowRef) && isBoundedId(record.stepRef)) rows.push(record);
   }
+  await writeFlows(db, input.tables, listed);
   const unique = lastByKey(rows, (row) => `${row.flowRef}\u0000${row.stepRef}\u0000${row.date}`);
   const table = input.tables.flowStepsDaily;
   const batches = Array.from({ length: Math.ceil(unique.length / RAW_BATCH) }, (_, index) =>

@@ -1,0 +1,135 @@
+"use client";
+
+import { Button, Choice, Dialog, DialogClose, DialogContent, DialogTrigger, Field, Text } from "@citeladder/ui";
+import { useRouter } from "next/navigation";
+import { useState, type FormEvent } from "react";
+import { newSegmentSchema } from "@/lib/segment-writes-schema";
+import { outcomeNotice, SEND_FAILED, sendWrite } from "@/lib/send-write";
+
+const WHO = [
+  { value: "email", label: "Email opted in" },
+  { value: "whatsapp", label: "WhatsApp opted in" },
+  { value: "city", label: "Lives in a city" },
+] as const;
+
+const INVALID: Readonly<Record<string, string>> = {
+  name: "Enter a name with letters or digits, up to 80 characters.",
+  city: "Enter the city, such as Pune.",
+};
+
+type Errors = Readonly<Record<"name" | "city", string | undefined>>;
+
+function SegmentForm({ url, done }: Readonly<{ url: string; done: () => void }>) {
+  const router = useRouter();
+  const [key] = useState(() => crypto.randomUUID());
+  const [who, setWho] = useState<string>("email");
+  const [errors, setErrors] = useState<Errors>({ name: undefined, city: undefined });
+  const [notice, setNotice] = useState<string | undefined>();
+  const [busy, setBusy] = useState(false);
+
+  const show = (form: HTMLFormElement, fields: readonly string[]) => {
+    const next: Errors = {
+      name: fields.includes("name") ? INVALID["name"] : undefined,
+      city: fields.includes("city") ? INVALID["city"] : undefined,
+    };
+    setErrors(next);
+    const first = (["name", "city"] as const).find((field) => next[field] !== undefined);
+    if (first !== undefined) form.querySelector<HTMLInputElement>(`[name="${first}"]`)?.focus();
+  };
+
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    setNotice(undefined);
+    const parsed = newSegmentSchema.safeParse({ ...Object.fromEntries(new FormData(form)), key });
+    if (!parsed.success) {
+      show(
+        form,
+        parsed.error.issues.map((issue) => String(issue.path[0])),
+      );
+      return;
+    }
+    setErrors({ name: undefined, city: undefined });
+    setBusy(true);
+    const sent = await sendWrite({ url, method: "POST", body: parsed.data });
+    setBusy(false);
+    switch (sent.kind) {
+      case "invalid":
+        show(form, sent.fields);
+        return;
+      case "failed":
+        setNotice(SEND_FAILED);
+        return;
+      case "outcome": {
+        const text = outcomeNotice(sent.outcome, "Twenty");
+        if (text !== null) {
+          setNotice(text);
+          return;
+        }
+        done();
+        router.refresh();
+        return;
+      }
+      default: {
+        const unreachable: never = sent;
+        return unreachable;
+      }
+    }
+  };
+
+  return (
+    <form noValidate onSubmit={submit} className="m-0 flex flex-col gap-4">
+      <Field id="segment-name" name="name" label="Name" autoComplete="off" error={errors.name} />
+      <fieldset className="m-0 flex min-w-0 flex-col gap-1 border-0 p-0">
+        <Text as="legend" variant="label" className="p-0">
+          Who is in it
+        </Text>
+        <div className="flex flex-col">
+          {WHO.map((option) => (
+            <Choice
+              key={option.value}
+              name="who"
+              value={option.value}
+              label={option.label}
+              checked={who === option.value}
+              onChange={() => setWho(option.value)}
+            />
+          ))}
+        </div>
+      </fieldset>
+      {who === "city" ? (
+        <Field id="segment-city" name="city" label="City" autoComplete="off" error={errors.city} />
+      ) : null}
+      {notice === undefined ? null : (
+        <Text as="p" role="alert" className="m-0 text-negative">
+          {notice}
+        </Text>
+      )}
+      <div className="flex justify-end gap-2">
+        <DialogClose asChild>
+          <Button variant="ghost">Cancel</Button>
+        </DialogClose>
+        <Button type="submit" variant="primary" disabled={busy}>
+          Create segment
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+export function NewSegmentDialog({ clientId }: Readonly<{ clientId: string }>) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button variant="primary">New segment</Button>
+      </DialogTrigger>
+      <DialogContent
+        title="New segment"
+        description="The rule runs in Twenty. Contacts, reach and flows fill in after the next sync."
+      >
+        <SegmentForm url={`/api/c/${clientId}/segments`} done={() => setOpen(false)} />
+      </DialogContent>
+    </Dialog>
+  );
+}
