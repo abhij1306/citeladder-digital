@@ -1,5 +1,5 @@
 import { chatwoot, chatwootAccount, chatwootHttpFromEnv } from "@citeladder/adapters/chatwoot";
-import { memoryLedger, type HttpSettings } from "@citeladder/adapters/kit";
+import { memoryLedger, type EngineHttp, type HttpSettings } from "@citeladder/adapters/kit";
 import { listmonk, listmonkHttpFromEnv } from "@citeladder/adapters/listmonk";
 import { postiz, postizHttpFromEnv } from "@citeladder/adapters/postiz";
 import { twenty, twentyHttpFromEnv } from "@citeladder/adapters/twenty";
@@ -45,17 +45,40 @@ export function messagingSourcesFromEnv(env: NodeJS.ProcessEnv, settings: Engine
   };
 }
 
+type Configured =
+  { readonly kind: "ok"; readonly http: EngineHttp } | { readonly kind: "invalid"; readonly error: unknown };
+
+function configured(build: () => EngineHttp | null): Configured | null {
+  try {
+    const http = build();
+    return http === null ? null : { kind: "ok", http };
+  } catch (error) {
+    return { kind: "invalid", error };
+  }
+}
+
+async function* withHttp<T>(target: Configured, pull: (http: EngineHttp) => AsyncIterable<T>): AsyncGenerator<T> {
+  if (target.kind === "invalid") throw target.error;
+  yield* pull(target.http);
+}
+
 export function crmSocialSourcesFromEnv(
   env: NodeJS.ProcessEnv,
   settings: EngineSettings & { readonly contactKeySecret: string },
 ): CrmSocialSources {
   return ({ clientId }) => {
-    const twentyHttp = twentyHttpFromEnv(env, { clientSlug: clientId, settings });
-    const postizHttp = postizHttpFromEnv(env, { clientSlug: clientId, settings });
+    const twentyHttp = configured(() => twentyHttpFromEnv(env, { clientSlug: clientId, settings }));
+    const postizHttp = configured(() => postizHttpFromEnv(env, { clientSlug: clientId, settings }));
     const contactKey = contactKeyer(settings.contactKeySecret, clientId);
     return {
-      contacts: twentyHttp === null ? null : () => twenty.pull({ http: twentyHttp, contactKey }, settings.now()),
-      social: postizHttp === null ? null : (since) => postiz.pull({ http: postizHttp, now: settings.now }, since),
+      contacts:
+        twentyHttp === null
+          ? null
+          : () => withHttp(twentyHttp, (http) => twenty.pull({ http, contactKey }, settings.now())),
+      social:
+        postizHttp === null
+          ? null
+          : (since) => withHttp(postizHttp, (http) => postiz.pull({ http, now: settings.now }, since)),
     };
   };
 }

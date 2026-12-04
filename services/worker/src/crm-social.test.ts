@@ -8,6 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { consentGate, newestConsentSet } from "./consent.ts";
 import { contactKeyer } from "./contact-key.ts";
 import { pullCrmSocial, type CrmSocialSource } from "./crm-social.ts";
+import { crmSocialSourcesFromEnv } from "./engine-sources.ts";
 import { runJob } from "./jobs.ts";
 import { createDemoClient, demoDeps, TEST_CONTACT_SECRET, type DemoClient } from "./test-support.ts";
 
@@ -194,6 +195,17 @@ describe.skipIf(adminUrl === undefined)("pull_engines from Twenty and Postiz", (
     const rows = new Map((await db.select().from(tables.socialPosts)).map((row) => [row.postId, row]));
     expect(rows.get("cm-p1")).toMatchObject({ channel: "instagram", reach: 1_840, clicks: 75 });
     expect(rows.get("cm-p2")).toMatchObject({ reach: null, clicks: 3 });
+  });
+
+  it("counts a misconfigured Twenty URL as a failed pull instead of failing the job", async () => {
+    const sources = crmSocialSourcesFromEnv(
+      { TWENTY_BASE_URL: "not a url", [`TWENTY_API_KEY_${demo.clientId.toUpperCase()}`]: "k" },
+      { fetch, logger, now: () => SINCE, contactKeySecret: TEST_CONTACT_SECRET },
+    );
+    const source = sources({ clientId: demo.clientId, timeZone: "Asia/Kolkata" });
+    await expect(
+      pullCrmSocial(demo.database.db, cleanTablesFor(demo.clientId), { source, since: SINCE, logger }),
+    ).resolves.toEqual({ kind: "synced", contacts: "failed", segments: "failed", socialPosts: "not_configured" });
   });
 
   it("records a failed engine and still syncs the other one", async () => {

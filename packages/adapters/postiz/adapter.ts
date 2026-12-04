@@ -127,14 +127,24 @@ function measuredFirst(posts: readonly PostizPost[], since: Date): Set<string> {
   );
 }
 
+async function statsInOrder(cfg: PostizConfig, ids: ReadonlySet<string>): Promise<Map<string, SocialStats>> {
+  const stats = new Map<string, SocialStats>();
+  const next = async (remaining: readonly string[]): Promise<Map<string, SocialStats>> => {
+    const [id, ...rest] = remaining;
+    if (id === undefined) return stats;
+    const fetched = await postStats(cfg, id);
+    if (fetched.kind === "rate_limited") return stats;
+    stats.set(id, fetched);
+    return next(rest);
+  };
+  return next([...ids]);
+}
+
 async function* pull(cfg: PostizConfig, since: Date): AsyncGenerator<SocialPostRecord> {
   const to = new Date(cfg.now().getTime() + LIMITS.socialHorizonDays * DAY_MS);
   const posts = await listPosts(cfg, { from: since, to });
-  const measured = measuredFirst(posts, since);
-  let limited = false;
+  const stats = await statsInOrder(cfg, measuredFirst(posts, since));
   for (const post of posts) {
-    const stats: FetchedStats = measured.has(post.id) && !limited ? await postStats(cfg, post.id) : NOT_FETCHED;
-    limited = limited || stats.kind === "rate_limited";
     yield {
       kind: "post",
       postId: post.id,
@@ -142,7 +152,7 @@ async function* pull(cfg: PostizConfig, since: Date): AsyncGenerator<SocialPostR
       state: post.state,
       scheduledAt: post.publishDate,
       publishedAt: post.state === "PUBLISHED" ? post.publishDate : null,
-      stats: stats.kind === "rate_limited" ? NOT_FETCHED : stats,
+      stats: stats.get(post.id) ?? NOT_FETCHED,
     };
   }
 }

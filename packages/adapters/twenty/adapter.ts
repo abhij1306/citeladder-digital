@@ -77,8 +77,9 @@ export function twentyHttpFromEnv(
 export function segmentSlug(name: string): string {
   return name
     .toLowerCase()
-    .replaceAll(/[^a-z0-9]+/g, "_")
-    .replaceAll(/^_+|_+$/g, "");
+    .split(/[^a-z0-9]+/)
+    .filter((part) => part !== "")
+    .join("_");
 }
 
 async function* cursorPages<T>(
@@ -278,21 +279,25 @@ export async function createSegment(cfg: TwentyConfig, input: CreateSegment): Pr
         schema: createdSchema,
       })
     ).id;
-  for (const [index, filter] of missing.entries()) {
-    await requestJson(cfg.http, {
-      method: "POST",
-      path: "/rest/metadata/viewFilters",
-      body: {
-        viewId,
-        fieldMetadataId: byName.get(filter.field)?.id,
-        operand: filter.operand,
-        value: filter.value,
-        subFieldName: filter.subField,
-      },
-      idempotencyKey: `${idempotencyKey}:${index}`,
-      schema: createdSchema,
-    });
-  }
+  await missing.reduce<Promise<unknown>>(
+    (previous, filter, index) =>
+      previous.then(() =>
+        requestJson(cfg.http, {
+          method: "POST",
+          path: "/rest/metadata/viewFilters",
+          body: {
+            viewId,
+            fieldMetadataId: byName.get(filter.field)?.id,
+            operand: filter.operand,
+            value: filter.value,
+            subFieldName: filter.subField,
+          },
+          idempotencyKey: `${idempotencyKey}:${index}`,
+          schema: createdSchema,
+        }),
+      ),
+    Promise.resolve(),
+  );
   return { kind: "applied", ref: segmentId };
 }
 

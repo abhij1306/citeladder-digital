@@ -13,7 +13,8 @@ function consentIsNewer(table: Contacts, ownSource: string | null): SQL {
     `(excluded.${at} is not null and (contacts.${at} is null or excluded.${at} >= contacts.${at}))`,
   );
   if (ownSource === null) return newer;
-  return sql`(${newer} or ${sql.raw(`contacts.${at} is null or contacts.${source}`)} = ${ownSource})`;
+  const ownRow = sql.raw("contacts." + at + " is null or contacts." + source);
+  return sql`(${newer} or ${ownRow} = ${ownSource})`;
 }
 
 export function newestConsentSet(table: Contacts, ownSource: string | null): Record<string, SQL> {
@@ -21,10 +22,9 @@ export function newestConsentSet(table: Contacts, ownSource: string | null): Rec
   return Object.fromEntries(
     CONSENT_COLUMNS.map((key) => {
       const column = `"${table[key].name}"`;
-      return [
-        key,
-        sql`case when ${newer} then ${sql.raw(`excluded.${column}`)} else ${sql.raw(`contacts.${column}`)} end`,
-      ];
+      const incoming = sql.raw("excluded." + column);
+      const stored = sql.raw("contacts." + column);
+      return [key, sql`case when ${newer} then ${incoming} else ${stored} end`];
     }),
   );
 }

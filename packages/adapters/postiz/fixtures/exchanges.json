@@ -486,7 +486,7 @@
     },
     {
       "method": "GET",
-      "path": "/analytics/post/cm-p1?date=30",
+      "path": "/analytics/post/cm-p2?date=30",
       "status": 429,
       "response": {
         "statusCode": 429,
@@ -495,7 +495,7 @@
     },
     {
       "method": "GET",
-      "path": "/analytics/post/cm-p1?date=30",
+      "path": "/analytics/post/cm-p2?date=30",
       "status": 429,
       "response": {
         "statusCode": 429,
@@ -504,7 +504,7 @@
     },
     {
       "method": "GET",
-      "path": "/analytics/post/cm-p1?date=30",
+      "path": "/analytics/post/cm-p2?date=30",
       "status": 429,
       "response": {
         "statusCode": 429,

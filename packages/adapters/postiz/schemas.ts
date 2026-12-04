@@ -16,7 +16,7 @@ export type PostizPost = z.infer<typeof postSchema>;
 
 export const postsResponseSchema = z.object({ posts: z.array(postSchema) });
 
-const count = z.union([z.number(), z.string()]).transform((value) => Number(value));
+const count = z.union([z.number(), z.string()]).transform(Number);
 
 export const metricSchema = z.object({
   label: z.string(),
