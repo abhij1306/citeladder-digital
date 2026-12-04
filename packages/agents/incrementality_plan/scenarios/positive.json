@@ -1,0 +1,102 @@
+{
+  "kind": "positive",
+  "description": "106 weeks of ad history and Meta ads take 70 % of spend: one holdout plan for Meta",
+  "as_of": "2027-01-01",
+  "fixture": [
+    "insert into ad_daily (platform, campaign_id, ad_id, date, spend_paise, impressions, clicks, platform_orders, platform_revenue_paise) select 'meta', '120000001001', '120000003001', date '2024-12-20' + g, 70000, 3000, 40, 1, 180000 from generate_series(0, 741) g",
+    "insert into ad_daily (platform, campaign_id, ad_id, date, spend_paise, impressions, clicks, platform_orders, platform_revenue_paise) select 'google', '5000001001', '5100001001', date '2024-12-20' + g, 30000, 5000, 60, 1, 250000 from generate_series(0, 741) g",
+    "insert into orders (order_id, created_at, total_paise, financial_status) select 'meta-' || g, timestamptz '2026-12-01 06:00:00+00' + g * interval '1 day', 180000, 'paid' from generate_series(1, 20) g",
+    "insert into orders (order_id, created_at, total_paise, financial_status) select 'google-' || g, timestamptz '2026-12-01 06:00:00+00' + g * interval '1 day', 250000, 'paid' from generate_series(1, 10) g",
+    "insert into order_attribution (order_id, channel, platform, campaign_id, method, landing_source) select order_id, 'meta_ads', 'meta', '120000001001', 'utm', 'social' from orders where order_id like 'meta-%'",
+    "insert into order_attribution (order_id, channel, platform, campaign_id, method, landing_source) select order_id, 'google_ads', 'google', '5000001001', 'utm', 'organic' from orders where order_id like 'google-%'"
+  ],
+  "calls": [
+    {
+      "server": "actions",
+      "tool": "actions.list_open",
+      "arguments": {
+        "check": "incrementality_plan"
+      },
+      "expect": {
+        "count": 0
+      }
+    },
+    {
+      "server": "warehouse",
+      "tool": "sql.query",
+      "arguments": {
+        "sql": "select min(date) as first_spend_day, (date '2027-01-01' - min(date)) / 7 as history_weeks, (date '2027-01-01' - min(date)) / 7.0 >= 104 as enough_history from ad_daily where spend_paise > 0 and date < date '2027-01-01'"
+      },
+      "expect": {
+        "rows": [
+          {
+            "enough_history": true
+          }
+        ]
+      }
+    },
+    {
+      "server": "warehouse",
+      "tool": "sql.query",
+      "arguments": {
+        "sql": "with spend as ( select platform || '_ads' as channel, sum(spend_paise) as spend_paise from ad_daily where date >= date '2027-01-01' - 91 and date < date '2027-01-01' group by platform ), revenue as ( select a.channel, sum(o.total_paise) as matched_revenue_paise from period_orders(date '2027-01-01' - 91, date '2027-01-01', 'Asia/Kolkata') o join order_attribution a on a.order_id = o.order_id where a.method in ('utm', 'coupon') group by a.channel ) select s.channel, s.spend_paise, r.matched_revenue_paise, round(100.0 * s.spend_paise / nullif(sum(s.spend_paise) over (), 0)) as spend_share_pct, 100.0 * s.spend_paise / nullif(sum(s.spend_paise) over (), 0) >= 20 as qualifies from spend s left join revenue r on r.channel = s.channel order by s.spend_paise desc"
+      }
+    }
+  ],
+  "actions": [
+    {
+      "title": "Plan a holdout test for Meta ads: 70 % of ad spend",
+      "priority": "medium",
+      "est_impact_paise_month": null,
+      "impact_kind": "measurement",
+      "confidence": "medium",
+      "finding": "The client has 106 weeks of ad history. In the last 91 days Meta ads took 70 % of ad spend (₹63,700) and matched ₹36,000 of revenue.",
+      "reasoning": [
+        "Matched revenue shows orders that came through Meta, not orders that would have been lost without it.",
+        "At this share of spend, knowing the incremental return changes how the whole budget is split."
+      ],
+      "evidence": [
+        {
+          "source": "sql",
+          "query": "select min(date) as first_spend_day, (date '2027-01-01' - min(date)) / 7 as history_weeks, (date '2027-01-01' - min(date)) / 7.0 >= 104 as enough_history from ad_daily where spend_paise > 0 and date < date '2027-01-01'",
+          "rows": 1,
+          "snapshot": [
+            {
+              "history_weeks": 106,
+              "enough_history": true
+            }
+          ]
+        },
+        {
+          "source": "sql",
+          "query": "with spend as ( select platform || '_ads' as channel, sum(spend_paise) as spend_paise from ad_daily where date >= date '2027-01-01' - 91 and date < date '2027-01-01' group by platform ), revenue as ( select a.channel, sum(o.total_paise) as matched_revenue_paise from period_orders(date '2027-01-01' - 91, date '2027-01-01', 'Asia/Kolkata') o join order_attribution a on a.order_id = o.order_id where a.method in ('utm', 'coupon') group by a.channel ) select s.channel, s.spend_paise, r.matched_revenue_paise, round(100.0 * s.spend_paise / nullif(sum(s.spend_paise) over (), 0)) as spend_share_pct, 100.0 * s.spend_paise / nullif(sum(s.spend_paise) over (), 0) >= 20 as qualifies from spend s left join revenue r on r.channel = s.channel order by s.spend_paise desc",
+          "rows": 2,
+          "snapshot": [
+            {
+              "channel": "meta_ads",
+              "spend_paise": "6370000",
+              "matched_revenue_paise": "3600000",
+              "spend_share_pct": "70",
+              "qualifies": true
+            }
+          ]
+        }
+      ],
+      "proposal": {
+        "type": "test_plan",
+        "executor": "none",
+        "brief": "Geo holdout for 4 weeks: pick 4 states that together make about a fifth of orders and match them with 4 control states of similar size and trend. Exclude the holdout states from every Meta campaign and remove that budget rather than moving it. Compare total and matched revenue in holdout and control states each week; stop early if holdout revenue falls more than 15 % below control."
+      },
+      "measurement": {
+        "window_days": 28,
+        "metric": "matched_revenue",
+        "query_id": "channel_revenue",
+        "params": {
+          "channel": "meta_ads"
+        }
+      },
+      "fingerprint": "incrementality_plan:test_plan:meta_ads"
+    }
+  ],
+  "expected_fingerprints": ["incrementality_plan:test_plan:meta_ads"]
+}
