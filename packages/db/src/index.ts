@@ -13,3 +13,4 @@ export * from "./contact-board.ts";
 export * from "./flow-board.ts";
 export * from "./products.ts";
 export * from "./creatives.ts";
+export * from "./settings-board.ts";

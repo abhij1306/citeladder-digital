@@ -1,9 +1,6 @@
 import { z } from "zod";
 import { CHECK_KEYS, clientSlugSchema } from "./domain.ts";
 
-export const QUEUE_PREFIX = "citeladder";
-export const AGENTS_QUEUE = "agents";
-export const AGENT_RUN_JOB = "agent_run";
 export const AGENT_REQUESTS = ["creative_brief"] as const;
 export type AgentRequest = (typeof AGENT_REQUESTS)[number];
 

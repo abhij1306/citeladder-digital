@@ -1,46 +1,91 @@
 import {
+  AGENT_QUEUE,
   AGENT_RUN_JOB,
-  AGENTS_QUEUE,
-  agentRunPayloadSchema,
+  createLogger,
+  manualRunJobId,
   QUEUE_PREFIX,
-  type AgentRunPayload,
+  agentRunPayloadSchema,
+  type CheckKey,
 } from "@citeladder/core";
 import { Queue } from "bullmq";
 import { z } from "zod";
 
-const CONNECT_TIMEOUT_MS = 3_000;
-const RUN_ATTEMPTS = 3;
-const RUN_BACKOFF_MS = 30_000;
-const redisUrlSchema = z.url({ protocol: /^rediss?$/ });
+const envSchema = z.object({ REDIS_URL: z.url({ protocol: /^rediss?$/ }) });
+const QUEUE_ANSWER_MS = 5_000;
+const KEEP_DONE_SECONDS = 7 * 86_400;
+const KEEP_FAILED_SECONDS = 30 * 86_400;
+const logger = createLogger("console:agent-queue");
 
-export type Enqueued = { readonly kind: "queued"; readonly jobId: string } | { readonly kind: "unavailable" };
+export type RunQueue = Pick<Queue, "addBulk">;
+export type RunRequest = { readonly clientId: string; readonly checks: readonly CheckKey[]; readonly at: Date };
+export type QueueOutcome = "queued" | "unavailable" | "unconfirmed";
 
-export async function enqueueAgentRun(env: NodeJS.ProcessEnv, payload: AgentRunPayload): Promise<Enqueued> {
-  const url = redisUrlSchema.safeParse(env["REDIS_URL"]);
-  if (!url.success) return { kind: "unavailable" };
-  const queue = new Queue(AGENTS_QUEUE, {
+const holder = globalThis as typeof globalThis & { citeladderAgentQueue?: Queue };
+
+function createQueue(url: string): Queue {
+  const queue = new Queue(AGENT_QUEUE, {
+    connection: { url, maxRetriesPerRequest: 1, connectTimeout: QUEUE_ANSWER_MS },
     prefix: QUEUE_PREFIX,
-    connection: {
-      url: url.data,
-      connectTimeout: CONNECT_TIMEOUT_MS,
-      maxRetriesPerRequest: 1,
-      retryStrategy: () => null,
-    },
   });
-  queue.on("error", () => undefined);
+  queue.on("error", (error: Error) => logger.error("agent queue error", { error: error.message }));
+  return queue;
+}
+
+export function agentQueue(env: NodeJS.ProcessEnv): RunQueue | undefined {
+  const parsed = envSchema.safeParse(env);
+  if (!parsed.success) return undefined;
+  holder.citeladderAgentQueue ??= createQueue(parsed.data.REDIS_URL);
+  return holder.citeladderAgentQueue;
+}
+
+const TIMED_OUT = Symbol("timed out");
+
+function within<T>(work: Promise<T>, ms: number): Promise<T | typeof TIMED_OUT> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => resolve(TIMED_OUT), ms);
+    work.then(resolve, reject).finally(() => clearTimeout(timer));
+  });
+}
+
+type RunJob = Parameters<RunQueue["addBulk"]>[0][number];
+
+async function addJobs(queue: RunQueue, jobs: RunJob[]): Promise<QueueOutcome> {
   try {
-    const run = agentRunPayloadSchema.parse(payload);
-    const job = await queue.add(AGENT_RUN_JOB, run, {
-      jobId: `agent_run--${run.clientId}--${run.checkKey}--${run.request ?? "scheduled"}`,
-      attempts: RUN_ATTEMPTS,
-      backoff: { type: "exponential", delay: RUN_BACKOFF_MS },
-      removeOnComplete: true,
-      removeOnFail: true,
-    });
-    return job.id === undefined ? { kind: "unavailable" } : { kind: "queued", jobId: job.id };
-  } catch {
-    return { kind: "unavailable" };
-  } finally {
-    await queue.close().catch(() => undefined);
+    return (await within(queue.addBulk(jobs), QUEUE_ANSWER_MS)) === TIMED_OUT ? "unconfirmed" : "queued";
+  } catch (error) {
+    logger.warn("agent runs not confirmed", { error: error instanceof Error ? error.message : String(error) });
+    return "unconfirmed";
   }
+}
+
+export function queueRuns(queue: RunQueue, request: RunRequest): Promise<QueueOutcome> {
+  return addJobs(
+    queue,
+    request.checks.map((checkKey) => ({
+      name: AGENT_RUN_JOB,
+      data: { clientId: request.clientId, checkKey },
+      opts: {
+        jobId: manualRunJobId({ clientId: request.clientId, checkKey, at: request.at }),
+        attempts: 1,
+        removeOnComplete: { age: KEEP_DONE_SECONDS },
+        removeOnFail: { age: KEEP_FAILED_SECONDS },
+      },
+    })),
+  );
+}
+
+export function queueCreativeBrief(queue: RunQueue, clientId: string): Promise<QueueOutcome> {
+  const data = agentRunPayloadSchema.parse({ clientId, checkKey: "creative_fatigue", request: "creative_brief" });
+  return addJobs(queue, [
+    {
+      name: AGENT_RUN_JOB,
+      data,
+      opts: {
+        jobId: `${AGENT_RUN_JOB}--${clientId}--${data.checkKey}--${data.request}`,
+        attempts: 1,
+        removeOnComplete: true,
+        removeOnFail: true,
+      },
+    },
+  ]);
 }

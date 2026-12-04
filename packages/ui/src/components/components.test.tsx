@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { Home } from "lucide-react";
 import { afterEach, describe, expect, it } from "vitest";
 import type { ReactNode } from "react";
@@ -21,6 +21,7 @@ import {
   SidebarNav,
   Skeleton,
   Stat,
+  Switch,
   Table,
   TableBody,
   TableCell,
@@ -281,5 +282,17 @@ describe("form fields, absence and the page frame", () => {
     const link = screen.getByRole("link", { name: "Home" });
     expect(link.getAttribute("data-router")).toBe("yes");
     expect(link.getAttribute("aria-current")).toBe("page");
+  });
+});
+
+describe("Switch", () => {
+  it("is a labelled switch that reports its state and toggles on click", () => {
+    const changes: boolean[] = [];
+    render(<Switch aria-label="Revenue truth" defaultChecked onCheckedChange={(on) => changes.push(on)} />);
+    const toggle = screen.getByRole("switch", { name: "Revenue truth" });
+    expect(toggle.getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute("aria-checked")).toBe("false");
+    expect(changes).toEqual([false]);
   });
 });

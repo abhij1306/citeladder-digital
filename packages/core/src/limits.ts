@@ -57,4 +57,6 @@ export const LIMITS = {
   costSheetErrorsShown: 20,
   creativeWeeks: 7,
   creativeCards: 60,
+  connectionRows: 100,
+  agentStatsDays: 30,
 } as const;

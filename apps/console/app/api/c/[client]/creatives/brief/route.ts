@@ -1,18 +1,15 @@
 import { creativeBriefState, schema, type BriefState } from "@citeladder/db";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { enqueueAgentRun } from "@/lib/agent-queue";
+import { agentQueue, queueCreativeBrief } from "@/lib/agent-queue";
 import { readJson } from "@/lib/api";
 import type { BriefOutcome } from "@/lib/brief";
 import { clientRequest } from "@/lib/insight-api";
 
 async function requestBrief(clientId: string): Promise<BriefOutcome> {
-  const queued = await enqueueAgentRun(process.env, {
-    clientId,
-    checkKey: "creative_fatigue",
-    request: "creative_brief",
-  });
-  return queued.kind === "queued" ? { kind: "requested" } : { kind: "unavailable" };
+  const queue = agentQueue(process.env);
+  if (queue === undefined) return { kind: "unavailable" };
+  return (await queueCreativeBrief(queue, clientId)) === "queued" ? { kind: "requested" } : { kind: "unavailable" };
 }
 
 async function outcomeOf(state: BriefState, clientId: string): Promise<BriefOutcome> {
