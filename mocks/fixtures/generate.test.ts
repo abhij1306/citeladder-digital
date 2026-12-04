@@ -140,6 +140,9 @@ describe("demo_home_textiles generator", () => {
       ),
     ).toHaveLength(1_240);
     expect(people.every((person) => /^Customer$/.test(person.firstName) && /^\d{5}$/.test(person.lastName))).toBe(true);
+    const neverAsked = (person: (typeof people)[number]) =>
+      person.emailConsent === "not_subscribed" && person.smsConsent === "not_subscribed";
+    expect(people.every((person) => (person.consentUpdatedAt === null) === neverAsked(person))).toBe(true);
   });
 
   it("has the nine products with MRPs, ZOLA at 3 in stock and 18% returns", () => {

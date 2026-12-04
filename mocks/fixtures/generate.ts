@@ -231,7 +231,9 @@ function customers(rng: Rng): Shopify["customers"] {
   };
   return times.map((ms, index) => {
     const number = 10_001 + index;
-    const optedIn = email.has(index) || whatsapp.has(index);
+    const emailConsent = consent(email.has(index));
+    const smsConsent = consent(whatsapp.has(index));
+    const asked = emailConsent !== "not_subscribed" || smsConsent !== "not_subscribed";
     return {
       id: String(7_000_100_001 + index),
       firstName: "Customer",
@@ -240,9 +242,9 @@ function customers(rng: Rng): Shopify["customers"] {
       phone: `+91900${String(number).padStart(7, "0")}`,
       city: at(CITIES, index % CITIES.length),
       createdAt: toIst(ms),
-      emailConsent: consent(email.has(index)),
-      smsConsent: consent(whatsapp.has(index)),
-      consentUpdatedAt: optedIn ? toIst(ms) : null,
+      emailConsent,
+      smsConsent,
+      consentUpdatedAt: asked ? toIst(ms) : null,
     };
   });
 }

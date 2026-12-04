@@ -71,10 +71,15 @@ function builtInDatasets(): ReadonlyMap<string, DatasetSource> {
     seed ??= loadSeedDataset();
     return seed;
   };
+  let demo: MockDataset | undefined;
+  const loadDemo = () => {
+    demo ??= generateDemo().dataset;
+    return demo;
+  };
   return new Map<string, DatasetSource>([
     ["seed", loadSeed],
     ["empty", () => emptyDataset(loadSeed())],
-    ["demo", () => generateDemo().dataset],
+    ["demo", loadDemo],
   ]);
 }
 
