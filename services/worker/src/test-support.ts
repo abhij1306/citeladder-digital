@@ -44,7 +44,9 @@ export async function runInline(demo: DemoClient, names: readonly JobName[]): Pr
   };
   await names.reduce<Promise<unknown>>(
     (previous, name) =>
-      previous.then(() => runJob(deps, { name, id: `${name}-inline`, payload: { clientId: demo.clientId }, retried: false })),
+      previous.then(() =>
+        runJob(deps, { name, id: `${name}-inline`, payload: { clientId: demo.clientId }, retried: false }),
+      ),
     Promise.resolve(),
   );
 }

@@ -1,0 +1,122 @@
+{
+  "kind": "positive",
+  "description": "Meta prospecting spent ₹6,000 against a ₹2,500 median (+140 %) and Google Shopping's cost per matched order doubled",
+  "as_of": "2026-12-01",
+  "fixture": [
+    "insert into campaigns (platform, campaign_id, name, status, daily_budget_paise, utm_campaign) values ('meta', '120000001001', 'AC blankets, summer prospecting', 'ACTIVE', 250000, 'ac_blankets_summer_prospecting'), ('google', '5000001001', 'Shopping: knitted bed cover sets', 'ENABLED', 100000, 'shopping_knitted_bed_cover_sets')",
+    "insert into ad_daily (platform, campaign_id, ad_id, date, spend_paise, impressions, clicks, platform_orders, platform_revenue_paise) select 'meta', '120000001001', '120000003001', date '2026-11-15' + g, case when g = 15 then 600000 else 250000 end, 9000, 120, 5, 900000 from generate_series(1, 15) g",
+    "insert into ad_daily (platform, campaign_id, ad_id, date, spend_paise, impressions, clicks, platform_orders, platform_revenue_paise) select 'google', '5000001001', '5100001001', date '2026-11-15' + g, 100000, 13000, 160, 4, 1000000 from generate_series(1, 15) g",
+    "insert into orders (order_id, created_at, total_paise, financial_status, utm_source, utm_campaign) select 'meta-' || g || '-' || k, timestamptz '2026-11-15 06:00:00+00' + g * interval '1 day', 180000, 'paid', 'facebook', 'ac_blankets_summer_prospecting' from generate_series(1, 15) g, generate_series(1, 12) k where k <= case when g = 15 then 12 else 5 end",
+    "insert into orders (order_id, created_at, total_paise, financial_status, utm_source, utm_campaign) select 'google-' || g || '-' || k, timestamptz '2026-11-15 06:00:00+00' + g * interval '1 day', 250000, 'paid', 'google', 'shopping_knitted_bed_cover_sets' from generate_series(1, 15) g, generate_series(1, 4) k where k <= case when g = 15 then 2 else 4 end",
+    "insert into order_attribution (order_id, channel, platform, campaign_id, method, landing_source) select order_id, 'meta_ads', 'meta', '120000001001', 'utm', 'social' from orders where order_id like 'meta-%'",
+    "insert into order_attribution (order_id, channel, platform, campaign_id, method, landing_source) select order_id, 'google_ads', 'google', '5000001001', 'utm', 'organic' from orders where order_id like 'google-%'"
+  ],
+  "calls": [
+    {
+      "server": "actions",
+      "tool": "actions.list_open",
+      "arguments": {
+        "check": "budget_anomalies"
+      },
+      "expect": {
+        "count": 0
+      }
+    },
+    {
+      "server": "warehouse",
+      "tool": "sql.query",
+      "arguments": {
+        "sql": "with spend as ( select platform, campaign_id, date, sum(spend_paise) as spend_paise from ad_daily where date >= date '2026-12-01' - 1 - 14 and date < date '2026-12-01' group by platform, campaign_id, date ), matched as ( select a.platform, a.campaign_id, (o.created_at at time zone 'Asia/Kolkata')::date as date, count(*) as orders from period_orders(date '2026-12-01' - 1 - 14, date '2026-12-01', 'Asia/Kolkata') o join order_attribution a on a.order_id = o.order_id where a.method in ('utm', 'coupon') group by 1, 2, 3 ), daily as ( select s.platform, s.campaign_id, s.date, s.spend_paise, s.spend_paise::numeric / nullif(m.orders, 0) as cpa_paise from spend s left join matched m using (platform, campaign_id, date) ), moves as ( select platform, campaign_id, max(spend_paise) filter (where date = date '2026-12-01' - 1) as day_spend, percentile_cont(0.5) within group (order by spend_paise) filter (where date < date '2026-12-01' - 1) as median_spend, max(cpa_paise) filter (where date = date '2026-12-01' - 1) as day_cpa, percentile_cont(0.5) within group (order by cpa_paise) filter (where date < date '2026-12-01' - 1) as median_cpa from daily group by platform, campaign_id ) select m.platform || ':' || m.campaign_id as campaign, c.name, m.day_spend as day_spend_paise, round(m.median_spend::numeric) as median_spend_paise, round(100 * (m.day_spend - m.median_spend::numeric) / nullif(m.median_spend::numeric, 0)) as spend_move_pct, abs(m.day_spend - m.median_spend::numeric) >= 50 / 100.0 * m.median_spend::numeric as spend_anomaly, round(m.day_cpa) as day_cpa_paise, round(m.median_cpa::numeric) as median_cpa_paise, round(100 * (m.day_cpa - m.median_cpa::numeric) / nullif(m.median_cpa::numeric, 0)) as cpa_move_pct, abs(m.day_cpa - m.median_cpa::numeric) >= 50 / 100.0 * m.median_cpa::numeric as cpa_anomaly from moves m join campaigns c on c.platform = m.platform and c.campaign_id = m.campaign_id order by m.day_spend desc nulls last"
+      }
+    }
+  ],
+  "actions": [
+    {
+      "title": "Check Meta campaign \"AC blankets, summer prospecting\": spend up 140 %",
+      "priority": "high",
+      "est_impact_paise_month": 10500000,
+      "impact_kind": "protects_spend",
+      "confidence": "medium",
+      "finding": "Spend was ₹6,000 on the last full day against a ₹2,500 daily median over the 14 days before: up 140 %.",
+      "reasoning": [
+        "A jump this size in one day is more often a budget or bid edit than demand.",
+        "Left alone it keeps spending at this rate every day."
+      ],
+      "evidence": [
+        {
+          "source": "sql",
+          "query": "with spend as ( select platform, campaign_id, date, sum(spend_paise) as spend_paise from ad_daily where date >= date '2026-12-01' - 1 - 14 and date < date '2026-12-01' group by platform, campaign_id, date ), matched as ( select a.platform, a.campaign_id, (o.created_at at time zone 'Asia/Kolkata')::date as date, count(*) as orders from period_orders(date '2026-12-01' - 1 - 14, date '2026-12-01', 'Asia/Kolkata') o join order_attribution a on a.order_id = o.order_id where a.method in ('utm', 'coupon') group by 1, 2, 3 ), daily as ( select s.platform, s.campaign_id, s.date, s.spend_paise, s.spend_paise::numeric / nullif(m.orders, 0) as cpa_paise from spend s left join matched m using (platform, campaign_id, date) ), moves as ( select platform, campaign_id, max(spend_paise) filter (where date = date '2026-12-01' - 1) as day_spend, percentile_cont(0.5) within group (order by spend_paise) filter (where date < date '2026-12-01' - 1) as median_spend, max(cpa_paise) filter (where date = date '2026-12-01' - 1) as day_cpa, percentile_cont(0.5) within group (order by cpa_paise) filter (where date < date '2026-12-01' - 1) as median_cpa from daily group by platform, campaign_id ) select m.platform || ':' || m.campaign_id as campaign, c.name, m.day_spend as day_spend_paise, round(m.median_spend::numeric) as median_spend_paise, round(100 * (m.day_spend - m.median_spend::numeric) / nullif(m.median_spend::numeric, 0)) as spend_move_pct, abs(m.day_spend - m.median_spend::numeric) >= 50 / 100.0 * m.median_spend::numeric as spend_anomaly, round(m.day_cpa) as day_cpa_paise, round(m.median_cpa::numeric) as median_cpa_paise, round(100 * (m.day_cpa - m.median_cpa::numeric) / nullif(m.median_cpa::numeric, 0)) as cpa_move_pct, abs(m.day_cpa - m.median_cpa::numeric) >= 50 / 100.0 * m.median_cpa::numeric as cpa_anomaly from moves m join campaigns c on c.platform = m.platform and c.campaign_id = m.campaign_id order by m.day_spend desc nulls last",
+          "rows": 2,
+          "snapshot": [
+            {
+              "campaign": "meta:120000001001",
+              "day_spend_paise": "600000",
+              "median_spend_paise": "250000",
+              "spend_move_pct": "140",
+              "spend_anomaly": true
+            }
+          ]
+        }
+      ],
+      "proposal": {
+        "type": "investigate",
+        "executor": "none",
+        "brief": "Open the campaign's change history in Meta Ads Manager for the last two days: look for a budget or bid edit, a new ad set or a widened audience. If the change was a mistake, set the budget back to its usual level."
+      },
+      "measurement": {
+        "window_days": 14,
+        "metric": "spend",
+        "query_id": "campaign_spend",
+        "params": {
+          "campaigns": ["meta:120000001001"]
+        }
+      },
+      "fingerprint": "budget_anomalies:investigate:meta:120000001001:spend"
+    },
+    {
+      "title": "Check Google campaign \"Shopping: knitted bed cover sets\": CPA up 100 %",
+      "priority": "high",
+      "est_impact_paise_month": null,
+      "impact_kind": "protects_spend",
+      "confidence": "medium",
+      "finding": "Cost per matched order was ₹500 on the last full day against a ₹250 median over the 14 days before: up 100 %.",
+      "reasoning": [
+        "Spend held steady while matched orders halved, which points at tracking, the landing page or stock rather than bids."
+      ],
+      "evidence": [
+        {
+          "source": "sql",
+          "query": "with spend as ( select platform, campaign_id, date, sum(spend_paise) as spend_paise from ad_daily where date >= date '2026-12-01' - 1 - 14 and date < date '2026-12-01' group by platform, campaign_id, date ), matched as ( select a.platform, a.campaign_id, (o.created_at at time zone 'Asia/Kolkata')::date as date, count(*) as orders from period_orders(date '2026-12-01' - 1 - 14, date '2026-12-01', 'Asia/Kolkata') o join order_attribution a on a.order_id = o.order_id where a.method in ('utm', 'coupon') group by 1, 2, 3 ), daily as ( select s.platform, s.campaign_id, s.date, s.spend_paise, s.spend_paise::numeric / nullif(m.orders, 0) as cpa_paise from spend s left join matched m using (platform, campaign_id, date) ), moves as ( select platform, campaign_id, max(spend_paise) filter (where date = date '2026-12-01' - 1) as day_spend, percentile_cont(0.5) within group (order by spend_paise) filter (where date < date '2026-12-01' - 1) as median_spend, max(cpa_paise) filter (where date = date '2026-12-01' - 1) as day_cpa, percentile_cont(0.5) within group (order by cpa_paise) filter (where date < date '2026-12-01' - 1) as median_cpa from daily group by platform, campaign_id ) select m.platform || ':' || m.campaign_id as campaign, c.name, m.day_spend as day_spend_paise, round(m.median_spend::numeric) as median_spend_paise, round(100 * (m.day_spend - m.median_spend::numeric) / nullif(m.median_spend::numeric, 0)) as spend_move_pct, abs(m.day_spend - m.median_spend::numeric) >= 50 / 100.0 * m.median_spend::numeric as spend_anomaly, round(m.day_cpa) as day_cpa_paise, round(m.median_cpa::numeric) as median_cpa_paise, round(100 * (m.day_cpa - m.median_cpa::numeric) / nullif(m.median_cpa::numeric, 0)) as cpa_move_pct, abs(m.day_cpa - m.median_cpa::numeric) >= 50 / 100.0 * m.median_cpa::numeric as cpa_anomaly from moves m join campaigns c on c.platform = m.platform and c.campaign_id = m.campaign_id order by m.day_spend desc nulls last",
+          "rows": 2,
+          "snapshot": [
+            {
+              "campaign": "google:5000001001",
+              "day_cpa_paise": "50000",
+              "median_cpa_paise": "25000",
+              "cpa_move_pct": "100",
+              "cpa_anomaly": true
+            }
+          ]
+        }
+      ],
+      "proposal": {
+        "type": "investigate",
+        "executor": "none",
+        "brief": "Check that the Shopping landing pages load and show stock, that UTM tags still reach Shopify orders, and the campaign's change history in Google Ads for the last two days."
+      },
+      "measurement": {
+        "window_days": 14,
+        "metric": "cpa_paise",
+        "query_id": "campaign_cpa",
+        "params": {
+          "campaigns": ["google:5000001001"]
+        }
+      },
+      "fingerprint": "budget_anomalies:investigate:google:5000001001:cpa"
+    }
+  ],
+  "expected_fingerprints": [
+    "budget_anomalies:investigate:google:5000001001:cpa",
+    "budget_anomalies:investigate:meta:120000001001:spend"
+  ]
+}

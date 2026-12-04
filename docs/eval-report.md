@@ -6,9 +6,9 @@
 
 2026-12-04: skipped: no key. `ANTHROPIC_API_KEY` was not set in the build session; instructions have not been tuned against a model yet (T028).
 
-## Fake runtime (CI), 2026-12-04, PR-09
+## Fake runtime (CI), 2026-12-04, PR-10
 
-Runtime: fake. Scenarios passed: 10/10 (100 %). Expected fingerprints found: 8/8. Contract rejections: 0. Actions in negative scenarios: 0. Runs failed: 0; stopped at budget: 0.
+Runtime: fake. Scenarios passed: 18/18 (100 %). Expected fingerprints found: 15/15. Contract rejections: 0. Actions in negative scenarios: 0. Runs failed: 0; stopped at budget: 0.
 
 | Check | Scenario | Kind | Status | Found | Rejections | Tokens / budget | Result |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -22,5 +22,13 @@ Runtime: fake. Scenarios passed: 10/10 (100 %). Expected fingerprints found: 8/8
 | paid_vs_ai_answers | positive | positive | ok | 2/2 | 0 | 2225 / 150000 | pass |
 | creative_fatigue | negative | negative | ok | 0/0 | 0 | 520 / 150000 | pass |
 | creative_fatigue | positive | positive | ok | 2/2 | 0 | 1643 / 150000 | pass |
+| customer_voice_copy | negative | negative | ok | 0/0 | 0 | 168 / 150000 | pass |
+| customer_voice_copy | positive | positive | ok | 1/1 | 0 | 1107 / 150000 | pass |
+| lifecycle_gaps | negative | negative | ok | 0/0 | 0 | 558 / 150000 | pass |
+| lifecycle_gaps | positive | positive | ok | 3/3 | 0 | 1852 / 150000 | pass |
+| budget_anomalies | negative | negative | ok | 0/0 | 0 | 748 / 30000 | pass |
+| budget_anomalies | positive | positive | ok | 2/2 | 0 | 2371 / 30000 | pass |
+| incrementality_plan | negative | negative | ok | 0/0 | 0 | 160 / 150000 | pass |
+| incrementality_plan | positive | positive | ok | 1/1 | 0 | 1124 / 150000 | pass |
 
 Fake tokens are estimated (characters / 4) and cost is 0. The harness prints this report to stdout; this file is assembled from it by hand.
