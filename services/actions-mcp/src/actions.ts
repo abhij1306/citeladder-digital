@@ -94,7 +94,7 @@ function numberRejections(action: ActionInput): readonly Rejection[] {
 
 function queryIdRejections(action: ActionInput, queryIds: ReadonlySet<string>): readonly Rejection[] {
   if (queryIds.has(action.measurement.query_id)) return [];
-  const known = [...queryIds].toSorted().slice(0, QUERY_IDS_SHOWN);
+  const known = [...queryIds].toSorted((x, y) => x.localeCompare(y)).slice(0, QUERY_IDS_SHOWN);
   return [
     {
       rule: "unknown_query_id",
@@ -142,10 +142,11 @@ async function duplicateRejections(tx: Tx, action: ActionInput): Promise<readonl
     typeof declined.payload === "object" && declined.payload !== null
       ? Reflect.get(declined.payload, "reason")
       : undefined;
+  const because = typeof why === "string" ? ` (reason: ${why})` : "";
   return [
     {
       rule: "recently_declined",
-      reason: `A marketer declined "${action.fingerprint}" on ${declined.at.toISOString().slice(0, 10)}${typeof why === "string" ? ` (reason: ${why})` : ""} and no evidence number has moved by 20 % or more since. Do not raise it again within ${DECLINE_WINDOW_DAYS} days unless the numbers change.`,
+      reason: `A marketer declined "${action.fingerprint}" on ${declined.at.toISOString().slice(0, 10)}${because} and no evidence number has moved by 20 % or more since. Do not raise it again within ${DECLINE_WINDOW_DAYS} days unless the numbers change.`,
     },
   ];
 }

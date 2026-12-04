@@ -13,12 +13,18 @@ export type ActionsDeps = {
 
 const QUERY_FILE = /^([a-z0-9_]+)\.sql$/;
 
+export class NoMeasurementQueriesError extends Error {
+  constructor(folder: string) {
+    super(`no <query_id>.sql measurement queries in ${folder}; set MEASUREMENT_QUERIES_DIR or add the queries`);
+    this.name = "NoMeasurementQueriesError";
+  }
+}
+
 export async function loadMeasurementQueryIds(folder: string): Promise<ReadonlySet<string>> {
-  const files = await readdir(folder).catch((error: unknown) => {
-    if (error instanceof Error && "code" in error && error.code === "ENOENT") return [];
-    throw error;
-  });
-  return new Set(files.flatMap((file) => QUERY_FILE.exec(file)?.[1] ?? []));
+  const files = await readdir(folder).catch(() => []);
+  const ids = new Set(files.flatMap((file) => QUERY_FILE.exec(file)?.[1] ?? []));
+  if (ids.size === 0) throw new NoMeasurementQueriesError(folder);
+  return ids;
 }
 
 const anyObject = z.record(z.string(), z.unknown());

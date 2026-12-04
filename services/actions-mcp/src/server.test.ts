@@ -139,9 +139,11 @@ describe.skipIf(adminUrl === undefined)("actions-mcp rules", () => {
     await database.close();
   });
 
-  it("loads measurement query ids from .sql file names and tolerates a missing folder", async () => {
+  it("loads measurement query ids from .sql file names and refuses a folder without any", async () => {
     expect([...queryIds]).toEqual(["matched_rev_by_campaign"]);
-    expect((await loadMeasurementQueryIds(join(folder, "missing"))).size).toBe(0);
+    await expect(loadMeasurementQueryIds(join(folder, "missing"))).rejects.toThrow(
+      /no <query_id>.sql measurement queries/,
+    );
   });
 
   it("stores a valid Action as to_review with a created event and counts it on the run", async () => {

@@ -10,7 +10,6 @@ export const DEFAULT_ROW_CAP = 5_000;
 
 const HASH_RUN = /[0-9a-f]{64}/gi;
 const HASH_MASK = "[hashed]";
-const TRAILING_SEMICOLONS = /[\s;]+$/;
 
 export type WarehouseOptions = {
   readonly url: string;
@@ -97,6 +96,11 @@ function maskCell(cell: Cell): Cell {
   return typeof cell === "string" ? maskHashes(cell) : cell;
 }
 
+function withoutTrailingSemicolons(text: string): string {
+  const trimmed = text.trimEnd();
+  return trimmed.endsWith(";") ? withoutTrailingSemicolons(trimmed.slice(0, -1)) : trimmed;
+}
+
 function errorMessage(error: unknown): string {
   return maskHashes(error instanceof Error ? error.message : String(error));
 }
@@ -125,7 +129,7 @@ export function createWarehouse(options: WarehouseOptions): Warehouse {
 
   async function query(run: RunContext, text: string): Promise<QueryOutcome> {
     const started = performance.now();
-    const body = text.replace(TRAILING_SEMICOLONS, "");
+    const body = withoutTrailingSemicolons(text);
     const log = { client: run.clientId, run: run.runId, query: body };
     try {
       const result = await inClientScope(run, (tx) =>
@@ -158,11 +162,12 @@ export function createWarehouse(options: WarehouseOptions): Warehouse {
         return { ok: false, code: "not_hardened", error: "The warehouse is not available. Stop and end the run." };
       }
       const code = pgErrorCode(error);
+      const schemaName = `c_${run.clientId}`;
       options.logger.warn("sql.query", { ...log, status: "error", code, ms: Math.round(performance.now() - started) });
       return {
         ok: false,
         code,
-        error: `${errorMessage(error)}. ${hint(code, timeoutMs, `c_${run.clientId}`)}`,
+        error: `${errorMessage(error)}. ${hint(code, timeoutMs, schemaName)}`,
       };
     }
   }

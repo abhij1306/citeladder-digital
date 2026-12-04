@@ -3,45 +3,53 @@ export type Mention = {
   readonly candidates: readonly { readonly value: number; readonly tolerance: number }[];
 };
 
-const NUMBER =
-  /(?<![\p{L}\d.])(₹\s?|rs\.?\s?|inr\s?)?(\d+(?:,\d+)*(?:\.\d+)?)(\s?(?:%|×|x\b|crores?\b|cr\b|lakhs?\b|l\b|k\b))?/giu;
+const NUMBER = /(?:(₹|\brs\.?|\binr)\s?)?(\d+(?:,\d+)*(?:\.\d+)?)(?:\s?(%|×|\p{L}+))?/dgiu;
+const WORD_BEFORE = /[\p{L}\d.]/u;
+const PERCENT = "%";
 
 const LAKH = 1e5;
+const CRORE = 1e7;
 const MULTIPLIERS: Readonly<Record<string, number>> = {
+  [PERCENT]: 1,
+  "×": 1,
+  x: 1,
   k: 1e3,
   l: LAKH,
   lakh: LAKH,
   lakhs: LAKH,
-  cr: 1e7,
-  crore: 1e7,
-  crores: 1e7,
+  cr: CRORE,
+  crore: CRORE,
+  crores: CRORE,
 };
 
 const MOVED_RATIO = 0.2;
 const ROUNDED_SUFFIX_RATIO = 0.05;
 const PLAIN_NUMBER = /^-?\d+(?:\.\d+)?$/;
 
-function suffixOf(raw: string | undefined): string {
-  return (raw ?? "").trim().toLowerCase();
+function mentionOf(text: string, match: RegExpExecArray): Mention | undefined {
+  if (WORD_BEFORE.test(text.charAt(match.index - 1))) return undefined;
+  const digits = (match[2] ?? "").replaceAll(",", "");
+  const word = (match[3] ?? "").toLowerCase();
+  const multiplier = MULTIPLIERS[word];
+  const scale = multiplier ?? 1;
+  const decimals = digits.split(".")[1]?.length ?? 0;
+  const value = Number(digits) * scale;
+  const halfUnit = (scale * 10 ** -decimals) / 2;
+  const tolerance = scale > 1 ? Math.min(halfUnit, value * ROUNDED_SUFFIX_RATIO) : halfUnit;
+  const rupees = match[1] !== undefined || scale >= LAKH;
+  const end = multiplier === undefined ? (match.indices?.[2]?.[1] ?? match.index) : match.index + match[0].length;
+  return {
+    text: text.slice(match.index, end),
+    candidates: [
+      { value, tolerance },
+      ...(rupees ? [{ value: value * 100, tolerance: tolerance * 100 }] : []),
+      ...(word === PERCENT ? [{ value: value / 100, tolerance: tolerance / 100 }] : []),
+    ],
+  };
 }
 
 export function mentionsIn(text: string): readonly Mention[] {
-  return [...text.matchAll(NUMBER)].map((match) => {
-    const digits = (match[2] ?? "").replaceAll(",", "");
-    const suffix = suffixOf(match[3]);
-    const multiplier = MULTIPLIERS[suffix] ?? 1;
-    const decimals = digits.split(".")[1]?.length ?? 0;
-    const value = Number(digits) * multiplier;
-    const halfUnit = (multiplier * 10 ** -decimals) / 2;
-    const tolerance = multiplier > 1 ? Math.min(halfUnit, value * ROUNDED_SUFFIX_RATIO) : halfUnit;
-    const rupees = match[1] !== undefined || multiplier >= LAKH;
-    const candidates = [
-      { value, tolerance },
-      ...(rupees ? [{ value: value * 100, tolerance: tolerance * 100 }] : []),
-      ...(suffix === "%" ? [{ value: value / 100, tolerance: tolerance / 100 }] : []),
-    ];
-    return { text: match[0].trim(), candidates };
-  });
+  return [...text.matchAll(NUMBER)].flatMap((match) => mentionOf(text, match) ?? []);
 }
 
 function leaves(value: unknown, path: string): readonly (readonly [string, unknown])[] {
