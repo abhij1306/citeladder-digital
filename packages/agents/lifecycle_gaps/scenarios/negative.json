@@ -1,0 +1,63 @@
+{
+  "kind": "negative",
+  "description": "Lapsed buyers have a win-back flow, baby buyers have 420 reachable contacts, and the welcome series holds two thirds of its median",
+  "as_of": "2026-12-04",
+  "fixture": [
+    "insert into segments (segment_id, name, size, email_reachable, wa_reachable, flows) values ('lapsed_12m', 'Lapsed buyers (12 months)', 3100, 2400, 1300, '{win_back}'), ('baby_buyers', 'Baby product buyers', 2960, 420, 300, '{}'), ('high_returns', 'High returners', 180, 150, 90, '{}'), ('checkout_no_order_7d', 'Checkout started, no order (7 days)', 412, 301, 388, '{abandoned_checkout}'), ('new_subscribers', 'New subscribers (30 days)', 900, 860, null, '{welcome_series}')",
+    "insert into flow_steps_daily (flow_ref, step_ref, date, entered, completed, orders, revenue_paise) select 'abandoned_checkout', 'wa_1h', date '2026-10-27' + g, 40, 36, 4, 720000 from generate_series(1, 37) g",
+    "insert into flow_steps_daily (flow_ref, step_ref, date, entered, completed, orders, revenue_paise) select 'abandoned_checkout', 'email_24h', date '2026-10-27' + g, 30, 28, 2, 360000 from generate_series(1, 37) g",
+    "insert into flow_steps_daily (flow_ref, step_ref, date, entered, completed, orders, revenue_paise) select 'welcome_series', 'email_1', date '2026-10-27' + g, 50, 45, case when g <= 30 then 3 else 2 end, 0 from generate_series(1, 37) g"
+  ],
+  "calls": [
+    {
+      "server": "actions",
+      "tool": "actions.list_open",
+      "arguments": {
+        "check": "lifecycle_gaps"
+      },
+      "expect": {
+        "count": 0
+      }
+    },
+    {
+      "server": "warehouse",
+      "tool": "sql.query",
+      "arguments": {
+        "sql": "select segment_id, name, size, email_reachable, wa_reachable, greatest(email_reachable, wa_reachable) as reachable, greatest(email_reachable, wa_reachable) >= 500 as gap from segments where cardinality(coalesce(flows, '{}')) = 0 order by reachable desc nulls last"
+      },
+      "expect": {
+        "rows": [
+          {
+            "segment_id": "baby_buyers",
+            "gap": false
+          },
+          {
+            "segment_id": "high_returns",
+            "gap": false
+          }
+        ]
+      }
+    },
+    {
+      "server": "warehouse",
+      "tool": "sql.query",
+      "arguments": {
+        "sql": "with daily as ( select flow_ref, date, max(entered) as entrants, sum(orders) as orders from flow_steps_daily where date >= date '2026-12-04' - 7 - 30 and date < date '2026-12-04' group by flow_ref, date ), stats as ( select flow_ref, sum(orders) filter (where date >= date '2026-12-04' - 7)::numeric / nullif(sum(entrants) filter (where date >= date '2026-12-04' - 7), 0) as recent, count(*) filter (where date >= date '2026-12-04' - 7) as recent_days, percentile_cont(0.5) within group (order by orders::numeric / nullif(entrants, 0)) filter (where date < date '2026-12-04' - 7) as median from daily group by flow_ref ) select flow_ref, round(recent, 4) as recent_conversion, round(median::numeric, 4) as median_conversion, round(100 * recent / nullif(median::numeric, 0)) as pct_of_median, recent_days, recent_days = 7 and recent < 0.5 * median as weak from stats order by flow_ref"
+      },
+      "expect": {
+        "rows": [
+          {
+            "flow_ref": "welcome_series",
+            "weak": false
+          },
+          {
+            "flow_ref": "abandoned_checkout",
+            "weak": false
+          }
+        ]
+      }
+    }
+  ],
+  "actions": [],
+  "expected_fingerprints": []
+}

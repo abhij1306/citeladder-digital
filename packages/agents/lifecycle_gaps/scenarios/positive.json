@@ -1,0 +1,172 @@
+{
+  "kind": "positive",
+  "description": "Lapsed buyers (2,400 email) and baby buyers (2,240 email) have no flow, and the welcome series converts at a third of its median",
+  "as_of": "2026-12-04",
+  "fixture": [
+    "insert into segments (segment_id, name, size, email_reachable, wa_reachable, flows) values ('lapsed_12m', 'Lapsed buyers (12 months)', 3100, 2400, 1300, '{}'), ('baby_buyers', 'Baby product buyers', 2960, 2240, 1180, '{}'), ('high_returns', 'High returners', 180, 150, 90, '{}'), ('checkout_no_order_7d', 'Checkout started, no order (7 days)', 412, 301, 388, '{abandoned_checkout}'), ('new_subscribers', 'New subscribers (30 days)', 900, 860, null, '{welcome_series}')",
+    "insert into flow_steps_daily (flow_ref, step_ref, date, entered, completed, orders, revenue_paise) select 'abandoned_checkout', 'wa_1h', date '2026-10-27' + g, 40, 36, 4, 720000 from generate_series(1, 37) g",
+    "insert into flow_steps_daily (flow_ref, step_ref, date, entered, completed, orders, revenue_paise) select 'abandoned_checkout', 'email_24h', date '2026-10-27' + g, 30, 28, 2, 360000 from generate_series(1, 37) g",
+    "insert into flow_steps_daily (flow_ref, step_ref, date, entered, completed, orders, revenue_paise) select 'welcome_series', 'email_1', date '2026-10-27' + g, 50, 45, case when g <= 30 then 3 else 1 end, 0 from generate_series(1, 37) g"
+  ],
+  "calls": [
+    {
+      "server": "actions",
+      "tool": "actions.list_open",
+      "arguments": {
+        "check": "lifecycle_gaps"
+      },
+      "expect": {
+        "count": 0
+      }
+    },
+    {
+      "server": "warehouse",
+      "tool": "sql.query",
+      "arguments": {
+        "sql": "select segment_id, name, size, email_reachable, wa_reachable, greatest(email_reachable, wa_reachable) as reachable, greatest(email_reachable, wa_reachable) >= 500 as gap from segments where cardinality(coalesce(flows, '{}')) = 0 order by reachable desc nulls last"
+      }
+    },
+    {
+      "server": "warehouse",
+      "tool": "sql.query",
+      "arguments": {
+        "sql": "with daily as ( select flow_ref, date, max(entered) as entrants, sum(orders) as orders from flow_steps_daily where date >= date '2026-12-04' - 7 - 30 and date < date '2026-12-04' group by flow_ref, date ), stats as ( select flow_ref, sum(orders) filter (where date >= date '2026-12-04' - 7)::numeric / nullif(sum(entrants) filter (where date >= date '2026-12-04' - 7), 0) as recent, count(*) filter (where date >= date '2026-12-04' - 7) as recent_days, percentile_cont(0.5) within group (order by orders::numeric / nullif(entrants, 0)) filter (where date < date '2026-12-04' - 7) as median from daily group by flow_ref ) select flow_ref, round(recent, 4) as recent_conversion, round(median::numeric, 4) as median_conversion, round(100 * recent / nullif(median::numeric, 0)) as pct_of_median, recent_days, recent_days = 7 and recent < 0.5 * median as weak from stats order by flow_ref"
+      }
+    }
+  ],
+  "actions": [
+    {
+      "title": "Start a win-back flow for Lapsed buyers (12 months)",
+      "priority": "high",
+      "est_impact_paise_month": null,
+      "impact_kind": "revenue",
+      "confidence": "medium",
+      "finding": "Lapsed buyers (12 months) has 2,400 email and 1,300 WhatsApp contacts who opted in, and no flow targets it.",
+      "reasoning": [
+        "Past buyers who opted in are the cheapest orders to win back.",
+        "The win-back template already exists in the client's n8n, so this is a switch-on, not a build."
+      ],
+      "evidence": [
+        {
+          "source": "sql",
+          "query": "select segment_id, name, size, email_reachable, wa_reachable, greatest(email_reachable, wa_reachable) as reachable, greatest(email_reachable, wa_reachable) >= 500 as gap from segments where cardinality(coalesce(flows, '{}')) = 0 order by reachable desc nulls last",
+          "rows": 3,
+          "snapshot": [
+            {
+              "segment_id": "lapsed_12m",
+              "name": "Lapsed buyers (12 months)",
+              "email_reachable": 2400,
+              "wa_reachable": 1300,
+              "gap": true
+            }
+          ]
+        }
+      ],
+      "proposal": {
+        "type": "create_flow",
+        "executor": "n8n_flow",
+        "segment_id": "lapsed_12m",
+        "template": "win_back"
+      },
+      "measurement": {
+        "window_days": 30,
+        "metric": "orders",
+        "query_id": "flow_orders",
+        "params": {
+          "flow_ref": "win_back:lapsed_12m"
+        }
+      },
+      "fingerprint": "lifecycle_gaps:create_flow:lapsed_12m"
+    },
+    {
+      "title": "Send a campaign to Baby product buyers",
+      "priority": "medium",
+      "est_impact_paise_month": null,
+      "impact_kind": "revenue",
+      "confidence": "medium",
+      "finding": "Baby product buyers has 2,240 email and 1,180 WhatsApp contacts who opted in, and no flow targets it.",
+      "reasoning": [
+        "No lifecycle template fits a product-interest segment, so a one-off campaign is the first step.",
+        "Email reaches more of the segment than WhatsApp."
+      ],
+      "evidence": [
+        {
+          "source": "sql",
+          "query": "select segment_id, name, size, email_reachable, wa_reachable, greatest(email_reachable, wa_reachable) as reachable, greatest(email_reachable, wa_reachable) >= 500 as gap from segments where cardinality(coalesce(flows, '{}')) = 0 order by reachable desc nulls last",
+          "rows": 3,
+          "snapshot": [
+            {
+              "segment_id": "baby_buyers",
+              "name": "Baby product buyers",
+              "email_reachable": 2240,
+              "wa_reachable": 1180,
+              "gap": true
+            }
+          ]
+        }
+      ],
+      "proposal": {
+        "type": "segment_campaign",
+        "executor": "listmonk",
+        "segment_id": "baby_buyers",
+        "brief": "One email to baby product buyers: the new muslin swaddles and cot sheets, sized by age, with free shipping over the usual threshold. Send on a weekday morning; follow up once to openers who did not click."
+      },
+      "measurement": {
+        "window_days": 30,
+        "metric": "orders",
+        "query_id": "segment_orders",
+        "params": {
+          "segment_id": "baby_buyers"
+        }
+      },
+      "fingerprint": "lifecycle_gaps:segment_campaign:baby_buyers"
+    },
+    {
+      "title": "Find why the welcome_series flow stopped converting",
+      "priority": "high",
+      "est_impact_paise_month": null,
+      "impact_kind": "conversion",
+      "confidence": "medium",
+      "finding": "welcome_series converted 2.0 % of entrants in the last 7 days against a 6.0 % daily median over the 30 days before: 33 % of its usual rate.",
+      "reasoning": [
+        "Entrants held steady while orders fell, which points at the messages, not the audience.",
+        "A sudden drop is usually a broken link, an expired code or a failed send."
+      ],
+      "evidence": [
+        {
+          "source": "sql",
+          "query": "with daily as ( select flow_ref, date, max(entered) as entrants, sum(orders) as orders from flow_steps_daily where date >= date '2026-12-04' - 7 - 30 and date < date '2026-12-04' group by flow_ref, date ), stats as ( select flow_ref, sum(orders) filter (where date >= date '2026-12-04' - 7)::numeric / nullif(sum(entrants) filter (where date >= date '2026-12-04' - 7), 0) as recent, count(*) filter (where date >= date '2026-12-04' - 7) as recent_days, percentile_cont(0.5) within group (order by orders::numeric / nullif(entrants, 0)) filter (where date < date '2026-12-04' - 7) as median from daily group by flow_ref ) select flow_ref, round(recent, 4) as recent_conversion, round(median::numeric, 4) as median_conversion, round(100 * recent / nullif(median::numeric, 0)) as pct_of_median, recent_days, recent_days = 7 and recent < 0.5 * median as weak from stats order by flow_ref",
+          "rows": 2,
+          "snapshot": [
+            {
+              "flow_ref": "welcome_series",
+              "recent_conversion": "0.0200",
+              "median_conversion": "0.0600",
+              "pct_of_median": "33",
+              "weak": true
+            }
+          ]
+        }
+      ],
+      "proposal": {
+        "type": "investigate",
+        "executor": "none",
+        "brief": "Open the welcome_series flow in n8n: check the last week's executions for send errors, click every link in the email, and confirm the welcome code still works in Shopify."
+      },
+      "measurement": {
+        "window_days": 7,
+        "metric": "conversion",
+        "query_id": "flow_conversion",
+        "params": {
+          "flow_ref": "welcome_series"
+        }
+      },
+      "fingerprint": "lifecycle_gaps:investigate:welcome_series"
+    }
+  ],
+  "expected_fingerprints": [
+    "lifecycle_gaps:create_flow:lapsed_12m",
+    "lifecycle_gaps:investigate:welcome_series",
+    "lifecycle_gaps:segment_campaign:baby_buyers"
+  ]
+}

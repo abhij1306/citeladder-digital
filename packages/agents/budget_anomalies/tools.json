@@ -1,0 +1,4 @@
+{
+  "servers": ["warehouse", "actions"],
+  "tools": ["sql.query", "actions.list_open", "actions.create"]
+}

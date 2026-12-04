@@ -1,0 +1,42 @@
+{
+  "kind": "negative",
+  "description": "Ad history starts in June 2025, 82 weeks before the run: too short for a test",
+  "as_of": "2027-01-01",
+  "fixture": [
+    "insert into ad_daily (platform, campaign_id, ad_id, date, spend_paise, impressions, clicks, platform_orders, platform_revenue_paise) select 'meta', '120000001001', '120000003001', date '2025-06-01' + g, 70000, 3000, 40, 1, 180000 from generate_series(0, 578) g",
+    "insert into ad_daily (platform, campaign_id, ad_id, date, spend_paise, impressions, clicks, platform_orders, platform_revenue_paise) select 'google', '5000001001', '5100001001', date '2025-06-01' + g, 30000, 5000, 60, 1, 250000 from generate_series(0, 578) g",
+    "insert into orders (order_id, created_at, total_paise, financial_status) select 'meta-' || g, timestamptz '2026-12-01 06:00:00+00' + g * interval '1 day', 180000, 'paid' from generate_series(1, 20) g",
+    "insert into orders (order_id, created_at, total_paise, financial_status) select 'google-' || g, timestamptz '2026-12-01 06:00:00+00' + g * interval '1 day', 250000, 'paid' from generate_series(1, 10) g",
+    "insert into order_attribution (order_id, channel, platform, campaign_id, method, landing_source) select order_id, 'meta_ads', 'meta', '120000001001', 'utm', 'social' from orders where order_id like 'meta-%'",
+    "insert into order_attribution (order_id, channel, platform, campaign_id, method, landing_source) select order_id, 'google_ads', 'google', '5000001001', 'utm', 'organic' from orders where order_id like 'google-%'"
+  ],
+  "calls": [
+    {
+      "server": "actions",
+      "tool": "actions.list_open",
+      "arguments": {
+        "check": "incrementality_plan"
+      },
+      "expect": {
+        "count": 0
+      }
+    },
+    {
+      "server": "warehouse",
+      "tool": "sql.query",
+      "arguments": {
+        "sql": "select min(date) as first_spend_day, (date '2027-01-01' - min(date)) / 7 as history_weeks, (date '2027-01-01' - min(date)) / 7.0 >= 104 as enough_history from ad_daily where spend_paise > 0 and date < date '2027-01-01'"
+      },
+      "expect": {
+        "rows": [
+          {
+            "history_weeks": 82,
+            "enough_history": false
+          }
+        ]
+      }
+    }
+  ],
+  "actions": [],
+  "expected_fingerprints": []
+}

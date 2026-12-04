@@ -12,6 +12,7 @@
   "T021": "test -n \"${TEST_DATABASE_URL:-$DATABASE_URL}\" && pnpm vitest run services/warehouse-mcp packages/mcp-host",
   "T022": "vitest run mocks/server/src/mcp",
   "T023": "vitest run packages/agent-runtime",
+  "T024": "test -n \"${TEST_DATABASE_URL:-$DATABASE_URL}\" && pnpm vitest run packages/agents && pnpm --filter @citeladder/agents run eval",
   "T030": "test -n \"${TEST_DATABASE_URL:-$DATABASE_URL}\" && pnpm vitest run apps/console packages/db && pnpm exec playwright test e2e/shell-admin.spec.ts",
   "T041": "vitest run packages/adapters/listmonk",
   "T042": "vitest run packages/adapters/chatwoot",
