@@ -9,7 +9,12 @@ import { runJob, type JobDeps, type JobName } from "../jobs.ts";
 const DEMO_ONLY_SECRET = "demo-fixture-contact-key-secret";
 const SEED_JOBS: readonly JobName[] = ["ingest_shopify", "ingest_ads", "pull_engines", "refresh", "match_orders"];
 
-const secret = z.string().min(16).catch(DEMO_ONLY_SECRET).parse(process.env["CONTACT_KEY_SECRET"]);
+const configuredSecret = process.env["CONTACT_KEY_SECRET"]?.trim();
+const secret = z
+  .string()
+  .min(16)
+  .default(DEMO_ONLY_SECRET)
+  .parse(configuredSecret === "" ? undefined : configuredSecret);
 const logger = createLogger("worker:seed-demo");
 const { db, close } = connect(databaseUrlFromEnv());
 const fixtureFor = (clientId: string) => (clientId === DEMO_CLIENT_SLUG ? demoData() : null);

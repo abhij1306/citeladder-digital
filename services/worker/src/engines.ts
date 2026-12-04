@@ -1,6 +1,6 @@
 import { collect } from "@citeladder/adapters/kit";
 import type { MessagingCampaign, MessagingDay, MessagingRecord, SegmentReach } from "@citeladder/adapters/messaging";
-import { AD_PLATFORMS, type MessagingChannel, type Platform } from "@citeladder/core";
+import { AD_PLATFORMS, LIMITS, type MessagingChannel, type Platform } from "@citeladder/core";
 import type { CleanTables, Database } from "@citeladder/db";
 import { eq, sql } from "drizzle-orm";
 import type { DemoData } from "@citeladder/mocks-server/airbyte";
@@ -37,6 +37,10 @@ export type EnginePullResult =
   | { readonly kind: "skipped"; readonly reason: string };
 
 const AD_PLATFORM_SET = new Set<Platform>(AD_PLATFORMS);
+
+function withinBytes(text: string | null): string | null {
+  return text !== null && Buffer.byteLength(text) <= LIMITS.externalTextBytes ? text : null;
+}
 
 function chunks<T>(rows: readonly T[]): T[][] {
   return Array.from({ length: Math.ceil(rows.length / RAW_BATCH) }, (_, index) =>
@@ -187,11 +191,18 @@ function writeMessaging(db: Database, tables: CleanTables, pulled: Pulled): Prom
                 campaignId: campaign.campaignId,
                 name: campaign.name,
                 status: campaign.status,
+                scheduledAt: campaign.scheduledAt === null ? null : new Date(campaign.scheduledAt),
+                audience: withinBytes(campaign.audience),
               })),
             )
             .onConflictDoUpdate({
               target: [tables.campaigns.platform, tables.campaigns.campaignId],
-              set: { name: sql.raw(`excluded."name"`), status: sql.raw(`excluded."status"`) },
+              set: {
+                name: sql.raw(`excluded."name"`),
+                status: sql.raw(`excluded."status"`),
+                scheduledAt: sql.raw(`excluded."scheduled_at"`),
+                audience: sql.raw(`excluded."audience"`),
+              },
             }),
         ),
       Promise.resolve(),

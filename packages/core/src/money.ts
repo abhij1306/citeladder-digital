@@ -59,7 +59,7 @@ export function formatCompact(value: number): string {
 }
 
 export function formatInrCell(paise: number): string {
-  return Math.abs(paise) >= LAKH.size * PAISE_PER_RUPEE ? formatInrCompact(paise) : formatInr(paise);
+  return Math.round(Math.abs(paise) / PAISE_PER_RUPEE) >= LAKH.size ? formatInrCompact(paise) : formatInr(paise);
 }
 
 export function formatInrCompact(paise: number): string {

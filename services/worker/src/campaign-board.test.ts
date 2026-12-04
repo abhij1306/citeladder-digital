@@ -40,6 +40,7 @@ describe.skipIf(adminUrl === undefined)("campaign board on the demo client", () 
 
   it("lists campaigns live first with November spend, clicks and matched orders; unknown stays null", async () => {
     const board = await campaignBoard(demo.database.db, { ...query, clientId: demo.clientId });
+    expect(board.hasHistory).toBe(true);
     expect(board.campaigns.map(shown)).toEqual([
       ["google", "Shopping: knitted bed cover sets", "live", null, "₹29,000", 2_200, 44, "₹1,10,000"],
       ["meta", "AC blankets, summer prospecting", "live", null, "₹38,000", 3_400, 41, "₹96,000"],
@@ -81,6 +82,6 @@ describe.skipIf(adminUrl === undefined)("campaign board on the demo client", () 
     const otherId = `${demo.database.prefix}_other`;
     await createClient(demo.database.db, { client: { slug: otherId, name: "Other" }, actor: "test" });
     const other = await campaignBoard(demo.database.db, { ...query, clientId: otherId });
-    expect(other).toEqual({ campaigns: [], calendar: [] });
+    expect(other).toEqual({ campaigns: [], calendar: [], hasHistory: false });
   });
 });

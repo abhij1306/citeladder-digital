@@ -95,7 +95,7 @@ test.describe("campaigns on the demo client", () => {
     await expect(menu).toBeHidden();
     await expect(page.getByRole("button", { name: "More for Baby gift sets launch" })).toBeFocused();
 
-    const response = await page.request.post(`/api/c/${demo}/campaigns/email:email_baby_gift_launch/pause`, {
+    const response = await page.request.post(`/api/c/${demo}/campaigns/email%3Aemail_baby_gift_launch/pause`, {
       data: { key: randomUUID() },
     });
     expect(response.status()).toBe(200);

@@ -17,6 +17,8 @@ export type MessagingCampaign = {
   readonly campaignId: string;
   readonly name: string;
   readonly status: MessagingCampaignState;
+  readonly scheduledAt: string | null;
+  readonly audience: string | null;
 };
 
 export type MessagingDay = {

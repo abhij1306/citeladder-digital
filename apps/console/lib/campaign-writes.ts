@@ -7,7 +7,7 @@ import {
   testRecipientsSchema,
   type ListmonkConfig,
 } from "@citeladder/adapters/listmonk";
-import { localDateSchema, PLATFORMS, zonedMidnight, type Logger, type Platform } from "@citeladder/core";
+import { localDateSchema, PLATFORMS, zonedInstant, type Logger, type Platform } from "@citeladder/core";
 import { z } from "zod";
 import type { EngineLinks } from "./campaigns";
 
@@ -29,7 +29,16 @@ export const changeSchemas = {
 
 export type CampaignChange = z.output<(typeof changeSchemas)[CampaignVerb]>;
 
-export const campaignRefSchema = z.string().transform((value, context) => {
+function decoded(value: string): string {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
+export const campaignRefSchema = z.string().transform((raw, context) => {
+  const value = decoded(raw);
   const separator = value.indexOf(":");
   const platform = PLATFORMS.find((name) => name === value.slice(0, separator));
   const campaignId = value.slice(separator + 1);
@@ -42,7 +51,11 @@ export const campaignRefSchema = z.string().transform((value, context) => {
 export type CampaignRef = { readonly platform: Platform; readonly campaignId: string };
 
 export type WriteOutcome =
-  WriteResult | { readonly kind: "not_connected" } | { readonly kind: "unsupported" } | { readonly kind: "past" };
+  | WriteResult
+  | { readonly kind: "not_connected" }
+  | { readonly kind: "unsupported" }
+  | { readonly kind: "past" }
+  | { readonly kind: "failed" };
 
 export type WriteDeps = {
   readonly env: NodeJS.ProcessEnv;
@@ -71,7 +84,7 @@ export function localTimeToInstant(value: string, timeZone: string): Date | null
   const date = localDateSchema.safeParse(match?.[1]);
   if (match === null || !date.success) return null;
   const minutes = Number(match[2]) * 60 + Number(match[3]);
-  return new Date(zonedMidnight(date.data, timeZone).getTime() + minutes * 60_000);
+  return zonedInstant(date.data, minutes, timeZone);
 }
 
 function listmonkChange(
@@ -116,5 +129,14 @@ export async function writeCampaign(deps: WriteDeps, request: WriteRequest): Pro
     now: deps.now,
     ledger: deps.ledger,
   };
-  return listmonkChange(cfg, { campaignId: Number(request.ref.campaignId), change: request.change });
+  try {
+    return await listmonkChange(cfg, { campaignId: Number(request.ref.campaignId), change: request.change });
+  } catch (error) {
+    deps.logger.error("listmonk write failed", {
+      clientId: request.client.id,
+      verb: request.change.verb,
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return { kind: "failed" };
+  }
 }

@@ -28,7 +28,7 @@ const outcomeSchema = z.object({
   outcome: z.discriminatedUnion("kind", [
     z.object({ kind: z.enum(["applied", "unchanged"]), ref: z.string() }),
     z.object({ kind: z.enum(["drifted", "refused"]), note: z.string() }),
-    z.object({ kind: z.enum(["not_connected", "unsupported", "past"]) }),
+    z.object({ kind: z.enum(["not_connected", "unsupported", "past", "failed"]) }),
   ]),
 });
 const problemSchema = z.object({ error: z.object({ fields: z.array(z.string()).default([]) }) });
@@ -44,7 +44,12 @@ type VerbCopy = { readonly item: string; readonly title: string; readonly submit
 
 const copy: Record<Verb, VerbCopy> = {
   schedule: { item: "Schedule…", title: "Schedule", submit: "Schedule", invalid: "Choose a date and time." },
-  pause: { item: "Pause", title: "Pause", submit: "Pause campaign", invalid: "" },
+  pause: {
+    item: "Pause",
+    title: "Pause",
+    submit: "Pause campaign",
+    invalid: "This change was not accepted. Reload the page and try again.",
+  },
   test: {
     item: "Send test…",
     title: "Send a test of",
@@ -87,6 +92,11 @@ function outcomeText(outcome: z.output<typeof outcomeSchema>["outcome"]): Sent {
       return { kind: "notice", text: "Listmonk is not connected for this client." };
     case "unsupported":
       return { kind: "notice", text: "Change this campaign through Actions or in its own tool." };
+    case "failed":
+      return {
+        kind: "notice",
+        text: "Listmonk did not confirm the change. Check the campaign in Listmonk before trying again.",
+      };
     case "past":
       return { kind: "field", text: "Choose a time in the future." };
     default: {
@@ -142,7 +152,9 @@ function ChangeForm({
     if (sent.kind === "done") onDone();
     if (sent.kind === "field") document.getElementById(fieldId)?.focus();
   };
-  const fieldError = result?.kind === "field" ? result.text : undefined;
+  const hasField = verb !== "pause";
+  const fieldError = hasField && result?.kind === "field" ? result.text : undefined;
+  const notice = result?.kind === "notice" || (!hasField && result?.kind === "field") ? result.text : undefined;
   return (
     <form noValidate onSubmit={submit} className="flex flex-col gap-4">
       {verb === "schedule" ? (
@@ -169,9 +181,9 @@ function ChangeForm({
           onChange={(event) => setValue(event.target.value)}
         />
       ) : null}
-      {result?.kind === "notice" ? (
+      {notice !== undefined ? (
         <Text as="p" role="alert" className="m-0 text-negative">
-          {result.text}
+          {notice}
         </Text>
       ) : null}
       <div className="flex justify-end gap-2">

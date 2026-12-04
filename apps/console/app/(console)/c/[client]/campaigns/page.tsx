@@ -34,7 +34,7 @@ export default async function CampaignsPage({ params, searchParams }: Readonly<P
   });
   const view = boardView(board, { week: week.range, timeZone: client.timezone, links });
   const weekHref = (from: string) => `?${new URLSearchParams({ week: from, month: month.range.from.slice(0, 7) })}`;
-  const empty = view.campaigns.length === 0 && view.days.every((day) => day.items.length === 0);
+  const empty = !board.hasHistory;
   return (
     <PageFrame
       header={

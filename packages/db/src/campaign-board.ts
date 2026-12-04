@@ -53,7 +53,10 @@ export type CalendarEntry = z.output<typeof calendarRowSchema>;
 export type CampaignBoard = {
   readonly campaigns: readonly CampaignSummary[];
   readonly calendar: readonly CalendarEntry[];
+  readonly hasHistory: boolean;
 };
+
+const historySchema = z.object({ has_history: z.boolean() });
 
 export type CampaignBoardQuery = {
   readonly clientId: string;
@@ -65,12 +68,16 @@ export type CampaignBoardQuery = {
 export async function campaignBoard(db: Database, query: CampaignBoardQuery): Promise<CampaignBoard> {
   const schema = sql.identifier(cleanSchemaName(query.clientId));
   const window = (range: PeriodRange) => sql`${range.from}::date, ${addDays(range.to, 1)}::date, ${query.timeZone}`;
-  const [campaigns, calendar] = await Promise.all([
+  const [campaigns, calendar, history] = await Promise.all([
     db.execute(sql`select * from ${schema}.v_campaign_summary(${window(query.period)}) limit ${LIMITS.campaignRows}`),
     db.execute(sql`select * from ${schema}.campaign_calendar(${window(query.week)}) limit ${LIMITS.calendarItems}`),
+    db.execute(
+      sql`select exists (select 1 from ${schema}.campaigns) or exists (select 1 from ${schema}.social_posts) as has_history`,
+    ),
   ]);
   return {
     campaigns: campaigns.map((row) => campaignRowSchema.parse(row)),
     calendar: calendar.map((row) => calendarRowSchema.parse(row)),
+    hasHistory: history.some((row) => historySchema.parse(row).has_history),
   };
 }

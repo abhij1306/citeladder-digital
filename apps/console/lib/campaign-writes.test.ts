@@ -54,6 +54,20 @@ describe("campaign writes from the Console", () => {
     expect(outcome).toEqual({ kind: "drifted", note: "campaign 11 is running, expected draft" });
   });
 
+  it("reports a failed write when Listmonk rejects the second step", async () => {
+    const recorded = replay(BASE, [
+      ...scenario("schedule_draft").slice(0, 3),
+      { method: "PUT", path: "/api/campaigns/12/status", status: 400, response: { message: "bad state" } },
+    ]);
+    const ready = { env: ENV, fetch: recorded.fetch, logger, now: () => NOW, ledger: memoryLedger() };
+    const outcome = await writeCampaign(
+      ready,
+      request("email:12", { verb: "schedule", at: "2026-12-08T10:00", key: KEY }),
+    );
+    expect(outcome).toEqual({ kind: "failed" });
+    expect(recorded.calls.map((call) => `${call.method} ${call.path}`)).toContain("PUT /api/campaigns/12");
+  });
+
   it("refuses campaigns that belong to another client's lists", async () => {
     const { deps: ready } = deps("other_client");
     const outcome = await writeCampaign(ready, request("email:13", { verb: "pause", key: KEY }));
@@ -84,6 +98,8 @@ describe("campaign writes from the Console", () => {
 
   it("parses refs, times in the client's zone and request bodies", () => {
     expect(campaignRefSchema.parse("email:12")).toEqual({ platform: "email", campaignId: "12" });
+    expect(campaignRefSchema.parse("email%3A12")).toEqual({ platform: "email", campaignId: "12" });
+    expect(campaignRefSchema.parse("social:50%")).toEqual({ platform: "social", campaignId: "50%" });
     expect(campaignRefSchema.safeParse("fax:12").success).toBe(false);
     expect(campaignRefSchema.safeParse("email:").success).toBe(false);
     expect(localTimeToInstant("2026-12-08T10:00", "Asia/Kolkata")?.toISOString()).toBe("2026-12-08T04:30:00.000Z");

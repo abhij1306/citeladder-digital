@@ -22,12 +22,19 @@ function source(
   };
 }
 
+const EMAIL_CAMPAIGN = { kind: "campaign", channel: "email", scheduledAt: null, audience: "Baby buyers" } as const;
 const EMAIL: readonly MessagingRecord[] = [
   { kind: "segment_reach", channel: "email", segmentId: "baby_buyers", reachable: 2_000 },
   { kind: "segment_reach", channel: "email", segmentId: "baby_buyers", reachable: 240 },
   { kind: "segment_reach", channel: "email", segmentId: "unknown_segment", reachable: 10 },
-  { kind: "campaign", channel: "email", campaignId: "11", name: "Welcome series", status: "scheduled" },
-  { kind: "campaign", channel: "email", campaignId: "11", name: "Welcome series November", status: "live" },
+  {
+    ...EMAIL_CAMPAIGN,
+    campaignId: "11",
+    name: "Welcome series",
+    status: "scheduled",
+    scheduledAt: "2026-11-27T04:30:00.000Z",
+  },
+  { ...EMAIL_CAMPAIGN, campaignId: "11", name: "Welcome series November", status: "live", audience: "x".repeat(3_000) },
   {
     kind: "day",
     channel: "email",
@@ -40,7 +47,14 @@ const EMAIL: readonly MessagingRecord[] = [
   },
 ];
 const WHATSAPP: readonly MessagingRecord[] = [
-  { kind: "campaign", channel: "whatsapp", campaignId: "31", name: "Abandoned checkout nudge", status: "ended" },
+  {
+    ...EMAIL_CAMPAIGN,
+    channel: "whatsapp",
+    campaignId: "31",
+    name: "Abandoned checkout nudge",
+    status: "ended",
+    scheduledAt: "2026-11-28T04:30:00.000Z",
+  },
   {
     kind: "day",
     channel: "whatsapp",
@@ -103,12 +117,14 @@ describe.skipIf(adminUrl === undefined)("pull_engines from Listmonk and Chatwoot
     expect(seen).toEqual([since, since, since, since]);
     const campaigns = await db.select().from(tables.campaigns);
     expect(
-      campaigns.map(({ platform, campaignId, name, status, couponCode }) => ({
+      campaigns.map(({ platform, campaignId, name, status, couponCode, audience, scheduledAt }) => ({
         platform,
         campaignId,
         name,
         status,
         couponCode,
+        audience,
+        scheduledAt: scheduledAt?.toISOString() ?? null,
       })),
     ).toEqual(
       expect.arrayContaining([
@@ -118,8 +134,18 @@ describe.skipIf(adminUrl === undefined)("pull_engines from Listmonk and Chatwoot
           name: "Abandoned checkout nudge",
           status: "ended",
           couponCode: "COMEBACK10",
+          audience: "Baby buyers",
+          scheduledAt: "2026-11-28T04:30:00.000Z",
         },
-        { platform: "email", campaignId: "11", name: "Welcome series November", status: "live", couponCode: null },
+        {
+          platform: "email",
+          campaignId: "11",
+          name: "Welcome series November",
+          status: "live",
+          couponCode: null,
+          audience: null,
+          scheduledAt: null,
+        },
       ]),
     );
     const days = await db.select().from(tables.messagingDaily);
