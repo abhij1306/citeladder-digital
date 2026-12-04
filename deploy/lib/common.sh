@@ -1,0 +1,92 @@
+#!/usr/bin/env bash
+
+CITELADDER_MARKER=.citeladder-install
+export CITELADDER_MARKER
+
+dedicated_dir() {
+  local dir="$1" home
+  home="$(realpath -m "${HOME:-/root}")"
+  [[ "$dir" == /*/* ]] || return 1
+  [[ "$dir" != /home/* || "$dir" == /home/*/* ]] || return 1
+  [[ "$home/" != "$dir/"* ]] || return 1
+  case "$dir" in
+    /usr/* | /etc/* | /bin/* | /sbin/* | /lib*/* | /boot/* | /proc/* | /sys/* | /dev/* | /run/* | /var/lib/docker*) return 1 ;;
+    *) return 0 ;;
+  esac
+}
+
+install_dir() { printf '%s' "${CITELADDER_DIR:-/opt/citeladder-digital}"; }
+CITELADDER_ENGINE_PROFILES=(mail flows crm wa social bi)
+CITELADDER_APP_PACKAGES=(console:apps/console worker:services/worker actions-mcp:services/actions-mcp warehouse-mcp:services/warehouse-mcp)
+
+log() { printf '==> %s\n' "$*"; }
+warn() { printf 'warning: %s\n' "$*" >&2; }
+die() {
+  printf 'error: %s\n' "$*" >&2
+  exit 1
+}
+
+env_get() {
+  local file="$1" name="$2"
+  [[ -f "$file" ]] || return 0
+  sed -n "s/^${name}=//p" "$file" | tail -n 1 | sed "s/^\"\(.*\)\"$/\1/; s/^'\(.*\)'$/\1/"
+}
+
+env_set() {
+  local file="$1" name="$2" value="$3" tmp
+  [[ "$value" != *[$'\n'\'\\]* ]] || die "$name must be one line without quotes or backslashes"
+  touch "$file"
+  chmod 600 "$file"
+  tmp="$(mktemp "$file.XXXXXX")"
+  awk -v key="$name" -v line="$name='$value'" '
+    index($0, key "=") == 1 { if (!done) print line; done = 1; next }
+    { print }
+    END { if (!done) print line }
+  ' "$file" >"$tmp"
+  chmod 600 "$tmp"
+  mv "$tmp" "$file"
+}
+
+random_hex() {
+  openssl rand -hex "${1:-32}"
+}
+
+app_profiles() {
+  local root="$1" entry
+  for entry in "${CITELADDER_APP_PACKAGES[@]}"; do
+    if [[ -f "$root/${entry#*:}/package.json" ]]; then printf '%s\n' "${entry%%:*}"; fi
+  done
+}
+
+compose_profiles() {
+  local root="$1" engines="$2" tunnel="$3" profiles
+  profiles="$(app_profiles "$root" | paste -sd, -)"
+  if [[ -n "$engines" ]]; then profiles="${profiles:+$profiles,}$engines"; fi
+  if [[ "$tunnel" == true ]]; then profiles="${profiles:+$profiles,}tunnel"; fi
+  printf '%s' "$profiles"
+}
+
+refresh_profiles() {
+  local root="$1" env_file="$2" tunnel=false
+  if [[ -n "$(env_get "$env_file" CLOUDFLARE_TUNNEL_TOKEN)" ]]; then tunnel=true; fi
+  env_set "$env_file" COMPOSE_PROFILES "$(compose_profiles "$root" "$(env_get "$env_file" ENGINES)" "$tunnel")"
+}
+
+validate_engines() {
+  local list="$1" name known engine names
+  [[ -n "$list" ]] || return 0
+  IFS=, read -r -a names <<<"$list"
+  for name in "${names[@]}"; do
+    known=false
+    for engine in "${CITELADDER_ENGINE_PROFILES[@]}"; do
+      if [[ "$name" == "$engine" ]]; then known=true; fi
+    done
+    [[ "$known" == true ]] || die "unknown engine profile: $name (use ${CITELADDER_ENGINE_PROFILES[*]})"
+  done
+}
+
+app_version() {
+  local root="$1" sha
+  sha="$(git -C "$root" rev-parse --short=12 HEAD 2>/dev/null || true)"
+  if [[ -n "$sha" ]]; then printf '%s' "$sha"; else date -u +%Y%m%d%H%M%S; fi
+}
