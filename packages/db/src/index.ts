@@ -10,3 +10,4 @@ export * from "./users.ts";
 export * from "./campaign-board.ts";
 export * from "./contact-board.ts";
 export * from "./flow-board.ts";
+export * from "./settings-board.ts";

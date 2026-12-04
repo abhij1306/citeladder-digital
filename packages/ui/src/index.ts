@@ -38,3 +38,4 @@ export {
 } from "./components/menu";
 export { Choice, Field, type ChoiceProps, type FieldProps } from "./components/field";
 export { Absence } from "./components/absence";
+export { Switch, type SwitchProps } from "./components/switch";

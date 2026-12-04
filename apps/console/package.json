@@ -14,6 +14,7 @@
     "@citeladder/core": "workspace:*",
     "@citeladder/db": "workspace:*",
     "@citeladder/ui": "workspace:*",
+    "bullmq": "6.7.8",
     "geist": "1.9.2",
     "jose": "6.1.0",
     "lucide-react": "1.76.0",
