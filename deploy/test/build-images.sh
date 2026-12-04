@@ -28,5 +28,6 @@ COMPOSE_PROFILES='*' "${compose[@]}" config --quiet
 log "compose.apps.yaml is valid for every profile"
 profiles="$(app_profiles "$root" | paste -sd, -)"
 log "building migrate and app profiles: $profiles"
+cd "$root"
 COMPOSE_PROFILES="$profiles" "${compose[@]}" build
 docker image ls --filter reference='citeladder/*:ci' --format '{{.Repository}}:{{.Tag}} {{.Size}}'
