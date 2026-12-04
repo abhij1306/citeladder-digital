@@ -120,7 +120,7 @@ export const skillReportSchema = skillReportDraftSchema.extend({
 export type SkillReport = z.infer<typeof skillReportSchema>;
 
 function cell(value: string): string {
-  return value.replaceAll("|", "\\|").replaceAll(/\s+/g, " ");
+  return value.replaceAll("|", String.raw`\|`).replaceAll(/\s+/g, " ");
 }
 
 export function reportMarkdown(title: string, report: SkillReport): string {

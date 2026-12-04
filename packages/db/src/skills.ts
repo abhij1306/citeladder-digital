@@ -34,31 +34,29 @@ export type SkillDefinitionRow = {
 };
 
 export async function syncSkills(db: Database, rows: readonly SkillDefinitionRow[]): Promise<void> {
-  if (rows.length === 0) return;
-  await db
-    .insert(skills)
-    .values(rows.map((row) => ({ ...row, updatedAt: new Date() })))
-    .onConflictDoUpdate({
-      target: skills.skillKey,
-      set: {
-        title: sql`excluded.title`,
-        description: sql`excluded.description`,
-        checkKey: sql`excluded.check_key`,
-        inputsSchema: sql`excluded.inputs_schema`,
-        tokenBudget: sql`excluded.token_budget`,
-        version: sql`excluded.version`,
-        updatedAt: sql`excluded.updated_at`,
-      },
-    });
-  await db
-    .update(skills)
-    .set({ enabled: false, updatedAt: new Date() })
-    .where(
-      notInArray(
-        skills.skillKey,
-        rows.map((row) => row.skillKey),
-      ),
-    );
+  const keys = rows.map((row) => row.skillKey);
+  await db.transaction(async (tx) => {
+    if (rows.length > 0) {
+      await tx
+        .insert(skills)
+        .values(rows.map((row) => ({ ...row, updatedAt: new Date() })))
+        .onConflictDoUpdate({
+          target: skills.skillKey,
+          set: {
+            title: sql`excluded.title`,
+            description: sql`excluded.description`,
+            checkKey: sql`excluded.check_key`,
+            inputsSchema: sql`excluded.inputs_schema`,
+            enabled: true,
+            tokenBudget: sql`excluded.token_budget`,
+            version: sql`excluded.version`,
+            updatedAt: sql`excluded.updated_at`,
+          },
+        });
+    }
+    const removed = keys.length === 0 ? undefined : notInArray(skills.skillKey, keys);
+    await tx.update(skills).set({ enabled: false, updatedAt: new Date() }).where(removed);
+  });
 }
 
 export async function skillInputsOf(db: Database, skillKey: string): Promise<SkillInputs | undefined> {
@@ -135,7 +133,8 @@ async function requestInTransaction(
     readonly startedBy: { readonly id: string; readonly email: string };
   },
 ): Promise<SkillRunRequest> {
-  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`skill_run:${input.clientId}`}))`);
+  const lockKey = `skill_run:${input.clientId}`;
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${lockKey}))`);
   const [skill] = await tx.select({ enabled: skills.enabled }).from(skills).where(eq(skills.skillKey, input.skillKey));
   if (skill === undefined) return refused("unknown_skill", "This skill is not installed.");
   if (!skill.enabled) return refused("disabled", "This skill is turned off.");

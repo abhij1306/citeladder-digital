@@ -52,6 +52,7 @@ export type ManagedAgentsRuntimeOptions = {
 type Outcome =
   { readonly kind: "ok" } | { readonly kind: "budget_stopped" } | { readonly kind: "failed"; readonly error: string };
 
+type LiveSession = { readonly id: string; readonly signal: AbortSignal };
 type Tally = { tokensIn: number; tokensOut: number; lastError: string | undefined; finalText: string | null };
 
 function newTally(): Tally {
@@ -81,7 +82,7 @@ function toolset(server: string, allowedTools: readonly string[] | undefined) {
     default_config: { enabled: false, permission_policy: ALLOW },
     configs: allowedTools
       .filter((name) => serverOfTool(name) === server)
-      .toSorted()
+      .toSorted((a, b) => a.localeCompare(b))
       .map((name) => ({ name, enabled: true })),
   };
 }
@@ -263,8 +264,8 @@ export function createManagedAgentsRuntime(options: ManagedAgentsRuntimeOptions)
       },
     );
 
-  const drive = async (sessionId: string, job: SessionJob, tally: Tally): Promise<Outcome> => {
-    const signal = AbortSignal.timeout(job.maxRunSeconds * 1000);
+  const drive = async (session: LiveSession, job: SessionJob, tally: Tally): Promise<Outcome> => {
+    const { id: sessionId, signal } = session;
     const stream = await client.beta.sessions.events.stream(sessionId, {}, { signal });
     await client.beta.sessions.events.send(sessionId, {
       events: [{ type: "user.message", content: [{ type: "text", text: job.kickoff }] }],
@@ -307,6 +308,7 @@ export function createManagedAgentsRuntime(options: ManagedAgentsRuntimeOptions)
     let sessionId: string | undefined;
     let vaultId: string | undefined;
     let outcome: Outcome;
+    const signal = AbortSignal.timeout(job.maxRunSeconds * 1000);
     try {
       const [agent, environmentIdValue] = await Promise.all([agentFor(job), environmentId()]);
       vaultId = await createVault(input);
@@ -323,7 +325,7 @@ export function createManagedAgentsRuntime(options: ManagedAgentsRuntimeOptions)
         metadata: { client_id: input.clientId, run_id: input.runId, check_key: job.agentKey },
       });
       sessionId = session.id;
-      outcome = await drive(session.id, job, tally);
+      outcome = await drive({ id: session.id, signal }, job, tally);
     } catch (error) {
       outcome = { kind: "failed", error: errorMessage(error) };
     }

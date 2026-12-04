@@ -1,5 +1,6 @@
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { evidenceNumbers, unsourcedMentions } from "@citeladder/actions-mcp";
 import type { FakeScript, FakeSkillScriptSource } from "@citeladder/agent-runtime";
 import {
   CHECK_KEYS,
@@ -10,6 +11,7 @@ import {
   skillInputsSchema,
   skillReportDraftSchema,
   type SkillInputs,
+  type SkillReportDraft,
 } from "@citeladder/core";
 import { z } from "zod";
 import { AGENTS_ROOT, checkToolsSchema, readJson, scenarioSchema, type CheckTools } from "./catalog.ts";
@@ -144,4 +146,16 @@ export function catalogSkillScripts(
     const scenario = skill.scenarios.find((candidate) => candidate.kind === kind);
     return scenario === undefined ? undefined : skillScript(skill, scenario, input.clientId);
   };
+}
+
+export function reportFigureProblems(report: SkillReportDraft): readonly string[] {
+  const all = report.findings.flatMap((finding) => evidenceNumbers(finding.evidence));
+  return [
+    ...unsourcedMentions(report.answer, all).map((mention) => `answer says "${mention}", which no evidence holds`),
+    ...report.findings.flatMap((finding, index) =>
+      unsourcedMentions(`${finding.title}. ${finding.detail}`, evidenceNumbers(finding.evidence)).map(
+        (mention) => `finding ${index} says "${mention}", which its evidence does not hold`,
+      ),
+    ),
+  ];
 }

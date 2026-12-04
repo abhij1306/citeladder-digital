@@ -3,9 +3,7 @@ import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import {
   createActionsServer,
-  evidenceNumbers,
   loadMeasurementQueryIds,
-  unsourcedMentions,
   type CreateOutcome,
 } from "@citeladder/actions-mcp";
 import {
@@ -45,7 +43,14 @@ import {
   type Scenario,
 } from "./catalog.ts";
 import { contains, unsupportedEvidence } from "./evidence.ts";
-import { skillContextSchema, skillRows, skillScript, type SkillDefinition, type SkillScenario } from "./skills.ts";
+import {
+  reportFigureProblems,
+  skillContextSchema,
+  skillRows,
+  skillScript,
+  type SkillDefinition,
+  type SkillScenario,
+} from "./skills.ts";
 
 export type RuntimeKind = "fake" | "managed";
 
@@ -281,8 +286,8 @@ type Judged = {
 
 async function judge(stack: Stack, input: Judged): Promise<ScenarioOutcome> {
   const { scenario, result } = input;
-  const found = input.created.map((row) => row.fingerprint).toSorted();
-  const expected = scenario.expected_fingerprints.toSorted();
+  const found = input.created.map((row) => row.fingerprint).toSorted((a, b) => a.localeCompare(b));
+  const expected = scenario.expected_fingerprints.toSorted((a, b) => a.localeCompare(b));
   const measurement = await Promise.all(
     input.created.map((row) =>
       measurementProblems(stack, { slug: input.slug, asOf: scenario.as_of, measurement: row.measurement }),
@@ -398,15 +403,7 @@ export function reportProblems(
   const parsed = skillReportDraftSchema.safeParse(reportJson(finalText));
   if (!parsed.success) return [`the report does not match the fixed shape: ${z.prettifyError(parsed.error)}`];
   const report = parsed.data;
-  const all = report.findings.flatMap((finding) => evidenceNumbers(finding.evidence));
-  const unsourced = [
-    ...unsourcedMentions(report.answer, all).map((mention) => `answer says "${mention}", which no evidence holds`),
-    ...report.findings.flatMap((finding, index) =>
-      unsourcedMentions(`${finding.title}. ${finding.detail}`, evidenceNumbers(finding.evidence)).map(
-        (mention) => `finding ${index} says "${mention}", which its evidence does not hold`,
-      ),
-    ),
-  ];
+  const unsourced = reportFigureProblems(report);
   const unsupported =
     transcript === undefined
       ? []

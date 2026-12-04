@@ -1,5 +1,5 @@
 import { bindTools, errorMessage, type SkillRunResult } from "@citeladder/agent-runtime";
-import { skillContextSchema, type SkillDefinition } from "@citeladder/agents";
+import { reportFigureProblems, skillContextSchema, type SkillDefinition } from "@citeladder/agents";
 import {
   capReached,
   capReason,
@@ -65,14 +65,19 @@ export function settle(result: SkillRunResult, raised: SkillReport["actions_rais
   const stored = (partial: boolean) =>
     report.kind === "parsed" ? { ...report.draft, actions_raised: raised, partial } : null;
   switch (result.status) {
-    case "ok":
-      return report.kind === "parsed"
+    case "ok": {
+      if (report.kind !== "parsed") {
+        return {
+          status: "failed" as const,
+          report: null,
+          error: `the report is ${report.kind}; it must be the fixed JSON shape`,
+        };
+      }
+      const problems = reportFigureProblems(report.draft);
+      return problems.length === 0
         ? { status: "ok" as const, report: stored(false), error: null }
-        : {
-            status: "failed" as const,
-            report: null,
-            error: `the report is ${report.kind}; it must be the fixed JSON shape`,
-          };
+        : { status: "failed" as const, report: stored(true), error: `the report ${problems.join("; ")}` };
+    }
     case "budget_stopped":
       return { status: "budget_stopped" as const, report: stored(true), error: "the run reached its token budget" };
     case "failed":
@@ -107,10 +112,19 @@ async function runSkillOrFail(
 export async function runSkillJob(scope: AgentRunScope, job: SkillRunPayload): Promise<RunCounts> {
   const run = { clientId: job.clientId, runId: job.skillRunId };
   const [row] = await scope.db
-    .select({ status: schema.skillRuns.status, skillKey: schema.skillRuns.skillKey, inputs: schema.skillRuns.inputs })
+    .select({
+      status: schema.skillRuns.status,
+      skillKey: schema.skillRuns.skillKey,
+      inputs: schema.skillRuns.inputs,
+      queuedAt: schema.skillRuns.startedAt,
+    })
     .from(schema.skillRuns)
     .where(ofRun(run));
   if (row?.status !== "queued") return { skipped: "skill run is not queued" };
+  if (scope.now().getTime() - row.queuedAt.getTime() > LIMITS.skillStaleMinutes * 60_000) {
+    await closeRun(scope.db, { ...run, error: "abandoned: the run waited too long in the queue", now: scope.now() });
+    return { runId: run.runId, status: "failed", refused: "stale" };
+  }
   const skill = scope.agents.skills.get(row.skillKey);
   if (skill === undefined) {
     await closeRun(scope.db, { ...run, error: "this skill is not installed in the worker", now: scope.now() });
