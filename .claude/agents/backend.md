@@ -10,7 +10,7 @@ Before starting: read `CLAUDE.md`, the PR's task rows in `docs/10-plan.md`, and 
 Rules:
 - TypeScript strict; zod at every boundary (API input, adapter responses, job payloads).
 - Adapters: only the calls listed in `docs/05-adapters.md`; read the engine's current API docs first; retries with backoff on 429/5xx; idempotency keys on writes; base URL from env; contract tests against the real container profile or recorded fixtures.
-- Jobs are idempotent and safe to retry; schedules in client timezone; every job logs start/finish/counts.
+- Jobs are idempotent and safe to retry; schedules in `Asia/Kolkata` (IST) as listed in `docs/02-data-model.md` and `docs/03-ai-layer.md`, not per client; client timezone is for display and period boundaries only; every job logs start/finish/counts.
 - Execution re-checks current state before applying an approved change and aborts with a note if it drifted.
 - Never send to contacts without stored consent.
 

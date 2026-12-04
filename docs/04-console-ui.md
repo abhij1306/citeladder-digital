@@ -35,7 +35,7 @@
 
 ## Shell
 
-- Left sidebar (232 px, collapses to icon rail under 1280 px): client switcher (top), Home, Actions (count), **Insights**: Revenue truth, Products, Creatives, AI visibility (deep link to CiteLadder); **Run**: Campaigns, Flows, Contacts and segments; **Settings**: Connections and agents.
+- Left sidebar (232 px, an owner ruling that overrides the 248 px `sidebar-width` token, collapses to icon rail under 1280 px): client switcher (top), Home, Actions (count), **Insights**: Revenue truth, Products, Creatives, AI visibility (deep link to CiteLadder); **Run**: Campaigns, Flows, Contacts and segments; **Settings**: Connections and agents.
 - Top bar 56 px: breadcrumbs, page title (20/28 regular display face), period selector where relevant, page actions identical on every tab of a page.
 - Client switcher scopes every page and API call (`/c/[client]/...`). Last client remembered per user.
 
