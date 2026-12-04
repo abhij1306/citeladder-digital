@@ -1,4 +1,4 @@
-import { ABSENCE_WORDS, type AbsenceReason } from "@citeladder/core";
+import { ABSENCE_WORDS, type AbsenceReason, type Display } from "@citeladder/core";
 
 export function Absence({ reason }: Readonly<{ reason: AbsenceReason }>) {
   const word = ABSENCE_WORDS[reason];
@@ -8,4 +8,8 @@ export function Absence({ reason }: Readonly<{ reason: AbsenceReason }>) {
       <span className="sr-only">{word}</span>
     </span>
   );
+}
+
+export function Value({ value }: Readonly<{ value: Display }>) {
+  return value.kind === "shown" ? value.text : <Absence reason={value.reason} />;
 }
