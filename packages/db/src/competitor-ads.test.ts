@@ -3,6 +3,8 @@ import { createClient } from "./clients.ts";
 import {
   captureCompetitorAd,
   competitorAdAssetRef,
+  CompetitorAdDateError,
+  CompetitorAdExistsError,
   CompetitorNotFoundError,
   recordCompetitorAdCheck,
   savePulledCompetitorAds,
@@ -84,6 +86,33 @@ describe.skipIf(adminUrl === undefined)("competitor ad records", () => {
       by: { source: "manual", userId: USER },
     });
     expect(await adRow(id)).toMatchObject({ status: "stopped", last_seen_active: "2026-11-28", checks: 2 });
+    await recordCompetitorAdCheck(database.db, {
+      clientId: clientA,
+      adId: id,
+      status: "running",
+      at: new Date("2026-11-29T05:00:00Z"),
+      by: { source: "manual", userId: USER },
+    });
+    expect(await adRow(id)).toMatchObject({ status: "stopped", last_seen_active: "2026-11-29", checks: 3 });
+  });
+
+  it("refuses a second capture of the same ad and a start date after the capture day", async () => {
+    const again = captureCompetitorAd(database.db, {
+      clientId: clientA,
+      capture: capture(competitorA, "https://www.facebook.com/ads/library/?id=1"),
+      assetRef: null,
+      userId: USER,
+      at: LATE_EVENING_UTC,
+    });
+    await expect(again).rejects.toThrow(CompetitorAdExistsError);
+    const future = captureCompetitorAd(database.db, {
+      clientId: clientA,
+      capture: { ...capture(competitorA, "https://www.facebook.com/ads/library/?id=9"), startDate: "2026-11-29" },
+      assetRef: null,
+      userId: USER,
+      at: LATE_EVENING_UTC,
+    });
+    await expect(future).rejects.toThrow(CompetitorAdDateError);
   });
 
   it("refuses a competitor of another client and keeps assets scoped to their client", async () => {

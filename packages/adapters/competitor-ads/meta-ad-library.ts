@@ -1,4 +1,10 @@
-import { COMPETITOR_AD_PLATFORMS, LIMITS, type CompetitorAdPlatform, type PulledCompetitorAd } from "@citeladder/core";
+import {
+  COMPETITOR_AD_PLATFORMS,
+  LIMITS,
+  localDate,
+  type CompetitorAdPlatform,
+  type PulledCompetitorAd,
+} from "@citeladder/core";
 import { z } from "zod";
 import {
   blankToNull,
@@ -78,21 +84,17 @@ function platformOf(ad: ArchivedAd): CompetitorAdPlatform {
   return COMPETITOR_AD_PLATFORMS.find((platform) => platform === first) ?? "other";
 }
 
-function isoDay(date: Date): string {
-  return date.toISOString().slice(0, 10);
-}
-
 function copyOf(ad: ArchivedAd): string | null {
   const body = ad.ad_creative_bodies?.find((text) => text.trim() !== "")?.trim();
   return body ?? null;
 }
 
-export function toPulledAd(ad: ArchivedAd, now: Date): PulledCompetitorAd {
+export function toPulledAd(ad: ArchivedAd, window: PullWindow): PulledCompetitorAd {
   const stop = ad.ad_delivery_stop_time;
-  const running = stop === undefined || stop > now;
+  const running = stop === undefined || stop > window.now;
   const copy = copyOf(ad);
-  const startDate = isoDay(ad.ad_delivery_start_time);
-  const seen = running ? isoDay(now) : isoDay(stop);
+  const startDate = localDate(ad.ad_delivery_start_time, window.timeZone);
+  const seen = localDate(running ? window.now : stop, window.timeZone);
   return {
     externalRef: ad.id,
     platform: platformOf(ad),
@@ -127,14 +129,15 @@ export async function pullMetaAdLibrary(
     collected.push(
       ...response.data.filter((ad) => ad.page_id === input.pageId && ad.ad_delivery_start_time <= input.window.now),
     );
-    const next = response.paging?.next === undefined ? undefined : response.paging.cursors?.after;
-    if (next === undefined) return;
+    if (response.paging?.next === undefined) return;
+    const next = response.paging.cursors?.after;
+    if (next === undefined) throw new Error(`ads_archive for page ${input.pageId} sent a next page without a cursor`);
     if (count >= LIMITS.competitorAdPullPages)
       throw new Error(`ads_archive for page ${input.pageId} has more pages than the adapter reads`);
     await page(next, count + 1);
   };
   await page(null, 1);
-  const ads = collected.map((ad) => toPulledAd(ad, input.window.now));
+  const ads = collected.map((ad) => toPulledAd(ad, input.window));
   const withCopy = collected.filter((ad) => copyOf(ad) !== null).length;
   return { kind: "pulled", ads, copyDropped: withCopy - ads.filter((ad) => ad.copyText !== null).length };
 }

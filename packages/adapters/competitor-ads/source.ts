@@ -9,7 +9,7 @@ export type SourceState = { readonly kind: "enabled" } | { readonly kind: "disab
 
 export type CompetitorRef = { readonly id: string; readonly name: string; readonly fbPageId: string | null };
 
-export type PullWindow = { readonly since: string; readonly now: Date };
+export type PullWindow = { readonly since: string; readonly now: Date; readonly timeZone: string };
 
 export type PullResult =
   | { readonly kind: "pulled"; readonly ads: readonly PulledCompetitorAd[]; readonly copyDropped: number }

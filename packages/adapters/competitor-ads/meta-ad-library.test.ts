@@ -10,7 +10,7 @@ import { LICENSED_PROVIDER_OFF, type CompetitorRef, type PullSource } from "./so
 const ORIGIN = "http://mocks.test";
 const NOW = new Date("2026-11-30T06:00:00Z");
 const RIVAL: CompetitorRef = { id: "rival", name: "Rival Linen Co", fbPageId: "300000000001" };
-const WINDOW = { since: "2026-08-01", now: NOW };
+const WINDOW = { since: "2026-08-01", now: NOW, timeZone: "Asia/Kolkata" };
 
 function setup(env: NodeJS.ProcessEnv) {
   const app = createApp();
@@ -90,6 +90,12 @@ describe("Meta Ad Library adapter contract (mock ads_archive, Graph v27.0)", () 
     expect(result.kind === "pulled" ? result.ads.map((ad) => ad.externalRef) : []).toEqual(["780000000003"]);
     const eu = await setup({ ...configured, META_AD_LIBRARY_COUNTRIES: "DE" }).meta.pull(RIVAL, WINDOW);
     expect(eu).toEqual({ kind: "pulled", ads: [], copyDropped: 0 });
+  });
+
+  it("still returns ads that started before the window but delivered inside it", async () => {
+    const { meta } = setup(configured);
+    const result = await meta.pull(RIVAL, { ...WINDOW, since: "2026-11-01" });
+    expect(result.kind === "pulled" ? result.ads.map((ad) => ad.externalRef) : []).toEqual(["780000000001"]);
   });
 
   it("skips a competitor without a Facebook page id", async () => {

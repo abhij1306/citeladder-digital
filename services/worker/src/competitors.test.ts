@@ -2,11 +2,11 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { localAssetStore } from "@citeladder/adapters/asset-store";
-import { competitorAdAssetRef } from "@citeladder/db";
+import { competitorAdAssetRef, createClient, upsertCompetitors } from "@citeladder/db";
 import { testDatabaseUrl } from "@citeladder/db/testing";
 import { demoCompetitorData } from "@citeladder/mocks-server/competitors";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { seedDemoCompetitors } from "./competitors.ts";
+import { clientScopedId, seedDemoCompetitors } from "./competitors.ts";
 import { createDemoClient, type DemoClient } from "./test-support.ts";
 
 const adminUrl = testDatabaseUrl();
@@ -48,13 +48,25 @@ describe.skipIf(adminUrl === undefined)("demo competitor ads seed", () => {
       { name: "Softloom Home", ads: 6, running: 3, long_runners: 1 },
     ]);
 
-    const ad = data.ads[0];
-    const ref = await competitorAdAssetRef(demo.database.db, { clientId: demo.clientId, adId: ad?.id ?? "" });
-    expect(ref).toBe(`competitor-ads/${demo.clientId}/${ad?.id ?? ""}.png`);
+    const adId = clientScopedId(demo.clientId, data.ads[0]?.id ?? "");
+    const ref = await competitorAdAssetRef(demo.database.db, { clientId: demo.clientId, adId });
+    expect(ref).toBe(`competitor-ads/${demo.clientId}/${adId}.png`);
     const stored = await assets.get(ref ?? "");
     expect(stored?.contentType).toBe("image/png");
-    expect(
-      await competitorAdAssetRef(demo.database.db, { clientId: "demo_home_textiles", adId: ad?.id ?? "" }),
-    ).toBeNull();
+  });
+
+  it("seeds a second client next to a competitor a marketer already added, without sharing rows", async () => {
+    const other = `${demo.clientId.slice(0, -5)}_other`;
+    const db = demo.database.db;
+    await createClient(db, { client: { slug: other, name: "Other" }, actor: "test" });
+    await upsertCompetitors(db, {
+      clientId: other,
+      rows: [{ name: "Cosy Weave", fbPageId: null, igHandle: null, website: null, source: "manual" }],
+    });
+    const data = demoCompetitorData();
+    const seeded = await seedDemoCompetitors({ db, assets: localAssetStore(root) }, { clientId: other, data });
+    expect(seeded).toEqual({ competitors: 4, ads: 40, checks: data.checks.length });
+    const demoAd = clientScopedId(demo.clientId, data.ads[0]?.id ?? "");
+    expect(await competitorAdAssetRef(db, { clientId: other, adId: demoAd })).toBeNull();
   });
 });

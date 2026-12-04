@@ -26,6 +26,20 @@ export class CompetitorNotFoundError extends Error {
   }
 }
 
+export class CompetitorAdDateError extends Error {
+  constructor(startDate: string) {
+    super(`start date ${startDate} is after the capture day`);
+    this.name = "CompetitorAdDateError";
+  }
+}
+
+export class CompetitorAdExistsError extends Error {
+  constructor(adUrl: string) {
+    super(`${adUrl} is already captured for this client`);
+    this.name = "CompetitorAdExistsError";
+  }
+}
+
 function checker(by: CheckedBy): Pick<CompetitorAdCheckRow, "source" | "checkedBy"> {
   return by.source === "manual" ? { source: "manual", checkedBy: by.userId } : { source: by.source, checkedBy: null };
 }
@@ -69,14 +83,16 @@ export async function insertCompetitorAds(
         : await tx
             .insert(competitorAds)
             .values(input.ads.map((row) => ({ ...row, clientId: input.clientId })))
-            .onConflictDoNothing({ target: competitorAds.id })
+            .onConflictDoNothing()
             .returning({ id: competitorAds.id });
+    const inserted = new Set(ads.map((ad) => ad.id));
+    const newChecks = input.checks.filter((check) => inserted.has(check.competitorAdId));
     const checks =
-      input.checks.length === 0
+      newChecks.length === 0
         ? []
         : await tx
             .insert(competitorAdChecks)
-            .values(input.checks.map((row) => ({ ...row, clientId: input.clientId })))
+            .values(newChecks.map((row) => ({ ...row, clientId: input.clientId })))
             .onConflictDoNothing({ target: competitorAdChecks.id })
             .returning({ id: competitorAdChecks.id });
     return { ads: ads.length, checks: checks.length };
@@ -103,7 +119,7 @@ async function addCheck(
   await tx
     .update(competitorAds)
     .set({
-      status: input.status,
+      status: sql`case when exists (select 1 from "core"."competitor_ad_checks" where "competitor_ad_id" = ${input.adId} and "checked_at" > ${input.at.toISOString()}::timestamptz) then ${competitorAds.status} else ${input.status} end`,
       ...(input.status === "running"
         ? { lastSeenActive: sql`greatest(${competitorAds.lastSeenActive}, ${localDay(input.clientId, input.at)})` }
         : {}),
@@ -122,11 +138,12 @@ export async function captureCompetitorAd(
   },
 ): Promise<string> {
   return db.transaction(async (tx) => {
-    const owner = await tx
-      .select({ id: competitors.id })
+    const [owner] = await tx
+      .select({ today: sql<string>`${localDay(input.clientId, input.at)}::text` })
       .from(competitors)
       .where(and(eq(competitors.clientId, input.clientId), eq(competitors.id, input.capture.competitorId)));
-    if (owner.length === 0) throw new CompetitorNotFoundError(input.capture.competitorId);
+    if (owner === undefined) throw new CompetitorNotFoundError(input.capture.competitorId);
+    if (input.capture.startDate > owner.today) throw new CompetitorAdDateError(input.capture.startDate);
     const [ad] = await tx
       .insert(competitorAds)
       .values({
@@ -144,8 +161,12 @@ export async function captureCompetitorAd(
         tags: UNTAGGED,
         capturedBy: input.userId,
       })
+      .onConflictDoNothing({
+        target: [competitorAds.clientId, competitorAds.source, competitorAds.externalRef],
+        where: sql`"external_ref" is not null`,
+      })
       .returning({ id: competitorAds.id });
-    if (ad === undefined) throw new Error("competitor ad insert returned no row");
+    if (ad === undefined) throw new CompetitorAdExistsError(input.capture.adUrl);
     await addCheck(tx, {
       clientId: input.clientId,
       adId: ad.id,
@@ -223,6 +244,14 @@ export async function savePulledCompetitorAds(
     );
     return saved.length;
   });
+}
+
+export async function competitorIdsByName(db: Database, clientId: string): Promise<ReadonlyMap<string, string>> {
+  const rows = await db
+    .select({ id: competitors.id, name: competitors.name })
+    .from(competitors)
+    .where(eq(competitors.clientId, clientId));
+  return new Map(rows.map((row) => [row.name, row.id]));
 }
 
 export async function competitorAdAssetRef(

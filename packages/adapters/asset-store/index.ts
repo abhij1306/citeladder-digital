@@ -1,5 +1,5 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { assetContentType, assetExtension, LIMITS, type AssetContentType } from "@citeladder/core";
 import { z } from "zod";
@@ -121,7 +121,7 @@ const s3EnvSchema = z.object({
   BACKUP_S3_SECRET_ACCESS_KEY: z.string().min(1),
 });
 
-export const DEFAULT_ASSET_DIR = join(tmpdir(), "citeladder-assets");
+export const DEFAULT_ASSET_DIR = join(homedir(), ".citeladder", "assets");
 
 export function assetStoreFromEnv(env: NodeJS.ProcessEnv, fetch: Fetch): AssetStore {
   const bucket = blankToNull(env["BACKUP_S3_BUCKET"]);
