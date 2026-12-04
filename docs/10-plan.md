@@ -1,6 +1,6 @@
 # 10 — Build plan
 
-Tasks run in ID order when their dependencies are `done`. Each row names the subagent, the docs it must read, what it delivers and the gate the orchestrator runs (`pnpm gate T0xx` wraps these). Status lives in `docs/progress.md`, not here.
+Work ships as **pull requests**, grouped in the [PR plan](#pr-plan) below. Each PR is built by one fresh builder subagent that closes when the PR merges (see `CLAUDE.md`). The task tables say what each task delivers, the docs to read and its gate (`pnpm gate T0xx`). Status lives in `docs/progress.md`, not here.
 
 Agents: `infra`, `data`, `backend`, `ai`, `frontend`, `qa` (all in `.claude/agents/`), reviewed by `reviewer`.
 
@@ -8,7 +8,7 @@ Agents: `infra`, `data`, `backend`, `ai`, `frontend`, `qa` (all in `.claude/agen
 
 | ID | Title | Agent | Depends | Read | Delivers | Gate |
 | --- | --- | --- | --- | --- | --- | --- |
-| T001 | Monorepo scaffold | infra | — | 01 | pnpm + Turborepo workspace per `01` layout; strict tsconfig; ESLint, Prettier; Vitest; Playwright config; `pnpm gate` script reading this table; `.env.example`; `.gitignore`; CI workflow running lint/typecheck/test | `pnpm i && pnpm lint && pnpm typecheck && pnpm test` |
+| T001 | Monorepo scaffold | infra | — | 01 | pnpm + Turborepo workspace per `01` layout; strict tsconfig; ESLint, Prettier; Vitest; Playwright config; `pnpm gate` script reading this table; `pnpm check:policy` wired to `scripts/check-policy.mjs` (already in the repo: no comments, no `useEffect`); ESLint rules from `docs/engineering-guidelines.md` (`max-params: 3`, `no-console`, `no-non-null-assertion`, `no-explicit-any`, `no-nested-ternary`, `no-restricted-imports` for `useEffect`); `.github/pull_request_template.md`; `sonar-project.properties`; `.env.example`; `.gitignore`; branch protection on `main` requiring CI (via `gh api`; if refused, record it) | `pnpm i && pnpm lint && pnpm typecheck && pnpm check:policy && pnpm test` |
 | T002 | Dev stack and mock server skeleton | infra | T001 | 06, 07 | `deploy/compose.dev.yaml` with profile `core` (postgres 16, redis, mocks); `mocks/server` Hono app with `/health`, `/_admin/reset`; `pnpm stack:up/down` | `pnpm stack:up && curl -fs localhost:4010/health` |
 | T003 | Database core | data | T001, T002 | 02 | `packages/db`: Drizzle schema for `core`, migrations, `createClient()` creating schemas + `agent_ro_<client>` role + default checks; seed admin user | migration test: create/archive client, role can't read other schema |
 | T004 | Core domain package | backend | T001 | 02, 03 | `packages/core`: types, money (paise) and INR formatting (₹, lakh), time (client tz), Action zod schema + JSON Schema export, AI domains list | unit tests ≥ 95 % lines in money/time/action |
@@ -94,6 +94,43 @@ Agents: `infra`, `data`, `backend`, `ai`, `frontend`, `qa` (all in `.claude/agen
 | --- | --- | --- | --- | --- | --- | --- |
 | T060 | Full regression and visual pass | qa | all | 09 | Full e2e, axe, visual compare all 10 screens vs mockups; fix list resolved | all green; screenshots `docs/screens/final/` |
 | T061 | Operator docs | backend | all | all | `docs/HANDOVER.md`, `docs/operator-guide.md` (add client, connect Shopify/Google/Meta/WhatsApp/CiteLadder for real, rotate tokens, restore backup), `docs/known-limits.md` | reviewer approves docs |
+
+## PR plan
+
+One PR per row, in order; a PR starts when the PRs it depends on are merged. Up to 3 PRs in flight when their files don't overlap. Target **400 to 1,500 changed lines** of hand-written code per PR (lockfiles, generated files, fixtures and snapshots excluded). If a PR turns out far outside that, split or merge along task boundaries and record it in `docs/decisions.md`. When a PR mixes agents, the builder reads both agent files.
+
+| PR | Branch | Tasks | Builder | Depends |
+| --- | --- | --- | --- | --- |
+| PR-01 | `pr/01-foundation` | T001, T002 | infra | — |
+| PR-02 | `pr/02-db-core` | T003, T004 | data (+ backend) | PR-01 |
+| PR-03 | `pr/03-ui-package` | T005 | frontend | PR-01 |
+| PR-04 | `pr/04-mock-apis` | T010 | data | PR-01 |
+| PR-05 | `pr/05-demo-data-views` | T011, T012 | data | PR-02, PR-04 |
+| PR-06 | `pr/06-ingest-worker` | T013, T014, T015 | backend (+ data, qa) | PR-05 |
+| PR-07 | `pr/07-mcp-servers` | T020, T021 | ai | PR-05 |
+| PR-08 | `pr/08-runtime` | T022, T023 | ai | PR-07 |
+| PR-09 | `pr/09-checks-a` | T024: revenue_truth, profit_by_product, feed_audit, paid_vs_ai_answers, creative_fatigue | ai | PR-08 |
+| PR-10 | `pr/10-checks-b` | T024: customer_voice_copy, lifecycle_gaps, budget_anomalies, incrementality_plan; eval at 100 % | ai | PR-09 |
+| PR-11 | `pr/11-agent-runs-meta` | T025, T026 | backend | PR-06, PR-10 |
+| PR-12 | `pr/12-execution-eval` | T027, T028 | backend (+ ai) | PR-11 |
+| PR-13 | `pr/13-shell-admin` | T030 | frontend | PR-02, PR-03 |
+| PR-14 | `pr/14-home-revenue` | T031, T033 | frontend | PR-13, PR-11 |
+| PR-15 | `pr/15-actions` | T032 | frontend | PR-13, PR-12 |
+| PR-16 | `pr/16-products-creatives` | T034, T035 | frontend | PR-14 |
+| PR-17 | `pr/17-connections-agents` | T036 | frontend | PR-13, PR-11 |
+| PR-18 | `pr/18-engine-profiles` | T040 | infra | PR-01 |
+| PR-19 | `pr/19-listmonk-chatwoot` | T041, T042 | backend | PR-18, PR-06 |
+| PR-20 | `pr/20-twenty-postiz` | T043, T045 | backend | PR-18, PR-06 |
+| PR-21 | `pr/21-n8n-flows` | T044 | backend | PR-19, PR-20 |
+| PR-22 | `pr/22-campaigns` | T046 | frontend | PR-19, PR-20, PR-13 |
+| PR-23 | `pr/23-flows-contacts` | T047, T048 | frontend | PR-21, PR-13 |
+| PR-24 | `pr/24-prod-compose-install` | T050, T051 | infra | PR-18 |
+| PR-25 | `pr/25-airbyte-backups` | T052, T053 | infra (+ data) | PR-24 |
+| PR-26 | `pr/26-security-nightly` | T054, T055 | backend (+ infra) | PR-24, PR-12, PR-20 |
+| PR-27 | `pr/27-regression-visual` | T060 | qa | all above |
+| PR-28 | `pr/28-handover-docs` | T061 | backend | PR-27 |
+
+Milestone gates run after the last PR of each milestone (M0: PR-03, M1: PR-06, M2: PR-12, M3: PR-17, M4: PR-23, M5: PR-26, M6: PR-28). A fix found by a milestone gate goes in its own PR, sized by the same rule (batch small fixes together).
 
 ## Final acceptance (all must pass)
 

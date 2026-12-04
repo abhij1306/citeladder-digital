@@ -1,13 +1,17 @@
 name: ci
 
 on:
+  pull_request:
   push:
     branches: [main]
   workflow_dispatch:
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   checks:
-    # Skips cleanly until T001 creates the workspace.
     if: ${{ hashFiles('pnpm-lock.yaml') != '' }}
     runs-on: ubuntu-24.04
     services:
@@ -36,6 +40,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm typecheck
+      - run: pnpm check:policy
       - run: pnpm test
       - run: pnpm eval
       - run: pnpm exec playwright install --with-deps chromium

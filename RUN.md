@@ -6,6 +6,14 @@ You do this once. After step 4 you are not needed until the build finishes.
 
 Cloud sessions push through the Claude GitHub App. In claude.ai → Settings → Connectors → GitHub, make sure the app is installed on `abhij1306/citeladder-digital` with read and write access.
 
+## 1b. Install the review bots (optional but expected)
+
+Install on the repo: the **CodeAnt AI** GitHub app and **SonarCloud** (import the repo at sonarcloud.io, Automatic Analysis on). Builders fix their findings once per PR. If either is missing, builders skip it.
+
+## 1c. Branch protection
+
+PR-01 tries to require CI on `main` through the GitHub API. If the app lacks admin rights it records that; then set it yourself in repo Settings → Branches (require the `ci` check, allow squash merge, auto-delete branches).
+
 ## 2. Create a cloud environment (claude.ai/code → environment selector → Add environment)
 
 - **Name**: `citeladder-digital`
@@ -39,6 +47,7 @@ Cloud sessions push through the Claude GitHub App. In claude.ai → Settings →
 - **Environment variables**:
   ```
   ANTHROPIC_API_KEY=<your key>   # used by agent tests and the live eval; CI uses the fake runtime
+  CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=50
   BASH_DEFAULT_TIMEOUT_MS=600000
   BASH_MAX_TIMEOUT_MS=1800000
   ```
@@ -53,11 +62,11 @@ Open **Projects** at claude.ai/code (or a single cloud session) on this repo wit
 /build
 ```
 
-Projects can run several sessions in parallel; the orchestrator in `CLAUDE.md` limits itself to three subagents at a time either way.
+The session you start is the orchestrator: it stays thin and compacts early. It starts one fresh builder per PR (28 PRs in `docs/10-plan.md`); each builder opens, fixes and merges its PR, then ends. At most three run at once.
 
 ## 4. Leave it
 
-Progress is committed after every task in `docs/progress.md`. If a session ends (idle expiry, limits), start a new one on the same environment and send:
+Progress is recorded in `docs/progress.md` inside every merged PR; open PRs are on GitHub. If a session ends (idle expiry, limits), start a new one on the same environment and send:
 
 ```
 /build resume

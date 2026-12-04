@@ -44,4 +44,4 @@ Also ship `deploy/upgrade.sh` (backup → pull pinned images → migrate → hea
 
 ## CI (GitHub Actions, `.github/workflows/ci.yml`)
 
-On push to `main`: install, lint, typecheck, unit + integration tests (services: postgres, redis, mock server), eval harness with FakeRuntime, Playwright e2e against `pnpm dev` with seeded demo, `docker compose -f deploy/compose.apps.yaml config` validation, shellcheck on `deploy/*.sh`. Nightly: build all images; run `install.sh` in a fresh Ubuntu container in non-interactive mode and smoke-test.
+On every pull request and push to `main`: install, lint, typecheck, `check:policy`, unit + integration tests (services: postgres, redis, mock server), eval harness with FakeRuntime, Playwright e2e against `pnpm dev` with seeded demo, `docker compose -f deploy/compose.apps.yaml config` validation, shellcheck on `deploy/*.sh`. Nightly: build all images; run `install.sh` in a fresh Ubuntu container in non-interactive mode and smoke-test.

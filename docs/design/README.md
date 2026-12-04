@@ -1,6 +1,6 @@
 # Design references
 
-- `tokens.json` — the CiteLadder design system tokens (colours for light and dark, type scale, spacing, radius, shadows, controls, motion). Map them onto shadcn/ui CSS variables as described in `docs/04-console-ui.md`.
+- `tokens.json` — the CiteLadder design system tokens (colours for light and dark, type scale, spacing, radius, shadows, controls, motion). Map them onto shadcn/ui CSS variables as described in `docs/04-console-ui.md`. The owner rulings in `.claude/skills/design-head/SKILL.md` override these tokens and the mockups' styling where they differ (buttons, type roles, spacing, dark ground); mockups stay the spec for layout, columns, labels and numbers.
 - `mockups/*.dc.html` — the approved screen mockups, one file per screen. Each file is HTML with inline styles plus a `<script type="text/x-dc">` block whose `renderVals()` holds the demo data; `{{ name }}` placeholders and `<sc-for>` loops are filled from it. Treat markup, column order, labels and demo numbers as the spec. Ignore the `support.js` runtime and the `data-props` attribute.
 
 | Mockup | Route |

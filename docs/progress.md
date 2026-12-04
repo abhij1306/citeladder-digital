@@ -1,15 +1,15 @@
 # Progress
 
-The orchestrator updates this after every task. A new session resumes from here.
+Each builder updates its PR's row inside its own PR before merging. A new session resumes from here.
 
 **Current milestone:** M0
 **Last updated:** —
 
-| ID | Status | Date | Gate | Notes |
-| --- | --- | --- | --- | --- |
-| T001 | todo | | | |
+| PR | Tasks | Status | PR URL | Merged | Date | Notes |
+| --- | --- | --- | --- | --- | --- | --- |
+| PR-01 | T001, T002 | todo | | | | |
 
-Statuses: `todo`, `in_progress`, `review`, `done`, `blocked`.
+Statuses: `todo`, `open` (PR exists), `merged`, `blocked`. Add rows as PRs open; the PR plan is in `docs/10-plan.md`.
 
 ## Blocked
 
