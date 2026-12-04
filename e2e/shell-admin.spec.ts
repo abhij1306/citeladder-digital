@@ -184,6 +184,9 @@ test("every sidebar link opens its built screen and an unknown address is not fo
   await expectNoAxeViolations(page);
   await page.getByRole("link", { name: "Back to Home" }).click();
   await expect(page).toHaveURL(new RegExp(`/c/${demo.id}$`));
+
+  await page.goto("/c/no_such_client/reports");
+  await expect(page.getByRole("heading", { name: "No active client with this ID" })).toBeVisible();
 });
 
 for (const width of [390, 320]) {
