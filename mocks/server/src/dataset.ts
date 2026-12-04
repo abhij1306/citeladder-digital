@@ -104,6 +104,132 @@ const shopifySchema = z.object({
   ),
 });
 
+const googleAdsSchema = z.object({
+  campaigns: z.array(
+    z.object({
+      id: numericId,
+      name: z.string().min(1),
+      status: z.enum(["ENABLED", "PAUSED", "REMOVED"]),
+      channelType: z.enum(["SEARCH", "SHOPPING", "PERFORMANCE_MAX", "DISPLAY", "VIDEO"]),
+      dailyBudgetPaise: paise,
+    }),
+  ),
+  ads: z.array(
+    z.object({
+      id: numericId,
+      adGroupId: numericId,
+      campaignId: numericId,
+      name: z.string(),
+      status: z.enum(["ENABLED", "PAUSED", "REMOVED"]),
+    }),
+  ),
+  adDaily: z.array(
+    z.object({
+      adId: numericId,
+      date: day,
+      spendPaise: paise,
+      impressions: count,
+      clicks: count,
+      conversions: z.number().nonnegative(),
+      conversionsValuePaise: paise,
+    }),
+  ),
+  campaignDaily: z.array(z.object({ campaignId: numericId, date: day, budgetLostImpressionShare: share })),
+  searchTerms: z.array(
+    z.object({
+      campaignId: numericId,
+      adGroupId: numericId,
+      date: day,
+      searchTerm: z.string().min(1),
+      status: z.enum(["ADDED", "EXCLUDED", "ADDED_EXCLUDED", "NONE"]),
+      impressions: count,
+      clicks: count,
+      spendPaise: paise,
+      conversions: z.number().nonnegative(),
+    }),
+  ),
+});
+
+const metaStatus = z.enum(["ACTIVE", "PAUSED", "ARCHIVED", "DELETED"]);
+
+const metaSchema = z.object({
+  campaigns: z.array(
+    z.object({
+      id: numericId,
+      name: z.string().min(1),
+      objective: z.string().min(1),
+      status: metaStatus,
+      dailyBudgetPaise: paise.nullable(),
+      createdTime: instant,
+    }),
+  ),
+  adsets: z.array(
+    z.object({
+      id: numericId,
+      campaignId: numericId,
+      name: z.string().min(1),
+      status: metaStatus,
+      dailyBudgetPaise: paise.nullable(),
+      optimizationGoal: z.string().min(1),
+    }),
+  ),
+  ads: z.array(
+    z.object({
+      id: numericId,
+      adsetId: numericId,
+      campaignId: numericId,
+      creativeId: numericId,
+      name: z.string().min(1),
+      status: metaStatus,
+      createdTime: instant,
+    }),
+  ),
+  creatives: z.array(
+    z.object({
+      id: numericId,
+      name: z.string().min(1),
+      objectType: z.enum(["PHOTO", "VIDEO", "SHARE", "STATUS"]),
+      title: z.string(),
+      body: z.string(),
+      thumbnailUrl: z.url(),
+    }),
+  ),
+  insights: z.array(
+    z.object({
+      adId: numericId,
+      date: day,
+      spendPaise: paise,
+      impressions: count,
+      reach: count,
+      clicks: count,
+      purchases: count,
+      purchaseValuePaise: paise,
+    }),
+  ),
+  customAudiences: z.array(
+    z.object({
+      id: numericId,
+      name: z.string().min(1),
+      description: z.string(),
+      subtype: z.literal("CUSTOM"),
+      approximateCount: count,
+    }),
+  ),
+});
+
+const whatsappSchema = z.object({
+  templates: z.array(
+    z.object({
+      id: numericId,
+      name: z.string().regex(/^[a-z0-9_]{1,512}$/),
+      language: z.string().min(2),
+      category: z.enum(["MARKETING", "UTILITY", "AUTHENTICATION"]),
+      status: z.enum(["APPROVED", "PENDING", "REJECTED", "PAUSED", "DISABLED"]),
+      bodyText: z.string(),
+    }),
+  ),
+});
+
 const ga4Schema = z.object({
   daily: z.array(
     z.object({
@@ -147,6 +273,11 @@ const citeladderSchema = z.object({
 
 export const accountsSchema = z.object({
   shopifyShop: z.string().regex(/^[a-z0-9-]+\.myshopify\.com$/),
+  googleAdsCustomerId: numericId,
+  metaAdAccountId: numericId,
+  whatsappBusinessAccountId: numericId,
+  whatsappPhoneNumberId: numericId,
+  whatsappDisplayPhoneNumber: z.string().min(1),
   ga4PropertyId: numericId,
   citeladderProjectId: z.string().min(1),
 });
@@ -156,6 +287,9 @@ export const datasetSchema = z.object({
   timeZone: z.string().min(1),
   accounts: accountsSchema,
   shopify: shopifySchema,
+  googleAds: googleAdsSchema,
+  meta: metaSchema,
+  whatsapp: whatsappSchema,
   ga4: ga4Schema,
   citeladder: citeladderSchema,
 });
@@ -179,6 +313,9 @@ export function emptyDataset(base: MockDataset): MockDataset {
     timeZone: base.timeZone,
     accounts: base.accounts,
     shopify: { locationId: base.shopify.locationId, products: [], customers: [], orders: [] },
+    googleAds: { campaigns: [], ads: [], adDaily: [], campaignDaily: [], searchTerms: [] },
+    meta: { campaigns: [], adsets: [], ads: [], creatives: [], insights: [], customAudiences: [] },
+    whatsapp: { templates: [] },
     ga4: { daily: [] },
     citeladder: { runs: [] },
   };

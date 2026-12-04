@@ -5,6 +5,7 @@ export const NOW = new Date("2026-12-01T00:30:00.000Z");
 
 export const AUTH = {
   shopify: { "x-shopify-access-token": "shpat_test" },
+  google: { authorization: "Bearer test", "developer-token": "dev-test" },
   bearer: { authorization: "Bearer test" },
 } as const;
 

@@ -86,6 +86,22 @@ describe("mock server admin", () => {
     expect(retry.status).toBe(200);
   });
 
+  it("throttles the ads and messaging prefixes once each in their own error shapes", async () => {
+    const { call, send } = mockApp({ store: { scenario: "throttled" } });
+    const googleAds = await send("/google-ads/v26/customers/1234567890/googleAds:search", {
+      headers: AUTH.google,
+      json: { query: "SELECT campaign.id FROM campaign" },
+    });
+    const meta = await call("/meta/v27.0/act_100000000001/campaigns", { headers: AUTH.bearer });
+    const whatsapp = await call("/whatsapp/v27.0/200000000001/message_templates", { headers: AUTH.bearer });
+    expect([googleAds.status, meta.status, whatsapp.status]).toEqual([429, 429, 429]);
+    expect(googleAds.body).toMatchObject({ error: { code: 429, status: "RESOURCE_EXHAUSTED" } });
+    expect(meta.body).toMatchObject({ error: { type: "OAuthException", code: 17 } });
+    expect(whatsapp.body).toMatchObject({ error: { type: "OAuthException" } });
+    const retry = await call("/meta/v27.0/act_100000000001/campaigns", { headers: AUTH.bearer });
+    expect(retry.status).toBe(200);
+  });
+
   it("serves a dataset plugged in through the provider seam", async () => {
     const seed = loadSeedDataset();
     const empty = emptyDataset(seed);
@@ -109,6 +125,17 @@ describe("mock server admin", () => {
     expect(shopify.body).toEqual({ errors: "[API] Invalid API key or access token" });
     expect(ga4.status).toBe(401);
     expect(ga4.body).toMatchObject({ error: { code: 401, status: "UNAUTHENTICATED" } });
+  });
+
+  it("refuses ads and messaging calls without credentials", async () => {
+    const { call } = mockApp();
+    const googleAds = await call("/google-ads/v26/customers/1234567890/googleAds:search", { method: "POST" });
+    const meta = await call("/meta/v27.0/act_100000000001/campaigns");
+    const whatsapp = await call("/whatsapp/v27.0/200000000001/message_templates");
+    expect(googleAds.body).toMatchObject({ error: { code: 401, status: "UNAUTHENTICATED" } });
+    expect(meta.body).toMatchObject({ error: { type: "OAuthException", code: 190 } });
+    expect(whatsapp.body).toMatchObject({ error: { type: "OAuthException", code: 190 } });
+    expect([googleAds.status, meta.status, whatsapp.status]).toEqual([401, 401, 401]);
   });
 
   it("answers unknown paths with a JSON 404", async () => {
