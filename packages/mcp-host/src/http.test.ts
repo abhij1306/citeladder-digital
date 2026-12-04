@@ -50,7 +50,7 @@ describe("listenMcp", () => {
   afterAll(() => close());
 
   it("answers health checks and 401 without a valid run token", async () => {
-    expect((await fetch(`${base}/healthz`)).status).toBe(200);
+    expect((await fetch(`${base}/health`)).status).toBe(200);
     const denied = await fetch(`${base}${MCP_PATH}`, { method: "POST", body: "{}" });
     expect(denied.status).toBe(401);
     const forged = await fetch(`${base}${MCP_PATH}`, {

@@ -4,7 +4,8 @@ import { createMcpHandler, type McpServer } from "@modelcontextprotocol/server";
 import { runContextSchema, verifyRunToken, type RunContext } from "./run-token.ts";
 
 export const MCP_PATH = "/mcp";
-export const HEALTH_PATH = "/healthz";
+export const HEALTH_PATH = "/health";
+export const DEFAULT_MCP_PORT = 8080;
 
 export type RunServerFactory = (run: RunContext) => McpServer;
 

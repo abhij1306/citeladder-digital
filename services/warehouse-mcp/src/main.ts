@@ -1,5 +1,5 @@
 import { createLogger } from "@citeladder/core";
-import { listenMcp, RUN_TOKEN_SECRET_MIN_BYTES } from "@citeladder/mcp-host";
+import { DEFAULT_MCP_PORT, listenMcp, RUN_TOKEN_SECRET_MIN_BYTES } from "@citeladder/mcp-host";
 import { z } from "zod";
 import { createWarehouseServer } from "./server.ts";
 import { createWarehouse, DEFAULT_ROW_CAP, DEFAULT_TIMEOUT_MS } from "./warehouse.ts";
@@ -8,7 +8,8 @@ const env = z
   .object({
     DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
     MCP_RUN_TOKEN_SECRET: z.string().min(RUN_TOKEN_SECRET_MIN_BYTES),
-    WAREHOUSE_MCP_PORT: z.coerce.number().int().positive().default(4101),
+    WAREHOUSE_MCP_PORT: z.coerce.number().int().positive().optional(),
+    HEALTH_PORT: z.coerce.number().int().positive().default(DEFAULT_MCP_PORT),
     WAREHOUSE_MCP_HOST: z.string().min(1).default("0.0.0.0"),
     WAREHOUSE_TIMEOUT_MS: z.coerce.number().int().positive().default(DEFAULT_TIMEOUT_MS),
     WAREHOUSE_ROW_CAP: z.coerce.number().int().positive().default(DEFAULT_ROW_CAP),
@@ -26,7 +27,7 @@ const warehouse = createWarehouse({
 const server = await listenMcp({
   secret: env.MCP_RUN_TOKEN_SECRET,
   logger,
-  port: env.WAREHOUSE_MCP_PORT,
+  port: env.WAREHOUSE_MCP_PORT ?? env.HEALTH_PORT,
   host: env.WAREHOUSE_MCP_HOST,
   factory: (run) => createWarehouseServer(warehouse, run),
 });

@@ -1,7 +1,7 @@
 import { fileURLToPath } from "node:url";
 import { createLogger } from "@citeladder/core";
 import { connect } from "@citeladder/db";
-import { listenMcp, RUN_TOKEN_SECRET_MIN_BYTES } from "@citeladder/mcp-host";
+import { DEFAULT_MCP_PORT, listenMcp, RUN_TOKEN_SECRET_MIN_BYTES } from "@citeladder/mcp-host";
 import { z } from "zod";
 import { createActionsServer, loadMeasurementQueryIds } from "./server.ts";
 
@@ -9,7 +9,8 @@ const env = z
   .object({
     DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
     MCP_RUN_TOKEN_SECRET: z.string().min(RUN_TOKEN_SECRET_MIN_BYTES),
-    ACTIONS_MCP_PORT: z.coerce.number().int().positive().default(4100),
+    ACTIONS_MCP_PORT: z.coerce.number().int().positive().optional(),
+    HEALTH_PORT: z.coerce.number().int().positive().default(DEFAULT_MCP_PORT),
     ACTIONS_MCP_HOST: z.string().min(1).default("0.0.0.0"),
     MEASUREMENT_QUERIES_DIR: z
       .string()
@@ -26,7 +27,7 @@ logger.info("measurement queries loaded", { count: queryIds.size, folder: env.ME
 const server = await listenMcp({
   secret: env.MCP_RUN_TOKEN_SECRET,
   logger,
-  port: env.ACTIONS_MCP_PORT,
+  port: env.ACTIONS_MCP_PORT ?? env.HEALTH_PORT,
   host: env.ACTIONS_MCP_HOST,
   factory: (run) => createActionsServer({ db, queryIds }, run),
 });

@@ -1,0 +1,17 @@
+**/node_modules
+**/.next
+**/.turbo
+**/dist
+**/coverage
+**/*.tsbuildinfo
+.git
+.github
+.claude
+.pnpm-store
+docs
+e2e
+playwright-report
+test-results
+.env
+.env.*
+!.env.example
