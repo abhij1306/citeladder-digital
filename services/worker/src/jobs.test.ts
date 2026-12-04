@@ -163,7 +163,7 @@ describe.skipIf(adminUrl === undefined || redisUrl === undefined)("worker jobs o
     await runJob(deps, { name: "refresh", id: "refresh-first-attempt", payload, retried: false });
     await runJob(deps, { name: "refresh", id: "refresh-retried", payload, retried: true });
     expect(chained.map((input) => input.rematchAll)).toEqual([false, true]);
-  });
+  }, WAIT_MS);
 
   it("refreshes when a raw batch holds two versions of the same order", async () => {
     const raw = `"${clientObjects(demo.clientId).rawSchema}".shopify_raw__stream_orders`;
