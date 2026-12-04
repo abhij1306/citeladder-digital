@@ -181,7 +181,7 @@ export function AgentsCard({
                   <Button
                     size="sm"
                     title={row.enabled ? undefined : "Turn the check on to run it"}
-                    disabled={!row.enabled || pending || row.lastRun?.status === "running"}
+                    disabled={!row.enabled || pending}
                     onClick={() => runNow(row)}
                   >
                     Run now<span className="sr-only"> for {row.name}</span>

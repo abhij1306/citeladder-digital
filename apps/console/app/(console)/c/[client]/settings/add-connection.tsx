@@ -192,9 +192,7 @@ export function AddConnection({ clientId, allowed }: Readonly<{ clientId: string
   }
   return (
     <>
-      <span role="status" className="sr-only">
-        {added}
-      </span>
+      <output className="sr-only">{added}</output>
       <Dialog open={open} onOpenChange={(next) => setOpen(busy ? open : next)}>
         <DialogTrigger asChild>
           <Button onClick={() => setAdded(undefined)}>Add connection</Button>

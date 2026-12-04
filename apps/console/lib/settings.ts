@@ -173,21 +173,24 @@ export function formatUsdMicros(micros: number): string {
   return usd.format(micros / 1_000_000);
 }
 
-export function shortDateTime(instant: Date, timeZone: string): string {
+const yearIn = (instant: Date, timeZone: string) =>
+  new Intl.DateTimeFormat("en-IN", { timeZone, year: "numeric" }).format(instant);
+
+export function shortDate(instant: Date, timeZone: string, now: Date = new Date()): string {
+  const day = new Intl.DateTimeFormat("en-IN", { timeZone, day: "numeric", month: "short" }).format(instant);
+  const year = yearIn(instant, timeZone);
+  return year === yearIn(now, timeZone) ? day : `${day} ${year}`;
+}
+
+export function shortDateTime(instant: Date, timeZone: string, now: Date = new Date()): string {
   const parts = new Intl.DateTimeFormat("en-IN", {
     timeZone,
-    day: "numeric",
-    month: "short",
     hour: "2-digit",
     minute: "2-digit",
     hourCycle: "h23",
   }).formatToParts(instant);
   const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((entry) => entry.type === type)?.value ?? "";
-  return `${part("day")} ${part("month")}, ${part("hour")}:${part("minute")}`;
-}
-
-export function shortDate(instant: Date, timeZone: string): string {
-  return new Intl.DateTimeFormat("en-IN", { timeZone, day: "numeric", month: "short" }).format(instant);
+  return `${shortDate(instant, timeZone, now)}, ${part("hour")}:${part("minute")}`;
 }
 
 export const connectionRequestSchema = z.object({
@@ -196,7 +199,8 @@ export const connectionRequestSchema = z.object({
     .string()
     .trim()
     .min(1)
-    .refine((value) => new TextEncoder().encode(value).length <= LIMITS.externalIdBytes),
+    .refine((value) => new TextEncoder().encode(value).length <= LIMITS.externalIdBytes)
+    .refine((value) => !/\p{Cc}/u.test(value)),
 });
 export type ConnectionRequest = z.output<typeof connectionRequestSchema>;
 

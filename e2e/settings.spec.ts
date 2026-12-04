@@ -119,33 +119,35 @@ test("a new client starts with no connections and adds one through the wizard", 
     data: { name: `E2E settings ${id}`, slug: id, timezone: "Asia/Kolkata" },
   });
   expect(created.ok()).toBe(true);
-  await page.goto(`/c/${id}/settings`);
-  await expect(page.getByRole("heading", { name: "No connections yet" })).toBeVisible();
-  await expect(connections(page).getByRole("table")).toHaveCount(0);
-  await expect(agentRow(page, "Revenue truth")).toContainText("Not run yet");
-  await expectNoAxeViolations(page);
-  await page.screenshot({ path: `${shots}/settings-empty-light.png` });
+  try {
+    await page.goto(`/c/${id}/settings`);
+    await expect(page.getByRole("heading", { name: "No connections yet" })).toBeVisible();
+    await expect(connections(page).getByRole("table")).toHaveCount(0);
+    await expect(agentRow(page, "Revenue truth")).toContainText("Not run yet");
+    await expectNoAxeViolations(page);
+    await page.screenshot({ path: `${shots}/settings-empty-light.png` });
 
-  await page.getByRole("button", { name: "Add connection" }).click();
-  const dialog = page.getByRole("dialog", { name: "Add connection" });
-  await expect(dialog.getByRole("listitem").filter({ hasText: "Source" })).toHaveAttribute("aria-current", "step");
-  await dialog.getByRole("radio", { name: "Google Ads" }).check();
-  await dialog.getByRole("button", { name: "Next" }).click();
-  const account = dialog.getByLabel("Customer ID");
-  await expect(account).toBeFocused();
-  await dialog.getByRole("button", { name: "Next" }).click();
-  await expect(account).toHaveAttribute("aria-invalid", "true");
-  await expect(dialog.getByText("Enter the customer ID, up to 128 characters.")).toBeVisible();
-  await account.fill("987-654-3210");
-  await page.keyboard.press("Enter");
-  await expect(dialog).toContainText(/Through\s*Airbyte \+ Google Ads MCP/);
-  await expect(dialog).toContainText(/Customer ID\s*987-654-3210/);
-  await expectNoAxeViolations(page);
-  await dialog.getByRole("button", { name: "Add connection" }).click();
-  await expect(dialog).toBeHidden();
-  const row = connections(page).getByRole("row").filter({ hasText: "Google Ads" });
-  await expect(row).toContainText(/987-654-3210.*Read; assets only\s*Not synced yet\s*Off/);
-
-  const archived = await page.request.patch(`/api/admin/clients/${id}`, { data: { active: false } });
-  expect(archived.ok()).toBe(true);
+    await page.getByRole("button", { name: "Add connection" }).click();
+    const dialog = page.getByRole("dialog", { name: "Add connection" });
+    await expect(dialog.getByRole("listitem").filter({ hasText: "Source" })).toHaveAttribute("aria-current", "step");
+    await dialog.getByRole("radio", { name: "Google Ads" }).check();
+    await dialog.getByRole("button", { name: "Next" }).click();
+    const account = dialog.getByLabel("Customer ID");
+    await expect(account).toBeFocused();
+    await dialog.getByRole("button", { name: "Next" }).click();
+    await expect(account).toHaveAttribute("aria-invalid", "true");
+    await expect(dialog.getByText("Enter the customer ID, up to 128 characters.")).toBeVisible();
+    await account.fill("987-654-3210");
+    await page.keyboard.press("Enter");
+    await expect(dialog).toContainText(/Through\s*Airbyte \+ Google Ads MCP/);
+    await expect(dialog).toContainText(/Customer ID\s*987-654-3210/);
+    await expectNoAxeViolations(page);
+    await dialog.getByRole("button", { name: "Add connection" }).click();
+    await expect(dialog).toBeHidden();
+    const row = connections(page).getByRole("row").filter({ hasText: "Google Ads" });
+    await expect(row).toContainText(/987-654-3210.*Read; assets only\s*Not synced yet\s*Off/);
+  } finally {
+    const archived = await page.request.patch(`/api/admin/clients/${id}`, { data: { active: false } });
+    expect(archived.ok()).toBe(true);
+  }
 });

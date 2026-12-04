@@ -71,8 +71,6 @@ export type AgentRow = {
 
 export type AgentBoard = { readonly agents: readonly AgentRow[]; readonly todayCostUsdMicros: number };
 
-const total = (value: unknown) => Number(value);
-
 export async function agentBoard(
   db: Database,
   query: { readonly clientId: string; readonly since: Date; readonly todayFrom: Date },
@@ -113,7 +111,7 @@ export async function agentBoard(
   ]);
   const lastOf = new Map(latest.map((run) => [run.checkKey, { startedAt: run.startedAt, status: run.status }]));
   const raisedOf = new Map(raised.map((row) => [row.checkKey, row]));
-  const costOf = new Map(costs.map((row) => [row.checkKey, total(row.cost)]));
+  const costOf = new Map(costs.map((row) => [row.checkKey, Number(row.cost)]));
   const spent = (checkKey: CheckKey) => {
     const cost = costOf.get(checkKey);
     return cost === undefined ? 0 : cost;
@@ -124,12 +122,12 @@ export async function agentBoard(
       return {
         ...check,
         lastRun: lastOf.get(check.checkKey) ?? null,
-        actions: counts === undefined ? 0 : total(counts.actions),
-        accepted: counts === undefined ? 0 : total(counts.accepted),
+        actions: counts === undefined ? 0 : Number(counts.actions),
+        accepted: counts === undefined ? 0 : Number(counts.accepted),
         costUsdMicros: spent(check.checkKey),
       };
     }),
-    todayCostUsdMicros: total(today[0]?.cost),
+    todayCostUsdMicros: Number(today[0]?.cost),
   };
 }
 

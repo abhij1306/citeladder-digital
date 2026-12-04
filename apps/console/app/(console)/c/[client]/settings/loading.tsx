@@ -17,7 +17,7 @@ export default function SettingsLoading() {
       <Card>
         <CardHeader title="Agents" />
         <CardFlush>
-          <SkeletonRows rows={9} columns={8} />
+          <SkeletonRows rows={9} columns={9} />
         </CardFlush>
       </Card>
     </PageFrame>

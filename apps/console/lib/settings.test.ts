@@ -42,8 +42,9 @@ describe("agent schedules and costs as marketers read them", () => {
 
   it("shows sync and run times in the client's time zone", () => {
     const instant = new Date("2026-12-04T05:30:00Z");
-    expect(shortDateTime(instant, "Asia/Kolkata")).toBe("4 Dec, 11:00");
-    expect(shortDate(new Date("2026-12-01T20:00:00Z"), "Asia/Kolkata")).toBe("2 Dec");
+    expect(shortDateTime(instant, "Asia/Kolkata", instant)).toBe("4 Dec, 11:00");
+    expect(shortDate(new Date("2026-12-01T20:00:00Z"), "Asia/Kolkata", instant)).toBe("2 Dec");
+    expect(shortDateTime(new Date("2025-12-31T18:00:00Z"), "Asia/Kolkata", instant)).toBe("31 Dec 2025, 23:30");
   });
 
   it("accepts a connection with a trimmed account reference and refuses an empty or oversized one", () => {
@@ -53,6 +54,7 @@ describe("agent schedules and costs as marketers read them", () => {
     expect(connectionRequestSchema.safeParse({ kind: "shopify", externalRef: " " }).success).toBe(false);
     expect(connectionRequestSchema.safeParse({ kind: "shopify", externalRef: "x".repeat(200) }).success).toBe(false);
     expect(connectionRequestSchema.safeParse({ kind: "amazon", externalRef: "x" }).success).toBe(false);
+    expect(connectionRequestSchema.safeParse({ kind: "shopify", externalRef: "a\u0000b" }).success).toBe(false);
     expect(runRequestSchema.safeParse({ checks: [] }).success).toBe(false);
     expect(runRequestSchema.parse({}).checks).toBeUndefined();
   });
@@ -62,10 +64,10 @@ const redisUrl = process.env["REDIS_URL"];
 const at = new Date("2026-12-04T06:30:20Z");
 
 describe("run now without a queue answer", () => {
-  it("reports the queue as unavailable when it refuses the jobs", async () => {
+  it("reports the outcome as unconfirmed when the queue errors, since the jobs may have landed", async () => {
     const refusing = { addBulk: () => Promise.reject(new Error("connection refused")) };
     expect(await queueRuns(refusing, { clientId: "demo_home_textiles", checks: ["revenue_truth"], at })).toBe(
-      "unavailable",
+      "unconfirmed",
     );
   });
 });

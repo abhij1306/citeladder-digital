@@ -60,7 +60,7 @@ export async function queueRuns(queue: RunQueue, request: RunRequest): Promise<Q
   try {
     return (await within(queue.addBulk(jobs), QUEUE_ANSWER_MS)) === TIMED_OUT ? "unconfirmed" : "queued";
   } catch (error) {
-    logger.warn("agent runs not queued", { error: error instanceof Error ? error.message : String(error) });
-    return "unavailable";
+    logger.warn("agent runs not confirmed", { error: error instanceof Error ? error.message : String(error) });
+    return "unconfirmed";
   }
 }
