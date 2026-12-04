@@ -11,8 +11,19 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  detect:
+    runs-on: ubuntu-24.04
+    outputs:
+      has_lock: ${{ steps.lock.outputs.has_lock }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: lock
+        run: |
+          if [ -f pnpm-lock.yaml ]; then echo "has_lock=true" >> "$GITHUB_OUTPUT"; else echo "has_lock=false" >> "$GITHUB_OUTPUT"; fi
+
   checks:
-    if: ${{ hashFiles('pnpm-lock.yaml') != '' }}
+    needs: detect
+    if: ${{ needs.detect.outputs.has_lock == 'true' }}
     runs-on: ubuntu-24.04
     services:
       postgres:
