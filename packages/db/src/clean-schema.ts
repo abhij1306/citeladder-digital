@@ -136,6 +136,7 @@ export function cleanTables(schemaName: string) {
       idBound("campaigns", t.campaignId),
       check("campaigns_utm_bytes", maxBytes(t.utmCampaign, LIMITS.externalIdBytes)),
       check("campaigns_coupon_bytes", maxBytes(t.couponCode, LIMITS.externalIdBytes)),
+      check("campaigns_budget", nonNegative(t.dailyBudgetPaise)),
       index("campaigns_utm").on(sql`lower(${t.utmCampaign})`),
       index("campaigns_coupon").on(sql`upper(${t.couponCode})`),
     ],
@@ -162,6 +163,7 @@ export function cleanTables(schemaName: string) {
         "ad_daily_metrics",
         nonNegative(t.spendPaise, t.impressions, t.clicks, t.platformOrders, t.platformRevenuePaise),
       ),
+      check("ad_daily_platform_orders_finite", sql.raw(`"platform_orders" < 'Infinity'::double precision`)),
       rate("ad_daily", t.impressionShareLostBudget),
       idBound("ad_daily", t.adId),
       idBound("ad_daily", t.campaignId),
@@ -295,6 +297,7 @@ export function cleanTables(schemaName: string) {
         "messaging_daily_metrics",
         nonNegative(t.sent, t.delivered, t.clicked, t.orders, t.revenuePaise, t.costPaise),
       ),
+      check("messaging_daily_opened", nonNegative(t.opened)),
       idBound("messaging_daily", t.campaignRef),
     ],
   );

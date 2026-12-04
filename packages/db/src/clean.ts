@@ -14,7 +14,7 @@ export type CleanView = { readonly name: string; readonly statement: string };
 
 const CLEAN_FOLDER = fileURLToPath(new URL("../clean/migrations/", import.meta.url));
 const VIEWS_FOLDER = fileURLToPath(new URL("../views/", import.meta.url));
-const TEMPLATE_NAME = new RegExp(`\\b${CLEAN_TEMPLATE_SCHEMA}\\b`, "g");
+const TEMPLATE_NAME = new RegExp(String.raw`\b${CLEAN_TEMPLATE_SCHEMA}\b`, "g");
 const VIEW_FILE = /^\d+_([a-z0-9_]+)\.sql$/;
 
 const journalSchema = z.object({ entries: z.array(z.object({ tag: z.string().min(1) })) });
@@ -53,7 +53,10 @@ function forSchema(statement: string, schemaName: string): string {
 }
 
 async function runInOrder(tx: Executor, statements: readonly string[]): Promise<void> {
-  for (const statement of statements) await tx.execute(sql.raw(statement));
+  await statements.reduce<Promise<unknown>>(
+    (previous, statement) => previous.then(() => tx.execute(sql.raw(statement))),
+    Promise.resolve(),
+  );
 }
 
 async function appliedTags(tx: Executor, slug: string): Promise<ReadonlySet<string>> {
@@ -82,7 +85,8 @@ async function dropDerivedObjects(tx: Executor, schemaName: string): Promise<voi
 
 export async function applyCleanSchema(tx: Executor, slug: string): Promise<readonly string[]> {
   const schemaName = cleanSchemaName(slug);
-  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`clean:${slug}`}))`);
+  const lockKey = `clean:${slug}`;
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${lockKey}))`);
   const done = await appliedTags(tx, slug);
   const pending = cleanMigrationList().filter((migration) => !done.has(migration.tag));
   await runInOrder(
@@ -103,7 +107,8 @@ export async function applyCleanSchema(tx: Executor, slug: string): Promise<read
     cleanViewList().map(({ statement }) => forSchema(statement, schemaName)),
   );
   const schema = sql.identifier(schemaName);
-  await tx.execute(sql`grant select on all tables in schema ${schema} to ${sql.identifier(`agent_ro_${slug}`)}`);
+  const role = sql.identifier(`agent_ro_${slug}`);
+  await tx.execute(sql`grant select on all tables in schema ${schema} to ${role}`);
   return pending.map((migration) => migration.tag);
 }
 
@@ -111,8 +116,9 @@ const clientRowSchema = z.object({ id: z.string() });
 
 export async function migrateClientSchemasInOrder(db: Database): Promise<void> {
   const rows = await db.execute(sql`select ${clients.id} as id from ${clients} order by ${clients.id}`);
-  for (const row of rows) {
-    const { id } = clientRowSchema.parse(row);
-    await db.transaction((tx) => applyCleanSchema(tx, id));
-  }
+  const ids = rows.map((row) => clientRowSchema.parse(row).id);
+  await ids.reduce<Promise<unknown>>(
+    (previous, id) => previous.then(() => db.transaction((tx) => applyCleanSchema(tx, id))),
+    Promise.resolve(),
+  );
 }

@@ -1,5 +1,5 @@
 {
-  "id": "6846ce48-ac97-49ba-9468-dde0c5228845",
+  "id": "ff9acf2a-aa80-46e7-94c1-309b6dd0d6bc",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -108,6 +108,10 @@
         "ad_daily_metrics": {
           "name": "ad_daily_metrics",
           "value": "\"spend_paise\" >= 0 and \"impressions\" >= 0 and \"clicks\" >= 0 and \"platform_orders\" >= 0 and \"platform_revenue_paise\" >= 0"
+        },
+        "ad_daily_platform_orders_finite": {
+          "name": "ad_daily_platform_orders_finite",
+          "value": "\"platform_orders\" < 'Infinity'::double precision"
         },
         "ad_daily_impression_share_lost_budget_rate": {
           "name": "ad_daily_impression_share_lost_budget_rate",
@@ -293,6 +297,10 @@
         "campaigns_coupon_bytes": {
           "name": "campaigns_coupon_bytes",
           "value": "octet_length(\"coupon_code\") <= 128"
+        },
+        "campaigns_budget": {
+          "name": "campaigns_budget",
+          "value": "\"daily_budget_paise\" >= 0"
         }
       },
       "isRLSEnabled": false
@@ -795,6 +803,10 @@
         "messaging_daily_metrics": {
           "name": "messaging_daily_metrics",
           "value": "\"sent\" >= 0 and \"delivered\" >= 0 and \"clicked\" >= 0 and \"orders\" >= 0 and \"revenue_paise\" >= 0 and \"cost_paise\" >= 0"
+        },
+        "messaging_daily_opened": {
+          "name": "messaging_daily_opened",
+          "value": "\"opened\" >= 0"
         },
         "messaging_daily_campaign_ref_bytes": {
           "name": "messaging_daily_campaign_ref_bytes",

@@ -12,6 +12,7 @@ CREATE TABLE "c_template"."ad_daily" (
 	CONSTRAINT "ad_daily_pk" PRIMARY KEY("platform","campaign_id","ad_id","date"),
 	CONSTRAINT "ad_daily_platform" CHECK ("platform" in ('meta', 'google')),
 	CONSTRAINT "ad_daily_metrics" CHECK ("spend_paise" >= 0 and "impressions" >= 0 and "clicks" >= 0 and "platform_orders" >= 0 and "platform_revenue_paise" >= 0),
+	CONSTRAINT "ad_daily_platform_orders_finite" CHECK ("platform_orders" < 'Infinity'::double precision),
 	CONSTRAINT "ad_daily_impression_share_lost_budget_rate" CHECK ("impression_share_lost_budget" between 0 and 1),
 	CONSTRAINT "ad_daily_ad_id_bytes" CHECK (octet_length("ad_id") <= 128),
 	CONSTRAINT "ad_daily_campaign_id_bytes" CHECK (octet_length("campaign_id") <= 128)
@@ -40,7 +41,8 @@ CREATE TABLE "c_template"."campaigns" (
 	CONSTRAINT "campaigns_platform" CHECK ("platform" in ('meta', 'google', 'whatsapp', 'email', 'social')),
 	CONSTRAINT "campaigns_campaign_id_bytes" CHECK (octet_length("campaign_id") <= 128),
 	CONSTRAINT "campaigns_utm_bytes" CHECK (octet_length("utm_campaign") <= 128),
-	CONSTRAINT "campaigns_coupon_bytes" CHECK (octet_length("coupon_code") <= 128)
+	CONSTRAINT "campaigns_coupon_bytes" CHECK (octet_length("coupon_code") <= 128),
+	CONSTRAINT "campaigns_budget" CHECK ("daily_budget_paise" >= 0)
 );
 --> statement-breakpoint
 CREATE TABLE "c_template"."contacts" (
@@ -126,6 +128,7 @@ CREATE TABLE "c_template"."messaging_daily" (
 	CONSTRAINT "messaging_daily_pk" PRIMARY KEY("channel","campaign_ref","date"),
 	CONSTRAINT "messaging_daily_channel" CHECK ("channel" in ('email', 'whatsapp')),
 	CONSTRAINT "messaging_daily_metrics" CHECK ("sent" >= 0 and "delivered" >= 0 and "clicked" >= 0 and "orders" >= 0 and "revenue_paise" >= 0 and "cost_paise" >= 0),
+	CONSTRAINT "messaging_daily_opened" CHECK ("opened" >= 0),
 	CONSTRAINT "messaging_daily_campaign_ref_bytes" CHECK (octet_length("campaign_ref") <= 128)
 );
 --> statement-breakpoint

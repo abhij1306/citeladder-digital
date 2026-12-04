@@ -236,4 +236,16 @@ describe.skipIf(adminUrl === undefined)("clean schema and views", () => {
       await failureOf(`insert into "c_${a}".contacts (contact_key) values ('customer10001@example.invalid')`),
     ).toBe(CHECK_VIOLATION);
   });
+
+  it("refuses non-finite platform claims and negative budgets", async () => {
+    const adRow = (orders: string) =>
+      `insert into "c_${a}".ad_daily values ('meta', 'm1', 'a9', '2026-11-09', 0, 0, 0, '${orders}', 0, null)`;
+    expect(await failureOf(adRow("NaN"))).toBe(CHECK_VIOLATION);
+    expect(await failureOf(adRow("Infinity"))).toBe(CHECK_VIOLATION);
+    expect(
+      await failureOf(
+        `insert into "c_${a}".campaigns (platform, campaign_id, name, status, daily_budget_paise) values ('meta', 'm9', 'x', 'ACTIVE', -1)`,
+      ),
+    ).toBe(CHECK_VIOLATION);
+  });
 });
