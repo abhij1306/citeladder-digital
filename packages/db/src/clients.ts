@@ -8,6 +8,7 @@ import {
 } from "@citeladder/core";
 import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
+import { applyCleanSchema } from "./clean.ts";
 import type { Database } from "./connection.ts";
 import { auditLog, checks, clients } from "./schema.ts";
 
@@ -102,6 +103,7 @@ export async function createClient(db: Database, input: { client: NewClient; act
     await tx.execute(sql`grant usage on schema ${clean} to ${role}`);
     await tx.execute(sql`grant select on all tables in schema ${clean} to ${role}`);
     await tx.execute(sql`alter default privileges in schema ${clean} grant select on tables to ${role}`);
+    await applyCleanSchema(tx, client.slug);
     await tx.insert(checks).values(defaultChecks(client.slug));
     await tx.insert(auditLog).values({
       actor: input.actor,

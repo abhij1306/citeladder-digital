@@ -15,7 +15,7 @@ import {
   RUN_STATUSES,
   USER_ROLES,
 } from "@citeladder/core";
-import { sql, type SQL } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import {
   bigint,
   boolean,
@@ -25,28 +25,16 @@ import {
   integer,
   jsonb,
   pgSchema,
+  primaryKey,
   text,
   timestamp,
   unique,
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import { literal, maxBytes, oneOf } from "./sql-checks.ts";
 
 export const core = pgSchema("core");
-
-type Named = { readonly name: string };
-
-function literal(value: string): string {
-  return `'${value.replaceAll("'", "''")}'`;
-}
-
-function oneOf(column: Named, values: readonly string[]): SQL {
-  return sql.raw(`"${column.name}" in (${values.map(literal).join(", ")})`);
-}
-
-function maxBytes(column: Named, bytes: number): SQL {
-  return sql.raw(`octet_length("${column.name}") <= ${bytes}`);
-}
 
 const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
 
@@ -253,4 +241,16 @@ export const auditLog = core.table(
     at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("audit_log_at").on(t.at.desc())],
+);
+
+export const cleanMigrations = core.table(
+  "clean_migrations",
+  {
+    clientId: text("client_id")
+      .notNull()
+      .references(() => clients.id),
+    tag: text("tag").notNull(),
+    appliedAt: timestamp("applied_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ name: "clean_migrations_pk", columns: [t.clientId, t.tag] })],
 );
