@@ -1,3 +1,4 @@
+import type { CheckKey } from "@citeladder/core";
 import type { JobName } from "./jobs.ts";
 import { queueFor, QUEUE_NAMES, type Queues } from "./queues.ts";
 
@@ -9,23 +10,58 @@ export const SCHEDULES: readonly Schedule[] = [
   { job: "pull_engines", pattern: "20 * * * *" },
 ];
 
-export type ScheduledClient = { readonly id: string; readonly timezone: string };
+export type ScheduledCheck = { readonly checkKey: CheckKey; readonly scheduleCron: string };
+export type ScheduledClient = {
+  readonly id: string;
+  readonly timezone: string;
+  readonly checks: readonly ScheduledCheck[];
+};
+
+type Wanted = {
+  readonly id: string;
+  readonly job: JobName;
+  readonly pattern: string;
+  readonly timezone: string;
+  readonly data: Readonly<Record<string, string>>;
+};
 
 export function schedulerId(job: JobName, clientId: string): string {
   return `${job}--${clientId}`;
 }
 
-export async function syncSchedules(queues: Queues, clients: readonly ScheduledClient[]): Promise<number> {
-  const wanted = clients.flatMap((client) =>
-    SCHEDULES.map((schedule) => ({ ...schedule, client, id: schedulerId(schedule.job, client.id) })),
-  );
+export function checkSchedulerId(clientId: string, checkKey: CheckKey): string {
+  return `agent_run--${clientId}--${checkKey}`;
+}
+
+function wantedFor(client: ScheduledClient): Wanted[] {
+  const ingestion = SCHEDULES.map((schedule) => ({
+    id: schedulerId(schedule.job, client.id),
+    job: schedule.job,
+    pattern: schedule.pattern,
+    timezone: client.timezone,
+    data: { clientId: client.id },
+  }));
+  const checks = client.checks.map((check) => ({
+    id: checkSchedulerId(client.id, check.checkKey),
+    job: "agent_run" as const,
+    pattern: check.scheduleCron,
+    timezone: client.timezone,
+    data: { clientId: client.id, checkKey: check.checkKey },
+  }));
+  return [...ingestion, ...checks];
+}
+
+export type ScheduleSync = { readonly scheduled: number; readonly rejected: readonly string[] };
+
+export async function syncSchedules(queues: Queues, clients: readonly ScheduledClient[]): Promise<ScheduleSync> {
+  const wanted = clients.flatMap(wantedFor);
   const keep = new Set(wanted.map((entry) => entry.id));
-  await Promise.all(
+  const upserts = await Promise.allSettled(
     wanted.map((entry) =>
       queueFor(queues, entry.job).upsertJobScheduler(
         entry.id,
-        { pattern: entry.pattern, tz: entry.client.timezone },
-        { name: entry.job, data: { clientId: entry.client.id } },
+        { pattern: entry.pattern, tz: entry.timezone },
+        { name: entry.job, data: entry.data },
       ),
     ),
   );
@@ -37,5 +73,8 @@ export async function syncSchedules(queues: Queues, clients: readonly ScheduledC
       schedulers.flatMap((scheduler) => (keep.has(scheduler.key) ? [] : [queue.removeJobScheduler(scheduler.key)])),
     ),
   );
-  return wanted.length;
+  const rejected = wanted.flatMap((entry, index) =>
+    upserts[index]?.status === "rejected" ? [`${entry.id} (${entry.pattern})`] : [],
+  );
+  return { scheduled: wanted.length - rejected.length, rejected };
 }

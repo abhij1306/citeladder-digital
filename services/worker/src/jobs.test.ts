@@ -99,23 +99,38 @@ describe.skipIf(adminUrl === undefined || redisUrl === undefined)("worker jobs o
     await demo.database.close();
   });
 
-  it("schedules each client's jobs in its time zone and removes schedules of archived clients", async () => {
-    await syncSchedules(queues, [{ id: demo.clientId, timezone: "Asia/Kolkata" }]);
+  it("schedules each client's jobs and enabled checks in its time zone and removes schedules of archived clients", async () => {
+    const synced = await syncSchedules(queues, [
+      {
+        id: demo.clientId,
+        timezone: "Asia/Kolkata",
+        checks: [
+          { checkKey: "revenue_truth", scheduleCron: "0 6 * * 1" },
+          { checkKey: "feed_audit", scheduleCron: "every wednesday" },
+        ],
+      },
+    ]);
+    expect(synced.rejected).toEqual([`agent_run--${demo.clientId}--feed_audit (every wednesday)`]);
     const schedulers = (await Promise.all(Object.values(queues).map((queue) => queue.getJobSchedulers()))).flat();
     expect(
       schedulers
         .map((entry) => ({ key: entry.key, pattern: entry.pattern, tz: entry.tz }))
         .toSorted((a, b) => a.key.localeCompare(b.key)),
     ).toEqual(
-      SCHEDULES.map((schedule) => ({
-        key: `${schedule.job}--${demo.clientId}`,
-        pattern: schedule.pattern,
-        tz: "Asia/Kolkata",
-      })).toSorted((a, b) => a.key.localeCompare(b.key)),
+      [
+        ...SCHEDULES.map((schedule) => ({
+          key: `${schedule.job}--${demo.clientId}`,
+          pattern: schedule.pattern,
+          tz: "Asia/Kolkata",
+        })),
+        { key: `agent_run--${demo.clientId}--revenue_truth`, pattern: "0 6 * * 1", tz: "Asia/Kolkata" },
+      ].toSorted((a, b) => a.key.localeCompare(b.key)),
     );
+    const [scheduled] = await queues.agents.getJobSchedulers();
+    expect(scheduled?.template?.data).toEqual({ clientId: demo.clientId, checkKey: "revenue_truth" });
     await syncSchedules(queues, []);
     const left = await Promise.all(Object.values(queues).map((queue) => queue.getJobSchedulersCount()));
-    expect(left).toEqual([0, 0]);
+    expect(left).toEqual([0, 0, 0]);
   });
 
   it(
@@ -150,20 +165,25 @@ describe.skipIf(adminUrl === undefined || redisUrl === undefined)("worker jobs o
     WAIT_MS * 2,
   );
 
-  it("re-matches every order when a refresh is retried, since a failed attempt may already have stored new campaigns", async () => {
-    const chained: ChainInput[] = [];
-    const deps = {
-      ...demoDeps(demo),
-      enqueue: (_: JobName, input: ChainInput) => {
-        chained.push(input);
-        return Promise.resolve();
-      },
-    };
-    const payload = { clientId: demo.clientId };
-    await runJob(deps, { name: "refresh", id: "refresh-first-attempt", payload, retried: false });
-    await runJob(deps, { name: "refresh", id: "refresh-retried", payload, retried: true });
-    expect(chained.map((input) => input.rematchAll)).toEqual([false, true]);
-  }, WAIT_MS);
+  it(
+    "re-matches every order when a refresh is retried, since a failed attempt may already have stored new campaigns",
+    async () => {
+      const chained: ChainInput[] = [];
+      const deps = {
+        ...demoDeps(demo),
+        enqueue: (_: JobName, input: ChainInput) => {
+          chained.push(input);
+          return Promise.resolve();
+        },
+        followUp: () => Promise.resolve(),
+      };
+      const payload = { clientId: demo.clientId };
+      await runJob(deps, { name: "refresh", id: "refresh-first-attempt", payload, retried: false });
+      await runJob(deps, { name: "refresh", id: "refresh-retried", payload, retried: true });
+      expect(chained.map((input) => input.rematchAll)).toEqual([false, true]);
+    },
+    WAIT_MS,
+  );
 
   it("refreshes when a raw batch holds two versions of the same order", async () => {
     const raw = `"${clientObjects(demo.clientId).rawSchema}".shopify_raw__stream_orders`;
@@ -173,7 +193,7 @@ describe.skipIf(adminUrl === undefined || redisUrl === undefined)("worker jobs o
         from ${raw} order by _airbyte_raw_id limit 1`),
     );
     const orders = await count("select count(*) from c_x.orders");
-    const deps = { ...demoDeps(demo), enqueue: () => Promise.resolve() };
+    const deps = { ...demoDeps(demo), enqueue: () => Promise.resolve(), followUp: () => Promise.resolve() };
     await expect(
       runJob(deps, { name: "refresh", id: "refresh-duplicate", payload: { clientId: demo.clientId }, retried: false }),
     ).resolves.toMatchObject({ orders: 3_469 });

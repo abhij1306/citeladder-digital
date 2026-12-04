@@ -1,14 +1,35 @@
+import type { AgentRuntime } from "@citeladder/agent-runtime";
 import { createLogger } from "@citeladder/core";
 import { createClient } from "@citeladder/db";
 import { createTestDatabase, type TestDatabase } from "@citeladder/db/testing";
 import { demoData } from "@citeladder/mocks-server/airbyte";
 import { createFixtureIngestor } from "@citeladder/ingest";
+import type { AgentDeps } from "./agents/run.ts";
 import { NO_CRM_SOCIAL } from "./crm-social.ts";
 import { runJob, type JobDeps, type JobName } from "./jobs.ts";
 import { chainedJobId } from "./queues.ts";
 
 export const TEST_CONTACT_SECRET = "test-only-contact-key-secret";
 export const TEST_NOW = new Date("2026-12-04T06:30:00Z");
+
+const UNUSED_RUNTIME: AgentRuntime = {
+  kind: "fake",
+  runCheck: () => Promise.reject(new Error("no agent runtime in this test")),
+};
+
+export const NO_AGENTS: AgentDeps = {
+  runtime: UNUSED_RUNTIME,
+  catalog: new Map(),
+  toolUrls: {
+    warehouse: "http://127.0.0.1:9/mcp",
+    actions: "http://127.0.0.1:9/mcp",
+    google_ads: "http://127.0.0.1:9/mcp",
+    meta_ads: "http://127.0.0.1:9/mcp",
+    ga4: "http://127.0.0.1:9/mcp",
+    citeladder: "http://127.0.0.1:9/mcp",
+  },
+  staleAfterMs: 60_000,
+};
 
 export type DemoClient = { readonly database: TestDatabase; readonly clientId: string };
 
@@ -19,11 +40,13 @@ export async function createDemoClient(adminUrl: string): Promise<DemoClient> {
   return { database, clientId };
 }
 
-export function demoDeps(demo: DemoClient): Omit<JobDeps, "enqueue"> {
+export function demoDeps(demo: DemoClient, agents: AgentDeps = NO_AGENTS): Omit<JobDeps, "enqueue" | "followUp"> {
   const fixtureFor = (clientId: string) => (clientId === demo.clientId ? demoData() : null);
   return {
     db: demo.database.db,
     ingestor: createFixtureIngestor(demo.database.db, fixtureFor),
+    tracking: { kind: "fixture" },
+    agents,
     engineFixtures: fixtureFor,
     messagingSources: () => [],
     crmSocialSources: () => NO_CRM_SOCIAL,
@@ -33,9 +56,9 @@ export function demoDeps(demo: DemoClient): Omit<JobDeps, "enqueue"> {
   };
 }
 
-export async function runInline(demo: DemoClient, names: readonly JobName[]): Promise<void> {
+export function inlineDeps(base: Omit<JobDeps, "enqueue" | "followUp">): JobDeps {
   const deps: JobDeps = {
-    ...demoDeps(demo),
+    ...base,
     enqueue: async (name, input) => {
       await runJob(deps, {
         name,
@@ -44,8 +67,19 @@ export async function runInline(demo: DemoClient, names: readonly JobName[]): Pr
         retried: false,
       });
     },
+    followUp: async (job) => {
+      await runJob(deps, { name: job.name, id: job.jobId, payload: job.payload, retried: false });
+    },
   };
-  await names.reduce<Promise<unknown>>(
+  return deps;
+}
+
+export async function runInline(
+  demo: DemoClient,
+  input: { readonly names: readonly JobName[]; readonly agents?: AgentDeps },
+): Promise<void> {
+  const deps = inlineDeps(demoDeps(demo, input.agents));
+  await input.names.reduce<Promise<unknown>>(
     (previous, name) =>
       previous.then(() =>
         runJob(deps, { name, id: `${name}-inline`, payload: { clientId: demo.clientId }, retried: false }),

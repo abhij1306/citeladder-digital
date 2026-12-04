@@ -1,16 +1,28 @@
 import { Queue, Worker, type ConnectionOptions, type JobsOptions } from "bullmq";
-import { JOB_NAMES, runJob, type ChainInput, type Enqueue, type JobDeps, type JobName } from "./jobs.ts";
+import {
+  JOB_NAMES,
+  runJob,
+  type ChainInput,
+  type Enqueue,
+  type EnqueueFollowUp,
+  type JobDeps,
+  type JobName,
+} from "./jobs.ts";
 
-export const QUEUE_NAMES = ["ingest", "pipeline"] as const;
+export const QUEUE_NAMES = ["ingest", "pipeline", "agents"] as const;
 export type QueueName = (typeof QUEUE_NAMES)[number];
 
 const QUEUE_OF: Readonly<Record<JobName, QueueName>> = {
   ingest_shopify: "ingest",
   ingest_ads: "ingest",
+  ingest_wait: "ingest",
   pull_engines: "ingest",
   refresh: "pipeline",
   match_orders: "pipeline",
+  agent_run: "agents",
 };
+
+const CONCURRENCY: Readonly<Record<QueueName, number>> = { ingest: 1, pipeline: 1, agents: 2 };
 
 export type QueueSettings = {
   readonly connection: ConnectionOptions;
@@ -41,7 +53,7 @@ export function createQueues(settings: QueueSettings): Queues {
       prefix: settings.prefix,
       defaultJobOptions: jobOptions(settings),
     });
-  return { ingest: make("ingest"), pipeline: make("pipeline") };
+  return { ingest: make("ingest"), pipeline: make("pipeline"), agents: make("agents") };
 }
 
 export function chainedJobId(name: JobName, input: ChainInput): string {
@@ -58,6 +70,13 @@ export function queueEnqueue(queues: Queues): Enqueue {
   };
 }
 
+export function queueFollowUp(queues: Queues): EnqueueFollowUp {
+  return async (job) => {
+    const delay = job.name === "ingest_wait" ? job.delayMs : 0;
+    await queueFor(queues, job.name).add(job.name, job.payload, { jobId: job.jobId, delay });
+  };
+}
+
 const jobNames = new Set<string>(JOB_NAMES);
 
 function isJobName(name: string): name is JobName {
@@ -66,10 +85,10 @@ function isJobName(name: string): name is JobName {
 
 export function createWorkers(
   settings: QueueSettings,
-  deps: Omit<JobDeps, "enqueue">,
+  deps: Omit<JobDeps, "enqueue" | "followUp">,
   queues: Queues,
 ): readonly Worker[] {
-  const full: JobDeps = { ...deps, enqueue: queueEnqueue(queues) };
+  const full: JobDeps = { ...deps, enqueue: queueEnqueue(queues), followUp: queueFollowUp(queues) };
   return QUEUE_NAMES.map(
     (queue) =>
       new Worker(
@@ -83,7 +102,7 @@ export function createWorkers(
             retried: job.attemptsMade > 0,
           });
         },
-        { connection: settings.connection, prefix: settings.prefix, concurrency: 1 },
+        { connection: settings.connection, prefix: settings.prefix, concurrency: CONCURRENCY[queue] },
       ),
   );
 }

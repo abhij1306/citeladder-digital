@@ -283,14 +283,14 @@ function accountOf(c: Context, data: MockDataset): string | undefined {
   return node === `act_${data.accounts.metaAdAccountId}` ? data.accounts.metaAdAccountId : undefined;
 }
 
+const OBJECT_MISSING_SUBCODE = 33;
+
 function missing(c: Context, id: string) {
-  return c.json(
-    metaError(
-      400,
-      `Unsupported request. Object with ID '${id}' does not exist, cannot be loaded due to missing permissions, or does not support this operation`,
-    ),
+  const { error } = metaError(
     400,
+    `Unsupported request. Object with ID '${id}' does not exist, cannot be loaded due to missing permissions, or does not support this operation`,
   );
+  return c.json({ error: { ...error, error_subcode: OBJECT_MISSING_SUBCODE } }, 400);
 }
 
 type Update =

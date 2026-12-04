@@ -1,16 +1,26 @@
 import {
   addDays,
   clientSlugSchema,
-  DEFAULT_TIMEZONE,
   LIMITS,
   localDate,
   zonedMidnight,
+  type CheckKey,
   type Logger,
 } from "@citeladder/core";
-import { cleanTablesFor, schema, type CleanTables, type Database } from "@citeladder/db";
-import type { Ingestor, IngestTarget, RawRead } from "@citeladder/ingest";
-import { eq } from "drizzle-orm";
+import { cleanTablesFor, type CleanTables, type Database } from "@citeladder/db";
+import {
+  INGEST_TARGETS,
+  type AirbyteSyncs,
+  type Ingestor,
+  type IngestTarget,
+  type RawRead,
+  type SyncTracking,
+} from "@citeladder/ingest";
+import { UnrecoverableError } from "bullmq";
 import { z } from "zod";
+import { hasAdData } from "./agents/as-of.ts";
+import { agentRunPayloadSchema, checksNeverRun, runAgentCheck, type AgentDeps } from "./agents/run.ts";
+import { activeClient, clientTimeZone } from "./clients.ts";
 import { contactKeyer } from "./contact-key.ts";
 import { NO_CRM_SOCIAL, pullCrmSocial, type CrmSocialResult, type CrmSocialSources } from "./crm-social.ts";
 import {
@@ -24,10 +34,20 @@ import { campaignFingerprint, matchOrders } from "./match/job.ts";
 import { refreshAds } from "./refresh/ads.ts";
 import { refreshContacts, refreshOrders, refreshProducts, type RefreshScope } from "./refresh/shopify.ts";
 
-export const JOB_NAMES = ["ingest_shopify", "ingest_ads", "pull_engines", "refresh", "match_orders"] as const;
+export const JOB_NAMES = [
+  "ingest_shopify",
+  "ingest_ads",
+  "ingest_wait",
+  "pull_engines",
+  "refresh",
+  "match_orders",
+  "agent_run",
+] as const;
 export type JobName = (typeof JOB_NAMES)[number];
 
 export const MATCH_LOOKBACK_DAYS = 7;
+export const SYNC_POLL_MS = 60_000;
+export const SYNC_MAX_POLLS = 120;
 
 export const jobPayloadSchema = z.object({ clientId: clientSlugSchema, rematchAll: z.boolean().default(false) });
 export type JobPayload = z.infer<typeof jobPayloadSchema>;
@@ -35,14 +55,35 @@ export type JobPayload = z.infer<typeof jobPayloadSchema>;
 export type ChainInput = { readonly clientId: string; readonly after: string; readonly rematchAll: boolean };
 export type Enqueue = (name: JobName, input: ChainInput) => Promise<void>;
 
+const syncRunSchema = z.object({ connectionId: z.string().min(1), jobId: z.string().min(1) });
+export const syncWaitPayloadSchema = z.object({
+  clientId: clientSlugSchema,
+  target: z.enum(INGEST_TARGETS),
+  runs: z.array(syncRunSchema).min(1),
+  polls: z.number().int().nonnegative(),
+});
+export type SyncWait = z.infer<typeof syncWaitPayloadSchema>;
+
+export type FollowUp =
+  | {
+      readonly name: "agent_run";
+      readonly jobId: string;
+      readonly payload: { readonly clientId: string; readonly checkKey: CheckKey };
+    }
+  | { readonly name: "ingest_wait"; readonly jobId: string; readonly delayMs: number; readonly payload: SyncWait };
+export type EnqueueFollowUp = (job: FollowUp) => Promise<void>;
+
 export type JobDeps = {
   readonly db: Database;
   readonly ingestor: Ingestor;
+  readonly tracking: SyncTracking;
+  readonly agents: AgentDeps;
   readonly engineFixtures: EngineFixtureSource;
   readonly messagingSources: MessagingSources;
   readonly crmSocialSources: CrmSocialSources;
   readonly contactKeySecret: string;
   readonly enqueue: Enqueue;
+  readonly followUp: EnqueueFollowUp;
   readonly logger: Logger;
   readonly now: () => Date;
 };
@@ -55,22 +96,66 @@ export type JobRun = {
   readonly retried: boolean;
 };
 
-const INGEST_TARGETS: Readonly<Record<"ingest_shopify" | "ingest_ads", IngestTarget>> = {
+const TARGET_OF_JOB: Readonly<Record<"ingest_shopify" | "ingest_ads", IngestTarget>> = {
   ingest_shopify: "shopify",
   ingest_ads: "ads",
 };
 
-async function activeClient(db: Database, clientId: string): Promise<boolean> {
-  const [row] = await db
-    .select({ active: schema.clients.active })
-    .from(schema.clients)
-    .where(eq(schema.clients.id, clientId));
-  return row?.active === true;
-}
-
 type ClientRun = JobRun & JobPayload;
 
-async function ingest(deps: JobDeps, run: ClientRun & { readonly target: IngestTarget }): Promise<JobCounts> {
+function syncWaitJobId(wait: SyncWait): string {
+  return ["ingest_wait", wait.clientId, wait.target, wait.runs[0]?.jobId ?? "none", String(wait.polls)].join("--");
+}
+
+type IngestRun = ClientRun & { readonly target: IngestTarget };
+
+async function ingest(deps: JobDeps, run: IngestRun): Promise<JobCounts> {
+  return deps.tracking.kind === "airbyte"
+    ? startSyncs(deps, { run, syncs: deps.tracking.syncs })
+    : ingestFixture(deps, run);
+}
+
+async function startSyncs(
+  deps: JobDeps,
+  input: { readonly run: IngestRun; readonly syncs: AirbyteSyncs },
+): Promise<JobCounts> {
+  const { run } = input;
+  const started = await input.syncs.start({ clientId: run.clientId, target: run.target });
+  if (started.kind === "skipped") return { skipped: started.reason };
+  const wait: SyncWait = { clientId: run.clientId, target: run.target, runs: [...started.runs], polls: 0 };
+  await deps.followUp({ name: "ingest_wait", jobId: syncWaitJobId(wait), delayMs: SYNC_POLL_MS, payload: wait });
+  if (started.notStarted.length > 0) {
+    throw new Error(`Airbyte syncs did not start for ${started.notStarted.join(", ")}`);
+  }
+  return { airbyteJobs: started.runs.length };
+}
+
+async function waitForSyncs(deps: JobDeps, run: JobRun): Promise<JobCounts> {
+  const wait = syncWaitPayloadSchema.parse(run.payload);
+  if (deps.tracking.kind !== "airbyte") return { skipped: "INGEST_MODE is not airbyte" };
+  const status = await deps.tracking.syncs.status(wait.runs);
+  switch (status.kind) {
+    case "running": {
+      if (wait.polls + 1 >= SYNC_MAX_POLLS) {
+        throw new UnrecoverableError(`Airbyte syncs still running after ${SYNC_MAX_POLLS} polls`);
+      }
+      const next = { ...wait, polls: wait.polls + 1 };
+      await deps.followUp({ name: "ingest_wait", jobId: syncWaitJobId(next), delayMs: SYNC_POLL_MS, payload: next });
+      return { running: status.runs.length, polls: next.polls };
+    }
+    case "succeeded":
+      await deps.enqueue("refresh", { clientId: wait.clientId, after: run.id, rematchAll: false });
+      return { synced: status.runs.length };
+    case "failed":
+      throw new Error(`Airbyte sync failed for ${status.failed.map((failed) => failed.connectionId).join(", ")}`);
+    default: {
+      const unreachable: never = status;
+      return unreachable;
+    }
+  }
+}
+
+async function ingestFixture(deps: JobDeps, run: IngestRun): Promise<JobCounts> {
   const result = await deps.ingestor.ingest({ clientId: run.clientId, target: run.target });
   switch (result.kind) {
     case "skipped":
@@ -115,14 +200,6 @@ async function refresh(deps: JobDeps, run: ClientRun): Promise<JobCounts> {
     googleAdDays: rowsOf(ads.google),
     rematchAll: String(rematchAll),
   };
-}
-
-async function clientTimeZone(db: Database, clientId: string): Promise<string> {
-  const [row] = await db
-    .select({ timezone: schema.clients.timezone })
-    .from(schema.clients)
-    .where(eq(schema.clients.id, clientId));
-  return row?.timezone ?? DEFAULT_TIMEZONE;
 }
 
 export function engineLookbackStart(now: Date, timeZone: string): Date {
@@ -171,21 +248,42 @@ async function pullEngines(deps: JobDeps, run: ClientRun): Promise<JobCounts> {
   return { ...countsOf(messaging), ...countsOf(crmSocial), result };
 }
 
+async function matchThenStartChecks(deps: JobDeps, run: ClientRun): Promise<JobCounts> {
+  const matched = await matchOrders(deps.db, cleanTablesFor(run.clientId), {
+    lookbackDays: MATCH_LOOKBACK_DAYS,
+    now: deps.now(),
+    all: run.rematchAll,
+  });
+  const first = (await hasAdData(deps.db, run.clientId))
+    ? await checksNeverRun(deps.db, { clientId: run.clientId, catalog: deps.agents.catalog })
+    : [];
+  await Promise.all(
+    first.map((checkKey) =>
+      deps.followUp({
+        name: "agent_run",
+        jobId: `agent_run--${run.clientId}--${checkKey}--first`,
+        payload: { clientId: run.clientId, checkKey },
+      }),
+    ),
+  );
+  return { ...matched, firstChecks: first.length };
+}
+
 async function dispatch(deps: JobDeps, run: ClientRun): Promise<JobCounts> {
   switch (run.name) {
     case "ingest_shopify":
     case "ingest_ads":
-      return ingest(deps, { ...run, target: INGEST_TARGETS[run.name] });
+      return ingest(deps, { ...run, target: TARGET_OF_JOB[run.name] });
+    case "ingest_wait":
+      return waitForSyncs(deps, run);
     case "pull_engines":
       return pullEngines(deps, run);
     case "refresh":
       return refresh(deps, run);
     case "match_orders":
-      return matchOrders(deps.db, cleanTablesFor(run.clientId), {
-        lookbackDays: MATCH_LOOKBACK_DAYS,
-        now: deps.now(),
-        all: run.rematchAll,
-      });
+      return matchThenStartChecks(deps, run);
+    case "agent_run":
+      return runAgentCheck(deps, agentRunPayloadSchema.parse(run.payload));
     default: {
       const unreachable: never = run.name;
       return unreachable;

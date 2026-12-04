@@ -16,6 +16,7 @@ const STREAM_PART = /^[a-z0-9_]{1,40}$/;
 const rawRowSchema = z.object({ id: z.string(), data: z.unknown() });
 const countSchema = z.object({ count: z.coerce.number().int() });
 const existsSchema = z.object({ present: z.boolean() });
+const latestSchema = z.object({ latest: z.coerce.date().nullable() });
 
 export function rawTableName(name: RawStreamName): string {
   const parts = [name.source, name.stream];
@@ -89,6 +90,12 @@ export async function countRaw(db: Executor, slug: string, name: RawStreamName):
   if (!(await rawTableExists(db, slug, name))) return { kind: "missing" };
   const [row] = await db.execute(sql`select count(*) as count from ${table(slug, name)}`);
   return { kind: "read", rows: countSchema.parse(row).count };
+}
+
+export async function latestExtraction(db: Executor, slug: string, name: RawStreamName): Promise<Date | null> {
+  if (!(await rawTableExists(db, slug, name))) return null;
+  const [row] = await db.execute(sql`select max(_airbyte_extracted_at) as latest from ${table(slug, name)}`);
+  return latestSchema.parse(row).latest;
 }
 
 export async function eachRawBatch(

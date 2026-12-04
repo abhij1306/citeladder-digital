@@ -4,6 +4,16 @@ import { z } from "zod";
 
 export { HttpError, type Fetch, type RetryPolicy };
 
+export class EngineHttpError extends HttpError {
+  readonly body: string;
+
+  constructor(status: number, input: { readonly url: string; readonly body: string }) {
+    super(status, input.url);
+    this.name = "EngineHttpError";
+    this.body = input.body;
+  }
+}
+
 export type HealthResult =
   { readonly kind: "ok"; readonly detail: string } | { readonly kind: "down"; readonly reason: string };
 
@@ -91,8 +101,8 @@ export async function requestJson<T>(http: EngineHttp, request: EngineRequest<T>
   const fields = { engine: http.engine, method: request.method, path: request.path, status: response.status };
   http.logger.info("engine request", { ...fields, ms: Date.now() - started });
   if (!response.ok) {
-    await response.body?.cancel();
-    throw new HttpError(response.status, `${http.baseUrl}${request.path}`);
+    const body = (await response.text()).slice(0, LIMITS.externalTextBytes);
+    throw new EngineHttpError(response.status, { url: `${http.baseUrl}${request.path}`, body });
   }
   return request.schema.parse(await response.json());
 }

@@ -19,6 +19,7 @@ every public hostname to Caddy, which routes by subdomain (`deploy/caddy/Caddyfi
 | `social.<domain>` | Postiz |
 | `flows.<domain>` | n8n |
 | `bi.<domain>` | Metabase |
+| `mcp.<domain>` | actions-mcp (`/actions/mcp`) and warehouse-mcp (`/warehouse/mcp`) for Claude Managed Agents |
 | `status.<domain>` | Uptime Kuma (admin: ENGINE_ADMIN_USER; monitors from `deploy/monitoring/provision.sh`) |
 
 Only the sites of the engines you installed (`--engines`) need a hostname. `*.crm.<domain>` is
@@ -42,6 +43,11 @@ Access application with the path set, so the specific path wins over the hostnam
 | --- | --- | --- |
 | `flows.<domain>` | `/webhook/*` | Shopify and WhatsApp delivery webhooks into n8n flows |
 | `wa.<domain>` | `/webhooks/whatsapp/*` | Meta WhatsApp Cloud API webhooks into Chatwoot |
+| `mcp.<domain>` | `/actions/mcp`, `/warehouse/mcp` | Claude Managed Agents call the MCP servers from Anthropic's network |
 
 Every other path on every hostname stays behind the Allow policy. Webhook senders are verified by
 the receiving engine (Shopify HMAC in the n8n flow, Meta's verify token and signature in Chatwoot).
+The MCP servers refuse every request without a per-run bearer token: HMAC-signed with
+`MCP_RUN_TOKEN_SECRET`, bound to one client and one running `agent_runs` row, and expiring after an
+hour. With `AGENT_RUNTIME=managed` and a tunnel, `install.sh` points `ACTIONS_MCP_URL` and
+`WAREHOUSE_MCP_URL` at `https://mcp.<domain>/…` so the agents get public URLs.

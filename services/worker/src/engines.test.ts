@@ -154,6 +154,7 @@ describe.skipIf(adminUrl === undefined)("pull_engines from Listmonk and Chatwoot
       engineFixtures: () => null,
       messagingSources: () => [source("whatsapp", WHATSAPP, seen)],
       enqueue: () => Promise.resolve(),
+      followUp: () => Promise.resolve(),
     };
     await expect(
       runJob(deps, { name: "pull_engines", id: "pull-1", payload: { clientId: demo.clientId }, retried: false }),

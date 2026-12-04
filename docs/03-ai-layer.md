@@ -108,6 +108,8 @@ All live in `packages/agents/<check_key>/` with `instructions.md`, `tools.json`,
    - `none`: marked executed when the marketer clicks "Done".
 5. `measure_action` at `executed_at + window_days`: run `query_id` before vs after windows, write the measured gain or "no effect"; guardrail breach during the window → alert + suggested revert Action.
 
+As built (PR-11): `services/worker/src/agents/run.ts` runs one check per `agent_run` job (queue `agents`): scheduled per enabled check from `checks.schedule_cron` in the client's time zone, and started once for checks that never ran after the first refresh that has ad data. Each run renders the instructions with `thresholdsFor` and the last 10 decline reasons, binds the check's servers from `mcpServerUrls`, passes `{ client_id, as_of, timezone, decline_reasons }` (`as_of` = the day after the last complete ad day), and stores status, tokens, cost, `actions_raised` and `summary` (the top Action's finding). In production the agents reach the MCP servers at `https://mcp.<domain>/{actions,warehouse}/mcp`. Details in `docs/decisions.md`.
+
 ## Evaluation harness
 
 `pnpm eval` runs every check's `scenarios/` through the chosen runtime against seeded fixtures and reports: Actions raised, fingerprint match vs expected, contract rejections, tokens, cost. CI runs it with `FakeRuntime` (must be 100 %). With `AGENT_RUNTIME=managed` it is the quality bar: ≥ 80 % expected fingerprints found, 0 invalid Actions, per-run cost under the check's budget. Write results to `docs/eval-report.md`.

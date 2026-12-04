@@ -231,6 +231,7 @@ describe.skipIf(adminUrl === undefined)("pull_engines from Twenty and Postiz", (
       engineFixtures: () => null,
       crmSocialSources: () => ({ contacts: null, social: social([post("cm-p3", { kind: "not_fetched" })]) }),
       enqueue: () => Promise.resolve(),
+      followUp: () => Promise.resolve(),
     };
     await expect(
       runJob(deps, { name: "pull_engines", id: "pull-crm", payload: { clientId: demo.clientId }, retried: false }),
