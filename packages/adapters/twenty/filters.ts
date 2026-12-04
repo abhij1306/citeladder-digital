@@ -32,6 +32,7 @@ export function segmentRule(view: TwentyView, fields: ReadonlyMap<string, Twenty
     if (!operand.success) return { kind: "unsupported", reason: `operand ${filter.operand}` };
     filters.push({ field: field.name, subField: filter.subFieldName, operand: operand.data, value: filter.value });
   }
+  if (filters.length === 0) return { kind: "unsupported", reason: "no filters" };
   return { kind: "filters", filters };
 }
 
@@ -65,20 +66,15 @@ function lower(values: readonly string[]): string[] {
   return values.map((value) => value.toLowerCase());
 }
 
-function anyAtLeast(
-  values: readonly string[],
-  input: { readonly bound: string; readonly parse: (value: string) => number },
-) {
-  const bound = input.parse(input.bound);
-  return !Number.isNaN(bound) && values.map(input.parse).some((value) => value >= bound);
-}
+type Comparison = {
+  readonly bound: string;
+  readonly parse: (value: string) => number;
+  readonly holds: (value: number, bound: number) => boolean;
+};
 
-function anyAtMost(
-  values: readonly string[],
-  input: { readonly bound: string; readonly parse: (value: string) => number },
-) {
-  const bound = input.parse(input.bound);
-  return !Number.isNaN(bound) && values.map(input.parse).some((value) => value <= bound);
+function anyCompared(values: readonly string[], comparison: Comparison): boolean {
+  const bound = comparison.parse(comparison.bound);
+  return !Number.isNaN(bound) && values.map(comparison.parse).some((value) => comparison.holds(value, bound));
 }
 
 function instant(value: string): number {
@@ -103,13 +99,13 @@ export function matches(record: Readonly<Record<string, unknown>>, filter: Segme
     case "IS_NOT_EMPTY":
       return values.length > 0;
     case "GREATER_THAN_OR_EQUAL":
-      return anyAtLeast(raw, { bound: filter.value, parse: Number });
+      return anyCompared(raw, { bound: filter.value, parse: Number, holds: (value, bound) => value >= bound });
     case "LESS_THAN_OR_EQUAL":
-      return anyAtMost(raw, { bound: filter.value, parse: Number });
+      return anyCompared(raw, { bound: filter.value, parse: Number, holds: (value, bound) => value <= bound });
     case "IS_BEFORE":
-      return anyAtMost(raw, { bound: filter.value, parse: instant });
+      return anyCompared(raw, { bound: filter.value, parse: instant, holds: (value, bound) => value < bound });
     case "IS_AFTER":
-      return anyAtLeast(raw, { bound: filter.value, parse: instant });
+      return anyCompared(raw, { bound: filter.value, parse: instant, holds: (value, bound) => value > bound });
     default: {
       const unreachable: never = filter.operand;
       return unreachable;

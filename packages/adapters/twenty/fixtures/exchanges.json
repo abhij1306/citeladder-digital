@@ -1925,7 +1925,7 @@
     },
     {
       "method": "GET",
-      "path": "/rest/people?filter=emails.primaryEmail%5Beq%5D%3A%22meera.rao%40example.test%22&limit=200",
+      "path": "/rest/people?filter=emails.primaryEmail%5Bilike%5D%3A%22Meera.Rao%40example.test%22&limit=200",
       "status": 200,
       "response": {
         "data": {
@@ -2145,7 +2145,7 @@
     },
     {
       "method": "GET",
-      "path": "/rest/people?filter=emails.primaryEmail%5Beq%5D%3A%22meera.rao%40example.test%22&limit=200",
+      "path": "/rest/people?filter=emails.primaryEmail%5Bilike%5D%3A%22Meera.Rao%40example.test%22&limit=200",
       "status": 200,
       "response": {
         "data": {
@@ -2549,7 +2549,7 @@
     },
     {
       "method": "GET",
-      "path": "/rest/people?filter=emails.primaryEmail%5Beq%5D%3A%22nobody%40example.test%22&limit=200",
+      "path": "/rest/people?filter=emails.primaryEmail%5Bilike%5D%3A%22nobody%40example.test%22&limit=200",
       "status": 200,
       "response": {
         "data": {

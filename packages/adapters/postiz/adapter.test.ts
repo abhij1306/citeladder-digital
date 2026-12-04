@@ -117,6 +117,14 @@ describe("Postiz adapter contract", () => {
     expect(late.replay.calls.some((call) => call.method === "PUT")).toBe(false);
   });
 
+  it("stops fetching stats once analytics is rate limited and keeps the pull going", async () => {
+    const { cfg, replay } = setup("pull_rate_limited");
+    const records = await collect(postiz.pull(cfg, SINCE));
+    expect(records).toHaveLength(5);
+    expect(records.every((record) => record.stats.kind === "not_fetched")).toBe(true);
+    expect(replay.unused()).toEqual([]);
+  });
+
   it("retries a rate-limited health check and reports healthy", async () => {
     const { cfg, replay } = setup("rate_limited");
     await expect(postiz.health(cfg)).resolves.toEqual({ kind: "ok", detail: "postiz healthy" });
@@ -147,11 +155,16 @@ describe("Postiz stats, configuration and links", () => {
       headers: { authorization: "pk" },
     });
     expect(postizHttpFromEnv(env, { clientSlug: "other", settings })).toBeNull();
+    const nested = { POSTIZ_BASE_URL: "https://host.test/postiz", POSTIZ_API_KEY_DEMO: "pk" };
+    expect(postizHttpFromEnv(nested, { clientSlug: "demo", settings })?.baseUrl).toBe(
+      "https://host.test/postiz/api/public/v1",
+    );
   });
 
   it("links to the post on Postiz's own screen", () => {
     expect(postEditorUrl("https://social.example.test", "cm-p1")).toBe(
       "https://social.example.test/p/cm-p1?share=true",
     );
+    expect(postEditorUrl("https://host.test/postiz/", "cm-p1")).toBe("https://host.test/postiz/p/cm-p1?share=true");
   });
 });

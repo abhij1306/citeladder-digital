@@ -363,5 +363,153 @@
         "connected": true
       }
     }
+  ],
+  "pull_rate_limited": [
+    {
+      "method": "GET",
+      "path": "/posts?startDate=2026-11-26T18%3A30%3A00.000Z&endDate=2027-01-03T06%3A30%3A00.000Z",
+      "status": 200,
+      "response": {
+        "posts": [
+          {
+            "id": "cm-p1",
+            "content": "<p>Winter linen edit</p>",
+            "publishDate": "2026-11-28T05:30:00.000Z",
+            "releaseURL": "https://www.instagram.com/p/demo1/",
+            "releaseId": "cm-p1-release",
+            "state": "PUBLISHED",
+            "error": null,
+            "intervalInDays": null,
+            "group": "grp-cm-p1",
+            "creationMethod": "API",
+            "settings": {
+              "__type": "instagram"
+            },
+            "tags": [],
+            "integration": {
+              "id": "int-ig",
+              "providerIdentifier": "instagram",
+              "name": "Demo Home Textiles",
+              "picture": "/uploads/avatar.png"
+            }
+          },
+          {
+            "id": "cm-p2",
+            "content": "<p>Winter linen edit</p>",
+            "publishDate": "2026-11-30T12:00:00.000Z",
+            "releaseURL": "https://www.linkedin.com/feed/update/demo2",
+            "releaseId": "cm-p2-release",
+            "state": "PUBLISHED",
+            "error": null,
+            "intervalInDays": null,
+            "group": "grp-cm-p2",
+            "creationMethod": "API",
+            "settings": {
+              "__type": "linkedin-page"
+            },
+            "tags": [],
+            "integration": {
+              "id": "int-li",
+              "providerIdentifier": "linkedin-page",
+              "name": "Demo Home Textiles",
+              "picture": "/uploads/avatar.png"
+            }
+          },
+          {
+            "id": "cm-p5",
+            "content": "<p>Weekend sale</p>",
+            "publishDate": "2026-12-01T06:00:00.000Z",
+            "releaseURL": null,
+            "releaseId": null,
+            "state": "ERROR",
+            "error": "Token expired, reconnect the channel",
+            "intervalInDays": null,
+            "group": "grp-cm-p5",
+            "creationMethod": "API",
+            "settings": {
+              "__type": "facebook"
+            },
+            "tags": [],
+            "integration": {
+              "id": "int-fb",
+              "providerIdentifier": "facebook",
+              "name": "Demo Home Textiles",
+              "picture": "/uploads/avatar.png"
+            }
+          },
+          {
+            "id": "cm-p3",
+            "content": "<p>Festive bedding drop</p>",
+            "publishDate": "2026-12-08T04:30:00.000Z",
+            "releaseURL": null,
+            "releaseId": null,
+            "state": "QUEUE",
+            "error": null,
+            "intervalInDays": null,
+            "group": "grp-cm-p3",
+            "creationMethod": "API",
+            "settings": {
+              "__type": "x"
+            },
+            "tags": [],
+            "integration": {
+              "id": "int-x",
+              "providerIdentifier": "x",
+              "name": "demohometextiles",
+              "picture": "/uploads/avatar.png"
+            }
+          },
+          {
+            "id": "cm-p4",
+            "content": "<p>Cushion covers restock</p>",
+            "publishDate": "2026-12-10T04:30:00.000Z",
+            "releaseURL": null,
+            "releaseId": null,
+            "state": "DRAFT",
+            "error": null,
+            "intervalInDays": null,
+            "group": "grp-cm-p4",
+            "creationMethod": "API",
+            "settings": {
+              "__type": "instagram"
+            },
+            "tags": [],
+            "integration": {
+              "id": "int-ig",
+              "providerIdentifier": "instagram",
+              "name": "Demo Home Textiles",
+              "picture": "/uploads/avatar.png"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/analytics/post/cm-p1?date=30",
+      "status": 429,
+      "response": {
+        "statusCode": 429,
+        "message": "ThrottlerException: Too Many Requests"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/analytics/post/cm-p1?date=30",
+      "status": 429,
+      "response": {
+        "statusCode": 429,
+        "message": "ThrottlerException: Too Many Requests"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/analytics/post/cm-p1?date=30",
+      "status": 429,
+      "response": {
+        "statusCode": 429,
+        "message": "ThrottlerException: Too Many Requests"
+      }
+    }
   ]
 }

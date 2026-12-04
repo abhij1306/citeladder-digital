@@ -225,6 +225,17 @@ export async function refreshProducts(scope: RefreshScope): Promise<RawRead> {
   });
 }
 
+const CONSENT_EVENTS = new Set(["subscribed", "unsubscribed"]);
+
+function latestConsentEvent(
+  consents: readonly ({ readonly state: string; readonly consent_updated_at: Date | null } | null)[],
+): Date | null {
+  return consents.reduce<Date | null>((latest, consent) => {
+    const at = consent !== null && CONSENT_EVENTS.has(consent.state) ? consent.consent_updated_at : null;
+    return at !== null && (latest === null || at > latest) ? at : latest;
+  }, null);
+}
+
 export async function refreshContacts(scope: RefreshScope): Promise<RawRead> {
   const { db, tables } = scope;
   const count = await eachRawBatch(
@@ -238,8 +249,7 @@ export async function refreshContacts(scope: RefreshScope): Promise<RawRead> {
         const sms = customer.sms_marketing_consent;
         const emailOptIn = email?.state === "subscribed";
         const waOptIn = sms?.state === "subscribed";
-        const consentAt =
-          (emailOptIn ? email?.consent_updated_at : null) ?? (waOptIn ? sms?.consent_updated_at : null) ?? null;
+        const consentAt = latestConsentEvent([email, sms]);
         return [
           {
             contactKey: scope.contactKey(value),

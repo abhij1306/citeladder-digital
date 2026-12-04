@@ -135,15 +135,23 @@ async function loadEngines(deps: JobDeps, run: ClientRun, tables: CleanTables): 
   const fixture = deps.engineFixtures(run.clientId);
   if (fixture !== null) {
     const loaded = await pullEngineFixtures(deps.db, tables, fixture);
-    return [loaded, await pullCrmSocial(deps.db, tables, { source: NO_CRM_SOCIAL, since: deps.now() })];
+    const none = await pullCrmSocial(deps.db, tables, {
+      source: NO_CRM_SOCIAL,
+      since: deps.now(),
+      logger: deps.logger,
+    });
+    return [loaded, none];
   }
   const timeZone = await clientTimeZone(deps.db, run.clientId);
   const client = { clientId: run.clientId, timeZone };
   const since = engineLookbackStart(deps.now(), timeZone);
-  return Promise.all([
-    pullMessaging(deps.db, tables, { sources: deps.messagingSources(client), since }),
-    pullCrmSocial(deps.db, tables, { source: deps.crmSocialSources(client), since }),
-  ]);
+  const crmSocial = await pullCrmSocial(deps.db, tables, {
+    source: deps.crmSocialSources(client),
+    since,
+    logger: deps.logger,
+  });
+  const messaging = await pullMessaging(deps.db, tables, { sources: deps.messagingSources(client), since });
+  return [messaging, crmSocial];
 }
 
 function countsOf(result: EnginePullResult | CrmSocialResult): JobCounts {

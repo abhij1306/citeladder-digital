@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { collect, loadScenarios, replayHttp } from "../kit/testing.ts";
 import { createSegment, twenty, twentyHttpFromEnv, updateConsent, type TwentyConfig } from "./adapter.ts";
-import { matches } from "./filters.ts";
+import { matches, segmentRule } from "./filters.ts";
 import { personRecordUrl, segmentViewUrl } from "./links.ts";
 
 const BASE = "http://twenty.test";
@@ -245,6 +245,11 @@ describe("Twenty configuration, health, filters and links", () => {
   it("reports health from an authenticated people read", async () => {
     await expect(twenty.health(setup("health").cfg)).resolves.toEqual({ kind: "ok", detail: "twenty healthy" });
     await expect(twenty.health(setup("health_down").cfg)).resolves.toMatchObject({ kind: "down" });
+  });
+
+  it("treats a segment view without filters as unsupported, never as everyone", () => {
+    const view = { id: "v", name: "Segment: All", objectMetadataId: "o", type: "TABLE", viewFilters: [] };
+    expect(segmentRule(view, new Map())).toEqual({ kind: "unsupported", reason: "no filters" });
   });
 
   it("evaluates select, number and date filters the way Twenty views do", () => {

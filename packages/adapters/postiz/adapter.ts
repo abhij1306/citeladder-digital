@@ -2,6 +2,7 @@ import { addDays, LIMITS } from "@citeladder/core";
 import {
   blankToNull,
   engineHttp,
+  HttpError,
   health,
   parseBaseUrl,
   requestJson,
@@ -39,11 +40,16 @@ export type SocialPostRecord = {
   readonly stats: SocialStats;
 };
 
-export const POSTIZ_API_PATH = "/api/public/v1";
+export const POSTIZ_API_PATH = "api/public/v1";
 export const ANALYTICS_DAYS = "30";
 const DAY_MS = 86_400_000;
 const REACH_LABELS = ["reach", "impressions", "views"] as const;
 const CLICK_LABEL = /click/i;
+const RATE_LIMITED = 429;
+
+export function withSlash(url: string): string {
+  return url.endsWith("/") ? url : `${url}/`;
+}
 
 export function postizHttpFromEnv(
   env: NodeJS.ProcessEnv,
@@ -54,7 +60,11 @@ export function postizHttpFromEnv(
   if (baseUrl === null || key === null) return null;
   const root = parseBaseUrl("POSTIZ_BASE_URL", baseUrl);
   return engineHttp(
-    { engine: "postiz", baseUrl: `${new URL(root).origin}${POSTIZ_API_PATH}`, headers: { authorization: key } },
+    {
+      engine: "postiz",
+      baseUrl: new URL(POSTIZ_API_PATH, withSlash(root)).toString(),
+      headers: { authorization: key },
+    },
     input.settings,
   );
 }
@@ -88,14 +98,23 @@ export function socialStats(metrics: readonly PostizMetric[]): SocialStats {
   };
 }
 
-async function postStats(cfg: PostizConfig, postId: string): Promise<SocialStats> {
-  const response = await requestJson(cfg.http, {
-    method: "GET",
-    path: `/analytics/post/${encodeURIComponent(postId)}`,
-    query: [["date", ANALYTICS_DAYS]],
-    schema: postAnalyticsResponseSchema,
-  });
-  return Array.isArray(response) && response.length > 0 ? socialStats(response) : { kind: "not_fetched" };
+const NOT_FETCHED: SocialStats = { kind: "not_fetched" };
+type FetchedStats = SocialStats | { readonly kind: "rate_limited" };
+
+async function postStats(cfg: PostizConfig, postId: string): Promise<FetchedStats> {
+  try {
+    const response = await requestJson(cfg.http, {
+      method: "GET",
+      path: `/analytics/post/${encodeURIComponent(postId)}`,
+      query: [["date", ANALYTICS_DAYS]],
+      schema: postAnalyticsResponseSchema,
+    });
+    return Array.isArray(response) && response.length > 0 ? socialStats(response) : NOT_FETCHED;
+  } catch (error) {
+    if (!(error instanceof HttpError) || error.status !== RATE_LIMITED) throw error;
+    cfg.http.logger.warn("postiz analytics rate limited; remaining posts keep their stats", { postId });
+    return { kind: "rate_limited" };
+  }
 }
 
 function measuredFirst(posts: readonly PostizPost[], since: Date): Set<string> {
@@ -112,7 +131,10 @@ async function* pull(cfg: PostizConfig, since: Date): AsyncGenerator<SocialPostR
   const to = new Date(cfg.now().getTime() + LIMITS.socialHorizonDays * DAY_MS);
   const posts = await listPosts(cfg, { from: since, to });
   const measured = measuredFirst(posts, since);
+  let limited = false;
   for (const post of posts) {
+    const stats: FetchedStats = measured.has(post.id) && !limited ? await postStats(cfg, post.id) : NOT_FETCHED;
+    limited = limited || stats.kind === "rate_limited";
     yield {
       kind: "post",
       postId: post.id,
@@ -120,7 +142,7 @@ async function* pull(cfg: PostizConfig, since: Date): AsyncGenerator<SocialPostR
       state: post.state,
       scheduledAt: post.publishDate,
       publishedAt: post.state === "PUBLISHED" ? post.publishDate : null,
-      stats: measured.has(post.id) ? await postStats(cfg, post.id) : { kind: "not_fetched" },
+      stats: stats.kind === "rate_limited" ? NOT_FETCHED : stats,
     };
   }
 }

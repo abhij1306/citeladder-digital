@@ -1,5 +1,6 @@
 import type { SocialPostRecord } from "@citeladder/adapters/postiz";
 import type { ContactRecord, CrmRecord, SegmentRecord } from "@citeladder/adapters/twenty";
+import type { Logger } from "@citeladder/core";
 import type { CleanTables, Database } from "@citeladder/db";
 import { RAW_BATCH } from "@citeladder/ingest";
 import { sql } from "drizzle-orm";
@@ -16,9 +17,9 @@ export type CrmSocialResult =
   | { readonly kind: "skipped"; readonly reason: string }
   | {
       readonly kind: "synced";
-      readonly contacts: number | "not_configured";
-      readonly segments: number | "not_configured";
-      readonly socialPosts: number | "not_configured";
+      readonly contacts: Outcome<number>;
+      readonly segments: Outcome<number>;
+      readonly socialPosts: Outcome<number>;
     };
 
 export const NO_CRM_SOCIAL: CrmSocialSource = { contacts: null, social: null };
@@ -115,13 +116,22 @@ async function writePosts(
   input: { readonly tables: CleanTables; readonly rows: readonly PostRow[]; readonly measured: boolean },
 ): Promise<void> {
   if (input.rows.length === 0) return;
-  const kept = input.measured ? ["postId"] : ["postId", "reach", "clicks"];
+  const table = input.tables.socialPosts;
+  const stats = Object.fromEntries(
+    (["reach", "clicks"] as const).map((key) => {
+      const column = `"${table[key].name}"`;
+      return [key, sql.raw(`coalesce(excluded.${column}, social_posts.${column})`)];
+    }),
+  );
   await db
     .insert(input.tables.socialPosts)
     .values([...input.rows])
     .onConflictDoUpdate({
       target: input.tables.socialPosts.postId,
-      set: excludedSet(input.tables.socialPosts, kept),
+      set: {
+        ...excludedSet(table, ["postId", "reach", "clicks"]),
+        ...(input.measured ? stats : {}),
+      },
     });
 }
 
@@ -143,23 +153,42 @@ async function syncSocial(
   return unique.length;
 }
 
+type Outcome<T> = T | "not_configured" | "failed";
+
+async function guarded<T>(
+  logger: Logger,
+  input: { readonly engine: string; readonly work: (() => Promise<T>) | null },
+): Promise<Outcome<T>> {
+  if (input.work === null) return "not_configured";
+  try {
+    return await input.work();
+  } catch (error) {
+    logger.error("engine pull failed", { engine: input.engine, error: String(error) });
+    return "failed";
+  }
+}
+
 export async function pullCrmSocial(
   db: Database,
   tables: CleanTables,
-  input: { readonly source: CrmSocialSource; readonly since: Date },
+  input: { readonly source: CrmSocialSource; readonly since: Date; readonly logger: Logger },
 ): Promise<CrmSocialResult> {
   const { contacts, social } = input.source;
   if (contacts === null && social === null) {
     return { kind: "skipped", reason: "no CRM or social engine is configured for this client" };
   }
-  const [crm, posts] = await Promise.all([
-    contacts === null ? null : syncContacts(db, { tables, pull: contacts }),
-    social === null ? null : syncSocial(db, { tables, pull: () => social(input.since) }),
-  ]);
+  const crm = await guarded(input.logger, {
+    engine: "twenty",
+    work: contacts === null ? null : () => syncContacts(db, { tables, pull: contacts }),
+  });
+  const posts = await guarded(input.logger, {
+    engine: "postiz",
+    work: social === null ? null : () => syncSocial(db, { tables, pull: () => social(input.since) }),
+  });
   return {
     kind: "synced",
-    contacts: crm?.contacts ?? "not_configured",
-    segments: crm?.segments ?? "not_configured",
-    socialPosts: posts ?? "not_configured",
+    contacts: typeof crm === "string" ? crm : crm.contacts,
+    segments: typeof crm === "string" ? crm : crm.segments,
+    socialPosts: posts,
   };
 }

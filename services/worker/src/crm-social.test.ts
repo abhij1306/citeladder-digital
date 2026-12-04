@@ -1,3 +1,4 @@
+import { createLogger } from "@citeladder/core";
 import type { SocialPostRecord } from "@citeladder/adapters/postiz";
 import type { CrmRecord } from "@citeladder/adapters/twenty";
 import { cleanTablesFor } from "@citeladder/db";
@@ -12,6 +13,7 @@ import { createDemoClient, demoDeps, TEST_CONTACT_SECRET, type DemoClient } from
 
 const adminUrl = testDatabaseUrl();
 const SINCE = new Date("2026-11-26T18:30:00Z");
+const logger = createLogger("crm-social-test", () => undefined);
 
 function crm(records: readonly CrmRecord[]): CrmSocialSource["contacts"] {
   return async function* () {
@@ -113,7 +115,7 @@ describe.skipIf(adminUrl === undefined)("pull_engines from Twenty and Postiz", (
     ];
     const source = { contacts: crm(records), social: null };
 
-    await expect(pullCrmSocial(db, tables, { source, since: SINCE })).resolves.toEqual({
+    await expect(pullCrmSocial(db, tables, { source, since: SINCE, logger })).resolves.toEqual({
       kind: "synced",
       contacts: 3,
       segments: 1,
@@ -176,7 +178,7 @@ describe.skipIf(adminUrl === undefined)("pull_engines from Twenty and Postiz", (
     const { db } = demo.database;
     const seen: Date[] = [];
     const first = { contacts: null, social: social([post("cm-p1", { kind: "measured", reach: 1_840, clicks: 75 })]) };
-    await pullCrmSocial(db, tables, { source: first, since: SINCE });
+    await pullCrmSocial(db, tables, { source: first, since: SINCE, logger });
     const later = {
       contacts: null,
       social: social(
@@ -184,7 +186,7 @@ describe.skipIf(adminUrl === undefined)("pull_engines from Twenty and Postiz", (
         seen,
       ),
     };
-    await expect(pullCrmSocial(db, tables, { source: later, since: SINCE })).resolves.toMatchObject({
+    await expect(pullCrmSocial(db, tables, { source: later, since: SINCE, logger })).resolves.toMatchObject({
       socialPosts: 2,
       contacts: "not_configured",
     });
@@ -192,6 +194,23 @@ describe.skipIf(adminUrl === undefined)("pull_engines from Twenty and Postiz", (
     const rows = new Map((await db.select().from(tables.socialPosts)).map((row) => [row.postId, row]));
     expect(rows.get("cm-p1")).toMatchObject({ channel: "instagram", reach: 1_840, clicks: 75 });
     expect(rows.get("cm-p2")).toMatchObject({ reach: null, clicks: 3 });
+  });
+
+  it("records a failed engine and still syncs the other one", async () => {
+    const tables = cleanTablesFor(demo.clientId);
+    const broken = {
+      contacts: async function* (): AsyncGenerator<CrmRecord> {
+        yield* [];
+        throw new Error("twenty is down");
+      },
+      social: social([post("cm-p9", { kind: "not_fetched" })]),
+    };
+    await expect(pullCrmSocial(demo.database.db, tables, { source: broken, since: SINCE, logger })).resolves.toEqual({
+      kind: "synced",
+      contacts: "failed",
+      segments: "failed",
+      socialPosts: 1,
+    });
   });
 
   it("runs from pull_engines when only CRM and social are configured", async () => {

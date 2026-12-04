@@ -261,7 +261,9 @@ export async function createSegment(cfg: TwentyConfig, input: CreateSegment): Pr
   const existing = segmentsOf(await segmentViews(cfg, person.id), fields).find(
     (segment) => segment.segmentId === segmentId,
   );
-  const missing = existing === undefined ? filters : missingFilters(existing.rule, filters);
+  const current: SegmentRule | undefined =
+    existing?.view.viewFilters.length === 0 ? { kind: "filters", filters: [] } : existing?.rule;
+  const missing = current === undefined ? filters : missingFilters(current, filters);
   if (missing === null) return { kind: "drifted", note: `segment ${segmentId} already exists with other filters` };
   if (missing.length === 0) return { kind: "unchanged", ref: segmentId };
   const viewId =
@@ -288,7 +290,6 @@ export async function createSegment(cfg: TwentyConfig, input: CreateSegment): Pr
         subFieldName: filter.subField,
       },
       idempotencyKey: `${idempotencyKey}:${index}`,
-      once: true,
       schema: createdSchema,
     });
   }
@@ -318,7 +319,7 @@ async function matchingPeople(cfg: TwentyConfig, match: UpdateConsent["match"]):
   const national = digits(match.kind === "phone" ? match.phone : "").slice(-10);
   const filter =
     match.kind === "email"
-      ? `emails.primaryEmail[eq]:"${match.email.toLowerCase()}"`
+      ? `emails.primaryEmail[ilike]:"${match.email}"`
       : `phones.primaryPhoneNumber[like]:"%${national}"`;
   const response = await requestJson(cfg.http, {
     method: "GET",
@@ -329,7 +330,9 @@ async function matchingPeople(cfg: TwentyConfig, match: UpdateConsent["match"]):
     ],
     schema: peopleResponseSchema,
   });
-  if (match.kind === "email") return response.data.people;
+  if (match.kind === "email") {
+    return response.data.people.filter((row) => emailValue(row)?.toLowerCase() === match.email.toLowerCase());
+  }
   return response.data.people.filter((row) => digits(phoneValue(row) ?? "").slice(-10) === national);
 }
 
@@ -343,7 +346,12 @@ export async function updateConsent(cfg: TwentyConfig, input: UpdateConsent): Pr
   const field = OPT_IN_FIELD[change.channel];
   const newer = found.find((row) => Date.parse(row.consentAt ?? "") > change.at.getTime());
   if (newer !== undefined) return { kind: "drifted", note: `person ${newer.id} has a newer consent change` };
-  const stale = found.filter((row) => row[field] !== change.optIn || (row.consentAt ?? null) === null);
+  const stale = found.filter(
+    (row) =>
+      row[field] !== change.optIn ||
+      (row.consentAt ?? null) === null ||
+      blankToNull(row.consentSource ?? undefined) === null,
+  );
   const ref = found.map((row) => row.id).join(",");
   if (stale.length === 0) return { kind: "unchanged", ref };
   await Promise.all(
