@@ -155,12 +155,6 @@ function compare(left: Value | undefined, right: string): number {
   return String(left).localeCompare(right);
 }
 
-type Unmask = (token: string) => string;
-
-function literal(token: string, unmask: Unmask): string {
-  return unmask(token).replace(/^'(.*)'$/, "$1");
-}
-
 const COMPARATORS = new Map<string, (order: number) => boolean>([
   ["=", (order) => order === 0],
   ["!=", (order) => order !== 0],
@@ -170,17 +164,74 @@ const COMPARATORS = new Map<string, (order: number) => boolean>([
   ["<", (order) => order < 0],
 ]);
 
-function parseCondition(text: string, unmask: Unmask): Condition | undefined {
-  const inList = /^([a-z_.]+)\s+IN\s+\(([^)]*)\)$/i.exec(text);
-  if (inList?.[1] !== undefined && inList[2] !== undefined) {
-    const options = inList[2].split(",").map((entry) => literal(entry.trim(), unmask));
-    return { field: inList[1], test: (value) => options.some((option) => compare(value, option) === 0) };
+const CLAUSES = new Set(["SELECT", "FROM", "WHERE", "ORDER", "LIMIT"]);
+const FIELD = /^[a-z_.]+$/i;
+const NUMBER = /^-?\d+(?:\.\d+)?$/;
+const MASKED = /^'#\d+'$/;
+
+type Unmask = (token: string) => string;
+
+function tokenize(masked: string): readonly string[] {
+  return masked
+    .replace(/!=|>=|<=|[=<>(),]/g, (symbol) => ` ${symbol} `)
+    .split(/\s/)
+    .filter((token) => token !== "");
+}
+
+function splitClauses(tokens: readonly string[]): ReadonlyMap<string, readonly string[]> {
+  const clauses = new Map<string, string[]>();
+  let current = "";
+  for (const token of tokens) {
+    const upper = token.toUpperCase();
+    if (CLAUSES.has(upper)) {
+      current = upper === "ORDER" ? "ORDER BY" : upper;
+      clauses.set(current, []);
+    } else if (!(current === "ORDER BY" && upper === "BY" && clauses.get(current)?.length === 0)) {
+      clauses.get(current)?.push(token);
+    }
   }
-  const binary = /^([a-z_.]+)\s*(!=|>=|<=|=|>|<)\s*('[^']*'|-?\d+(?:\.\d+)?)$/i.exec(text);
-  const comparator = COMPARATORS.get(binary?.[2] ?? "");
-  if (binary?.[1] === undefined || binary[3] === undefined || comparator === undefined) return undefined;
-  const right = literal(binary[3], unmask);
-  return { field: binary[1], test: (value) => comparator(compare(value, right)) };
+  return clauses;
+}
+
+function splitOn(tokens: readonly string[], separator: (token: string, group: readonly string[]) => boolean) {
+  const groups: string[][] = [[]];
+  for (const token of tokens) {
+    const group = groups.at(-1) ?? [];
+    if (separator(token, group)) groups.push([]);
+    else group.push(token);
+  }
+  return groups.filter((group) => group.length > 0);
+}
+
+function valueOf(token: string | undefined, unmask: Unmask): string | undefined {
+  if (token === undefined) return undefined;
+  if (MASKED.test(token)) return unmask(token).slice(1, -1);
+  return NUMBER.test(token) ? token : undefined;
+}
+
+function parseCondition(tokens: readonly string[], unmask: Unmask): readonly Condition[] | undefined {
+  const [field = "", operator = "", ...rest] = tokens;
+  if (!FIELD.test(field)) return undefined;
+  const keyword = operator.toUpperCase();
+  if (keyword === "BETWEEN" && rest.length === 3 && rest[1]?.toUpperCase() === "AND") {
+    const low = valueOf(rest[0], unmask);
+    const high = valueOf(rest[2], unmask);
+    if (low === undefined || high === undefined) return undefined;
+    return [
+      { field, test: (value) => compare(value, low) >= 0 },
+      { field, test: (value) => compare(value, high) <= 0 },
+    ];
+  }
+  if (keyword === "IN" && rest[0] === "(" && rest.at(-1) === ")") {
+    const items = rest.slice(1, -1).filter((token) => token !== ",");
+    const options = items.map((token) => valueOf(token, unmask)).filter((option) => option !== undefined);
+    if (options.length !== items.length) return undefined;
+    return [{ field, test: (value) => options.some((option) => compare(value, option) === 0) }];
+  }
+  const comparator = COMPARATORS.get(operator);
+  const right = valueOf(rest[0], unmask);
+  if (comparator === undefined || right === undefined || rest.length !== 1) return undefined;
+  return [{ field, test: (value) => comparator(compare(value, right)) }];
 }
 
 type Query = {
@@ -196,43 +247,33 @@ type Parsed = { readonly kind: "ok"; readonly query: Query } | { readonly kind: 
 function parseQuery(text: string): Parsed {
   const literals: string[] = [];
   const masked = text.replace(/'[^']*'/g, (token) => `'#${literals.push(token) - 1}'`);
-  const unmask: Unmask = (token) =>
-    token.replace(/'#(\d+)'/g, (_match, index: string) => literals[Number(index)] ?? "");
-  const parts = masked.trim().split(/\s+(FROM|WHERE|ORDER\s+BY|LIMIT)\s+/i);
-  const head = /^SELECT\s+(.+)$/is.exec(parts[0] ?? "");
-  const clauses = new Map<string, string>();
-  for (let index = 1; index + 1 < parts.length; index += 2) {
-    clauses.set((parts[index] ?? "").toUpperCase().replace(/\s+/g, " "), (parts[index + 1] ?? "").trim());
-  }
-  const from = clauses.get("FROM");
-  if (head?.[1] === undefined || from === undefined)
+  const unmask: Unmask = (token) => literals[Number(token.slice(2, -1))] ?? "''";
+  const clauses = splitClauses(tokenize(masked));
+  const select = (clauses.get("SELECT") ?? []).filter((token) => token !== ",");
+  const [from, ...extra] = clauses.get("FROM") ?? [];
+  if (select.length === 0 || from === undefined || extra.length > 0) {
     return { kind: "error", message: "Query must have SELECT and FROM" };
-  const whereText = (clauses.get("WHERE") ?? "").replace(
-    /([a-z_.]+)\s+BETWEEN\s+('[^']*')\s+AND\s+('[^']*')/gi,
-    "$1 >= $2 AND $1 <= $3",
+  }
+  const whereTokens = clauses.get("WHERE") ?? [];
+  const parts = splitOn(
+    whereTokens,
+    (token, group) => token.toUpperCase() === "AND" && group.at(-2)?.toUpperCase() !== "BETWEEN",
   );
-  const conditions =
-    whereText === "" ? [] : whereText.split(/\s+AND\s+/i).map((part) => parseCondition(part.trim(), unmask));
-  const where = conditions.filter((condition): condition is Condition => condition !== undefined);
-  if (where.length !== conditions.length) return { kind: "error", message: `Unsupported WHERE clause: ${whereText}` };
-  const orderBy = (clauses.get("ORDER BY") ?? "")
-    .split(",")
-    .map((entry) => entry.trim().split(/\s+/))
-    .filter(([field]) => field !== undefined && field !== "")
-    .map(([field = "", direction = "ASC"]) => ({ field, descending: direction.toUpperCase() === "DESC" }));
-  const limitText = clauses.get("LIMIT");
-  if (limitText !== undefined && !/^[1-9]\d{0,8}$/.test(limitText)) {
+  const conditions = parts.map((part) => parseCondition(part, unmask));
+  const where = conditions.flatMap((condition) => condition ?? []);
+  if (conditions.includes(undefined)) {
+    return { kind: "error", message: `Unsupported WHERE clause: ${whereTokens.join(" ")}` };
+  }
+  const orderBy = splitOn(clauses.get("ORDER BY") ?? [], (token) => token === ",").map(
+    ([field = "", direction = "ASC"]) => ({ field, descending: direction.toUpperCase() === "DESC" }),
+  );
+  const limitText = (clauses.get("LIMIT") ?? []).join(" ");
+  if (clauses.has("LIMIT") && !/^[1-9]\d{0,8}$/.test(limitText)) {
     return { kind: "error", message: `Invalid LIMIT: ${limitText}` };
   }
   return {
     kind: "ok",
-    query: {
-      select: head[1].split(",").map((field) => field.trim()),
-      from,
-      where,
-      orderBy,
-      limit: limitText === undefined ? undefined : Number(limitText),
-    },
+    query: { select, from, where, orderBy, limit: clauses.has("LIMIT") ? Number(limitText) : undefined },
   };
 }
 

@@ -86,8 +86,14 @@ function metaTime(iso: string): string {
 
 export function splitFields(text: string | undefined, fallback: readonly string[]): readonly string[] {
   if (text === undefined || text === "") return fallback;
-  return text
-    .replace(/\{[^}]*\}/g, "")
+  let depth = 0;
+  let top = "";
+  for (const char of text) {
+    if (char === "{") depth += 1;
+    if (depth === 0) top += char;
+    if (char === "}") depth = Math.max(0, depth - 1);
+  }
+  return top
     .split(",")
     .map((field) => field.trim())
     .filter((field) => field !== "");
