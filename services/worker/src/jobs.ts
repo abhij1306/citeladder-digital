@@ -193,6 +193,8 @@ async function dispatch(deps: JobDeps, run: ClientRun): Promise<JobCounts> {
   }
 }
 
+export const MISSING_CLIENT = "client missing or archived";
+
 export async function runJob(deps: JobDeps, run: JobRun): Promise<JobCounts> {
   const payload = jobPayloadSchema.parse(run.payload);
   const { clientId } = payload;
@@ -200,8 +202,8 @@ export async function runJob(deps: JobDeps, run: JobRun): Promise<JobCounts> {
   const started = Date.now();
   deps.logger.info("job started", fields);
   if (!(await activeClient(deps.db, clientId))) {
-    deps.logger.warn("job skipped: client missing or archived", fields);
-    return { skipped: "client missing or archived" };
+    deps.logger.warn(`job skipped: ${MISSING_CLIENT}`, fields);
+    return { skipped: MISSING_CLIENT };
   }
   try {
     const counts = await dispatch(deps, { ...run, ...payload });

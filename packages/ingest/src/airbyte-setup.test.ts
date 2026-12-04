@@ -4,16 +4,16 @@ import { join } from "node:path";
 import { AIRBYTE_SOURCES, airbyteStreams, demoData } from "@citeladder/mocks-server/airbyte";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { connectClient, DEFAULT_TEMPLATE_DIR, parseConnectArgs } from "./airbyte-connect.ts";
+import { connectClient, defaultTemplateDir, parseConnectArgs } from "./airbyte-connect.ts";
 import { MissingTemplateValuesError, renderTemplate, sourceTemplateSchema } from "./airbyte-setup.ts";
 import { fakeAirbyte } from "./testing/fake-airbyte.ts";
 
 const WORKSPACE = "0b3a4f8e-58a1-4c7c-9f55-2a1e5b0d6e21";
-const VALUES = join(DEFAULT_TEMPLATE_DIR, "values.example.json");
+const VALUES = join(defaultTemplateDir(), "values.example.json");
 const env = { AIRBYTE_WORKSPACE_ID: WORKSPACE };
 
 async function template(source: string) {
-  return sourceTemplateSchema.parse(JSON.parse(await readFile(join(DEFAULT_TEMPLATE_DIR, `${source}.json`), "utf8")));
+  return sourceTemplateSchema.parse(JSON.parse(await readFile(join(defaultTemplateDir(), `${source}.json`), "utf8")));
 }
 
 describe("Airbyte connection templates", () => {

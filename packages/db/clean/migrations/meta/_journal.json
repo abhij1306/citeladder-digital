@@ -19,8 +19,15 @@
     {
       "idx": 2,
       "version": "7",
-      "when": 1796400835961,
-      "tag": "0002_flows",
+      "when": 1796397643002,
+      "tag": "0002_campaign_schedule",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796402057377,
+      "tag": "0003_flows",
       "breakpoints": true
     }
   ]

@@ -1,0 +1,142 @@
+import { blankToNull, type Fetch, type IdempotencyLedger, type WriteResult } from "@citeladder/adapters/kit";
+import {
+  listmonkHttpFromEnv,
+  pauseCampaign,
+  scheduleCampaign,
+  sendTest,
+  testRecipientsSchema,
+  type ListmonkConfig,
+} from "@citeladder/adapters/listmonk";
+import { localDateSchema, PLATFORMS, zonedInstant, type Logger, type Platform } from "@citeladder/core";
+import { z } from "zod";
+import type { EngineLinks } from "./campaigns";
+
+export const CAMPAIGN_VERBS = ["schedule", "pause", "test"] as const;
+export type CampaignVerb = (typeof CAMPAIGN_VERBS)[number];
+
+const idempotencyKeySchema = z.uuid();
+const LOCAL_TIME = /^(\d{4}-\d{2}-\d{2})T([01]\d|2[0-3]):([0-5]\d)$/;
+
+export const changeSchemas = {
+  schedule: z
+    .object({ at: z.string().regex(LOCAL_TIME), key: idempotencyKeySchema })
+    .transform((change) => ({ verb: "schedule" as const, ...change })),
+  pause: z.object({ key: idempotencyKeySchema }).transform((change) => ({ verb: "pause" as const, ...change })),
+  test: z
+    .object({ to: testRecipientsSchema, key: idempotencyKeySchema })
+    .transform((change) => ({ verb: "test" as const, ...change })),
+} satisfies Record<CampaignVerb, z.ZodType>;
+
+export type CampaignChange = z.output<(typeof changeSchemas)[CampaignVerb]>;
+
+function decoded(value: string): string {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
+export const campaignRefSchema = z.string().transform((raw, context) => {
+  const value = decoded(raw);
+  const separator = value.indexOf(":");
+  const platform = PLATFORMS.find((name) => name === value.slice(0, separator));
+  const campaignId = value.slice(separator + 1);
+  if (separator < 1 || platform === undefined || campaignId === "") {
+    context.addIssue({ code: "custom", message: "expected platform:id" });
+    return z.NEVER;
+  }
+  return { platform, campaignId };
+});
+export type CampaignRef = { readonly platform: Platform; readonly campaignId: string };
+
+export type WriteOutcome =
+  | WriteResult
+  | { readonly kind: "not_connected" }
+  | { readonly kind: "unsupported" }
+  | { readonly kind: "past" }
+  | { readonly kind: "failed" };
+
+export type WriteDeps = {
+  readonly env: NodeJS.ProcessEnv;
+  readonly fetch: Fetch;
+  readonly logger: Logger;
+  readonly now: () => Date;
+  readonly ledger: IdempotencyLedger;
+};
+
+export type WriteRequest = {
+  readonly client: { readonly id: string; readonly timeZone: string };
+  readonly ref: CampaignRef;
+  readonly change: CampaignChange;
+};
+
+export function engineLinks(env: NodeJS.ProcessEnv, deps: Pick<WriteDeps, "fetch" | "logger">): EngineLinks {
+  return {
+    listmonk: blankToNull(env["LISTMONK_BASE_URL"]),
+    listmonkWrites: listmonkHttpFromEnv(env, deps) !== null,
+    postiz: blankToNull(env["POSTIZ_BASE_URL"]),
+  };
+}
+
+export function localTimeToInstant(value: string, timeZone: string): Date | null {
+  const match = LOCAL_TIME.exec(value);
+  const date = localDateSchema.safeParse(match?.[1]);
+  if (match === null || !date.success) return null;
+  const minutes = Number(match[2]) * 60 + Number(match[3]);
+  return zonedInstant(date.data, minutes, timeZone);
+}
+
+function listmonkChange(
+  cfg: ListmonkConfig,
+  input: { campaignId: number; change: CampaignChange },
+): Promise<WriteResult> {
+  const { campaignId, change } = input;
+  switch (change.verb) {
+    case "schedule": {
+      const sendAt = localTimeToInstant(change.at, cfg.timeZone) ?? cfg.now();
+      return scheduleCampaign(cfg, { campaignId, sendAt, idempotencyKey: change.key });
+    }
+    case "pause":
+      return pauseCampaign(cfg, { campaignId, idempotencyKey: change.key });
+    case "test":
+      return sendTest(cfg, { campaignId, to: change.to, idempotencyKey: change.key });
+    default: {
+      const unreachable: never = change;
+      return unreachable;
+    }
+  }
+}
+
+function isPast(request: WriteRequest, now: Date): boolean {
+  if (request.change.verb !== "schedule") return false;
+  const sendAt = localTimeToInstant(request.change.at, request.client.timeZone);
+  return sendAt === null || sendAt.getTime() <= now.getTime();
+}
+
+export async function writeCampaign(deps: WriteDeps, request: WriteRequest): Promise<WriteOutcome> {
+  if (request.ref.platform !== "email") return { kind: "unsupported" };
+  if (isPast(request, deps.now())) return { kind: "past" };
+  const http = listmonkHttpFromEnv(deps.env, deps);
+  if (http === null) return { kind: "not_connected" };
+  if (!/^\d+$/.test(request.ref.campaignId)) {
+    return { kind: "refused", note: "This campaign is not in the client's Listmonk." };
+  }
+  const cfg: ListmonkConfig = {
+    http,
+    clientSlug: request.client.id,
+    timeZone: request.client.timeZone,
+    now: deps.now,
+    ledger: deps.ledger,
+  };
+  try {
+    return await listmonkChange(cfg, { campaignId: Number(request.ref.campaignId), change: request.change });
+  } catch (error) {
+    deps.logger.error("listmonk write failed", {
+      clientId: request.client.id,
+      verb: request.change.verb,
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return { kind: "failed" };
+  }
+}

@@ -162,14 +162,20 @@ async function* pull(cfg: ListmonkConfig, since: Date): AsyncGenerator<Messaging
     const reach = segmentReach(list);
     if (reach !== null) yield reach;
   }
-  const campaigns = await clientCampaigns(cfg, new Set(lists.map((list) => list.id)));
+  const listIds = new Set(lists.map((list) => list.id));
+  const campaigns = await clientCampaigns(cfg, listIds);
   for (const campaign of campaigns) {
+    const audience = campaign.lists
+      .flatMap((list) => (list.id !== null && listIds.has(list.id) ? [list.name] : []))
+      .join(", ");
     yield {
       kind: "campaign",
       channel: "email",
       campaignId: String(campaign.id),
       name: campaign.name,
       status: STATE_OF[campaign.status],
+      scheduledAt: campaign.send_at === null ? null : new Date(campaign.send_at).toISOString(),
+      audience: audience === "" ? null : audience,
     };
   }
   const started = campaigns.flatMap((campaign) =>

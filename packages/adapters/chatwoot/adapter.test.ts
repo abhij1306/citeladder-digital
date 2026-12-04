@@ -17,6 +17,7 @@ const TZ = "Asia/Kolkata";
 const NOW = new Date("2026-12-04T06:30:00Z");
 const SINCE = zonedMidnight("2026-11-27", TZ);
 const scenario = loadScenarios(new URL("./fixtures/exchanges.json", import.meta.url));
+const WA_CAMPAIGN = { kind: "campaign", channel: "whatsapp", audience: null } as const;
 
 function setup(name: string) {
   const { http, replay } = replayHttp(
@@ -53,20 +54,26 @@ describe("Chatwoot adapter contract", () => {
     const { cfg, replay } = setup("pull");
     const records = await collect(chatwoot.pull(cfg, SINCE));
     expect(records).toEqual([
-      { kind: "campaign", channel: "whatsapp", campaignId: "31", name: "Abandoned checkout nudge", status: "ended" },
       {
-        kind: "campaign",
-        channel: "whatsapp",
+        ...WA_CAMPAIGN,
+        campaignId: "31",
+        name: "Abandoned checkout nudge",
+        status: "ended",
+        scheduledAt: "2026-11-28T04:30:00.000Z",
+      },
+      {
+        ...WA_CAMPAIGN,
         campaignId: "32",
         name: "Winter throws, repeat buyers",
         status: "scheduled",
+        scheduledAt: "2026-12-10T04:30:00.000Z",
       },
       {
-        kind: "campaign",
-        channel: "whatsapp",
+        ...WA_CAMPAIGN,
         campaignId: "33",
         name: "Baby gift sets launch",
         status: "template_pending",
+        scheduledAt: "2026-12-01T04:30:00.000Z",
       },
       {
         kind: "day",

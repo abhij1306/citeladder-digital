@@ -17,6 +17,7 @@ const TZ = "Asia/Kolkata";
 const NOW = new Date("2026-12-04T06:30:00Z");
 const SINCE = zonedMidnight("2026-11-27", TZ);
 const scenario = loadScenarios(new URL("./fixtures/exchanges.json", import.meta.url));
+const EMAIL_CAMPAIGN = { kind: "campaign", channel: "email", scheduledAt: null, audience: "demo" } as const;
 
 function setup(name: string) {
   const { http, replay } = replayHttp(
@@ -33,9 +34,9 @@ describe("Listmonk adapter contract", () => {
     const records = await collect(listmonk.pull(cfg, SINCE));
     expect(records).toEqual([
       { kind: "segment_reach", channel: "email", segmentId: "baby_buyers", reachable: 2_240 },
-      { kind: "campaign", channel: "email", campaignId: "10", name: "Diwali follow-up", status: "ended" },
-      { kind: "campaign", channel: "email", campaignId: "11", name: "Welcome series November", status: "live" },
-      { kind: "campaign", channel: "email", campaignId: "12", name: "Winter sale", status: "draft" },
+      { ...EMAIL_CAMPAIGN, campaignId: "10", name: "Diwali follow-up", status: "ended" },
+      { ...EMAIL_CAMPAIGN, campaignId: "11", name: "Welcome series November", status: "live" },
+      { ...EMAIL_CAMPAIGN, campaignId: "12", name: "Winter sale", status: "draft" },
       {
         kind: "day",
         channel: "email",

@@ -1,5 +1,5 @@
 {
-  "id": "127271f2-46cb-42e7-8cf5-5864476281c2",
+  "id": "60594852-a812-4161-9330-27c2d69e85bb",
   "prevId": "85b68de1-3e6c-48c3-9356-80a4981f8e9d",
   "version": "7",
   "dialect": "postgresql",
@@ -245,6 +245,18 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
+        },
+        "audience": {
+          "name": "audience",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "scheduled_at": {
+          "name": "scheduled_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -311,6 +323,10 @@
         "campaigns_budget": {
           "name": "campaigns_budget",
           "value": "\"daily_budget_paise\" >= 0"
+        },
+        "campaigns_audience_bytes": {
+          "name": "campaigns_audience_bytes",
+          "value": "octet_length(\"audience\") <= 2048"
         }
       },
       "isRLSEnabled": false
@@ -716,71 +732,6 @@
         "flow_steps_daily_step_ref_bytes": {
           "name": "flow_steps_daily_step_ref_bytes",
           "value": "octet_length(\"step_ref\") <= 128"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "c_template.flows": {
-      "name": "flows",
-      "schema": "c_template",
-      "columns": {
-        "flow_ref": {
-          "name": "flow_ref",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "workflow_id": {
-          "name": "workflow_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "template": {
-          "name": "template",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "active": {
-          "name": "active",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "params": {
-          "name": "params",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "synced_at": {
-          "name": "synced_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "flows_flow_ref_bytes": {
-          "name": "flows_flow_ref_bytes",
-          "value": "octet_length(\"flow_ref\") <= 128"
-        },
-        "flows_workflow_id_bytes": {
-          "name": "flows_workflow_id_bytes",
-          "value": "octet_length(\"workflow_id\") <= 128"
         }
       },
       "isRLSEnabled": false
@@ -1380,6 +1331,18 @@
           "primaryKey": false,
           "notNull": true
         },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "campaign_ref": {
+          "name": "campaign_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "scheduled_at": {
           "name": "scheduled_at",
           "type": "timestamp with time zone",
@@ -1405,7 +1368,23 @@
           "notNull": false
         }
       },
-      "indexes": {},
+      "indexes": {
+        "social_posts_scheduled_at": {
+          "name": "social_posts_scheduled_at",
+          "columns": [
+            {
+              "expression": "scheduled_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
@@ -1414,6 +1393,14 @@
         "social_posts_post_id_bytes": {
           "name": "social_posts_post_id_bytes",
           "value": "octet_length(\"post_id\") <= 128"
+        },
+        "social_posts_campaign_ref_bytes": {
+          "name": "social_posts_campaign_ref_bytes",
+          "value": "octet_length(\"campaign_ref\") <= 128"
+        },
+        "social_posts_title_bytes": {
+          "name": "social_posts_title_bytes",
+          "value": "octet_length(\"title\") <= 2048"
         },
         "social_posts_metrics": {
           "name": "social_posts_metrics",

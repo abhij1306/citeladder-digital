@@ -22,7 +22,9 @@ import {
   SOCIAL_NOVEMBER,
   SOCIAL_POST_MINUTES,
   SOCIAL_POST_WEEKDAYS,
+  SOCIAL_REELS,
   TOPICS,
+  UPCOMING_SOCIAL_POSTS,
   type BucketSpec,
   type CampaignSpec,
   type CreativeCurve,
@@ -44,10 +46,12 @@ export type DemoData = {
 export type DemoSocialPost = {
   readonly postId: string;
   readonly channel: "instagram";
+  readonly title: string;
+  readonly campaignRef: string | null;
   readonly scheduledAt: string;
-  readonly publishedAt: string;
-  readonly reach: number;
-  readonly clicks: number;
+  readonly publishedAt: string | null;
+  readonly reach: number | null;
+  readonly clicks: number | null;
 };
 
 export type DemoMessagingDay = {
@@ -617,6 +621,8 @@ function adCampaigns(platform: "meta" | "google", campaigns: readonly CampaignSp
     status: campaign.ended ? "ended" : "live",
     utmCampaign: campaign.utmCampaign,
     couponCode: null,
+    audience: null,
+    scheduledAt: null,
   }));
 }
 
@@ -707,7 +713,15 @@ function messagingDays(): DemoMessagingDay[] {
 }
 
 function socialPosts(): DemoSocialPost[] {
-  return DEMO_MONTHS.flatMap((month, index) => {
+  const upcoming = UPCOMING_SOCIAL_POSTS.map((post) => ({
+    ...post,
+    channel: "instagram" as const,
+    campaignRef: null,
+    publishedAt: null,
+    reach: null,
+    clicks: null,
+  }));
+  const published = DEMO_MONTHS.flatMap((month, index) => {
     const days = daysOf(month).filter((day) => SOCIAL_POST_WEEKDAYS.includes(new Date(`${day}T00:00:00Z`).getUTCDay()));
     const shape = days.map((_, day) => 3 + (day % 4));
     const reach = splitInt(scaled(SOCIAL_NOVEMBER.reach, index), shape);
@@ -717,6 +731,7 @@ function socialPosts(): DemoSocialPost[] {
       return {
         postId: `ig_${day.replaceAll("-", "")}`,
         channel: "instagram" as const,
+        ...SOCIAL_REELS,
         scheduledAt: published,
         publishedAt: published,
         reach: at(reach, post),
@@ -724,4 +739,5 @@ function socialPosts(): DemoSocialPost[] {
       };
     });
   });
+  return [...published, ...upcoming];
 }
