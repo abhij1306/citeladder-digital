@@ -150,5 +150,9 @@ describe("Meta Ad Library adapter contract (mock ads_archive, Graph v27.0)", () 
       kind: "invalid",
       fields: ["adUrl", "startDate"],
     });
+    expect(sources.manual.parse({ ...capture, copyText: "₹".repeat(3_000) })).toEqual({
+      kind: "invalid",
+      fields: ["copyText"],
+    });
   });
 });

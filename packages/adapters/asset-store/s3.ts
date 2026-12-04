@@ -34,7 +34,7 @@ export function signS3(input: SignInput): string {
   const payloadHash = headers.get("x-amz-content-sha256");
   if (date === undefined || payloadHash === undefined)
     throw new Error("x-amz-date and x-amz-content-sha256 are required");
-  const names = [...headers.keys()].toSorted();
+  const names = [...headers.keys()].toSorted((left, right) => Number(left > right) - Number(left < right));
   const canonical = [
     input.method,
     input.url.pathname,

@@ -73,7 +73,13 @@ export function assetContentType(key: string): AssetContentType | null {
   return ASSET_TYPES.find((type) => type.extension === extension)?.contentType ?? null;
 }
 
-const httpUrl = z.url({ protocol: /^https?$/ }).max(LIMITS.externalTextBytes);
+const utf8 = new TextEncoder();
+
+function withinBytes(limit: number) {
+  return (text: string) => utf8.encode(text).byteLength <= limit;
+}
+
+const httpUrl = z.url({ protocol: /^https?$/ }).refine(withinBytes(LIMITS.externalTextBytes), "too long");
 
 export const manualCaptureSchema = z.object({
   competitorId: z.uuid(),
@@ -81,7 +87,7 @@ export const manualCaptureSchema = z.object({
   platform: z.enum(COMPETITOR_AD_PLATFORMS),
   format: z.enum(COMPETITOR_AD_FORMATS).nullable(),
   startDate: z.iso.date(),
-  copyText: z.string().trim().min(1).nullable(),
+  copyText: z.string().trim().min(1).refine(withinBytes(LIMITS.competitorAdCopyBytes), "too long").nullable(),
   landingUrl: httpUrl.nullable(),
 });
 

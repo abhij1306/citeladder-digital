@@ -364,13 +364,14 @@ function archivedAdJson(ad: ArchivedAd): Json {
 }
 
 function archiveMatches(ad: ArchivedAd, query: z.infer<typeof adsArchiveQuery>, now: Date): boolean {
-  const active = ad.deliveryStopTime === null || new Date(ad.deliveryStopTime) > now;
+  const active =
+    new Date(ad.deliveryStartTime) <= now && (ad.deliveryStopTime === null || new Date(ad.deliveryStopTime) > now);
   const day = ad.deliveryStartTime.slice(0, 10);
   const lastDay = ad.deliveryStopTime?.slice(0, 10);
   const countries = query.ad_reached_countries;
   const terms = query.search_terms.toLowerCase();
   return (
-    query.ad_type !== "POLITICAL_AND_ISSUE_ADS" &&
+    query.ad_type === "ALL" &&
     (countries.includes("ALL") || ad.reachedCountries.some((country) => countries.includes(country))) &&
     (query.ad_active_status === "ALL" || (query.ad_active_status === "ACTIVE") === active) &&
     (query.ad_delivery_date_min === undefined || lastDay === undefined || lastDay >= query.ad_delivery_date_min) &&

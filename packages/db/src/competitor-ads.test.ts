@@ -145,7 +145,7 @@ describe.skipIf(adminUrl === undefined)("competitor ad records", () => {
       status: "running" as const,
       copyText: "Percale bed cover sets.",
     };
-    const save = (lastSeenActive: string, status: "running" | "stopped") =>
+    const save = (lastSeenActive: string, status: "running" | "stopped", at = "2026-11-30T01:00:00Z") =>
       savePulledCompetitorAds(database.db, {
         clientId: clientA,
         competitorId: competitorA,
@@ -154,17 +154,18 @@ describe.skipIf(adminUrl === undefined)("competitor ad records", () => {
           { ...pulled, lastSeenActive, status },
           { ...pulled, lastSeenActive, status },
         ],
-        at: new Date("2026-11-30T01:00:00Z"),
+        at: new Date(at),
       });
     expect(await save("2026-11-29", "running")).toBe(1);
     expect(await save("2026-11-20", "stopped")).toBe(1);
+    expect(await save("2026-11-28", "running", "2026-11-29T01:00:00Z")).toBe(1);
     const [row] = await database.db.$client<{ id: string }[]>`
       select id from core.competitor_ads where client_id = ${clientA} and external_ref = '780000000001'`;
     expect(await adRow(row?.id ?? "")).toEqual({
       status: "stopped",
       first_seen: "2026-11-30",
       last_seen_active: "2026-11-29",
-      checks: 2,
+      checks: 3,
     });
   });
 

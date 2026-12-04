@@ -68,7 +68,7 @@ export async function upsertCompetitors(
   return saved.length;
 }
 
-export async function insertCompetitorAds(
+export function insertCompetitorAds(
   db: Database,
   input: {
     readonly clientId: string;
@@ -127,7 +127,7 @@ async function addCheck(
     .where(and(eq(competitorAds.clientId, input.clientId), eq(competitorAds.id, input.adId)));
 }
 
-export async function captureCompetitorAd(
+export function captureCompetitorAd(
   db: Database,
   input: {
     readonly clientId: string;
@@ -191,7 +191,7 @@ export async function recordCompetitorAdCheck(
   await db.transaction((tx) => addCheck(tx, input));
 }
 
-export async function savePulledCompetitorAds(
+export function savePulledCompetitorAds(
   db: Database,
   input: {
     readonly clientId: string;
@@ -202,7 +202,7 @@ export async function savePulledCompetitorAds(
   },
 ): Promise<number> {
   const unique = [...new Map(input.ads.map((ad) => [ad.externalRef, ad])).values()];
-  if (unique.length === 0) return 0;
+  if (unique.length === 0) return Promise.resolve(0);
   return db.transaction(async (tx) => {
     const saved = await tx
       .insert(competitorAds)
@@ -226,7 +226,7 @@ export async function savePulledCompetitorAds(
         target: [competitorAds.clientId, competitorAds.source, competitorAds.externalRef],
         targetWhere: sql`"external_ref" is not null`,
         set: {
-          status: sql`excluded."status"`,
+          status: sql`case when exists (select 1 from "core"."competitor_ad_checks" k where k."competitor_ad_id" = "competitor_ads"."id" and k."checked_at" > ${input.at.toISOString()}::timestamptz) then "competitor_ads"."status" else excluded."status" end`,
           lastSeenActive: sql`greatest(${competitorAds.lastSeenActive}, excluded."last_seen_active")`,
           copyText: sql`excluded."copy_text"`,
         },

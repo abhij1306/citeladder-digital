@@ -89,6 +89,11 @@ function copyOf(ad: ArchivedAd): string | null {
   return body ?? null;
 }
 
+function laterDay(left: string, right: string): string {
+  if (left < right) return right;
+  return left;
+}
+
 export function toPulledAd(ad: ArchivedAd, window: PullWindow): PulledCompetitorAd {
   const stop = ad.ad_delivery_stop_time;
   const running = stop === undefined || stop > window.now;
@@ -99,7 +104,7 @@ export function toPulledAd(ad: ArchivedAd, window: PullWindow): PulledCompetitor
     externalRef: ad.id,
     platform: platformOf(ad),
     startDate,
-    lastSeenActive: seen < startDate ? startDate : seen,
+    lastSeenActive: laterDay(seen, startDate),
     status: running ? "running" : "stopped",
     copyText: copy !== null && Buffer.byteLength(copy) <= LIMITS.competitorAdCopyBytes ? copy : null,
   };

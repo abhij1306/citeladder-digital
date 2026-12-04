@@ -56,7 +56,10 @@ describe("local asset store", () => {
   it("round-trips an asset and answers null for a missing one", async () => {
     const root = await mkdtemp(join(tmpdir(), "cl-assets-"));
     roots.push(root);
-    const store = assetStoreFromEnv({ ASSET_LOCAL_DIR: root, BACKUP_S3_BUCKET: "" }, fetch);
+    const store = assetStoreFromEnv(
+      { ASSET_LOCAL_DIR: root, BACKUP_S3_BUCKET: "backups", ASSET_S3_ACCESS_KEY_ID: "" },
+      fetch,
+    );
     expect(store.kind).toBe("local");
     const key = `competitor-ads/demo/${AD}.png`;
     await store.put(key, PNG);
@@ -80,8 +83,8 @@ describe("S3 asset store (backup bucket)", () => {
       {
         BACKUP_S3_ENDPOINT: "http://s3.test:9000/",
         BACKUP_S3_BUCKET: "backups",
-        BACKUP_S3_ACCESS_KEY_ID: "key-id",
-        BACKUP_S3_SECRET_ACCESS_KEY: "test-only-secret",
+        ASSET_S3_ACCESS_KEY_ID: "key-id",
+        ASSET_S3_SECRET_ACCESS_KEY: "test-only-secret",
         BACKUP_S3_PREFIX: "nightly",
       },
       async (url, init) => {
@@ -105,6 +108,17 @@ describe("S3 asset store (backup bucket)", () => {
     expect(calls[0]?.headers.get("authorization")).toMatch(
       /^AWS4-HMAC-SHA256 Credential=key-id\/\d{8}\/us-east-1\/s3\/aws4_request, SignedHeaders=content-type;host;x-amz-content-sha256;x-amz-date, Signature=[0-9a-f]{64}$/,
     );
+  });
+
+  it("refuses a bucket prefix that is not a plain object path", () => {
+    const env = {
+      BACKUP_S3_ENDPOINT: "http://s3.test",
+      BACKUP_S3_BUCKET: "backups",
+      ASSET_S3_ACCESS_KEY_ID: "key-id",
+      ASSET_S3_SECRET_ACCESS_KEY: "test-only-secret",
+    };
+    expect(() => assetStoreFromEnv({ ...env, BACKUP_S3_PREFIX: "../nightly" }, fetch)).toThrow();
+    expect(() => assetStoreFromEnv({ ...env, BACKUP_S3_PREFIX: "nightly?x=1" }, fetch)).toThrow();
   });
 
   it("surfaces a store error instead of serving nothing", async () => {

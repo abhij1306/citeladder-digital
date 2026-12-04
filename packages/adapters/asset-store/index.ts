@@ -3,7 +3,7 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { assetContentType, assetExtension, LIMITS, type AssetContentType } from "@citeladder/core";
 import { z } from "zod";
-import { blankToNull, parseBaseUrl, type Fetch } from "../kit/index.ts";
+import { blankToNull, parseBaseUrl, trimSlashes, type Fetch } from "../kit/index.ts";
 import { amzDate, sha256Hex, signS3, type S3Credentials } from "./s3.ts";
 
 export { signS3 } from "./s3.ts";
@@ -85,7 +85,7 @@ export type S3StoreConfig = {
 
 export function s3AssetStore(cfg: S3StoreConfig): AssetStore {
   const send = (method: "GET" | "PUT", key: string, body?: Uint8Array) => {
-    const url = new URL(`${cfg.endpoint.replace(/\/+$/, "")}/${cfg.bucket}/${cfg.prefix}/${key}`);
+    const url = new URL(`${trimSlashes(cfg.endpoint)}/${cfg.bucket}/${cfg.prefix}/${key}`);
     const headers: Record<string, string> = {
       "x-amz-content-sha256": sha256Hex(body ?? ""),
       "x-amz-date": amzDate(cfg.now?.() ?? new Date()),
@@ -115,24 +115,30 @@ export function s3AssetStore(cfg: S3StoreConfig): AssetStore {
   };
 }
 
+const OBJECT_PATH_PATTERN = /^[A-Za-z0-9_-][A-Za-z0-9._-]*(?:\/[A-Za-z0-9_-][A-Za-z0-9._-]*)*$/;
+const objectPath = z.string().regex(OBJECT_PATH_PATTERN);
+
 const s3EnvSchema = z.object({
   BACKUP_S3_ENDPOINT: z.string().min(1),
-  BACKUP_S3_ACCESS_KEY_ID: z.string().min(1),
-  BACKUP_S3_SECRET_ACCESS_KEY: z.string().min(1),
+  BACKUP_S3_BUCKET: objectPath,
+  BACKUP_S3_PREFIX: objectPath.default("citeladder"),
+  ASSET_S3_SECRET_ACCESS_KEY: z.string().min(1),
 });
 
 export const DEFAULT_ASSET_DIR = join(homedir(), ".citeladder", "assets");
 
 export function assetStoreFromEnv(env: NodeJS.ProcessEnv, fetch: Fetch): AssetStore {
   const bucket = blankToNull(env["BACKUP_S3_BUCKET"]);
-  if (bucket === null) return localAssetStore(blankToNull(env["ASSET_LOCAL_DIR"]) ?? DEFAULT_ASSET_DIR);
-  const s3 = s3EnvSchema.parse(env);
+  const keyId = blankToNull(env["ASSET_S3_ACCESS_KEY_ID"]);
+  if (bucket === null || keyId === null)
+    return localAssetStore(blankToNull(env["ASSET_LOCAL_DIR"]) ?? DEFAULT_ASSET_DIR);
+  const s3 = s3EnvSchema.parse({ ...env, BACKUP_S3_PREFIX: blankToNull(env["BACKUP_S3_PREFIX"]) ?? undefined });
   return s3AssetStore({
     endpoint: parseBaseUrl("BACKUP_S3_ENDPOINT", s3.BACKUP_S3_ENDPOINT),
-    bucket,
+    bucket: s3.BACKUP_S3_BUCKET,
     region: blankToNull(env["BACKUP_S3_REGION"]) ?? "us-east-1",
-    prefix: `${blankToNull(env["BACKUP_S3_PREFIX"]) ?? "citeladder"}-assets`,
-    credentials: { accessKeyId: s3.BACKUP_S3_ACCESS_KEY_ID, secretAccessKey: s3.BACKUP_S3_SECRET_ACCESS_KEY },
+    prefix: `${s3.BACKUP_S3_PREFIX}-assets`,
+    credentials: { accessKeyId: keyId, secretAccessKey: s3.ASSET_S3_SECRET_ACCESS_KEY },
     fetch,
   });
 }

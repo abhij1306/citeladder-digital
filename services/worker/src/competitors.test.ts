@@ -14,16 +14,16 @@ const adminUrl = testDatabaseUrl();
 describe.skipIf(adminUrl === undefined)("demo competitor ads seed", () => {
   let demo: DemoClient;
   let root: string;
+  const cleanup: (() => Promise<void>)[] = [];
 
   beforeAll(async () => {
     demo = await createDemoClient(adminUrl ?? "");
+    cleanup.push(() => demo.database.close());
     root = await mkdtemp(join(tmpdir(), "cl-competitor-assets-"));
+    cleanup.push(() => rm(root, { recursive: true, force: true }));
   });
 
-  afterAll(async () => {
-    await demo.database.close();
-    await rm(root, { recursive: true, force: true });
-  });
+  afterAll(() => Promise.all(cleanup.map((step) => step())));
 
   it("loads 4 competitors and 40 captured ads with their checks and assets, once", async () => {
     const assets = localAssetStore(root);

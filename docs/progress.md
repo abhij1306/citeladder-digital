@@ -40,7 +40,7 @@ Each builder updates its PR's row inside its own PR before merging. A new sessio
 | PR-G34 | M3+M4 gates | merged | https://github.com/abhij1306/citeladder-digital/pull/33 | yes | 2026-12-04 | M3+M4 gates: passed. Gaps fixed: Flows list had no dark-theme axe check or screenshots (added `flows-light`/`flows-dark`); no e2e proved every sidebar link reaches a built screen (added, with Admin); catch-all `/c/<client>/<unknown>` shows a plain "Page not found" with noindex, after the client check. Screenshot folders stay upper-case `M3`/`M4` (plan updated, decision). Screenshots refreshed from this run. |
 | PR-29 | T070 | todo | | | | |
 | PR-30 | T071 | todo | | | | |
-| PR-31 | T072 | todo | | | | |
+| PR-31 | T072 | merged | https://github.com/abhij1306/citeladder-digital/pull/35 | yes | 2026-12-04 | Core tables `competitors`, `competitor_ads`, `competitor_ad_checks` (migration 0005; composite client FKs, client-local dates, CHECKs); `@citeladder/adapters/competitor-ads` (`CompetitorAdSource`: manual capture parse, Meta `ads_archive` adapter disabled without `META_AD_LIBRARY_TOKEN`, licensed-provider stub); mock `GET /meta/:version/ads_archive`; `@citeladder/adapters/asset-store` (backup bucket under `<prefix>-assets/` with its own `ASSET_S3_*` key, SigV4; else local dir / `competitor-assets` volume); Console-only asset route `GET /api/c/:client/competitor-ads/:id/asset`; demo: 4 competitors, 40 captured ads with PNG assets and 92 checks via `pnpm db:seed` (12 demo Actions unchanged). Gate T072 green. Deferred to PR-32: Claude tagging, Add ad/re-check UI and API, a `pull_competitor_ads` schedule. |
 | PR-32 | T073 | todo | | | | |
 | PR-33 | T074 | todo | | | | |
 | PR-34 | T075 | todo | | | | |
