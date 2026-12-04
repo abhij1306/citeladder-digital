@@ -1,0 +1,7 @@
+services:
+  postiz:
+    environment:
+      NODE_EXTRA_CA_CERTS: /etc/ssl/certs/citeladder-extra-ca.crt
+      npm_config_cafile: /etc/ssl/certs/citeladder-extra-ca.crt
+    volumes:
+      - ${DEV_EXTRA_CA_FILE:?set DEV_EXTRA_CA_FILE}:/etc/ssl/certs/citeladder-extra-ca.crt:ro

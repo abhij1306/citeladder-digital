@@ -64,5 +64,5 @@ jobs:
       - name: Shellcheck
         run: |
           shopt -s nullglob
-          files=(deploy/*.sh scripts/*.sh)
+          files=(deploy/*.sh deploy/*/*.sh scripts/*.sh)
           if [ ${#files[@]} -gt 0 ]; then shellcheck "${files[@]}"; fi
