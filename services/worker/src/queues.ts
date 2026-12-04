@@ -20,6 +20,7 @@ const QUEUE_OF: Readonly<Record<JobName, QueueName>> = {
   refresh: "pipeline",
   match_orders: "pipeline",
   agent_run: "agents",
+  skill_run: "agents",
   actions_sweep: "actions",
   execute_action: "actions",
   measure_action: "actions",

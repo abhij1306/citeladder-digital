@@ -235,6 +235,11 @@ function changeRows(proposal: Proposal, campaigns: ReadonlyMap<string, CampaignI
           value: shown(`${proposal.change_pct > 0 ? "+" : "−"}${Math.abs(proposal.change_pct)}% bids`),
         },
       ];
+    case "add_negative":
+      return [
+        { label: campaignLabel(proposal.campaign, campaigns), value: shown("Add negative keywords") },
+        { label: "Terms", value: shown(proposal.terms.join(", ")) },
+      ];
     case "retire_creative":
       return [{ label: "Creative", value: shown(`${proposal.creative_id}, retire`) }];
     case "create_flow":

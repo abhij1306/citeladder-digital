@@ -1,5 +1,5 @@
 import type { AgentRuntime } from "@citeladder/agent-runtime";
-import { createLogger } from "@citeladder/core";
+import { createLogger, DEFAULT_INR_PER_USD } from "@citeladder/core";
 import { createClient } from "@citeladder/db";
 import { createTestDatabase, type TestDatabase } from "@citeladder/db/testing";
 import { demoData } from "@citeladder/mocks-server/airbyte";
@@ -16,11 +16,14 @@ export const TEST_NOW = new Date("2026-12-04T06:30:00Z");
 const UNUSED_RUNTIME: AgentRuntime = {
   kind: "fake",
   runCheck: () => Promise.reject(new Error("no agent runtime in this test")),
+  runSkill: () => Promise.reject(new Error("no agent runtime in this test")),
 };
 
 export const NO_AGENTS: AgentDeps = {
   runtime: UNUSED_RUNTIME,
   catalog: new Map(),
+  skills: new Map(),
+  inrPerUsd: DEFAULT_INR_PER_USD,
   toolUrls: {
     warehouse: "http://127.0.0.1:9/mcp",
     actions: "http://127.0.0.1:9/mcp",

@@ -6,14 +6,12 @@ import type { Database } from "./connection.ts";
 
 const count = z.coerce.number().int().nonnegative();
 
-const totalsSchema = z
-  .object({ contacts: count, email: count, whatsapp: count, repeat: count })
-  .transform((row) => ({
-    contacts: row.contacts,
-    emailOptIn: row.email,
-    waOptIn: row.whatsapp,
-    repeatBuyers: row.repeat,
-  }));
+const totalsSchema = z.object({ contacts: count, email: count, whatsapp: count, repeat: count }).transform((row) => ({
+  contacts: row.contacts,
+  emailOptIn: row.email,
+  waOptIn: row.whatsapp,
+  repeatBuyers: row.repeat,
+}));
 export type ContactTotals = z.output<typeof totalsSchema>;
 
 const segmentSchema = z

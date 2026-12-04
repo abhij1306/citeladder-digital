@@ -2,7 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import type { Logger } from "@citeladder/core";
 import { DEFAULT_MCP_PORT, RUN_TOKEN_SECRET_MIN_BYTES } from "@citeladder/mcp-host";
 import { z } from "zod";
-import { createFakeRuntime, type FakeScriptSource } from "./fake.ts";
+import { createFakeRuntime, type FakeScriptSource, type FakeSkillScriptSource } from "./fake.ts";
 import {
   createManagedAgentsRuntime,
   DEFAULT_AGENT_MODEL,
@@ -50,12 +50,19 @@ export type CreateRuntimeOptions = {
   readonly env: Readonly<Record<string, string | undefined>>;
   readonly logger: Logger;
   readonly fakeScripts: FakeScriptSource;
+  readonly fakeSkillScripts?: FakeSkillScriptSource;
 };
 
 export function createRuntime(options: CreateRuntimeOptions): AgentRuntime {
   const env = runtimeEnvSchema.parse(options.env);
   const choice = chooseRuntime(env);
-  if (choice === "fake") return createFakeRuntime({ secret: env.MCP_RUN_TOKEN_SECRET, scripts: options.fakeScripts });
+  if (choice === "fake") {
+    return createFakeRuntime({
+      secret: env.MCP_RUN_TOKEN_SECRET,
+      scripts: options.fakeScripts,
+      ...(options.fakeSkillScripts === undefined ? {} : { skillScripts: options.fakeSkillScripts }),
+    });
+  }
   return createManagedAgentsRuntime({
     client: new Anthropic({ apiKey: env.ANTHROPIC_API_KEY ?? null }),
     secret: env.MCP_RUN_TOKEN_SECRET,

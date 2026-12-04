@@ -93,6 +93,7 @@ export function planFor(action: StoredAction): Plan {
     case "segment_campaign":
       return { kind: "messaging", engine: proposal.executor, segmentId: proposal.segment_id };
     case "bid_change":
+    case "add_negative":
     case "copy_change":
     case "content_brief":
     case "creative_brief":

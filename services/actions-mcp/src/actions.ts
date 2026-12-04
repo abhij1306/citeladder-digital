@@ -5,6 +5,7 @@ import {
   type ActionInput,
   type CheckKey,
   type RunStatus,
+  type SkillRunStatus,
 } from "@citeladder/core";
 import { pgErrorCode, pgErrorConstraint, schema, type Database } from "@citeladder/db";
 import { and, count, desc, eq, gte, inArray, sql } from "drizzle-orm";
@@ -41,7 +42,13 @@ export type CreateRequest = {
 
 type Tx = Parameters<Parameters<Database["transaction"]>[0]>[0];
 
-const { actions, actionEvents, agentRuns } = schema;
+const { actions, actionEvents, agentRuns, skillRuns, skills } = schema;
+
+type RunOwner = {
+  readonly kind: "check" | "skill";
+  readonly status: RunStatus | SkillRunStatus;
+  readonly checkKey: CheckKey;
+};
 
 function rejected(...rejections: readonly Rejection[]): CreateOutcome {
   return { accepted: false, rejections };
@@ -52,10 +59,12 @@ const RUN_MISSING: Rejection = {
   reason: "This run does not exist for this client. Stop and end the run.",
 };
 
-function runGate(status: RunStatus): Rejection | undefined {
+function runGate(status: RunStatus | SkillRunStatus): Rejection | undefined {
   switch (status) {
     case "running":
       return undefined;
+    case "queued":
+      return { rule: "run_closed", reason: "This run has not started, so it cannot create Actions yet." };
     case "budget_stopped":
       return {
         rule: "run_budget_stopped",
@@ -151,13 +160,18 @@ async function duplicateRejections(tx: Tx, action: ActionInput): Promise<readonl
   ];
 }
 
-async function insertAction(tx: Tx, action: ActionInput, runId: string): Promise<string> {
+function runColumn(owner: RunOwner) {
+  return owner.kind === "check" ? actions.runId : actions.skillRunId;
+}
+
+async function insertAction(tx: Tx, action: ActionInput, run: { readonly id: string; readonly owner: RunOwner }) {
+  const runId = run.id;
   const [row] = await tx
     .insert(actions)
     .values({
       clientId: action.client_id,
       checkKey: action.check,
-      runId,
+      ...(run.owner.kind === "check" ? { runId } : { skillRunId: runId }),
       title: action.title,
       priority: action.priority,
       estImpactPaiseMonth: action.est_impact_paise_month,
@@ -177,8 +191,9 @@ async function insertAction(tx: Tx, action: ActionInput, runId: string): Promise
     actionId: row.id,
     type: "created",
     actor: "system",
-    payload: { run_id: runId },
+    payload: run.owner.kind === "check" ? { run_id: runId } : { skill_run_id: runId },
   });
+  if (run.owner.kind === "skill") return row.id;
   await tx
     .update(agentRuns)
     .set({ actionsRaised: sql`${agentRuns.actionsRaised} + 1` })
@@ -186,13 +201,29 @@ async function insertAction(tx: Tx, action: ActionInput, runId: string): Promise
   return row.id;
 }
 
-async function createInRun(tx: Tx, request: CreateRequest): Promise<CreateOutcome> {
-  const { run } = request;
-  const [current] = await tx
+async function runOwner(tx: Tx, run: RunContext): Promise<RunOwner | undefined> {
+  const [check] = await tx
     .select({ status: agentRuns.status, checkKey: agentRuns.checkKey })
     .from(agentRuns)
     .where(and(eq(agentRuns.clientId, run.clientId), eq(agentRuns.id, run.runId)))
     .for("update");
+  if (check !== undefined) return { kind: "check", ...check };
+  const [skillRun] = await tx
+    .select({ status: skillRuns.status, skillKey: skillRuns.skillKey })
+    .from(skillRuns)
+    .where(and(eq(skillRuns.clientId, run.clientId), eq(skillRuns.id, run.runId)))
+    .for("update");
+  if (skillRun === undefined) return undefined;
+  const [skill] = await tx
+    .select({ checkKey: skills.checkKey })
+    .from(skills)
+    .where(eq(skills.skillKey, skillRun.skillKey));
+  return skill === undefined ? undefined : { kind: "skill", status: skillRun.status, checkKey: skill.checkKey };
+}
+
+async function createInRun(tx: Tx, request: CreateRequest): Promise<CreateOutcome> {
+  const { run } = request;
+  const current = await runOwner(tx, run);
   if (current === undefined) return rejected(RUN_MISSING);
   const gate = runGate(current.status);
   if (gate !== undefined) return rejected(gate);
@@ -206,7 +237,7 @@ async function createInRun(tx: Tx, request: CreateRequest): Promise<CreateOutcom
   const [raised] = await tx
     .select({ n: count() })
     .from(actions)
-    .where(and(eq(actions.clientId, run.clientId), eq(actions.runId, run.runId)));
+    .where(and(eq(actions.clientId, run.clientId), eq(runColumn(current), run.runId)));
   const used = raised?.n ?? 0;
   if (used >= LIMITS.actionsPerRun) {
     return rejected({
@@ -221,7 +252,7 @@ async function createInRun(tx: Tx, request: CreateRequest): Promise<CreateOutcom
     ...(await duplicateRejections(tx, action)),
   ];
   if (problems.length > 0) return rejected(...problems);
-  const actionId = await insertAction(tx, action, run.runId);
+  const actionId = await insertAction(tx, action, { id: run.runId, owner: current });
   return { accepted: true, actionId, remainingInRun: LIMITS.actionsPerRun - used - 1 };
 }
 
@@ -237,7 +268,12 @@ function ownerRejections(action: ActionInput, clientId: string, checkKey: CheckK
         ]),
     ...(action.check === checkKey
       ? []
-      : [{ rule: "check_mismatch" as const, reason: `check must be "${checkKey}", the check this run is for.` }]),
+      : [
+          {
+            rule: "check_mismatch" as const,
+            reason: `check must be "${checkKey}", the check whose Actions this run raises.`,
+          },
+        ]),
   ];
 }
 

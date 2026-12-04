@@ -5,7 +5,10 @@ import {
   createLogger,
   manualRunJobId,
   QUEUE_PREFIX,
+  SKILL_RUN_JOB,
   agentRunPayloadSchema,
+  skillRunJobId,
+  skillRunPayloadSchema,
   type CheckKey,
 } from "@citeladder/core";
 import { Queue, QueueEvents } from "bullmq";
@@ -132,4 +135,20 @@ export async function runAdJob(env: NodeJS.ProcessEnv, job: AdJob, waitMs: numbe
     logger.warn("ad job not finished", { job: job.name, error: message });
     return message.includes("timed out") ? { kind: "pending" } : { kind: "unavailable" };
   }
+}
+
+export function queueSkillRun(queue: RunQueue, run: { readonly clientId: string; readonly runId: string }) {
+  const data = skillRunPayloadSchema.parse({ clientId: run.clientId, skillRunId: run.runId });
+  return addJobs(queue, [
+    {
+      name: SKILL_RUN_JOB,
+      data,
+      opts: {
+        jobId: skillRunJobId(run.runId),
+        attempts: 1,
+        removeOnComplete: { age: KEEP_DONE_SECONDS },
+        removeOnFail: { age: KEEP_FAILED_SECONDS },
+      },
+    },
+  ]);
 }

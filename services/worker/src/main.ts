@@ -1,7 +1,7 @@
 import { createRuntime, mcpServerUrls, runtimeEnvSchema } from "@citeladder/agent-runtime";
-import { catalogFakeScripts, loadCatalog } from "@citeladder/agents";
-import { createLogger, DEMO_CLIENT_SLUG, QUEUE_PREFIX } from "@citeladder/core";
-import { connect, schema } from "@citeladder/db";
+import { catalogFakeScripts, catalogSkillScripts, loadCatalog, loadSkillCatalog, skillRows } from "@citeladder/agents";
+import { createLogger, DEMO_CLIENT_SLUG, inrPerUsdFromEnv, QUEUE_PREFIX } from "@citeladder/core";
+import { connect, schema, syncSkills } from "@citeladder/db";
 import { createFixtureIngestor, syncTrackingFromEnv } from "@citeladder/ingest";
 import { demoData } from "@citeladder/mocks-server/airbyte";
 import { and, eq, sql } from "drizzle-orm";
@@ -22,11 +22,14 @@ const config = configFromEnv(process.env);
 const connection = connect(config.databaseUrl);
 const engineEnv = await withStoredSecrets(connection.db, { env: process.env, logger });
 const demoOnly = (clientId: string) => (clientId === DEMO_CLIENT_SLUG ? demoData() : null);
-const catalog = await loadCatalog();
+const isDemo = (clientId: string) => clientId === DEMO_CLIENT_SLUG;
+const [catalog, skills] = await Promise.all([loadCatalog(), loadSkillCatalog()]);
+await syncSkills(connection.db, skillRows(skills));
 const runtime = createRuntime({
   env: process.env,
   logger,
-  fakeScripts: catalogFakeScripts(catalog, (clientId) => clientId === DEMO_CLIENT_SLUG),
+  fakeScripts: catalogFakeScripts(catalog, isDemo),
+  fakeSkillScripts: catalogSkillScripts(skills, isDemo),
 });
 
 const settings = {
@@ -45,6 +48,8 @@ const workers = createWorkers(
     agents: {
       runtime,
       catalog,
+      skills,
+      inrPerUsd: inrPerUsdFromEnv(process.env),
       toolUrls: mcpServerUrls(process.env),
       staleAfterMs: runtimeEnvSchema.parse(process.env).AGENT_MAX_RUN_SECONDS * 1_000 + STALE_RUN_MARGIN_MS,
     },
@@ -113,6 +118,7 @@ logger.info("worker started", {
   ingest: config.ingestMode,
   runtime: runtime.kind,
   checks: catalog.size,
+  skills: skills.size,
   healthPort: config.healthPort,
 });
 

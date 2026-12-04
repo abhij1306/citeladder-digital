@@ -47,8 +47,15 @@
     {
       "idx": 6,
       "version": "7",
-      "when": 1796419114534,
-      "tag": "0006_ad_drafts",
+      "when": 1796418647412,
+      "tag": "0006_skills",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796428283132,
+      "tag": "0007_ad_drafts",
       "breakpoints": true
     }
   ]

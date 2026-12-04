@@ -1,7 +1,11 @@
 import { readFile } from "node:fs/promises";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
-import { createActionsServer, loadMeasurementQueryIds, type CreateOutcome } from "@citeladder/actions-mcp";
+import {
+  createActionsServer,
+  loadMeasurementQueryIds,
+  type CreateOutcome,
+} from "@citeladder/actions-mcp";
 import {
   createFakeRuntime,
   errorMessage,
@@ -9,10 +13,20 @@ import {
   type RunCheckInput,
   type McpServerName,
   type RunResult,
+  type RunSkillInput,
+  type SkillRunResult,
   type TranscriptEntry,
 } from "@citeladder/agent-runtime";
-import { addDays, DEFAULT_TIMEZONE, measurementSchema, type CheckKey, type Logger } from "@citeladder/core";
-import { createClient, schema } from "@citeladder/db";
+import {
+  addDays,
+  DEFAULT_TIMEZONE,
+  measurementSchema,
+  skillInputValuesSchema,
+  reportJson,
+  skillReportDraftSchema,
+  type Logger,
+} from "@citeladder/core";
+import { createClient, createUser, schema, syncSkills } from "@citeladder/db";
 import { createTestDatabase, type TestDatabase } from "@citeladder/db/testing";
 import { listenMcp, type RunContext } from "@citeladder/mcp-host";
 import { createApp } from "@citeladder/mocks-server";
@@ -29,6 +43,14 @@ import {
   type Scenario,
 } from "./catalog.ts";
 import { contains, unsupportedEvidence } from "./evidence.ts";
+import {
+  reportFigureProblems,
+  skillContextSchema,
+  skillRows,
+  skillScript,
+  type SkillDefinition,
+  type SkillScenario,
+} from "./skills.ts";
 
 export type RuntimeKind = "fake" | "managed";
 
@@ -38,7 +60,7 @@ export type ScenarioRuntime = {
 };
 
 export type ScenarioOutcome = {
-  readonly check: CheckKey;
+  readonly check: string;
   readonly scenario: string;
   readonly kind: Scenario["kind"];
   readonly status: RunResult["status"];
@@ -61,6 +83,8 @@ export type EvalOptions = {
   readonly checks: readonly CheckDefinition[];
   readonly runtime: RuntimeKind;
   readonly forScenario?: (scenario: Scenario) => ScenarioRuntime;
+  readonly skills?: readonly SkillDefinition[];
+  readonly forSkillScenario?: (skill: SkillDefinition, scenario: SkillScenario) => ScenarioRuntime;
   readonly publicUrls?: Readonly<Record<McpServerName, string>>;
   readonly ports?: Readonly<{ actions: number; warehouse: number; mocks: number }>;
 };
@@ -240,18 +264,73 @@ async function runCheckOrFail(runtime: AgentRuntime, input: RunCheckInput): Prom
   }
 }
 
+async function prepareClient(
+  stack: Stack,
+  input: { readonly slug: string; readonly name: string; readonly scenario: Scenario },
+) {
+  await createClient(stack.database.db, { client: { slug: input.slug, name: input.name }, actor: "eval" });
+  await applyFixtureInOneTransaction(stack.sql, input.slug, input.scenario.fixture);
+  await stack.setMocks(input.scenario.mocks);
+}
+
+type Judged = {
+  readonly subject: string;
+  readonly scenario: Scenario & { readonly name: string };
+  readonly slug: string;
+  readonly runId: string;
+  readonly result: RunResult;
+  readonly created: readonly { readonly fingerprint: string; readonly measurement: unknown }[];
+  readonly extraProblems: readonly string[];
+  readonly tokenBudget: number;
+};
+
+async function judge(stack: Stack, input: Judged): Promise<ScenarioOutcome> {
+  const { scenario, result } = input;
+  const found = input.created.map((row) => row.fingerprint).toSorted((a, b) => a.localeCompare(b));
+  const expected = scenario.expected_fingerprints.toSorted((a, b) => a.localeCompare(b));
+  const measurement = await Promise.all(
+    input.created.map((row) =>
+      measurementProblems(stack, { slug: input.slug, asOf: scenario.as_of, measurement: row.measurement }),
+    ),
+  );
+  const problems = [
+    ...(result.status === "failed" ? [result.error] : []),
+    ...input.extraProblems,
+    ...measurement.flat(),
+  ];
+  const rejections = stack.rejectionsIn(input.runId);
+  const missing = expected.filter((fingerprint) => !found.includes(fingerprint));
+  const unexpected = found.filter((fingerprint) => !expected.includes(fingerprint));
+  return {
+    check: input.subject,
+    scenario: scenario.name,
+    kind: scenario.kind,
+    status: result.status,
+    expected,
+    found,
+    missing,
+    unexpected,
+    rejections,
+    problems,
+    tokens: result.tokensIn + result.tokensOut,
+    tokenBudget: input.tokenBudget,
+    costUsdMicros: result.costUsdMicros,
+    passed:
+      result.status === "ok" &&
+      missing.length === 0 &&
+      unexpected.length === 0 &&
+      rejections === 0 &&
+      problems.length === 0,
+  };
+}
+
 async function runScenario(
   stack: Stack,
   options: EvalOptions,
   job: { readonly check: CheckDefinition; readonly scenario: Scenario; readonly slug: string },
 ): Promise<ScenarioOutcome> {
   const { check, scenario, slug } = job;
-  await createClient(stack.database.db, {
-    client: { slug, name: `Eval ${check.key} ${scenario.name}` },
-    actor: "eval",
-  });
-  await applyFixtureInOneTransaction(stack.sql, slug, scenario.fixture);
-  await stack.setMocks(scenario.mocks);
+  await prepareClient(stack, { slug, name: `Eval ${check.key} ${scenario.name}`, scenario });
   const [run] = await stack.database.db
     .insert(schema.agentRuns)
     .values({ clientId: slug, checkKey: check.key })
@@ -292,52 +371,140 @@ async function runScenario(
     .select({ fingerprint: schema.actions.fingerprint, measurement: schema.actions.measurement })
     .from(schema.actions)
     .where(and(eq(schema.actions.clientId, slug), eq(schema.actions.runId, run.id)));
-  const found = created.map((row) => row.fingerprint).toSorted();
-  const expected = scenario.expected_fingerprints.toSorted();
   const transcript = scenarioRuntime.transcript(result.transcriptRef);
-  const measurement = await Promise.all(
-    created.map((row) => measurementProblems(stack, { slug, asOf: scenario.as_of, measurement: row.measurement })),
-  );
-  const problems = [
-    ...(result.status === "failed" ? [result.error] : []),
-    ...(transcript === undefined ? [] : scriptProblems(scenario, transcript)),
-    ...measurement.flat(),
-  ];
-  const rejections = stack.rejectionsIn(run.id);
-  const missing = expected.filter((fingerprint) => !found.includes(fingerprint));
-  const unexpected = found.filter((fingerprint) => !expected.includes(fingerprint));
-  return {
-    check: check.key,
-    scenario: scenario.name,
-    kind: scenario.kind,
-    status: result.status,
-    expected,
-    found,
-    missing,
-    unexpected,
-    rejections,
-    problems,
-    tokens: result.tokensIn + result.tokensOut,
+  return judge(stack, {
+    subject: check.key,
+    scenario,
+    slug,
+    runId: run.id,
+    result,
+    created,
+    extraProblems: transcript === undefined ? [] : scriptProblems(scenario, transcript),
     tokenBudget: check.defaults.token_budget,
-    costUsdMicros: result.costUsdMicros,
-    passed:
-      result.status === "ok" &&
-      missing.length === 0 &&
-      unexpected.length === 0 &&
-      rejections === 0 &&
-      problems.length === 0,
+  });
+}
+
+export function fakeSkillRuntime(secret: string) {
+  return (skill: SkillDefinition, scenario: SkillScenario): ScenarioRuntime => {
+    const runtime = createFakeRuntime({
+      secret,
+      scripts: () => undefined,
+      skillScripts: (input) => skillScript(skill, scenario, input.clientId),
+    });
+    return { runtime, transcript: runtime.transcript };
   };
+}
+
+export function reportProblems(
+  finalText: string | null,
+  transcript: readonly TranscriptEntry[] | undefined,
+): readonly string[] {
+  if (finalText === null) return ["the run ended without a report"];
+  const parsed = skillReportDraftSchema.safeParse(reportJson(finalText));
+  if (!parsed.success) return [`the report does not match the fixed shape: ${z.prettifyError(parsed.error)}`];
+  const report = parsed.data;
+  const unsourced = reportFigureProblems(report);
+  const unsupported =
+    transcript === undefined
+      ? []
+      : report.findings.flatMap((finding, index) =>
+          unsupportedEvidence(finding, transcript).map((problem) => `finding ${index}: ${problem}`),
+        );
+  return [...unsourced, ...unsupported];
+}
+
+async function runSkillOrFail(runtime: AgentRuntime, input: RunSkillInput): Promise<SkillRunResult> {
+  try {
+    return await runtime.runSkill(input);
+  } catch (error) {
+    return {
+      status: "failed",
+      error: errorMessage(error),
+      tokensIn: 0,
+      tokensOut: 0,
+      costUsdMicros: 0,
+      transcriptRef: `failed:${input.runId}`,
+      finalText: null,
+    };
+  }
+}
+
+async function runSkillScenario(
+  stack: Stack,
+  options: EvalOptions,
+  job: { readonly skill: SkillDefinition; readonly scenario: SkillScenario; readonly slug: string },
+): Promise<ScenarioOutcome> {
+  const { skill, scenario, slug } = job;
+  await prepareClient(stack, { slug, name: `Eval ${skill.key} ${scenario.name}`, scenario });
+  const startedBy = await createUser(stack.database.db, {
+    user: { email: `eval-${slug}@example.test`, name: "Eval", role: "marketer" },
+    actor: "eval",
+  });
+  const inputs = skillInputValuesSchema(skill.inputs).parse(scenario.inputs);
+  const [run] = await stack.database.db
+    .insert(schema.skillRuns)
+    .values({ clientId: slug, skillKey: skill.key, inputs, startedBy, status: "running" })
+    .returning({ id: schema.skillRuns.id });
+  if (run === undefined) throw new Error("skill run insert returned no row");
+
+  const scenarioRuntime = (options.forSkillScenario ?? fakeSkillRuntime(options.secret))(skill, scenario);
+  const result = await runSkillOrFail(scenarioRuntime.runtime, {
+    clientId: slug,
+    runId: run.id,
+    skillKey: skill.key,
+    instructions: skill.instructions,
+    tools: skill.tools.servers.map((server) => ({ server, url: stack.urls[server] })),
+    allowedTools: skill.tools.tools,
+    tokenBudget: skill.budget.token_budget,
+    maxRunSeconds: skill.budget.max_run_seconds,
+    context: skillContextSchema.parse({ client_id: slug, as_of: scenario.as_of, inputs }),
+  });
+  await stack.database.db
+    .update(schema.skillRuns)
+    .set({
+      status: result.status,
+      finishedAt: new Date(),
+      tokensIn: result.tokensIn,
+      tokensOut: result.tokensOut,
+      costUsdMicros: result.costUsdMicros,
+    })
+    .where(and(eq(schema.skillRuns.clientId, slug), eq(schema.skillRuns.id, run.id)));
+
+  const created = await stack.database.db
+    .select({ fingerprint: schema.actions.fingerprint, measurement: schema.actions.measurement })
+    .from(schema.actions)
+    .where(and(eq(schema.actions.clientId, slug), eq(schema.actions.skillRunId, run.id)));
+  const transcript = scenarioRuntime.transcript(result.transcriptRef);
+  return judge(stack, {
+    subject: `skill:${skill.key}`,
+    scenario,
+    slug,
+    runId: run.id,
+    result,
+    created,
+    extraProblems: [
+      ...(transcript === undefined ? [] : scriptProblems(scenario, transcript)),
+      ...reportProblems(result.finalText, transcript),
+    ],
+    tokenBudget: skill.budget.token_budget,
+  });
 }
 
 export async function runEval(options: EvalOptions): Promise<readonly ScenarioOutcome[]> {
   const stack = await startStack(options);
-  const jobs = options.checks.flatMap((check) => check.scenarios.map((scenario) => ({ check, scenario })));
+  const skills = options.skills ?? [];
+  const jobs = [
+    ...options.checks.flatMap((check) =>
+      check.scenarios.map((scenario) => (slug: string) => runScenario(stack, options, { check, scenario, slug })),
+    ),
+    ...skills.flatMap((skill) =>
+      skill.scenarios.map((scenario) => (slug: string) => runSkillScenario(stack, options, { skill, scenario, slug })),
+    ),
+  ];
   try {
+    await syncSkills(stack.database.db, skillRows(new Map(skills.map((skill) => [skill.key, skill]))));
     return await jobs.reduce<Promise<readonly ScenarioOutcome[]>>(
-      async (previous, job, index) => [
-        ...(await previous),
-        await runScenario(stack, options, { ...job, slug: `${stack.database.prefix}_e${index}` }),
-      ],
+      async (previous, job, index) => [...(await previous), await job(`${stack.database.prefix}_e${index}`)],
       Promise.resolve([]),
     );
   } finally {

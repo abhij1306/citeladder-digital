@@ -2,7 +2,7 @@ import type { AddressInfo } from "node:net";
 import { createActionsServer, loadMeasurementQueryIds } from "@citeladder/actions-mcp";
 import { createFakeRuntime, type AgentRuntime, type RunCheckInput } from "@citeladder/agent-runtime";
 import { catalogFakeScripts, DEMO_FINGERPRINTS, loadCatalog, MEASUREMENT_QUERIES_DIR } from "@citeladder/agents";
-import { createLogger } from "@citeladder/core";
+import { createLogger, DEFAULT_INR_PER_USD } from "@citeladder/core";
 import { schema } from "@citeladder/db";
 import { testDatabaseUrl } from "@citeladder/db/testing";
 import { listenMcp } from "@citeladder/mcp-host";
@@ -96,11 +96,14 @@ describe.skipIf(adminUrl === undefined)("agent runs in the worker", () => {
         seen.push(input);
         return fake.runCheck(input);
       },
+      runSkill: fake.runSkill,
     };
     const mocksOrigin = origin(mocks);
     agents = {
       runtime,
       catalog,
+      skills: new Map(),
+      inrPerUsd: DEFAULT_INR_PER_USD,
       staleAfterMs: 60_000,
       toolUrls: {
         actions: `${origin(actions)}/mcp`,

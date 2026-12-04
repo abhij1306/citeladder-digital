@@ -155,6 +155,7 @@ services:
       CF_ACCESS_AUD: ${CF_ACCESS_AUD:-}
       CONSOLE_ADMIN_EMAIL: ${ADMIN_EMAIL:?}
       CONTACT_KEY_SECRET: ${CONTACT_KEY_SECRET:?}
+      INR_PER_USD: ${INR_PER_USD:-}
     volumes:
       - competitor-assets:/data/competitor-assets
     build:
@@ -199,6 +200,7 @@ services:
       AGENT_ENVIRONMENT_ID: ${AGENT_ENVIRONMENT_ID:-}
       AGENT_MAX_RUN_SECONDS: ${AGENT_MAX_RUN_SECONDS:-}
       AGENT_USD_PER_MILLION_TOKENS_CAP: ${AGENT_USD_PER_MILLION_TOKENS_CAP:-}
+      INR_PER_USD: ${INR_PER_USD:-}
       META_AD_LIBRARY_COUNTRIES: ${META_AD_LIBRARY_COUNTRIES:-}
     volumes:
       - competitor-assets:/data/competitor-assets

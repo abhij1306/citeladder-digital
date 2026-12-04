@@ -1,0 +1,6 @@
+{
+  "fields": [
+    { "kind": "campaign", "key": "campaign", "label": "Campaign", "platform": "google" },
+    { "kind": "period_days", "key": "period_days", "label": "Period (days)", "default": 30 }
+  ]
+}
