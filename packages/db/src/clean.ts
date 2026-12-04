@@ -1,4 +1,5 @@
 import { readFileSync, readdirSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { clientSlugSchema } from "@citeladder/core";
 import { sql } from "drizzle-orm";
@@ -12,13 +13,15 @@ type Executor = Pick<Database, "execute">;
 export type CleanMigration = { readonly tag: string; readonly statements: readonly string[] };
 export type CleanView = { readonly name: string; readonly statement: string };
 
-const CLEAN_FOLDER = fileURLToPath(new URL("../clean/migrations/", import.meta.url));
-const VIEWS_FOLDER = fileURLToPath(new URL("../views/", import.meta.url));
 const TEMPLATE_NAME = new RegExp(String.raw`\b${CLEAN_TEMPLATE_SCHEMA}\b`, "g");
 const VIEW_FILE = /^\d+_([a-z0-9_]+)\.sql$/;
 
 const journalSchema = z.object({ entries: z.array(z.object({ tag: z.string().min(1) })) });
 const tagRowSchema = z.object({ tag: z.string() });
+
+function packageFolder(...parts: readonly string[]): string {
+  return join(dirname(fileURLToPath(import.meta.url)), "..", ...parts);
+}
 
 export function cleanSchemaName(slug: string): string {
   return `c_${clientSlugSchema.parse(slug)}`;
@@ -29,10 +32,11 @@ export function cleanTablesFor(slug: string): CleanTables {
 }
 
 export function cleanMigrationList(): readonly CleanMigration[] {
-  const journal = journalSchema.parse(JSON.parse(readFileSync(`${CLEAN_FOLDER}meta/_journal.json`, "utf8")));
+  const folder = packageFolder("clean", "migrations");
+  const journal = journalSchema.parse(JSON.parse(readFileSync(join(folder, "meta", "_journal.json"), "utf8")));
   return journal.entries.map(({ tag }) => ({
     tag,
-    statements: readFileSync(`${CLEAN_FOLDER}${tag}.sql`, "utf8")
+    statements: readFileSync(join(folder, `${tag}.sql`), "utf8")
       .split("--> statement-breakpoint")
       .map((statement) => statement.trim())
       .filter((statement) => statement !== ""),
@@ -40,11 +44,12 @@ export function cleanMigrationList(): readonly CleanMigration[] {
 }
 
 export function cleanViewList(): readonly CleanView[] {
-  return readdirSync(VIEWS_FOLDER)
+  const folder = packageFolder("views");
+  return readdirSync(folder)
     .toSorted()
     .flatMap((file) => {
       const name = VIEW_FILE.exec(file)?.[1];
-      return name === undefined ? [] : [{ name, statement: readFileSync(`${VIEWS_FOLDER}${file}`, "utf8") }];
+      return name === undefined ? [] : [{ name, statement: readFileSync(join(folder, file), "utf8") }];
     });
 }
 

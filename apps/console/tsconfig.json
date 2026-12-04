@@ -8,6 +8,7 @@
     "allowJs": false,
     "incremental": true,
     "plugins": [{ "name": "next" }],
+    "paths": { "@/*": ["./*"] },
     "types": ["node"]
   },
   "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts"],
