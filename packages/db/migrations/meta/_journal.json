@@ -15,6 +15,13 @@
       "when": 1796381610691,
       "tag": "0001_clean_migrations",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796385228449,
+      "tag": "0002_harden_agent_roles",
+      "breakpoints": true
     }
   ]
 }
