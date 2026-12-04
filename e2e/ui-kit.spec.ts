@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
 const themes = ["light", "dark"] as const;
+const shotDir = process.env["UPDATE_DIRECTION_SHOTS"] === "1" ? "docs/design/direction" : "test-results";
 
 for (const theme of themes) {
   test.describe(`UI kit in the ${theme} theme`, () => {
@@ -22,9 +23,9 @@ for (const theme of themes) {
       const results = await new AxeBuilder({ page }).analyze();
       expect(results.violations.map((violation) => `${violation.id}: ${violation.help}`)).toEqual([]);
 
-      await page.screenshot({ path: `docs/design/direction/ui-${theme}.png` });
+      await page.screenshot({ path: `${shotDir}/ui-${theme}.png` });
       await page.setViewportSize({ width: 1440, height: 2000 });
-      await page.screenshot({ path: `docs/design/direction/ui-${theme}-full.png` });
+      await page.screenshot({ path: `${shotDir}/ui-${theme}-full.png` });
     });
   });
 }
@@ -36,6 +37,8 @@ test("collapses the sidebar to an icon rail under 1280 px and keeps names for as
   await page.goto("/ui");
   const rail = await page.getByRole("navigation", { name: "Main navigation" }).boundingBox();
   expect(rail?.width).toBeLessThanOrEqual(56);
+  const label = await page.getByText("Contacts and segments").boundingBox();
+  expect(label?.width).toBeLessThanOrEqual(1);
   await expect(page.getByRole("link", { name: "Revenue truth" })).toHaveAttribute("aria-current", "page");
   const overflow = await page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth");
   expect(overflow).toBe(0);

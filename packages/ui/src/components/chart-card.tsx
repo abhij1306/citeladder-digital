@@ -54,7 +54,10 @@ export function ChartCard({
       {legend.length > 0 ? (
         <ul className="m-0 mt-auto grid list-none grid-cols-[repeat(auto-fit,minmax(120px,1fr))] gap-2 p-4 pt-4">
           {legend.map((item) => (
-            <li key={item.label} className="flex min-w-0 flex-col gap-0.5 rounded-md bg-muted px-3 py-2">
+            <li
+              key={`${item.series}-${item.label}`}
+              className="flex min-w-0 flex-col gap-0.5 rounded-md bg-muted px-3 py-2"
+            >
               <span className="flex min-w-0 items-center gap-2 text-xs leading-4 text-muted-foreground">
                 <span aria-hidden className={cn("size-2 shrink-0 rounded-xs", swatch[item.series])} />
                 <span className="truncate">{item.label}</span>

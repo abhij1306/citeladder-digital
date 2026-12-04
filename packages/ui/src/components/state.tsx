@@ -12,7 +12,7 @@ export function EmptyState({ title, children, action, className }: EmptyStatePro
   return (
     <div className={cn("mx-auto flex max-w-[480px] flex-col items-center gap-2 px-4 py-12 text-center", className)}>
       <h2 className="m-0 text-base leading-6 font-semibold text-foreground">{title}</h2>
-      <p className="m-0 text-sm leading-5 text-muted-foreground">{children}</p>
+      <div className="text-sm leading-5 text-muted-foreground">{children}</div>
       {action ? <div className="mt-2 flex items-center gap-2">{action}</div> : null}
     </div>
   );

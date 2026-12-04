@@ -319,7 +319,7 @@ Tabs Clients | Users; each a card with one table and a primary "Add client" / "I
 
 ## 9. Reference screenshots
 
-`/ui` at 1440 × 900, device scale 1:
+`/ui` at 1440 × 900, device scale 1. Regenerate with `UPDATE_DIRECTION_SHOTS=1 pnpm exec playwright test e2e/ui-kit.spec.ts`.
 
 | Light | Dark |
 | --- | --- |

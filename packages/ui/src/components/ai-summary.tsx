@@ -22,7 +22,7 @@ export function AiSummary({ children, action, meta, className }: AiSummaryProps)
         <span className="font-mono text-xs leading-4 font-medium whitespace-nowrap">AI summary</span>
         {meta ? <span className="truncate text-xs leading-4">{meta}</span> : null}
       </div>
-      <p className="m-0 text-sm leading-5">
+      <div className="text-sm leading-5">
         {children}
         {action ? (
           <>
@@ -32,7 +32,7 @@ export function AiSummary({ children, action, meta, className }: AiSummaryProps)
             </a>
           </>
         ) : null}
-      </p>
+      </div>
     </aside>
   );
 }

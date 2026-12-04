@@ -36,7 +36,7 @@ export function SidebarClient({ name, meta, className, ...props }: SidebarClient
         aria-hidden
         className="inline-flex size-6 shrink-0 items-center justify-center rounded-xs bg-accent text-xs leading-4 font-semibold text-on-accent"
       >
-        {name.slice(0, 1)}
+        {Array.from(name)[0]}
       </span>
       <span className={cn("flex min-w-0 flex-1 flex-col", hideWhenCollapsed)}>
         <span className="truncate text-sm leading-5 font-medium text-foreground">{name}</span>

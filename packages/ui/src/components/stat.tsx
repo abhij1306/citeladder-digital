@@ -32,7 +32,7 @@ export function kpiColumns(count: number): string {
 }
 
 export function KpiRow({ children, className }: { children: ReactNode; className?: string }) {
-  const count = Children.count(children);
+  const count = Children.toArray(children).length;
   const style = { "--kpi-cols": String(count) } as CSSProperties;
   return (
     <dl className={cn("m-0 grid grid-cols-1 gap-4", kpiColumns(count), className)} style={style}>
