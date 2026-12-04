@@ -76,7 +76,8 @@ export async function requestJson<T>(http: EngineHttp, request: EngineRequest<T>
   const search = new URLSearchParams(
     request.query?.map(([key, value]): [string, string] => [key, value]) ?? [],
   ).toString();
-  const url = `${http.baseUrl}${request.path}${search === "" ? "" : `?${search}`}`;
+  const suffix = search === "" ? "" : `?${search}`;
+  const url = `${http.baseUrl}${request.path}${suffix}`;
   const init: RequestInit = {
     method: request.method,
     headers: requestHeaders(http, request),
@@ -126,18 +127,26 @@ export function memoryLedger(): IdempotencyLedger {
   };
 }
 
-export async function* pages<T>(
-  fetchPage: (page: number) => Promise<readonly T[]>,
+export type PageFetch<T> = (page: number, collected: readonly T[]) => Promise<readonly T[]>;
+
+export async function collectPages<T>(
+  fetchPage: PageFetch<T>,
   more: (page: number, rows: readonly T[]) => boolean,
-): AsyncGenerator<readonly T[]> {
-  let page = 1;
-  let rows = await fetchPage(page);
-  while (rows.length > 0) {
-    yield rows;
-    if (!more(page, rows) || page >= LIMITS.engineListPages) return;
-    page += 1;
-    rows = await fetchPage(page);
-  }
+): Promise<T[]> {
+  const collected: T[] = [];
+  const nextPage = async (page: number): Promise<T[]> => {
+    const rows = await fetchPage(page, collected);
+    collected.push(...rows);
+    if (rows.length === 0 || !more(page, rows) || page >= LIMITS.engineListPages) return collected;
+    return nextPage(page + 1);
+  };
+  return nextPage(1);
+}
+
+export async function collect<T>(iterable: AsyncIterable<T>): Promise<T[]> {
+  const rows: T[] = [];
+  for await (const row of iterable) rows.push(row);
+  return rows;
 }
 
 const baseUrlSchema = z.url({ protocol: /^https?$/ });

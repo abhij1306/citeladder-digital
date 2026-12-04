@@ -6,7 +6,7 @@ import {
   parseBaseUrl,
   health,
   isNotFound,
-  pages,
+  collectPages,
   requestJson,
   type Adapter,
   type EngineHttp,
@@ -103,11 +103,8 @@ async function clientCampaigns(cfg: ListmonkConfig, listIds: ReadonlySet<number>
     total = response.data.total;
     return response.data.results;
   };
-  const owned: ListmonkCampaign[] = [];
-  for await (const rows of pages(fetchPage, (page) => page * CAMPAIGN_PAGE_SIZE < total)) {
-    owned.push(...rows.filter((campaign) => ownedBy(campaign, listIds)));
-  }
-  return owned;
+  const all = await collectPages(fetchPage, (page) => page * CAMPAIGN_PAGE_SIZE < total);
+  return all.filter((campaign) => ownedBy(campaign, listIds));
 }
 
 function segmentReach(list: ListmonkList): MessagingRecord | null {
