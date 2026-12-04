@@ -1,0 +1,66 @@
+import type { CheckKey } from "./domain.ts";
+
+export type Thresholds = Readonly<Record<string, number>>;
+
+export type CheckDefaults = {
+  readonly scheduleCron: string;
+  readonly tokenBudget: number;
+  readonly thresholds: Thresholds;
+};
+
+export const SCHEDULE_TIMEZONE = "Asia/Kolkata";
+export const DEFAULT_TOKEN_BUDGET = 150_000;
+export const HOURLY_TOKEN_BUDGET = 30_000;
+
+export const CHECK_DEFAULTS: Readonly<Record<CheckKey, CheckDefaults>> = {
+  revenue_truth: {
+    scheduleCron: "0 6 * * 1",
+    tokenBudget: DEFAULT_TOKEN_BUDGET,
+    thresholds: {
+      claim_excess_pct: 25,
+      claim_excess_days: 14,
+      matched_return_gap_x: 1,
+      lost_impression_share_budget_pct: 20,
+    },
+  },
+  profit_by_product: {
+    scheduleCron: "0 6 * * *",
+    tokenBudget: DEFAULT_TOKEN_BUDGET,
+    thresholds: { negative_margin_days: 14, low_stock_units: 10, return_rate_pct: 15 },
+  },
+  feed_audit: {
+    scheduleCron: "0 6 * * 3",
+    tokenBudget: DEFAULT_TOKEN_BUDGET,
+    thresholds: { price_mismatch_paise: 1 },
+  },
+  paid_vs_ai_answers: {
+    scheduleCron: "0 6 * * 4",
+    tokenBudget: DEFAULT_TOKEN_BUDGET,
+    thresholds: { organic_rank: 1 },
+  },
+  creative_fatigue: {
+    scheduleCron: "0 6 * * *",
+    tokenBudget: DEFAULT_TOKEN_BUDGET,
+    thresholds: { ctr_drop_pct: 30, ctr_window_days: 14, min_spend_share_pct: 20, dominant_spend_share_pct: 50 },
+  },
+  customer_voice_copy: {
+    scheduleCron: "0 6 1 * *",
+    tokenBudget: DEFAULT_TOKEN_BUDGET,
+    thresholds: { min_pages: 5 },
+  },
+  lifecycle_gaps: {
+    scheduleCron: "0 6 * * 5",
+    tokenBudget: DEFAULT_TOKEN_BUDGET,
+    thresholds: { min_reachable_contacts: 500, flow_conversion_vs_median: 0.5, median_window_days: 30 },
+  },
+  budget_anomalies: {
+    scheduleCron: "0 * * * *",
+    tokenBudget: HOURLY_TOKEN_BUDGET,
+    thresholds: { move_pct: 50, median_window_days: 14 },
+  },
+  incrementality_plan: {
+    scheduleCron: "0 6 1 1,4,7,10 *",
+    tokenBudget: DEFAULT_TOKEN_BUDGET,
+    thresholds: { min_history_weeks: 104, min_channel_spend_share_pct: 20 },
+  },
+};

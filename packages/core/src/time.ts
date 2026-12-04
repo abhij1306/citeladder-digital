@@ -1,0 +1,155 @@
+import { z } from "zod";
+import { LIMITS } from "./limits.ts";
+
+export const DEFAULT_TIMEZONE = "Asia/Kolkata";
+
+const MS_PER_DAY = 86_400_000;
+const MONTH_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+export function isTimeZone(value: string): boolean {
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: value });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export const timeZoneSchema = z.string().refine(isTimeZone, "unknown IANA time zone");
+export const localDateSchema = z.iso.date();
+export const monthSchema = z.string().regex(MONTH_PATTERN, "month must be YYYY-MM");
+export type LocalDate = string;
+
+export const periodSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("month"), month: monthSchema }),
+  z.object({
+    kind: z.literal("days"),
+    days: z.number().int().min(1).max(LIMITS.periodDaysMax),
+    through: localDateSchema,
+  }),
+]);
+export type Period = z.infer<typeof periodSchema>;
+
+export type PeriodRange = {
+  readonly from: LocalDate;
+  readonly to: LocalDate;
+  readonly start: Date;
+  readonly end: Date;
+};
+
+const partsFormatters = new Map<string, Intl.DateTimeFormat>();
+
+function partsFormatter(timeZone: string): Intl.DateTimeFormat {
+  const cached = partsFormatters.get(timeZone);
+  if (cached) return cached;
+  const formatter = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    hourCycle: "h23",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  });
+  partsFormatters.set(timeZone, formatter);
+  return formatter;
+}
+
+function wallClock(instant: Date, timeZone: string): Map<string, number> {
+  const parts = partsFormatter(timeZone).formatToParts(instant);
+  return new Map(parts.filter((part) => part.type !== "literal").map((part) => [part.type, Number(part.value)]));
+}
+
+function part(parts: Map<string, number>, type: string): number {
+  return parts.get(type) ?? 0;
+}
+
+function offsetMs(instant: Date, timeZone: string): number {
+  const parts = wallClock(instant, timeZone);
+  const asUtc = Date.UTC(
+    part(parts, "year"),
+    part(parts, "month") - 1,
+    part(parts, "day"),
+    part(parts, "hour"),
+    part(parts, "minute"),
+    part(parts, "second"),
+  );
+  return asUtc - Math.floor(instant.getTime() / 1000) * 1000;
+}
+
+function pad(value: number, width: number): string {
+  return String(value).padStart(width, "0");
+}
+
+function utcDateString(epochMs: number): LocalDate {
+  return new Date(epochMs).toISOString().slice(0, 10);
+}
+
+function utcMidnight(date: LocalDate): number {
+  return Date.parse(`${localDateSchema.parse(date)}T00:00:00.000Z`);
+}
+
+export function localDate(instant: Date, timeZone: string): LocalDate {
+  const parts = wallClock(instant, timeZone);
+  return `${pad(part(parts, "year"), 4)}-${pad(part(parts, "month"), 2)}-${pad(part(parts, "day"), 2)}`;
+}
+
+export function zonedMidnight(date: LocalDate, timeZone: string): Date {
+  const guess = utcMidnight(date);
+  const first = guess - offsetMs(new Date(guess), timeZone);
+  const second = guess - offsetMs(new Date(first), timeZone);
+  return new Date(second);
+}
+
+export function addDays(date: LocalDate, days: number): LocalDate {
+  return utcDateString(utcMidnight(date) + days * MS_PER_DAY);
+}
+
+function monthDates(month: string): { from: LocalDate; next: LocalDate } {
+  const from = `${monthSchema.parse(month)}-01`;
+  const start = new Date(utcMidnight(from));
+  const next = Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 1);
+  return { from, next: utcDateString(next) };
+}
+
+export function periodRange(period: Period, timeZone: string): PeriodRange {
+  switch (period.kind) {
+    case "month": {
+      const { from, next } = monthDates(period.month);
+      return { from, to: addDays(next, -1), start: zonedMidnight(from, timeZone), end: zonedMidnight(next, timeZone) };
+    }
+    case "days": {
+      const from = addDays(period.through, 1 - period.days);
+      const next = addDays(period.through, 1);
+      return {
+        from,
+        to: period.through,
+        start: zonedMidnight(from, timeZone),
+        end: zonedMidnight(next, timeZone),
+      };
+    }
+    default: {
+      const unreachable: never = period;
+      return unreachable;
+    }
+  }
+}
+
+export function formatLocalDate(date: LocalDate): string {
+  return new Intl.DateTimeFormat("en-IN", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" }).format(
+    new Date(utcMidnight(date)),
+  );
+}
+
+export function formatLocalDateTime(instant: Date, timeZone: string): string {
+  return new Intl.DateTimeFormat("en-IN", {
+    timeZone,
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).format(instant);
+}
