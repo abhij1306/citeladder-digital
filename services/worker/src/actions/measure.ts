@@ -9,6 +9,7 @@ import {
   type Proposal,
 } from "@citeladder/core";
 import { schema } from "@citeladder/db";
+import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { clientTimeZone } from "../clients.ts";
 import type { ActionDeps, Counts } from "./execute.ts";
@@ -180,10 +181,29 @@ export function revertAction(
   });
 }
 
-async function storeBreach(deps: ActionDeps, input: { readonly action: StoredAction; readonly revert: ActionInput }) {
+function storeBreach(
+  deps: ActionDeps,
+  input: { readonly action: StoredAction; readonly revert: ActionInput },
+): Promise<boolean> {
   const { action, revert } = input;
   const at = deps.now();
-  await deps.db.transaction(async (tx) => {
+  return deps.db.transaction(async (tx) => {
+    await tx
+      .select({ id: schema.actions.id })
+      .from(schema.actions)
+      .where(and(eq(schema.actions.clientId, action.clientId), eq(schema.actions.id, action.id)))
+      .for("update");
+    const notes = await tx
+      .select({ payload: schema.actionEvents.payload })
+      .from(schema.actionEvents)
+      .where(
+        and(
+          eq(schema.actionEvents.clientId, action.clientId),
+          eq(schema.actionEvents.actionId, action.id),
+          eq(schema.actionEvents.type, "note"),
+        ),
+      );
+    if (notes.some((note) => breachSchema.safeParse(note.payload).success)) return false;
     const [created] = await tx
       .insert(schema.actions)
       .values({
@@ -229,6 +249,7 @@ async function storeBreach(deps: ActionDeps, input: { readonly action: StoredAct
           ]),
     ];
     await tx.insert(schema.actionEvents).values(events);
+    return true;
   });
 }
 
@@ -257,7 +278,8 @@ export async function checkGuardrail(
     params: { campaigns: [guardrail.campaign] },
   });
   if (value === null || !breached(guardrail, value)) return "ok";
-  await storeBreach(deps, { action, revert: revertAction(action, { guardrail, queryId, value }) });
+  const stored = await storeBreach(deps, { action, revert: revertAction(action, { guardrail, queryId, value }) });
+  if (!stored) return "already";
   deps.logger.warn("guardrail breached", { clientId: action.clientId, actionId: action.id, metric: guardrail.metric });
   return "breached";
 }

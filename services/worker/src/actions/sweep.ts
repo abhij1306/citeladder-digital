@@ -1,4 +1,4 @@
-import { addDays, LIMITS, localDate } from "@citeladder/core";
+import { addDays, LIMITS, localDate, type ActionStatus } from "@citeladder/core";
 import { clientTimeZone } from "../clients.ts";
 import { startedBaseline, type ActionDeps, type Baseline, type Counts } from "./execute.ts";
 import { checkGuardrail, executedAt, measurementWindows } from "./measure.ts";
@@ -127,24 +127,60 @@ function tally(results: readonly string[], kind: string): number {
   return results.filter((result) => result === kind).length;
 }
 
+type Seen = { readonly results: readonly string[]; readonly unreadable: number };
+
+async function inBatches(
+  deps: SweepDeps,
+  input: {
+    readonly clientId: string;
+    readonly status: ActionStatus;
+    readonly visit: (batch: readonly StoredAction[]) => Promise<readonly string[]>;
+  },
+): Promise<Seen> {
+  const page = async (after: string | null, seen: Seen): Promise<Seen> => {
+    const batch = await actionsIn(deps.db, {
+      clientId: input.clientId,
+      status: input.status,
+      after,
+      limit: LIMITS.actionSweepRows,
+    });
+    const results = await input.visit(batch.actions);
+    const total = { results: [...seen.results, ...results], unreadable: seen.unreadable + batch.unreadable };
+    return batch.next === null ? total : page(batch.next, total);
+  };
+  return page(null, { results: [], unreadable: 0 });
+}
+
 export async function sweepActions(deps: SweepDeps, clientId: string): Promise<Counts> {
-  const limit = LIMITS.actionSweepRows;
-  const [approved, executing, measuring, timeZone] = await Promise.all([
-    actionsIn(deps.db, { clientId, statuses: ["approved"], limit }),
-    actionsIn(deps.db, { clientId, statuses: ["executing"], limit }),
-    actionsIn(deps.db, { clientId, statuses: ["measuring"], limit }),
-    clientTimeZone(deps.db, clientId),
-  ]);
-  await Promise.all(approved.actions.map((action) => deps.queue(job("execute_action", { action, now: deps.now() }))));
-  const executed = await watchEach(deps, { actions: executing.actions, timeZone, watch: watchExecuting });
-  const measured = await watchEach(deps, { actions: measuring.actions, timeZone, watch: watchMeasuring });
-  const all = [...executed, ...measured];
+  const timeZone = await clientTimeZone(deps.db, clientId);
+  const approved = await inBatches(deps, {
+    clientId,
+    status: "approved",
+    visit: (actions) =>
+      Promise.all(
+        actions.map(async (action) => {
+          await deps.queue(job("execute_action", { action, now: deps.now() }));
+          return "queued";
+        }),
+      ),
+  });
+  const executed = await inBatches(deps, {
+    clientId,
+    status: "executing",
+    visit: (actions) => watchEach(deps, { actions, timeZone, watch: watchExecuting }),
+  });
+  const measured = await inBatches(deps, {
+    clientId,
+    status: "measuring",
+    visit: (actions) => watchEach(deps, { actions, timeZone, watch: watchMeasuring }),
+  });
+  const all = [...executed.results, ...measured.results];
   return {
-    executionsQueued: approved.actions.length + tally(executed, "requeued"),
-    detected: tally(executed, "detected"),
-    measurementsQueued: tally(measured, "due"),
-    guardrailBreaches: tally(measured, "breached"),
+    executionsQueued: approved.results.length + tally(executed.results, "requeued"),
+    detected: tally(executed.results, "detected"),
+    measurementsQueued: tally(measured.results, "due"),
+    guardrailBreaches: tally(measured.results, "breached"),
     failedSteps: tally(all, "error"),
-    unreadable: approved.unreadable + executing.unreadable + measuring.unreadable,
+    unreadable: approved.unreadable + executed.unreadable + measured.unreadable,
   };
 }

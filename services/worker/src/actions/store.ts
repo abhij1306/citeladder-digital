@@ -10,7 +10,7 @@ import {
   type Proposal,
 } from "@citeladder/core";
 import { schema, type Database } from "@citeladder/db";
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, gt, inArray } from "drizzle-orm";
 import { z } from "zod";
 
 export type StoredAction = {
@@ -65,18 +65,40 @@ export async function loadAction(db: Database, ref: ActionRef): Promise<StoredAc
   return row === undefined ? null : parsed(row);
 }
 
+export type ActionBatch = {
+  readonly actions: StoredAction[];
+  readonly unreadable: number;
+  readonly next: string | null;
+};
+
 export async function actionsIn(
   db: Database,
-  input: { readonly clientId: string; readonly statuses: readonly ActionStatus[]; readonly limit: number },
-): Promise<{ readonly actions: StoredAction[]; readonly unreadable: number }> {
+  input: {
+    readonly clientId: string;
+    readonly status: ActionStatus;
+    readonly after: string | null;
+    readonly limit: number;
+  },
+): Promise<ActionBatch> {
   const rows = await db
     .select(columns)
     .from(schema.actions)
-    .where(and(eq(schema.actions.clientId, input.clientId), inArray(schema.actions.status, [...input.statuses])))
-    .orderBy(schema.actions.updatedAt, schema.actions.id)
+    .where(
+      and(
+        eq(schema.actions.clientId, input.clientId),
+        eq(schema.actions.status, input.status),
+        input.after === null ? undefined : gt(schema.actions.id, input.after),
+      ),
+    )
+    .orderBy(schema.actions.id)
     .limit(input.limit);
   const actions = rows.flatMap(readable);
-  return { actions, unreadable: rows.length - actions.length };
+  const last = rows.at(-1);
+  return {
+    actions,
+    unreadable: rows.length - actions.length,
+    next: rows.length < input.limit || last === undefined ? null : last.id,
+  };
 }
 
 export type NewEvent = {
@@ -91,7 +113,7 @@ export type Transition = {
   readonly at: Date;
 };
 
-export async function transition(db: Database, ref: ActionRef, change: Transition): Promise<boolean> {
+export function transition(db: Database, ref: ActionRef, change: Transition): Promise<boolean> {
   return db.transaction(async (tx) => {
     const updated = await tx
       .update(schema.actions)
@@ -132,7 +154,7 @@ export async function addNote(db: Database, ref: ActionRef, note: { readonly pay
 
 export type StoredEvent = { readonly payload: unknown; readonly at: Date };
 
-export async function latestEvents(
+export function latestEvents(
   db: Database,
   input: ActionRef & { readonly type: ActionEventType },
 ): Promise<StoredEvent[]> {

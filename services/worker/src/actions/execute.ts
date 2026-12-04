@@ -59,22 +59,28 @@ async function baselineFor(deps: ActionDeps, input: { readonly clientId: string;
   return Object.fromEntries(refs.map((ref) => [ref, states.get(ref)?.dailyBudgetPaise ?? null]));
 }
 
+function partly(applied: readonly string[], note: string): string {
+  const writes = [...new Set(applied)];
+  return writes.length === 0 ? note : `partly applied (${writes.join(", ")}): ${note}`;
+}
+
+function appliedWrites(steps: readonly Step[]): string[] {
+  return steps.flatMap((step) => (step.result.kind === "applied" ? [step.write] : []));
+}
+
 function abortedAfter(steps: readonly Step[], result: Extract<WriteResult, { kind: "drifted" | "refused" }>): Outcome {
-  const applied = steps.flatMap((step) => (step.result.kind === "applied" ? [step.write] : []));
-  const note = applied.length === 0 ? result.note : `partly applied (${applied.join(", ")}): ${result.note}`;
-  return { kind: "aborted", outcome: result.kind, note, steps };
+  return { kind: "aborted", outcome: result.kind, note: partly(appliedWrites(steps), result.note), steps: [...steps] };
 }
 
 type Write = readonly [string, () => Promise<WriteResult>];
 
-async function applyInOrderStopOnDrift(writes: readonly Write[], prior: readonly Step[] = []): Promise<Outcome> {
-  const steps: Step[] = [...prior];
+async function applyInOrderStopOnDrift(log: Step[], writes: readonly Write[]): Promise<Outcome> {
   for (const [write, run] of writes) {
     const result = await run();
-    steps.push({ write, result });
-    if (result.kind === "drifted" || result.kind === "refused") return abortedAfter(steps, result);
+    log.push({ write, result });
+    if (result.kind === "drifted" || result.kind === "refused") return abortedAfter(log, result);
   }
-  return { kind: "executed", steps };
+  return { kind: "executed", steps: [...log] };
 }
 
 function refused(note: string): Outcome {
@@ -86,6 +92,7 @@ type Run = {
   readonly targets: ExecutionTargets;
   readonly baseline: Baseline;
   readonly key: (step: string) => string;
+  readonly log: Step[];
 };
 
 function metaBudget(meta: MetaAdsConfig, run: Run, plan: Extract<Plan, { kind: "meta_budget" }>): Promise<Outcome> {
@@ -99,7 +106,7 @@ function metaBudget(meta: MetaAdsConfig, run: Run, plan: Extract<Plan, { kind: "
   if (from - plan.dailyPaise <= 0) {
     return Promise.resolve(refused(`${plan.from} has ${from} paise a day, less than the ${plan.dailyPaise} to move`));
   }
-  return applyInOrderStopOnDrift([
+  return applyInOrderStopOnDrift(run.log, [
     [
       `applyBudget ${plan.from}`,
       () =>
@@ -135,16 +142,14 @@ async function flow(run: Run, plan: Extract<Plan, { kind: "n8n_flow" }>): Promis
     idempotencyKey: run.key("create"),
   });
   const first: Step = { write: `createFromTemplate ${plan.template}:${plan.segmentId}`, result: created };
-  if (created.kind === "drifted" || created.kind === "refused") return abortedAfter([first], created);
-  return applyInOrderStopOnDrift(
+  run.log.push(first);
+  if (created.kind === "drifted" || created.kind === "refused") return abortedAfter(run.log, created);
+  return applyInOrderStopOnDrift(run.log, [
     [
-      [
-        `setActive ${created.ref}`,
-        () => setActive(target.cfg, { workflowId: created.ref, active: true, idempotencyKey: run.key("activate") }),
-      ],
+      `setActive ${created.ref}`,
+      () => setActive(target.cfg, { workflowId: created.ref, active: true, idempotencyKey: run.key("activate") }),
     ],
-    [first],
-  );
+  ]);
 }
 
 async function messaging(deps: ActionDeps, run: Run, plan: Extract<Ready, { kind: "messaging" }>) {
@@ -154,7 +159,7 @@ async function messaging(deps: ActionDeps, run: Run, plan: Extract<Ready, { kind
     case "listmonk": {
       const listmonk = run.targets.listmonk;
       if (listmonk === null) return refused("Listmonk is not configured");
-      return applyInOrderStopOnDrift([
+      return applyInOrderStopOnDrift(run.log, [
         [
           `scheduleCampaign ${input.campaign_id}`,
           () =>
@@ -174,7 +179,7 @@ async function messaging(deps: ActionDeps, run: Run, plan: Extract<Ready, { kind
         tables: cleanTablesFor(ref.clientId),
         contactKey: contactKeyer(deps.contactKeySecret, ref.clientId),
       });
-      return applyInOrderStopOnDrift([
+      return applyInOrderStopOnDrift(run.log, [
         [
           `scheduleWhatsappCampaign ${plan.segmentId}`,
           () =>
@@ -236,6 +241,7 @@ async function automatic(deps: ActionDeps, run: Run, plan: Ready): Promise<Outco
       return meta === null
         ? refused("Meta Ads is not connected for this client")
         : applyInOrderStopOnDrift(
+            run.log,
             plan.adIds.map((adId) => [
               `pauseAd ${adId}`,
               () => pauseAd(meta, { adId, idempotencyKey: run.key(`pause:${adId}`) }),
@@ -244,7 +250,7 @@ async function automatic(deps: ActionDeps, run: Run, plan: Ready): Promise<Outco
     case "meta_retire":
       return meta === null
         ? refused("Meta Ads is not connected for this client")
-        : applyInOrderStopOnDrift([
+        : applyInOrderStopOnDrift(run.log, [
             [
               `retireCreative ${plan.creativeId}`,
               () => retireCreative(meta, { creativeId: plan.creativeId, idempotencyKey: run.key("retire") }),
@@ -283,7 +289,10 @@ function describeError(error: unknown): string {
 }
 
 export const ERROR_NOTE = "execution_error";
-const errorNoteSchema = z.object({ kind: z.literal(ERROR_NOTE) });
+const errorNoteSchema = z.object({
+  kind: z.literal(ERROR_NOTE),
+  steps: z.array(z.object({ write: z.string(), result: z.object({ kind: z.string() }) })).default([]),
+});
 
 async function finish(
   deps: ActionDeps,
@@ -313,15 +322,27 @@ async function finish(
 
 async function failedAttempt(
   deps: ActionDeps,
-  input: { readonly ref: ActionRef; readonly plan: Ready; readonly error: unknown },
+  input: { readonly ref: ActionRef; readonly plan: Ready; readonly error: unknown; readonly steps: readonly Step[] },
 ) {
   const notes = await latestEvents(deps.db, { ...input.ref, type: "note" });
-  const attempts = notes.filter((note) => errorNoteSchema.safeParse(note.payload).success).length + 1;
-  const note = describeError(input.error);
+  const earlier = notes.flatMap((note) => {
+    const parsed = errorNoteSchema.safeParse(note.payload);
+    return parsed.success ? [parsed.data] : [];
+  });
+  const attempts = earlier.length + 1;
+  const message = describeError(input.error);
   if (attempts >= LIMITS.executionAttempts) {
-    return finish(deps, { ...input, outcome: { kind: "aborted", outcome: "error", note, steps: [] } });
+    const applied = [
+      ...earlier.flatMap((note) => note.steps.flatMap((step) => (step.result.kind === "applied" ? [step.write] : []))),
+      ...appliedWrites(input.steps),
+    ];
+    const outcome: Outcome = { kind: "aborted", outcome: "error", note: partly(applied, message), steps: input.steps };
+    return finish(deps, { ref: input.ref, plan: input.plan, outcome });
   }
-  await addNote(deps.db, input.ref, { payload: { kind: ERROR_NOTE, attempt: attempts, error: note }, at: deps.now() });
+  await addNote(deps.db, input.ref, {
+    payload: { kind: ERROR_NOTE, attempt: attempts, error: message, steps: input.steps },
+    at: deps.now(),
+  });
   throw input.error;
 }
 
@@ -333,6 +354,7 @@ export async function executeAction(deps: ActionDeps, ref: ActionRef): Promise<C
   if (plan.kind === "manual" && action.status === "executing") return { skipped: "waiting for completion" };
   const baseline = await begin(deps, { action, plan });
   if (baseline === null) return { skipped: "another execution started first" };
+  const log: Step[] = [];
   try {
     const timeZone = await clientTimeZone(deps.db, ref.clientId);
     const run: Run = {
@@ -340,11 +362,12 @@ export async function executeAction(deps: ActionDeps, ref: ActionRef): Promise<C
       targets: deps.executionTargets({ clientId: ref.clientId, timeZone }),
       baseline,
       key: (step) => `action:${action.id}:${step}`,
+      log,
     };
     const outcome = await automatic(deps, run, plan);
     if (outcome === null) return { awaiting: plan.kind === "manual" ? plan.detect.kind : plan.kind };
     return await finish(deps, { ref, plan, outcome });
   } catch (error) {
-    return failedAttempt(deps, { ref, plan, error });
+    return failedAttempt(deps, { ref, plan, error, steps: log });
   }
 }

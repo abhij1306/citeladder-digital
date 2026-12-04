@@ -25,6 +25,7 @@ const budgetSchema = z.object({ daily_budget: z.string() });
 describe.skipIf(adminUrl === undefined)("Action execution and measurement on the demo client", () => {
   let demo: DemoClient;
   let clock = new Date("2026-11-05T06:30:00Z");
+  let unreachable: string | null = null;
   const mocks = createApp();
   const targets: ExecutionTargets = {
     ...NO_TARGETS,
@@ -32,7 +33,10 @@ describe.skipIf(adminUrl === undefined)("Action execution and measurement on the
       http: engineHttp(
         { engine: "meta_ads", baseUrl: META, headers: { authorization: "Bearer test-token" } },
         {
-          fetch: (url, init) => Promise.resolve(mocks.request(url, init)),
+          fetch: (url, init) =>
+            unreachable !== null && init?.method === "POST" && url.endsWith(unreachable)
+              ? Promise.reject(new Error("Meta unreachable"))
+              : Promise.resolve(mocks.request(url, init)),
           logger: createLogger("worker-test", () => undefined),
           retry: NO_WAIT,
         },
@@ -170,7 +174,7 @@ describe.skipIf(adminUrl === undefined)("Action execution and measurement on the
       payload: { clientId: demo.clientId, actionId },
       retried: true,
     });
-    expect((await metaWrites()).length).toBe(writes);
+    expect(await metaWrites()).toHaveLength(writes);
   });
 
   it("aborts a Meta budget shift with a note when the live budget drifted from the last sync", async () => {
@@ -353,6 +357,37 @@ describe.skipIf(adminUrl === undefined)("Action execution and measurement on the
     expect(refused.events.at(-1)).toMatchObject({
       type: "execution_failed",
       payload: { outcome: "refused", note: "Listmonk is not configured" },
+    });
+  });
+
+  it("keeps the applied first step in the failure note when the second write keeps throwing", async () => {
+    clock = new Date("2026-11-07T08:30:00Z");
+    await mocks.request("/_admin/scenario/demo", { method: "POST" });
+    const raw = await scenarioAction("revenue_truth", "revenue_truth:budget_shift:meta:120000001001>google:5000001001");
+    const proposal = { ...z.object({ proposal: z.record(z.string(), z.unknown()) }).parse(raw).proposal };
+    const actionId = await approved("revenue_truth", {
+      ...raw,
+      fingerprint: "revenue_truth:budget_shift:meta:120000001001>meta:120000001002:throws",
+      proposal: { ...proposal, executor: "meta_mcp", to: "meta:120000001002" },
+    });
+    unreachable = "/120000001002";
+    const attempt = () =>
+      runJob(deps(), {
+        name: "execute_action",
+        id: "throws",
+        payload: { clientId: demo.clientId, actionId },
+        retried: true,
+      });
+    try {
+      await expect(attempt()).rejects.toThrow("Meta unreachable");
+      await expect(attempt()).rejects.toThrow("Meta unreachable");
+      expect(await attempt()).toEqual({ aborted: "error" });
+    } finally {
+      unreachable = null;
+    }
+    expect((await state(actionId)).events.find((event) => event.type === "execution_failed")?.payload).toMatchObject({
+      outcome: "error",
+      note: expect.stringMatching(/^partly applied \(applyBudget meta:120000001001\): /),
     });
   });
 
