@@ -21,8 +21,8 @@ import {
 } from "@citeladder/ui";
 import { MoreHorizontal } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
-import { sendJson } from "@/lib/send-json";
+import { useRef, useState } from "react";
+import { failureText, sendJson } from "@/lib/send-json";
 import { FormDialog } from "./form-dialog";
 
 export function AddClientDialog() {
@@ -110,12 +110,16 @@ type Confirm = {
 function RowMenu({ label, choices }: Readonly<{ label: string; choices: readonly Confirm[] }>) {
   const router = useRouter();
   const [pending, setPending] = useState<Confirm | undefined>();
-  const [failed, setFailed] = useState(false);
+  const [notice, setNotice] = useState<string | undefined>();
+  const [busy, setBusy] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
   const confirm = async (choice: Confirm) => {
-    setFailed(false);
+    setBusy(true);
+    setNotice(undefined);
     const result = await sendJson({ url: choice.url, method: "PATCH", body: choice.change });
+    setBusy(false);
     if (result.kind !== "ok") {
-      setFailed(true);
+      setNotice(failureText(result));
       return;
     }
     setPending(undefined);
@@ -125,7 +129,7 @@ function RowMenu({ label, choices }: Readonly<{ label: string; choices: readonly
     <>
       <Menu>
         <MenuTrigger asChild>
-          <Button variant="ghost" size="icon" aria-label={label}>
+          <Button ref={trigger} variant="ghost" size="icon" aria-label={label}>
             <MoreHorizontal aria-hidden />
           </Button>
         </MenuTrigger>
@@ -134,7 +138,7 @@ function RowMenu({ label, choices }: Readonly<{ label: string; choices: readonly
             <MenuItem
               key={choice.verb}
               onSelect={() => {
-                setFailed(false);
+                setNotice(undefined);
                 setPending(choice);
               }}
             >
@@ -150,17 +154,24 @@ function RowMenu({ label, choices }: Readonly<{ label: string; choices: readonly
         }}
       >
         {pending === undefined ? null : (
-          <DialogContent title={pending.title} description={pending.body}>
-            {failed ? (
+          <DialogContent
+            title={pending.title}
+            description={pending.body}
+            onCloseAutoFocus={(event) => {
+              event.preventDefault();
+              trigger.current?.focus();
+            }}
+          >
+            {notice === undefined ? null : (
               <Text as="p" role="alert" className="m-0 text-negative">
-                The change was not saved. Check your connection and try again.
+                {notice}
               </Text>
-            ) : null}
+            )}
             <div className="flex justify-end gap-2">
               <DialogClose asChild>
                 <Button variant="ghost">Cancel</Button>
               </DialogClose>
-              <Button variant="primary" onClick={() => confirm(pending)}>
+              <Button variant="primary" disabled={busy} onClick={() => confirm(pending)}>
                 {pending.verb}
               </Button>
             </div>

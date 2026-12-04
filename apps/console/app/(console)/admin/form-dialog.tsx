@@ -4,7 +4,7 @@ import { Button, Choice, Dialog, DialogClose, DialogContent, DialogTrigger, Fiel
 import { useRouter } from "next/navigation";
 import { useId, useState, type FormEvent } from "react";
 import type { z } from "zod";
-import { sendJson } from "@/lib/send-json";
+import { failureText, sendJson } from "@/lib/send-json";
 
 export type FieldSpec =
   | {
@@ -41,16 +41,17 @@ function FormBody({ props, done }: Readonly<{ props: FormDialogProps; done: () =
   const router = useRouter();
   const [errors, setErrors] = useState<Errors>({});
   const [pending, setPending] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [notice, setNotice] = useState<string | undefined>();
 
   const show = (form: HTMLFormElement, next: Errors) => {
     setErrors(next);
+    setNotice(undefined);
     const first = props.fields.find((field) => next[field.name] !== undefined);
     const control = first === undefined ? null : form.querySelector<HTMLInputElement>(`[name="${first.name}"]`);
     control?.focus();
   };
 
-  const messagesFor = (names: readonly string[], kind: "invalid" | "conflict"): Errors =>
+  const messagesFor = (names: readonly string[], kind: string): Errors =>
     Object.fromEntries(
       props.fields
         .filter((field) => names.includes(field.name))
@@ -73,7 +74,7 @@ function FormBody({ props, done }: Readonly<{ props: FormDialogProps; done: () =
       return;
     }
     setPending(true);
-    setFailed(false);
+    setNotice(undefined);
     const result = await sendJson({ url: props.url, method: "POST", body: parsed.data });
     setPending(false);
     switch (result.kind) {
@@ -81,11 +82,14 @@ function FormBody({ props, done }: Readonly<{ props: FormDialogProps; done: () =
         done();
         router.refresh();
         return;
-      case "rejected":
-        show(form, messagesFor(result.fields, result.code));
+      case "rejected": {
+        const messages = messagesFor(result.fields, result.code);
+        if (Object.keys(messages).length > 0) show(form, messages);
+        else setNotice(failureText(result));
         return;
+      }
       case "failed":
-        setFailed(true);
+        setNotice(failureText(result));
         return;
       default: {
         const unreachable: never = result;
@@ -128,11 +132,11 @@ function FormBody({ props, done }: Readonly<{ props: FormDialogProps; done: () =
           </fieldset>
         ),
       )}
-      {failed ? (
+      {notice === undefined ? null : (
         <Text as="p" role="alert" className="m-0 text-negative">
-          The change was not saved. Check your connection and try again.
+          {notice}
         </Text>
-      ) : null}
+      )}
       <div className="flex justify-end gap-2">
         <DialogClose asChild>
           <Button variant="ghost">Cancel</Button>

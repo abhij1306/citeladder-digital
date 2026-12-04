@@ -1,8 +1,8 @@
 import { connect, databaseUrlFromEnv, type Connection, type Database } from "@citeladder/db";
 
-let connection: Connection | undefined;
+const holder = globalThis as typeof globalThis & { citeladderConnection?: Connection };
 
 export function database(): Database {
-  connection ??= connect(databaseUrlFromEnv());
-  return connection.db;
+  holder.citeladderConnection ??= connect(databaseUrlFromEnv());
+  return holder.citeladderConnection.db;
 }

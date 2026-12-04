@@ -1,10 +1,17 @@
 import { desc, eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { archiveClient, createClient } from "./clients.ts";
-import { activeClientsWithOpenActions, activeUserByEmail, listClients, listUsers, recentAudit } from "./directory.ts";
-import { auditLog } from "./schema.ts";
+import {
+  activeClientById,
+  activeClientsWithOpenActions,
+  activeUserByEmail,
+  listClients,
+  listUsers,
+  recentAudit,
+} from "./directory.ts";
+import { auditLog, users } from "./schema.ts";
 import { createTestDatabase, testDatabaseUrl, type TestDatabase } from "./test-database.ts";
-import { UnknownUserError, UserExistsError, createUser, updateUser } from "./users.ts";
+import { LastAdminError, UnknownUserError, UserExistsError, createUser, updateUser } from "./users.ts";
 
 const adminUrl = testDatabaseUrl();
 
@@ -13,6 +20,10 @@ describe.skipIf(adminUrl === undefined)("users and the admin directory", () => {
 
   beforeAll(async () => {
     database = await createTestDatabase(adminUrl ?? "");
+    await createUser(database.db, {
+      user: { email: "anchor@cube27.local", name: "Anchor", role: "admin" },
+      actor: "a",
+    });
   });
 
   afterAll(async () => {
@@ -52,6 +63,27 @@ describe.skipIf(adminUrl === undefined)("users and the admin directory", () => {
     expect((await listUsers(database.db)).at(-1)).toMatchObject({ id, active: false });
   });
 
+  it("skips a change that changes nothing and never leaves the Console without an active admin", async () => {
+    const id = await createUser(database.db, {
+      user: { email: "only@cube27.local", name: "Only", role: "admin" },
+      actor: "a",
+    });
+    await updateUser(database.db, { id, change: { kind: "role", role: "admin" }, actor: "a" });
+    const entries = await database.db
+      .select()
+      .from(auditLog)
+      .where(eq(auditLog.target, `user:${id}`));
+    expect(entries.map((entry) => entry.verb)).toEqual(["user.create"]);
+    const others = await database.db.select({ id: users.id }).from(users).where(eq(users.role, "admin"));
+    for (const other of others.filter((row) => row.id !== id)) {
+      await updateUser(database.db, { id: other.id, change: { kind: "active", active: false }, actor: "a" });
+    }
+    await expect(
+      updateUser(database.db, { id, change: { kind: "role", role: "marketer" }, actor: "a" }),
+    ).rejects.toBeInstanceOf(LastAdminError);
+    expect(await activeUserByEmail(database.db, "only@cube27.local")).toMatchObject({ role: "admin" });
+  });
+
   it("fails on an unknown user id", async () => {
     await expect(
       updateUser(database.db, {
@@ -68,6 +100,9 @@ describe.skipIf(adminUrl === undefined)("users and the admin directory", () => {
     await createClient(database.db, { client: { slug: gone, name: "Aardvark Rugs" }, actor: "a" });
     await createClient(database.db, { client: { slug: live, name: "Zen Linen" }, actor: "a" });
     await archiveClient(database.db, { slug: gone, actor: "a" });
+    await archiveClient(database.db, { slug: gone, actor: "a" });
+    const archives = await database.db.select().from(auditLog).where(eq(auditLog.verb, "client.archive"));
+    expect(archives).toHaveLength(1);
     expect((await listClients(database.db)).map((client) => [client.id, client.active])).toEqual([
       [live, true],
       [gone, false],
@@ -76,5 +111,7 @@ describe.skipIf(adminUrl === undefined)("users and the admin directory", () => {
     expect(await activeClientsWithOpenActions(database.db)).toEqual([
       { id: live, name: "Zen Linen", timezone: "Asia/Kolkata", open: 0 },
     ]);
+    expect(await activeClientById(database.db, gone)).toBeUndefined();
+    expect(await activeClientById(database.db, live)).toMatchObject({ name: "Zen Linen", open: 0 });
   });
 });

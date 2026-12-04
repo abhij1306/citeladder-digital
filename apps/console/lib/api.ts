@@ -3,8 +3,7 @@ import type { UserRow } from "@citeladder/db";
 import { NextResponse } from "next/server";
 import type { z } from "zod";
 import { currentViewer } from "./auth/viewer";
-
-export type ProblemCode = "unauthenticated" | "forbidden" | "invalid" | "conflict" | "not_found";
+import type { ProblemCode } from "./send-json";
 
 export type Problem = { readonly error: { readonly code: ProblemCode; readonly fields?: readonly string[] } };
 
@@ -25,7 +24,8 @@ type Denied = { readonly kind: "denied"; readonly response: NextResponse<Problem
 
 export async function authorize(role: UserRole): Promise<Allowed | Denied> {
   const viewer = await currentViewer();
-  if (viewer.kind !== "signed_in") return { kind: "denied", response: problem("unauthenticated") };
+  if (viewer.kind === "signed_out") return { kind: "denied", response: problem("unauthenticated") };
+  if (viewer.kind === "refused") return { kind: "denied", response: problem("forbidden") };
   if (role === "admin" && viewer.user.role !== "admin") return { kind: "denied", response: problem("forbidden") };
   return { kind: "allowed", user: viewer.user };
 }
@@ -33,6 +33,8 @@ export async function authorize(role: UserRole): Promise<Allowed | Denied> {
 type Parsed<T> = { readonly kind: "parsed"; readonly data: T } | Denied;
 
 function sameOrigin(request: Request): boolean {
+  const site = request.headers.get("sec-fetch-site");
+  if (site !== null) return site === "same-origin";
   const origin = request.headers.get("origin");
   if (origin === null) return true;
   const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
@@ -45,6 +47,8 @@ export async function readJson<S extends z.ZodType>(request: Request, schema: S)
   const body: unknown = await request.json().catch(() => undefined);
   const parsed = schema.safeParse(body);
   if (parsed.success) return { kind: "parsed", data: parsed.data };
-  const fields = [...new Set(parsed.error.issues.map((issue) => String(issue.path[0] ?? "")))];
+  const fields = [...new Set(parsed.error.issues.map((issue) => issue.path[0]))].filter(
+    (field): field is string => typeof field === "string",
+  );
   return { kind: "denied", response: problem("invalid", fields) };
 }

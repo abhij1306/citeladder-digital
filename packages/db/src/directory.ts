@@ -64,15 +64,21 @@ export type SwitcherClient = {
   readonly open: number;
 };
 
-export function activeClientsWithOpenActions(db: Database): Promise<SwitcherClient[]> {
+function switcherQuery(db: Database) {
   const open = db.$count(
     actions,
     and(eq(actions.clientId, clients.id), inArray(actions.status, [...OPEN_ACTION_STATUSES])),
   );
-  return db
-    .select({ id: clients.id, name: clients.name, timezone: clients.timezone, open })
-    .from(clients)
-    .where(eq(clients.active, true))
-    .orderBy(asc(clients.name))
-    .limit(LIMITS.adminListRows);
+  return db.select({ id: clients.id, name: clients.name, timezone: clients.timezone, open }).from(clients);
+}
+
+export function activeClientsWithOpenActions(db: Database): Promise<SwitcherClient[]> {
+  return switcherQuery(db).where(eq(clients.active, true)).orderBy(asc(clients.name)).limit(LIMITS.adminListRows);
+}
+
+export async function activeClientById(db: Database, id: string): Promise<SwitcherClient | undefined> {
+  const [row] = await switcherQuery(db)
+    .where(and(eq(clients.id, id), eq(clients.active, true)))
+    .limit(1);
+  return row;
 }

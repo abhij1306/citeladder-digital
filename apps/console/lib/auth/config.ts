@@ -27,7 +27,8 @@ export type AuthConfig = z.output<typeof authEnvSchema>;
 export type AccessConfig = Extract<AuthConfig, { mode: "access" }>;
 
 export function authConfigFromEnv(env: Readonly<Record<string, string | undefined>> = process.env): AuthConfig {
-  return authEnvSchema.parse({ ...env, AUTH_MODE: env["AUTH_MODE"] ?? "access" });
+  const mode = env["AUTH_MODE"]?.trim();
+  return authEnvSchema.parse({ ...env, AUTH_MODE: mode === undefined || mode === "" ? "access" : mode });
 }
 
 export const DEV_USER_COOKIE = "cl_dev_user";

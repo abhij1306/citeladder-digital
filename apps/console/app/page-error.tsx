@@ -10,7 +10,7 @@ export function PageError({ error, reset }: Readonly<PageErrorProps>) {
     <PageFrame header={<PageHeader title="Something did not load" />}>
       <Card>
         <ErrorState
-          what="This page could not be read from the database."
+          what="This page did not load."
           reference={reference}
           retry={<Button onClick={reset}>Retry</Button>}
           copy={<CopyButton value={reference} label="Copy reference" />}

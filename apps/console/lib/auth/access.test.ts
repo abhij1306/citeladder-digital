@@ -55,6 +55,7 @@ describe("auth mode from the environment", () => {
 
   it("defaults to Cloudflare Access and needs its team and audience", () => {
     expect(() => authConfigFromEnv({})).toThrow();
+    expect(() => authConfigFromEnv({ AUTH_MODE: " " })).toThrow();
     expect(authConfigFromEnv({ CF_ACCESS_TEAM_DOMAIN: "cube27.cloudflareaccess.com", CF_ACCESS_AUD: "aud" })).toEqual({
       ...config,
       audience: "aud",

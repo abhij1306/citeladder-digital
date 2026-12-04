@@ -1,5 +1,5 @@
 import { userChangeSchema } from "@citeladder/core";
-import { UnknownUserError, updateUser } from "@citeladder/db";
+import { LastAdminError, UnknownUserError, updateUser } from "@citeladder/db";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { authorize, problem, readJson } from "@/lib/api";
@@ -17,6 +17,7 @@ export async function PATCH(request: Request, context: RouteContext<"/api/admin/
     await updateUser(database(), { id: id.data, change: body.data, actor: auth.user.email });
   } catch (error) {
     if (error instanceof UnknownUserError) return problem("not_found");
+    if (error instanceof LastAdminError) return problem("conflict");
     throw error;
   }
   return NextResponse.json({ id: id.data });
