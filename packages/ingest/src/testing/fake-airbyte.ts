@@ -68,7 +68,7 @@ export function fakeAirbyte(pageLimit = 100): FakeAirbyte {
     return status === undefined ? json({ detail: "not found" }, 404) : json({ jobId: Number(jobId), status });
   };
 
-  const fetcher = async (input: string, init?: RequestInit): Promise<Response> => {
+  const route = (input: string, init?: RequestInit): Response => {
     const url = new URL(input);
     const path = url.pathname.replace(new URL(FAKE_AIRBYTE_BASE).pathname, "");
     const method = init?.method ?? "GET";
@@ -81,6 +81,8 @@ export function fakeAirbyte(pageLimit = 100): FakeAirbyte {
     if (id !== undefined) return method === "PATCH" ? update(resource, id, body) : json({ detail: "not found" }, 404);
     return method === "POST" ? create(resource, body) : list(resource, url);
   };
+
+  const fetcher = (input: string, init?: RequestInit): Promise<Response> => Promise.resolve(route(input, init));
 
   return {
     client: createAirbyteClient({

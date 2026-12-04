@@ -70,12 +70,16 @@ function embedded(value: Json): string[] {
   return [];
 }
 
+function byName(left: string, right: string): number {
+  return left.localeCompare(right);
+}
+
 export function renderTemplate(template: Readonly<Record<string, Json>>, values: TemplateValues): Record<string, Json> {
-  const missing = [...new Set(placeholders(template))].filter((name) => values[name] === undefined).sort();
+  const missing = [...new Set(placeholders(template))].filter((name) => values[name] === undefined).sort(byName);
   if (missing.length > 0) throw new MissingTemplateValuesError(missing);
   const notText = [...new Set(embedded(template))]
     .filter((name) => !["string", "number"].includes(typeof values[name]))
-    .sort();
+    .sort(byName);
   if (notText.length > 0)
     throw new RangeError(`template values used inside text must be strings or numbers: ${notText.join(", ")}`);
   return jsonObjectSchema.parse(fill(template, values));

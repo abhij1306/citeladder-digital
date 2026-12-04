@@ -22,6 +22,8 @@ Safe to re-run: abctl upgrades in place and kept settings are reused.
   --low-resource   Pass --low-resource-mode to abctl (2 vCPU / 8 GB, no Connector Builder).
   --host <name>    Host name Airbyte answers on (abctl --host), e.g. airbyte.internal.
   --port <n>       Host port for the Airbyte UI and API (default 8000).
+  AIRBYTE_SCHEME   http (default: abctl serves plain HTTP on a private port) or https when a
+                   TLS proxy fronts Airbyte.
   --warehouse-only Only refresh airbyte_loader and its grants on every raw_<client> schema
                    (run on the apps host after adding a client).
 USAGE
@@ -56,8 +58,10 @@ versions="$root/deploy/versions.env"
 version="$(env_get "$versions" ABCTL_VERSION)"
 [[ "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "ABCTL_VERSION in deploy/versions.env must be an exact version"
 env_file="$dir/.env"
-api_base="http://${host:-localhost}:$port/api/public/v1"
-worker_api_base="http://${host:-host.docker.internal}:$port/api/public/v1"
+scheme="${AIRBYTE_SCHEME:-http}"
+[[ "$scheme" == http || "$scheme" == https ]] || die "AIRBYTE_SCHEME must be http or https"
+api_base="$scheme://${host:-localhost}:$port/api/public/v1"
+worker_api_base="$scheme://${host:-host.docker.internal}:$port/api/public/v1"
 
 run() {
   if [[ "$dry_run" == true ]]; then

@@ -64,6 +64,12 @@ check() {
   fi
 }
 
+if [[ -n "$(docker ps -aq --filter "label=com.docker.compose.project=$project")$(docker volume ls -q --filter "label=com.docker.compose.project=$project")" ]] ||
+  docker inspect "$project-s3" >/dev/null 2>&1; then
+  rm -rf "$work"
+  trap - EXIT
+  die "Docker project $project already has containers or volumes; set BACKUP_TEST_PROJECT to an unused name"
+fi
 mkdir -p "$opt" "$work/s3/backups" "$work/units"
 {
   cat "$root/deploy/test/apps.ci.env"
@@ -103,6 +109,8 @@ SLACK_LOG="$work/slack.log" SLACK_PORT="$slack_port" node -e '
   }).listen(Number(process.env.SLACK_PORT), "127.0.0.1");
 ' &
 slack_pid=$!
+curl -s --retry 20 --retry-all-errors --retry-delay 1 -o /dev/null "http://127.0.0.1:$s3_port/" ||
+  die "the S3 mock did not start"
 curl -fsS --retry 20 --retry-connrefused --retry-delay 1 -o /dev/null -X POST "http://127.0.0.1:$slack_port/ready" ||
   die "the mock Slack webhook did not start"
 : >"$work/slack.log"
@@ -113,7 +121,10 @@ touch -d '40 days ago' "$old/SHA256SUMS"
 
 log "S3 target: backup and restore test"
 bash "$root/deploy/backup/backup.sh" --non-interactive --dir "$opt"
-sets() { find "$1" -mindepth 1 -maxdepth 1 -type d -name '20*' -printf '%f\n' | sort; }
+sets() {
+  local target="$1"
+  find "$target" -mindepth 1 -maxdepth 1 -type d -name '20*' -printf '%f\n' | sort
+}
 newest="$(sets "$work/s3/backups/citeladder" | tail -n 1)"
 check "backup set $newest is in the bucket" test -f "$work/s3/backups/citeladder/$newest/postgres.sql.gz"
 check "the engine volume is archived" test -f "$work/s3/backups/citeladder/$newest/volumes/n8n-data.tar.gz"
@@ -141,7 +152,10 @@ check "the plan has one monitor per enabled site" \
   test "$(bash "$root/deploy/monitoring/provision.sh" --plan --dir "$opt" | jq -r '[.monitors[].name] | join(",")')" == "mail.citeladder.test"
 bash "$root/deploy/monitoring/provision.sh" --non-interactive --dir "$opt"
 bash "$root/deploy/monitoring/provision.sh" --non-interactive --dir "$opt"
-kuma_sql() { "${apps[@]}" exec uptime-kuma sqlite3 /app/data/kuma.db "$1"; }
+kuma_sql() {
+  local query="$1"
+  "${apps[@]}" exec uptime-kuma sqlite3 /app/data/kuma.db "$query"
+}
 check "one monitor per site after two runs" test "$(kuma_sql 'select count(*) from monitor')" -eq 1
 check "one Slack notification, default for every monitor" \
   test "$(kuma_sql "select count(*) from notification where name = 'CiteLadder Slack' and is_default = 1")" -eq 1

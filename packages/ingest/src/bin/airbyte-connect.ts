@@ -23,4 +23,7 @@ log.info("airbyte connection ready", {
   connectionId: provisioned.connection.id,
   created: provisioned.connection.created,
 });
-process.stdout.write(`AIRBYTE_CONNECTIONS='${JSON.stringify(connections)}'\n`);
+const line = JSON.stringify(connections);
+if (/['\\\n]/.test(line))
+  throw new Error("AIRBYTE_CONNECTIONS would contain a quote or backslash; check the client slugs");
+process.stdout.write(`AIRBYTE_CONNECTIONS='${line}'\n`);

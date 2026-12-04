@@ -34,7 +34,8 @@ done
 [[ "$dir" != *[[:space:]]* && "$root" != *[[:space:]]* ]] || die "paths with spaces are not supported in systemd units"
 
 write_unit() {
-  local name="$1" content="$2" path="$unit_dir/$1"
+  local name="$1" content="$2"
+  local path="$unit_dir/$name"
   if [[ -f "$path" && "$(cat "$path")" == "$content" ]]; then return 0; fi
   printf '%s\n' "$content" >"$path.tmp"
   chmod 644 "$path.tmp"

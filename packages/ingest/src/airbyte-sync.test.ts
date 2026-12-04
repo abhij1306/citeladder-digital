@@ -17,6 +17,7 @@ describe("Airbyte sync trigger and status", () => {
       { connectionId: META, jobId: "101" },
       { connectionId: GOOGLE, jobId: "102" },
     ]);
+    expect(started.notStarted).toEqual([]);
 
     fake.setJob("101", "succeeded");
     fake.setJob("102", "running");
@@ -54,6 +55,26 @@ describe("Airbyte sync trigger and status", () => {
     await expect(syncs.start({ clientId: "other", target: "ads" })).resolves.toMatchObject({ kind: "skipped" });
     await expect(syncs.status([])).rejects.toThrow("no Airbyte sync runs");
     expect(fake.calls).toEqual([]);
+  });
+
+  it("keeps the jobs that started when another connection's trigger fails", async () => {
+    const fake = fakeAirbyte();
+    const failing = {
+      ...fake.client,
+      triggerSync: (id: string) =>
+        id === GOOGLE ? Promise.reject(new Error("HTTP 500")) : fake.client.triggerSync(id),
+    };
+    const syncs = createAirbyteSyncs(failing, connections);
+    await expect(syncs.start({ clientId: "demo", target: "ads" })).resolves.toEqual({
+      kind: "started",
+      runs: [{ connectionId: META, jobId: "101" }],
+      notStarted: [GOOGLE],
+    });
+    const none = createAirbyteSyncs(
+      { ...fake.client, triggerSync: () => Promise.reject(new Error("HTTP 500")) },
+      connections,
+    );
+    await expect(none.start({ clientId: "demo", target: "ads" })).rejects.toThrow("HTTP 500");
   });
 
   it("treats an incomplete attempt as still running", () => {

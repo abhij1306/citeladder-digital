@@ -5,7 +5,7 @@ export type SyncRun = { readonly connectionId: string; readonly jobId: string };
 export type SyncRunStatus = SyncRun & { readonly status: AirbyteJobStatus };
 
 export type SyncStart =
-  | { readonly kind: "started"; readonly runs: readonly SyncRun[] }
+  | { readonly kind: "started"; readonly runs: readonly SyncRun[]; readonly notStarted: readonly string[] }
   | { readonly kind: "skipped"; readonly reason: string };
 
 export type SyncStatus =
@@ -32,10 +32,14 @@ export function createAirbyteSyncs(client: AirbyteClient, connections: AirbyteCo
     start: async ({ clientId, target }) => {
       const ids = connections[clientId]?.[target] ?? [];
       if (ids.length === 0) return { kind: "skipped", reason: `no Airbyte connection for ${target}` };
-      const runs = await Promise.all(
+      const settled = await Promise.allSettled(
         ids.map(async (connectionId) => ({ connectionId, jobId: (await client.triggerSync(connectionId)).jobId })),
       );
-      return { kind: "started", runs };
+      const runs = settled.flatMap((result) => (result.status === "fulfilled" ? [result.value] : []));
+      const firstError = settled.find((result) => result.status === "rejected");
+      if (runs.length === 0 && firstError !== undefined) throw firstError.reason;
+      const notStarted = ids.filter((id) => !runs.some((run) => run.connectionId === id));
+      return { kind: "started", runs, notStarted };
     },
     status: async (runs) => {
       if (runs.length === 0) throw new RangeError("no Airbyte sync runs to check");
