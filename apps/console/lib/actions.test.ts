@@ -11,6 +11,7 @@ function row(overrides: Partial<ActionListRow>): ActionListRow {
     id: crypto.randomUUID(),
     title: "Move ₹15,000 from Meta to Shopping",
     checkKey: "revenue_truth",
+    skillTitle: null,
     priority: "high",
     status: "to_review",
     impactPaise: null,
@@ -38,6 +39,9 @@ const board: ActionBoard = {
 describe("Actions board view", () => {
   it("counts tabs, totals the open estimate and keeps unknown figures absent", () => {
     const view = boardView(board, TZ);
+    expect(boardView({ ...board, rows: [row({ skillTitle: "Keyword audit" })] }, TZ).tabs[0]?.rows[0]?.check).toBe(
+      "Keyword audit skill",
+    );
     expect(view.meta).toBe("Last run 4 Dec, 06:00 IST · 9 checks");
     expect(view.tabs.map((tab) => [tab.label, tab.rows.length])).toEqual([
       ["To review", 3],
@@ -67,6 +71,7 @@ describe("Action detail view", () => {
   const detail: ActionDetail = {
     id: crypto.randomUUID(),
     checkKey: "revenue_truth",
+    skillTitle: null,
     title: "Move ₹15,000",
     priority: "high",
     status: "to_review",
@@ -149,6 +154,9 @@ describe("Action detail view", () => {
       },
       { id: "e1", title: "Raised by the Revenue truth check", by: "CiteLadder", when: "4 Dec, 06:00 IST" },
     ]);
+    expect(timeline({ ...detail, skillTitle: "Keyword audit" }, TZ).at(-1)?.title).toBe(
+      "Raised by the Keyword audit skill",
+    );
   });
 });
 

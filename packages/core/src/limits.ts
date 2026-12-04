@@ -75,6 +75,8 @@ export const LIMITS = {
   skillCaveats: 10,
   skillRunRows: 20,
   skillRunPagesMax: 500,
+  skillUrlChars: 2_048,
+  skillChoiceRows: 200,
   inrPerUsdMax: 1_000,
   competitorNameChars: 120,
   competitorAdCopyBytes: 8_192,

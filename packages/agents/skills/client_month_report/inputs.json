@@ -1,0 +1,9 @@
+{
+  "fields": [
+    {
+      "kind": "month",
+      "key": "month",
+      "label": "Month"
+    }
+  ]
+}

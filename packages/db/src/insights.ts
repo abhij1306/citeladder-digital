@@ -3,6 +3,7 @@ import { and, desc, eq, isNotNull, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { cleanSchemaName } from "./clean.ts";
 import type { Database } from "./connection.ts";
+import { skillTitleColumn } from "./action-board.ts";
 import { actions, agentRuns } from "./schema.ts";
 
 const int = z.coerce.number().int();
@@ -97,6 +98,7 @@ export type ReviewAction = {
   readonly title: string;
   readonly priority: (typeof PRIORITIES)[number];
   readonly checkKey: CheckKey;
+  readonly skillTitle: string | null;
   readonly impactPaise: number | null;
 };
 
@@ -172,6 +174,7 @@ async function reviewQueue(db: Database, clientId: string): Promise<ReviewQueue>
       title: actions.title,
       priority: actions.priority,
       checkKey: actions.checkKey,
+      skillTitle: skillTitleColumn,
       impactPaise: actions.estImpactPaiseMonth,
       open: sql<number>`count(*) over ()`,
       estimated: sql<number>`count(${actions.estImpactPaiseMonth}) over ()`,
@@ -191,6 +194,7 @@ async function reviewQueue(db: Database, clientId: string): Promise<ReviewQueue>
       title: row.title,
       priority: row.priority,
       checkKey: row.checkKey,
+      skillTitle: row.skillTitle,
       impactPaise: row.impactPaise,
     })),
   };

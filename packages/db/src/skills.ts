@@ -16,6 +16,7 @@ import {
   type SkillRunStatus,
 } from "@citeladder/core";
 import { and, desc, eq, gte, inArray, lt, ne, notInArray, sql } from "drizzle-orm";
+import { cleanTablesFor } from "./clean.ts";
 import type { Database } from "./connection.ts";
 import { pgErrorCode, pgErrorConstraint } from "./errors.ts";
 import { actions, auditLog, clients, skillRuns, skills, users } from "./schema.ts";
@@ -92,7 +93,10 @@ export async function skillCap(db: Reader, scope: SpendScope & { readonly except
   ]);
   return {
     spentPaise: usdMicrosToPaise(Number(spent?.micros ?? 0), scope.inrPerUsd),
-    reservedPaise: usdMicrosToPaise(Number(reserved?.tokens ?? 0) * SKILL_RESERVE_USD_MICROS_PER_TOKEN, scope.inrPerUsd),
+    reservedPaise: usdMicrosToPaise(
+      Number(reserved?.tokens ?? 0) * SKILL_RESERVE_USD_MICROS_PER_TOKEN,
+      scope.inrPerUsd,
+    ),
     capPaise: client?.cap ?? 0,
   };
 }
@@ -307,4 +311,32 @@ export async function skillRunDetail(db: Database, runId: string): Promise<Skill
     .orderBy(actions.createdAt)
     .limit(LIMITS.actionsPerRun);
   return { ...row, actions: raised };
+}
+
+export type SkillCampaignChoice = { readonly ref: string; readonly name: string; readonly platform: string };
+export type SkillProductChoice = { readonly id: string; readonly title: string };
+export type SkillChoices = {
+  readonly campaigns: readonly SkillCampaignChoice[];
+  readonly products: readonly SkillProductChoice[];
+};
+
+export async function skillChoices(db: Database, clientId: string): Promise<SkillChoices> {
+  const { campaigns, products } = cleanTablesFor(clientId);
+  const [campaignRows, productRows] = await Promise.all([
+    db
+      .select({
+        ref: sql<string>`${campaigns.platform} || ':' || ${campaigns.campaignId}`,
+        name: campaigns.name,
+        platform: campaigns.platform,
+      })
+      .from(campaigns)
+      .orderBy(campaigns.name, campaigns.campaignId)
+      .limit(LIMITS.skillChoiceRows),
+    db
+      .select({ id: products.productId, title: products.title })
+      .from(products)
+      .orderBy(products.title, products.productId)
+      .limit(LIMITS.skillChoiceRows),
+  ]);
+  return { campaigns: campaignRows, products: productRows };
 }

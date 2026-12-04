@@ -1,0 +1,175 @@
+{
+  "kind": "positive",
+  "description": "ZOLA Natural Melange set has 3 units left and an 18 % return rate while a retargeting campaign still spends on it",
+  "as_of": "2026-12-01",
+  "inputs": {
+    "product": "8000000109",
+    "period_days": 14
+  },
+  "fixture": [
+    "insert into products (product_id, title, handle, mrp_paise, cost_paise, stock, status) values ('8000000109', 'ZOLA Natural Melange knitted king bed cover set (6 pcs)', 'zola-natural-melange-king', 1299900, 985000, 3, 'active'), ('8000000105', 'Cushion cover set of 5', 'cushion-cover-set-of-5', 199900, 112200, 160, 'active')",
+    "insert into campaigns (platform, campaign_id, name, status, utm_campaign) values ('meta', '120000001003', 'ZOLA king set, retargeting', 'ACTIVE', 'zola_king_retargeting')",
+    "insert into ad_daily (platform, campaign_id, ad_id, date, spend_paise, impressions, clicks, platform_orders, platform_revenue_paise) select 'meta', '120000001003', '120000003006', date '2026-11-16' + g, 60000, 4000, 50, 1, 1299900 from generate_series(1, 14) g",
+    "insert into orders (order_id, created_at, total_paise, financial_status, utm_source, utm_campaign) select 'zola-' || g, timestamptz '2026-11-17 06:00:00+00' + ((g - 1) % 14) * interval '1 day', 1299900, case when g <= 2 then 'refunded' else 'paid' end, 'facebook', 'zola_king_retargeting' from generate_series(1, 11) g",
+    "insert into order_lines (order_id, line_no, product_id, qty, price_paise, refunded_qty) select 'zola-' || g, 1, '8000000109', 1, 1299900, case when g <= 2 then 1 else 0 end from generate_series(1, 11) g",
+    "insert into order_attribution (order_id, channel, platform, campaign_id, method, landing_source) select 'zola-' || g, 'meta_ads', 'meta', '120000001003', 'utm', 'social' from generate_series(1, 11) g",
+    "insert into orders (order_id, created_at, total_paise, financial_status) select 'cushion-' || g, timestamptz '2026-11-17 06:00:00+00' + ((g - 1) % 14) * interval '1 day', 199900, 'paid' from generate_series(1, 20) g",
+    "insert into order_lines (order_id, line_no, product_id, qty, price_paise) select 'cushion-' || g, 1, '8000000105', 1, 199900 from generate_series(1, 20) g"
+  ],
+  "calls": [
+    {
+      "server": "actions",
+      "tool": "actions.list_open",
+      "arguments": {},
+      "expect": {
+        "count": 0
+      }
+    },
+    {
+      "server": "warehouse",
+      "tool": "sql.query",
+      "arguments": {
+        "sql": "select product_id, title, stock, units, revenue_paise, ad_spend_paise, margin_paise, round(return_rate::numeric, 3) as return_rate from v_product_margin(date '2026-12-01' - 14, date '2026-12-01') where product_id = '8000000109'"
+      },
+      "expect": {
+        "row_count": 1
+      }
+    },
+    {
+      "server": "warehouse",
+      "tool": "sql.query",
+      "arguments": {
+        "sql": "select a.platform || ':' || a.campaign_id as campaign, k.name, k.status, count(distinct l.order_id) as orders from period_orders(date '2026-12-01' - 14, date '2026-12-01') p join order_lines l on l.order_id = p.order_id join order_attribution a on a.order_id = p.order_id join campaigns k on k.platform = a.platform and k.campaign_id = a.campaign_id where l.product_id = '8000000109' and a.method in ('utm', 'coupon') group by a.platform, a.campaign_id, k.name, k.status"
+      }
+    }
+  ],
+  "actions": [
+    {
+      "title": "Pause ads on ZOLA Natural Melange set",
+      "priority": "high",
+      "est_impact_paise_month": 1800000,
+      "impact_kind": "protects_spend",
+      "confidence": "high",
+      "finding": "ZOLA Natural Melange set has 3 units left and an 18 % return rate, while ZOLA king set, retargeting spent ₹8,400 on it in 14 days.",
+      "reasoning": [
+        "Ads keep paying for clicks on a product that can sell out within days.",
+        "Returns above the threshold eat the margin the ads are buying.",
+        "Pausing the one campaign that sells it saves its monthly spend until stock is back."
+      ],
+      "evidence": [
+        {
+          "source": "sql",
+          "query": "select product_id, title, stock, units, revenue_paise, ad_spend_paise, margin_paise, round(return_rate::numeric, 3) as return_rate from v_product_margin(date '2026-12-01' - 14, date '2026-12-01') where product_id = '8000000109'",
+          "rows": 1,
+          "snapshot": [
+            {
+              "product_id": "8000000109",
+              "title": "ZOLA Natural Melange knitted king bed cover set (6 pcs)",
+              "stock": 3,
+              "units": "9",
+              "revenue_paise": "11699100",
+              "ad_spend_paise": "840000",
+              "margin_paise": "1994100",
+              "return_rate": "0.182"
+            }
+          ]
+        },
+        {
+          "source": "sql",
+          "query": "select a.platform || ':' || a.campaign_id as campaign, k.name, k.status, count(distinct l.order_id) as orders from period_orders(date '2026-12-01' - 14, date '2026-12-01') p join order_lines l on l.order_id = p.order_id join order_attribution a on a.order_id = p.order_id join campaigns k on k.platform = a.platform and k.campaign_id = a.campaign_id where l.product_id = '8000000109' and a.method in ('utm', 'coupon') group by a.platform, a.campaign_id, k.name, k.status",
+          "rows": 1,
+          "snapshot": [
+            {
+              "campaign": "meta:120000001003",
+              "name": "ZOLA king set, retargeting",
+              "status": "ACTIVE",
+              "orders": "9"
+            }
+          ]
+        }
+      ],
+      "proposal": {
+        "type": "pause_ads",
+        "executor": "meta_mcp",
+        "targets": ["meta:120000001003"]
+      },
+      "measurement": {
+        "window_days": 14,
+        "metric": "margin_after_ads_paise",
+        "query_id": "product_margin",
+        "params": {
+          "product_ids": ["8000000109"]
+        }
+      },
+      "fingerprint": "skill:pause_ads:8000000109"
+    }
+  ],
+  "expected_fingerprints": ["skill:pause_ads:8000000109"],
+  "report": {
+    "answer": "ZOLA Natural Melange set has 3 units left and an 18.2 % return rate while ZOLA king set, retargeting still sells it, so pausing those ads is proposed.",
+    "findings": [
+      {
+        "title": "Margin after ads",
+        "detail": "9 units sold for ₹1,16,991 on ₹8,400 of ad spend, leaving ₹19,941 of margin after ads.",
+        "evidence": [
+          {
+            "source": "sql",
+            "query": "select product_id, title, stock, units, revenue_paise, ad_spend_paise, margin_paise, round(return_rate::numeric, 3) as return_rate from v_product_margin(date '2026-12-01' - 14, date '2026-12-01') where product_id = '8000000109'",
+            "rows": 1,
+            "snapshot": [
+              {
+                "product_id": "8000000109",
+                "stock": 3,
+                "units": "9",
+                "revenue_paise": "11699100",
+                "ad_spend_paise": "840000",
+                "margin_paise": "1994100",
+                "return_rate": "0.182"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "title": "Stock and returns",
+        "detail": "3 units in stock and a return rate of 18.2 %.",
+        "evidence": [
+          {
+            "source": "sql",
+            "query": "select product_id, title, stock, units, revenue_paise, ad_spend_paise, margin_paise, round(return_rate::numeric, 3) as return_rate from v_product_margin(date '2026-12-01' - 14, date '2026-12-01') where product_id = '8000000109'",
+            "rows": 1,
+            "snapshot": [
+              {
+                "product_id": "8000000109",
+                "stock": 3,
+                "return_rate": "0.182"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "title": "Campaign selling it",
+        "detail": "ZOLA king set, retargeting is active and brought 9 matched orders.",
+        "evidence": [
+          {
+            "source": "sql",
+            "query": "select a.platform || ':' || a.campaign_id as campaign, k.name, k.status, count(distinct l.order_id) as orders from period_orders(date '2026-12-01' - 14, date '2026-12-01') p join order_lines l on l.order_id = p.order_id join order_attribution a on a.order_id = p.order_id join campaigns k on k.platform = a.platform and k.campaign_id = a.campaign_id where l.product_id = '8000000109' and a.method in ('utm', 'coupon') group by a.platform, a.campaign_id, k.name, k.status",
+            "rows": 1,
+            "snapshot": [
+              {
+                "campaign": "meta:120000001003",
+                "name": "ZOLA king set, retargeting",
+                "status": "ACTIVE",
+                "orders": "9"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "caveats": [
+      "Margin after ads uses the Shopify cost price and the ad spend of campaigns matched to the product's orders."
+    ]
+  }
+}

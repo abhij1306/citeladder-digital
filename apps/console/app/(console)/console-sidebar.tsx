@@ -27,6 +27,7 @@ import {
   ShieldCheck,
   Sparkles,
   Users,
+  WandSparkles,
   Workflow,
   Zap,
 } from "lucide-react";
@@ -56,6 +57,7 @@ const groups: readonly { readonly label: string; readonly sections: readonly Sec
       { kind: "page", path: "revenue", label: "Revenue truth", icon: Receipt },
       { kind: "page", path: "products", label: "Products", icon: Package },
       { kind: "page", path: "creatives", label: "Creatives", icon: Image },
+      { kind: "page", path: "skills", label: "Skills", icon: WandSparkles },
       { kind: "external", href: "https://citeladder.com", label: "AI visibility", icon: Sparkles },
     ],
   },

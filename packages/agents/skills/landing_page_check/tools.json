@@ -1,0 +1,11 @@
+{
+  "servers": ["warehouse", "ga4", "citeladder", "actions"],
+  "tools": [
+    "sql.schema",
+    "sql.query",
+    "ga4.landing_pages",
+    "citeladder.objections",
+    "actions.list_open",
+    "actions.create"
+  ]
+}

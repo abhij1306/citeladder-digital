@@ -14,7 +14,7 @@ import {
   type SkillReportDraft,
 } from "@citeladder/core";
 import { z } from "zod";
-import { AGENTS_ROOT, checkToolsSchema, readJson, scenarioSchema, type CheckTools } from "./catalog.ts";
+import { AGENTS_ROOT, checkToolsSchema, readJson, scenarioBase, type CheckTools } from "./catalog.ts";
 
 export const SKILLS_ROOT = join(AGENTS_ROOT, "skills");
 
@@ -23,6 +23,7 @@ export const skillMetaSchema = z.object({
   description: z.string().trim().min(1).max(LIMITS.skillDescriptionChars),
   check_key: z.enum(CHECK_KEYS),
   version: z.number().int().positive(),
+  raises_actions: z.boolean().default(true),
 });
 
 export const skillBudgetSchema = z.object({
@@ -56,7 +57,22 @@ const skillScenarioExtras = {
   report: skillReportDraftSchema,
 };
 
-export const skillScenarioSchema = z.intersection(scenarioSchema, z.object(skillScenarioExtras));
+export const skillScenarioSchema = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("positive"),
+    ...scenarioBase,
+    ...skillScenarioExtras,
+    actions: z.array(z.record(z.string(), z.unknown())),
+    expected_fingerprints: z.array(z.string().min(1)),
+  }),
+  z.object({
+    kind: z.literal("negative"),
+    ...scenarioBase,
+    ...skillScenarioExtras,
+    actions: z.array(z.record(z.string(), z.unknown())).max(0),
+    expected_fingerprints: z.array(z.string()).max(0),
+  }),
+]);
 export type SkillScenario = z.infer<typeof skillScenarioSchema> & { readonly name: string };
 
 export const skillContextSchema = z.object({
@@ -98,7 +114,23 @@ export async function loadSkill(key: string, root: string = SKILLS_ROOT): Promis
     readJson(join(folder, "budget.json"), skillBudgetSchema),
     loadSkillScenarios(join(folder, "scenarios")),
   ]);
+  const problems = scenarioProblems(meta.raises_actions, scenarios);
+  if (problems.length > 0) throw new Error(`${folder}: ${problems.join("; ")}`);
   return { key, meta, instructions, inputs, tools, budget, scenarios };
+}
+
+export function scenarioProblems(raisesActions: boolean, scenarios: readonly SkillScenario[]): readonly string[] {
+  const kinds = new Set(scenarios.map((scenario) => scenario.kind));
+  const missing = (["positive", "negative"] as const).filter((kind) => !kinds.has(kind));
+  return [
+    ...missing.map((kind) => `needs a ${kind} scenario`),
+    ...scenarios.flatMap((scenario) => {
+      const raised = scenario.actions.length > 0 || scenario.expected_fingerprints.length > 0;
+      if (!raisesActions && raised) return [`${scenario.name} raises Actions, but the skill raises none`];
+      if (raisesActions && scenario.kind === "positive" && !raised) return [`${scenario.name} raises no Action`];
+      return [];
+    }),
+  ];
 }
 
 export async function installedSkills(root: string = SKILLS_ROOT): Promise<readonly string[]> {

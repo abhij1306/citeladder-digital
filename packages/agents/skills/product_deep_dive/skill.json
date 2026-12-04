@@ -1,0 +1,6 @@
+{
+  "title": "Product deep dive",
+  "description": "One product's orders, margin after ads, returns and stock, the campaigns selling it, and the Actions they support.",
+  "check_key": "profit_by_product",
+  "version": 1
+}

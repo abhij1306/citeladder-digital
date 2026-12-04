@@ -10,6 +10,7 @@ import { requireClient } from "@/lib/clients";
 import { database } from "@/lib/db";
 import { CampaignBoard } from "./campaign-board";
 import { NewCampaignMenu } from "./campaign-actions";
+import { RunSkillLink } from "@/components/run-skill-link";
 
 export const metadata: Metadata = { title: "Campaigns" };
 
@@ -43,9 +44,12 @@ export default async function CampaignsPage({ params, searchParams }: Readonly<P
           crumbs={[{ label: client.name }]}
           meta={client.id === DEMO_CLIENT_SLUG ? "Sample data" : undefined}
           actions={
-            <NewCampaignMenu
-              links={{ email: links.listmonk === null ? null : newCampaignUrl(links.listmonk), social: links.postiz }}
-            />
+            <>
+              <RunSkillLink clientId={client.id} />
+              <NewCampaignMenu
+                links={{ email: links.listmonk === null ? null : newCampaignUrl(links.listmonk), social: links.postiz }}
+              />
+            </>
           }
         />
       }

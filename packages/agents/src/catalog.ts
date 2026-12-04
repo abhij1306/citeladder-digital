@@ -55,7 +55,7 @@ const scriptedCallSchema = z.object({
 });
 export type ScriptedCall = z.infer<typeof scriptedCallSchema>;
 
-const scenarioBase = {
+export const scenarioBase = {
   description: z.string().min(1),
   mocks: z.string().min(1).default("demo"),
   as_of: z.iso.date(),

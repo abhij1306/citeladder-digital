@@ -1,0 +1,6 @@
+{
+  "title": "Landing page check",
+  "description": "Product pages checked against the feed and the ads that point to them: price, stock and offer data.",
+  "check_key": "feed_audit",
+  "version": 1
+}

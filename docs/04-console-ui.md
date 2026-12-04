@@ -35,7 +35,7 @@
 
 ## Shell
 
-- Left sidebar (232 px, an owner ruling that overrides the 248 px `sidebar-width` token, collapses to icon rail under 1280 px): client switcher (top), Home, Actions (count), **Insights**: Revenue truth, Products, Creatives, AI visibility (deep link to CiteLadder); **Run**: Campaigns, Flows, Contacts and segments; **Settings**: Connections and agents.
+- Left sidebar (232 px, an owner ruling that overrides the 248 px `sidebar-width` token, collapses to icon rail under 1280 px): client switcher (top), Home, Actions (count), **Insights**: Revenue truth, Products, Creatives, Skills, AI visibility (deep link to CiteLadder); **Run**: Campaigns, Flows, Contacts and segments; **Settings**: Connections and agents.
 - Top bar 56 px: breadcrumbs, page title (20/28 regular display face), period selector where relevant, page actions identical on every tab of a page.
 - Client switcher scopes every page and API call (`/c/[client]/...`). Last client remembered per user.
 
@@ -54,6 +54,8 @@ The mockups in `docs/design/mockups/*.dc.html` fix **content only**: facts, colu
 | `/c/[client]/campaigns` | `Campaigns.dc.html` | Tabs by channel with counts; week calendar; campaigns table; actions: schedule, pause, send test (adapters); "Open in Listmonk/Postiz" deep links | campaigns, messaging_daily, social_posts |
 | `/c/[client]/flows/[id]` | `Flow.dc.html` | Steps with counts; results by step; step settings (wait times, offer values editable); on/off; "Open in n8n" | flow_steps_daily + n8n adapter |
 | `/c/[client]/contacts` | `Contacts.dc.html` | KPIs; segments table with AI notes; contacts table (hashed IDs shown as "Customer 10482"; plain details fetched on demand from Twenty for admins only) | contacts, segments |
+| `/c/[client]/skills` | — (`docs/11-additions.md` Spec 1) | Skill cards (title, description, last run, Run with an inputs dialog), daily cap reason when Run is disabled, run history (Skill, Inputs, Run by, Started, Status, Cost) | skills, skill_runs |
+| `/c/[client]/skills/runs/[run]` | — | Reading page: status, inputs, answer, cost, run time, findings, evidence, Actions raised, caveats; queued/running live line, failed and budget-stopped notice with Retry; Export (copy Markdown, download Markdown, save as PDF through print) | skill_runs, actions |
 | `/c/[client]/settings` | `Connections.dc.html` | Data connections with state; agents table (schedule, last run, Actions 30 d, accepted, on/off); add connection wizard | connections, checks, agent_runs |
 | `/admin` | — | Clients (create, archive), users and roles | core |
 
@@ -76,6 +78,7 @@ Empty, loading and error states for every screen, per the `design-head` skill: s
 | PATCH `/api/c/:client/flows/:ref` | On/off, step params | marketer |
 | POST `/api/c/:client/segments` | Create segment in Twenty; optional ad audience sync | marketer |
 | POST `/api/c/:client/runs` | Run checks now `{checks?}` | marketer |
+| GET `/api/c/:client/skills`, POST `/api/c/:client/skills/:key/runs`, GET `/api/c/:client/skill-runs`, GET `/api/skill-runs/:id`, GET `/api/skill-runs/:id/markdown` | Skills, run a skill, run history, a report, the report as a Markdown file | marketer |
 | POST `/api/c/:client/costs` | Product cost CSV | marketer |
 | CRUD `/api/admin/clients`, `/api/admin/users`, `/api/c/:client/connections`, `/api/c/:client/checks` | Admin | admin |
 

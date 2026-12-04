@@ -56,6 +56,7 @@ const data: HomeData = {
         title: "Move ₹15,000 to Shopping",
         priority: "high",
         checkKey: "revenue_truth",
+        skillTitle: null,
         impactPaise: 4_065_000,
       },
       {
@@ -63,6 +64,7 @@ const data: HomeData = {
         title: "Write a buying guide",
         priority: "medium",
         checkKey: "paid_vs_ai_answers",
+        skillTitle: "Keyword audit",
         impactPaise: null,
       },
     ],
@@ -125,7 +127,7 @@ describe("Home view", () => {
     expect(view.review.meta).toBe("12 to review, est. +₹68,689 a month from 4 with an estimate");
     expect(view.review.top.map((row) => [row.priority.word, row.title, row.check, row.impact])).toEqual([
       ["High", "Move ₹15,000 to Shopping", "Revenue truth", { kind: "shown", text: "+₹40,650" }],
-      ["Medium", "Write a buying guide", "Paid vs AI answers", { kind: "absent", reason: "not_measured" }],
+      ["Medium", "Write a buying guide", "Keyword audit skill", { kind: "absent", reason: "not_measured" }],
     ]);
     expect(
       homeView({ ...data, review: { open: 2, estimated: 0, impactPaise: null, top: [] } }, months).review.meta,

@@ -1,5 +1,5 @@
 import { LIMITS, type ActionStatus, type CheckKey, type ConnectionKind, type RunStatus } from "@citeladder/core";
-import { and, asc, desc, eq, gte, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
 import type { Database } from "./connection.ts";
 import { actions, agentRuns, checks, connections } from "./schema.ts";
 
@@ -97,7 +97,7 @@ export async function agentBoard(
         accepted: sql<string>`count(*) filter (where ${accepted})`,
       })
       .from(actions)
-      .where(and(eq(actions.clientId, query.clientId), gte(actions.createdAt, query.since)))
+      .where(and(eq(actions.clientId, query.clientId), isNull(actions.skillRunId), gte(actions.createdAt, query.since)))
       .groupBy(actions.checkKey),
     db
       .select({ checkKey: agentRuns.checkKey, cost: sql<string>`sum(${agentRuns.costUsdMicros})` })

@@ -1,0 +1,7 @@
+{
+  "title": "Client month report",
+  "description": "A draft monthly report for the client: orders, revenue and spend, results by channel, and what to do next month.",
+  "check_key": "revenue_truth",
+  "version": 1,
+  "raises_actions": false
+}

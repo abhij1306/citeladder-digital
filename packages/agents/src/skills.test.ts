@@ -1,7 +1,13 @@
 import { LIMITS, skillInputValuesSchema } from "@citeladder/core";
 import { describe, expect, it } from "vitest";
 import { reportProblems } from "./harness.ts";
-import { catalogSkillScripts, loadSkillCatalog, skillToolsSchema } from "./skills.ts";
+import {
+  catalogSkillScripts,
+  loadSkillCatalog,
+  scenarioProblems,
+  skillToolsSchema,
+  type SkillScenario,
+} from "./skills.ts";
 
 const catalog = await loadSkillCatalog();
 const skills = [...catalog.values()];
@@ -13,8 +19,43 @@ const termsEvidence = {
 };
 
 describe("skill catalog", () => {
-  it("installs Keyword audit and Search-term waste as folders", () => {
-    expect([...catalog.keys()]).toEqual(["keyword_audit", "search_term_waste"]);
+  it("installs the six skills of the first set as folders", () => {
+    expect([...catalog.keys()]).toEqual([
+      "campaign_post_mortem",
+      "client_month_report",
+      "keyword_audit",
+      "landing_page_check",
+      "product_deep_dive",
+      "search_term_waste",
+    ]);
+  });
+
+  it("keeps the client month report free of Actions and every other positive scenario raising one", () => {
+    for (const skill of skills) {
+      const raised = skill.scenarios.flatMap((scenario) => scenario.expected_fingerprints);
+      expect(raised.length > 0).toBe(skill.meta.raises_actions);
+    }
+    expect(catalog.get("client_month_report")?.meta.raises_actions).toBe(false);
+  });
+
+  it("refuses scenarios that do not match whether the skill raises Actions", () => {
+    const base = { description: "d", mocks: "demo", as_of: "2026-12-01", decline_reasons: [], fixture: [], calls: [] };
+    const report = { answer: "a", findings: [], caveats: [] };
+    const quiet: SkillScenario = {
+      ...base,
+      kind: "positive",
+      name: "positive",
+      inputs: {},
+      report,
+      actions: [],
+      expected_fingerprints: [],
+    };
+    const loud: SkillScenario = { ...quiet, name: "loud", actions: [{}], expected_fingerprints: ["x"] };
+    expect(scenarioProblems(true, [quiet])).toEqual(["needs a negative scenario", "positive raises no Action"]);
+    expect(scenarioProblems(false, [loud])).toEqual([
+      "needs a negative scenario",
+      "loud raises Actions, but the skill raises none",
+    ]);
   });
 
   it.each(skills)("$key has a positive and a negative scenario whose inputs parse", (skill) => {
@@ -54,7 +95,9 @@ describe("report figures", () => {
   it("accepts a report whose figures are all in its evidence", () => {
     const report = {
       answer: "3 terms had 0 conversions; knitted bed cover spent ₹352.70.",
-      findings: [{ title: "knitted bed cover", detail: "Spent ₹352.70 with 0 conversions.", evidence: [termsEvidence] }],
+      findings: [
+        { title: "knitted bed cover", detail: "Spent ₹352.70 with 0 conversions.", evidence: [termsEvidence] },
+      ],
       caveats: [],
     };
     expect(reportProblems(JSON.stringify(report), undefined)).toEqual([]);
