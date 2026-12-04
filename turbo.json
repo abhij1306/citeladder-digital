@@ -13,7 +13,28 @@
       "persistent": true
     },
     "eval": {
-      "cache": false
+      "cache": false,
+      "passThroughEnv": [
+        "DATABASE_URL",
+        "TEST_DATABASE_URL",
+        "AGENT_RUNTIME",
+        "ANTHROPIC_API_KEY",
+        "MCP_RUN_TOKEN_SECRET",
+        "ACTIONS_MCP_PORT",
+        "WAREHOUSE_MCP_PORT",
+        "MOCKS_PORT",
+        "ACTIONS_MCP_URL",
+        "WAREHOUSE_MCP_URL",
+        "MOCKS_BASE_URL",
+        "GOOGLE_ADS_MCP_URL",
+        "META_ADS_MCP_URL",
+        "GA4_MCP_URL",
+        "CITELADDER_MCP_URL",
+        "AGENT_MODEL",
+        "AGENT_ENVIRONMENT_ID",
+        "AGENT_MAX_RUN_SECONDS",
+        "AGENT_USD_PER_MILLION_TOKENS_CAP"
+      ]
     },
     "db:migrate": {
       "cache": false,

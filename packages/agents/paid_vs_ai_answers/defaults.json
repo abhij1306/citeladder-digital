@@ -1,0 +1,10 @@
+{
+  "schedule_cron": "0 6 * * 4",
+  "token_budget": 150000,
+  "thresholds": {
+    "organic_rank": 1,
+    "named_mention_pct": 40,
+    "weak_mention_pct": 10,
+    "visibility_weeks": 4
+  }
+}
