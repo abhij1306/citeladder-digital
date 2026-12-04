@@ -10,9 +10,10 @@ Each **check** is one Claude agent with read-only tools and one write path: crea
 interface AgentRuntime {
   runCheck(input: {
     clientId: string;
+    runId: string;               // agent_runs row; signed into the per-run MCP bearer token
     checkKey: CheckKey;
     instructions: string;        // packages/agents/<check>/instructions.md rendered with thresholds
-    tools: ToolBinding[];        // MCP servers allowed for this check
+    tools: ToolBinding[];        // { server: 'warehouse'|'actions'|'google_ads'|'meta_ads'|'ga4'|'citeladder', url }
     tokenBudget: number;
     context: Record<string, unknown>; // period, client timezone, last decline reasons
   }): Promise<{ status: 'ok' | 'failed' | 'budget_stopped'; tokensIn: number; tokensOut: number; costUsdMicros: number; transcriptRef: string; error?: string }>;
@@ -26,7 +27,7 @@ Implementations:
 | `ManagedAgentsRuntime` | production, `@live` tests | Claude Managed Agents. Read the current docs at docs.claude.com before writing it. One agent definition per check (instructions + MCP tools), started per run with `clientId` and context. Model: Claude Sonnet (latest); configurable per check. If the Managed Agents API cannot do something this spec needs, implement `AgentSdkRuntime` with the Claude Agent SDK (TypeScript) behind the same interface, record the decision, and use it. |
 | `FakeRuntime` | CI and default tests | Deterministic: for a check and a fixture scenario, calls the same MCP tools with scripted queries and emits the scripted Actions. Lets every downstream path be tested without a model. |
 
-The worker picks the runtime from `AGENT_RUNTIME=managed|sdk|fake` (default `fake` when `ANTHROPIC_API_KEY` is unset).
+The worker picks the runtime from `AGENT_RUNTIME=managed|fake` (default `fake` when `ANTHROPIC_API_KEY` is unset; `sdk` is refused because Managed Agents covers the contract, see `docs/decisions.md`). `createRuntime` in `packages/agent-runtime` reads the env; `mcpServerUrls` resolves each server's URL.
 
 ## Tools exposed to agents
 

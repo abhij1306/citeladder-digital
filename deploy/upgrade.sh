@@ -31,7 +31,9 @@ if [[ ! -t 0 ]]; then interactive=false; fi
 
 env_file="$dir/.env"
 [[ -f "$env_file" ]] || die "$env_file not found: run deploy/install.sh first"
-[[ -n "$(env_get "$env_file" CONTACT_KEY_SECRET)" ]] || env_set "$env_file" CONTACT_KEY_SECRET "$(random_hex 32)"
+for key in CONTACT_KEY_SECRET MCP_RUN_TOKEN_SECRET; do
+  [[ -n "$(env_get "$env_file" "$key")" ]] || env_set "$env_file" "$key" "$(random_hex 32)"
+done
 export CITELADDER_DIR="$dir"
 apps=(bash "$root/deploy/apps.sh")
 stamp="$(date -u +%Y%m%dT%H%M%SZ)"
@@ -45,6 +47,7 @@ if [[ "$interactive" == true ]]; then
   [[ "$answer" =~ ^[Yy]$ ]] || die "cancelled"
 fi
 
+if [[ -z "$(env_get "$env_file" MCP_RUN_TOKEN_SECRET)" ]]; then env_set "$env_file" MCP_RUN_TOKEN_SECRET "$(random_hex 32)"; fi
 install -d -m 700 "$backups"
 log "backing up all databases to $dump"
 "${apps[@]}" exec postgres pg_dumpall -U postgres | gzip >"$dump"
