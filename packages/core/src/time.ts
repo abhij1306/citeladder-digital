@@ -105,7 +105,7 @@ function firstInstantOf(date: string, at: { timeZone: string; candidate: number 
   const instant = new Date(at.candidate);
   if (localDate(instant, at.timeZone) >= date) return instant;
   return new Date(
-    at.candidate + offsetMs(new Date(at.candidate + MS_PER_DAY / 4), at.timeZone) - offsetMs(instant, at.timeZone),
+    at.candidate + offsetMs(new Date(at.candidate + 2 * MS_PER_DAY), at.timeZone) - offsetMs(instant, at.timeZone),
   );
 }
 
