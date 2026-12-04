@@ -144,11 +144,11 @@ One PR per row, in order; a PR starts when the PRs it depends on are merged. Up 
 | PR-24 | `pr/24-prod-compose-install` | T050, T051 | infra | PR-18 |
 | PR-25 | `pr/25-airbyte-backups` | T052, T053 | infra (+ data) | PR-24 |
 | PR-26 | `pr/26-security-nightly` | T054, T055 | backend (+ infra) | PR-24, PR-12, PR-20 |
-| PR-29 | `pr/29-skills-runtime` | T070 | ai (+ backend) | PR-12 |
+| PR-29 | `pr/29-skills-runtime` | T070 | ai (+ backend) | PR-12, PR-26 |
 | PR-30 | `pr/30-skills-screen` | T071 | frontend (+ ai) | PR-29, PR-13 |
-| PR-31 | `pr/31-competitor-data` | T072 | data (+ backend) | PR-05, PR-04 |
+| PR-31 | `pr/31-competitor-data` | T072 | data (+ backend) | PR-05, PR-04, PR-26 |
 | PR-32 | `pr/32-competitor-check-screen` | T073 | ai + frontend | PR-31, PR-10, PR-13 |
-| PR-33 | `pr/33-ad-drafts` | T074 | frontend (+ ai) | PR-16, PR-12 |
+| PR-33 | `pr/33-ad-drafts` | T074 | frontend (+ ai) | PR-16, PR-12, PR-26 |
 | PR-34 | `pr/34-launch-ads` | T075 | backend | PR-33, PR-26 |
 | PR-27 | `pr/27-regression-visual` | T060 | qa | all above, PR-34 |
 | PR-28 | `pr/28-handover-docs` | T061 | backend | PR-27, PR-34 |
