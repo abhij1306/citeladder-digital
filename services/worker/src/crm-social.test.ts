@@ -8,7 +8,7 @@ import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { consentGate, newestConsentSet } from "./consent.ts";
 import { contactKeyer } from "./contact-key.ts";
-import { NO_CRM_SOCIAL, pullCrmSocial, type CrmSocialSource } from "./crm-social.ts";
+import { NO_CRM_SOCIAL, pullCrmSocial, type CrmSocialSource, type FlowRecord } from "./crm-social.ts";
 import { crmSocialSourcesFromEnv } from "./engine-sources.ts";
 import { runJob } from "./jobs.ts";
 import { createDemoClient, demoDeps, TEST_CONTACT_SECRET, type DemoClient } from "./test-support.ts";
@@ -278,7 +278,7 @@ describe.skipIf(adminUrl === undefined)("pull_engines from Twenty and Postiz", (
       entered,
       completed,
     });
-    const flows = (rows: readonly FlowStepDay[]): CrmSocialSource["flows"] =>
+    const flows = (rows: readonly FlowRecord[]): CrmSocialSource["flows"] =>
       async function* () {
         yield* rows;
       };
@@ -301,5 +301,47 @@ describe.skipIf(adminUrl === undefined)("pull_engines from Twenty and Postiz", (
         revenuePaise: 150_000,
       },
     ]);
+  });
+
+  it("stores the flows n8n lists for the client with their on/off state and params, dropping deleted ones", async () => {
+    const tables = cleanTablesFor(demo.clientId);
+    const { db } = demo.database;
+    const listed = (active: boolean, offerCode: string): FlowRecord => ({
+      kind: "flows",
+      flows: [
+        {
+          workflowId: "wf-1",
+          flowRef: "abandoned_checkout:checkout_no_order_7d",
+          name: "Abandoned checkout",
+          active,
+          template: "abandoned_checkout",
+          params: { offer_code: offerCode },
+          webhookPath: null,
+        },
+      ],
+    });
+    const source = (record: FlowRecord): CrmSocialSource => ({
+      contacts: null,
+      social: null,
+      flows: async function* () {
+        yield record;
+      },
+    });
+    await pullCrmSocial(db, tables, { source: source(listed(true, "CART5")), since: SINCE, logger });
+    await pullCrmSocial(db, tables, { source: source(listed(false, "CART7")), since: SINCE, logger });
+    await db
+      .insert(tables.flows)
+      .values({ flowRef: "win_back:lapsed", workflowId: "wf-gone", name: "Old", active: true });
+    await pullCrmSocial(db, tables, { source: source(listed(false, "CART7")), since: SINCE, logger });
+    expect(await db.select().from(tables.flows)).toMatchObject([
+      {
+        flowRef: "abandoned_checkout:checkout_no_order_7d",
+        workflowId: "wf-1",
+        active: false,
+        params: { offer_code: "CART7" },
+      },
+    ]);
+    await pullCrmSocial(db, tables, { source: source({ kind: "flows", flows: [] }), since: SINCE, logger });
+    expect(await db.select().from(tables.flows)).toEqual([]);
   });
 });

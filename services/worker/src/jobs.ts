@@ -22,7 +22,7 @@ import { hasAdData } from "./agents/as-of.ts";
 import { agentRunPayloadSchema, checksNeverRun, runAgentCheck, type AgentDeps } from "./agents/run.ts";
 import { activeClient, clientTimeZone } from "./clients.ts";
 import { contactKeyer } from "./contact-key.ts";
-import { NO_CRM_SOCIAL, pullCrmSocial, type CrmSocialResult, type CrmSocialSources } from "./crm-social.ts";
+import { fixtureCrmSocial, pullCrmSocial, type CrmSocialResult, type CrmSocialSources } from "./crm-social.ts";
 import {
   pullEngineFixtures,
   pullMessaging,
@@ -213,12 +213,12 @@ async function loadEngines(deps: JobDeps, run: ClientRun, tables: CleanTables): 
   const fixture = deps.engineFixtures(run.clientId);
   if (fixture !== null) {
     const loaded = await pullEngineFixtures(deps.db, tables, fixture);
-    const none = await pullCrmSocial(deps.db, tables, {
-      source: NO_CRM_SOCIAL,
+    const flows = await pullCrmSocial(deps.db, tables, {
+      source: fixtureCrmSocial(fixture.flows),
       since: deps.now(),
       logger: deps.logger,
     });
-    return [loaded, none];
+    return [loaded, flows];
   }
   const timeZone = await clientTimeZone(deps.db, run.clientId);
   const client = { clientId: run.clientId, timeZone };

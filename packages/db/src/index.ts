@@ -9,3 +9,5 @@ export * from "./seed.ts";
 export * from "./users.ts";
 export * from "./campaign-board.ts";
 export * from "./insights.ts";
+export * from "./contact-board.ts";
+export * from "./flow-board.ts";

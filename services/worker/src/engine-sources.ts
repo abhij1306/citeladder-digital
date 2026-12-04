@@ -1,11 +1,11 @@
 import { chatwoot, chatwootAccount, chatwootHttpFromEnv } from "@citeladder/adapters/chatwoot";
 import { memoryLedger, type EngineHttp, type HttpSettings } from "@citeladder/adapters/kit";
 import { listmonk, listmonkHttpFromEnv } from "@citeladder/adapters/listmonk";
-import { n8n, n8nHttpFromEnv } from "@citeladder/adapters/n8n";
+import { listFlows, n8n, n8nHttpFromEnv, type N8nConfig } from "@citeladder/adapters/n8n";
 import { postiz, postizHttpFromEnv } from "@citeladder/adapters/postiz";
 import { twenty, twentyHttpFromEnv } from "@citeladder/adapters/twenty";
 import { contactKeyer } from "./contact-key.ts";
-import type { CrmSocialSources } from "./crm-social.ts";
+import type { CrmSocialSources, FlowRecord } from "./crm-social.ts";
 import type { MessagingSource, MessagingSources } from "./engines.ts";
 
 export type EngineSettings = HttpSettings & { readonly now: () => Date };
@@ -63,6 +63,11 @@ async function* withHttp<T>(target: Configured, pull: (http: EngineHttp) => Asyn
   yield* pull(target.http);
 }
 
+async function* n8nRecords(cfg: N8nConfig, since: Date): AsyncGenerator<FlowRecord> {
+  yield { kind: "flows", flows: await listFlows(cfg) };
+  yield* n8n.pull(cfg, since);
+}
+
 export function crmSocialSourcesFromEnv(
   env: NodeJS.ProcessEnv,
   settings: EngineSettings & { readonly contactKeySecret: string },
@@ -85,7 +90,9 @@ export function crmSocialSourcesFromEnv(
         n8nHttp === null
           ? null
           : (since) =>
-              withHttp(n8nHttp, (http) => n8n.pull({ http, clientSlug: clientId, timeZone, now: settings.now }, since)),
+              withHttp(n8nHttp, (http) =>
+                n8nRecords({ http, clientSlug: clientId, timeZone, now: settings.now }, since),
+              ),
     };
   };
 }

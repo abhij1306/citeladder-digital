@@ -1,4 +1,3 @@
-import { execFileSync } from "node:child_process";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
@@ -28,10 +27,6 @@ function row(page: Page, name: string) {
 }
 
 test.describe.configure({ mode: "serial" });
-
-test.beforeAll(() => {
-  execFileSync("pnpm", ["--filter", "@citeladder/worker", "db:seed"], { stdio: "ignore", timeout: 240_000 });
-});
 
 test.describe("Home and Revenue truth on the demo client", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
