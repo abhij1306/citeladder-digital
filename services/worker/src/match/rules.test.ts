@@ -84,6 +84,8 @@ describe("order matching rule 3: no campaign", () => {
     expect(attribution({})).toEqual({ ...none, platform: null, landingSource: "direct" });
     expect(attribution({ referrerDomain: "google.com" })).toMatchObject({ ...none, landingSource: "organic" });
     expect(attribution({ referrerDomain: "google.co.in" })).toMatchObject({ landingSource: "organic" });
+    expect(attribution({ referrerDomain: "search.yahoo.com" })).toMatchObject({ landingSource: "organic" });
+    expect(attribution({ referrerDomain: "google.attacker.example" })).toMatchObject({ landingSource: "referral" });
     expect(attribution({ referrerDomain: "homedecor-ideas.example" })).toMatchObject({ landingSource: "referral" });
     expect(attribution({ referrerDomain: "instagram.com" })).toMatchObject({ landingSource: "social" });
     expect(attribution({ utmMedium: "email", utmCampaign: "unknown" })).toMatchObject({ landingSource: "email" });

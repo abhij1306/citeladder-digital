@@ -1,6 +1,6 @@
 import { CONTACT_KEY_PATTERN } from "@citeladder/core";
 import { describe, expect, it } from "vitest";
-import { contactKeyer } from "./contact-key.ts";
+import { contactKeyer, contactValue } from "./contact-key.ts";
 
 const SECRET = "test-only-contact-key-secret";
 
@@ -17,6 +17,11 @@ describe("contact_key", () => {
     expect(key(" Customer10001@Example.INVALID ")).toBe(key("customer10001@example.invalid"));
     const phones = ["+91 98765 43210", "+919876543210", "919876543210", "09876543210", "98765-43210"];
     expect(new Set(phones.map(key)).size).toBe(1);
+  });
+
+  it("skips blank emails and phones when picking the value to hash", () => {
+    expect(contactValue("", " ", "+91 98765 43210")).toBe("+91 98765 43210");
+    expect(contactValue(null, "+")).toBeNull();
   });
 
   it("differs between clients for the same contact", () => {

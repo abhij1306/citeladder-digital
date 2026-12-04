@@ -71,10 +71,12 @@ const CHANNEL_OF: Readonly<Record<Platform, Channel>> = {
   social: "social",
 };
 
+const ANY_SUFFIX = String.raw`(?:com|[a-z]{2}|(?:co|com)\.[a-z]{2})`;
+
 function onDomain(host: string, domain: string): boolean {
-  return domain.endsWith(".")
-    ? host.startsWith(domain) || host.includes(`.${domain}`)
-    : host === domain || host.endsWith(`.${domain}`);
+  if (!domain.endsWith(".")) return host === domain || host.endsWith(`.${domain}`);
+  const name = domain.slice(0, -1).replaceAll(".", String.raw`\.`);
+  return new RegExp(String.raw`(?:^|\.)${name}\.${ANY_SUFFIX}$`).test(host);
 }
 
 function anyDomain(host: string, domains: readonly string[]): boolean {

@@ -33,7 +33,7 @@ const fingerprintSchema = z.object({ fingerprint: z.string().nullable() });
 export async function campaignFingerprint(db: Database, tables: CleanTables): Promise<string> {
   const { campaigns } = tables;
   const [row] = await db.execute(sql`
-    select md5(string_agg(concat_ws('|', ${campaigns.platform}, ${campaigns.campaignId}, lower(${campaigns.utmCampaign}), upper(${campaigns.couponCode})), ',' order by ${campaigns.platform}, ${campaigns.campaignId})) as fingerprint
+    select md5(string_agg(json_build_array(${campaigns.platform}, ${campaigns.campaignId}, lower(${campaigns.utmCampaign}), upper(${campaigns.couponCode}))::text, ',' order by ${campaigns.platform}, ${campaigns.campaignId})) as fingerprint
     from ${campaigns}
   `);
   return fingerprintSchema.parse(row).fingerprint ?? "";

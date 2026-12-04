@@ -20,7 +20,7 @@ function reply(response: ServerResponse, status: number, body: unknown): void {
 
 export function listenHealth(port: number, probe: HealthProbe, timeoutMs = HEALTH_TIMEOUT_MS): Promise<Server> {
   const server = createServer((request, response) => {
-    const path = new URL(request.url ?? "/", "http://worker.invalid").pathname;
+    const [path] = (request.url ?? "/").split("?");
     if (request.method !== "GET" || path !== HEALTH_PATH) {
       reply(response, 404, { error: "not_found" });
       return;

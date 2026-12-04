@@ -2,7 +2,7 @@ import { DEFAULT_CURRENCY, LIMITS } from "@citeladder/core";
 import type { CleanTables, Database } from "@citeladder/db";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
-import type { ContactKeyer } from "../contact-key.ts";
+import { contactValue, type ContactKeyer } from "../contact-key.ts";
 import { eachRawBatch, type RawRead, type RawRow } from "@citeladder/ingest";
 import { excludedSet, instant, isBoundedId, lastByKey, providerId, rupeesToPaise, withinBytes } from "./values.ts";
 
@@ -103,7 +103,7 @@ function hostOf(referrer: string | null): string | null {
 
 function orderRow(order: Order, contactKey: ContactKeyer) {
   const params = landingParams(order.landing_site);
-  const contact = order.customer?.email ?? order.email ?? order.customer?.phone ?? null;
+  const contact = contactValue(order.customer?.email ?? null, order.email, order.customer?.phone ?? null);
   return {
     orderId: order.id,
     createdAt: order.created_at,
@@ -144,7 +144,7 @@ function lineRows(order: Order) {
   );
 }
 
-export async function refreshOrders(scope: RefreshScope): Promise<RawRead> {
+export function refreshOrders(scope: RefreshScope): Promise<RawRead> {
   const { db, tables } = scope;
   return eachRawBatch(db, { slug: scope.clientId, name: { source: SHOPIFY, stream: "orders" } }, async (rows) => {
     const orders = lastByKey(
@@ -231,7 +231,7 @@ export async function refreshContacts(scope: RefreshScope): Promise<RawRead> {
     { slug: scope.clientId, name: { source: SHOPIFY, stream: "customers" } },
     async (rows) => {
       const contacts = parseAll(rows, customerSchema).flatMap((customer) => {
-        const value = customer.email ?? customer.phone;
+        const value = contactValue(customer.email, customer.phone);
         if (value === null) return [];
         const email = customer.email_marketing_consent;
         const sms = customer.sms_marketing_consent;

@@ -2,6 +2,10 @@ import { createHmac } from "node:crypto";
 
 export type ContactKeyer = (emailOrPhone: string) => string;
 
+export function contactValue(...candidates: readonly (string | null)[]): string | null {
+  return candidates.find((value): value is string => value !== null && /[\p{L}\p{N}]/u.test(value)) ?? null;
+}
+
 const COUNTRY_CODE = "91";
 const NATIONAL_DIGITS = 10;
 

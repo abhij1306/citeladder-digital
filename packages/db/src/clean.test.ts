@@ -250,7 +250,8 @@ describe.skipIf(adminUrl === undefined)("clean schema and views", () => {
 
   it("refuses non-finite platform claims and negative budgets", async () => {
     const adRow = (orders: string) =>
-      `insert into "c_${a}".ad_daily values ('meta', 'm1', 'a9', '2026-11-09', 0, 0, 0, '${orders}', 0, null)`;
+      `insert into "c_${a}".ad_daily (platform, campaign_id, ad_id, date, spend_paise, impressions, clicks, platform_orders, platform_revenue_paise)
+       values ('meta', 'm1', 'a9', '2026-11-09', 0, 0, 0, '${orders}', 0)`;
     expect(await failureOf(adRow("NaN"))).toBe(CHECK_VIOLATION);
     expect(await failureOf(adRow("Infinity"))).toBe(CHECK_VIOLATION);
     expect(
