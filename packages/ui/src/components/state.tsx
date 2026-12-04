@@ -8,7 +8,7 @@ export type EmptyStateProps = {
   className?: string;
 };
 
-export function EmptyState({ title, children, action, className }: EmptyStateProps) {
+export function EmptyState({ title, children, action, className }: Readonly<EmptyStateProps>) {
   return (
     <div className={cn("mx-auto flex max-w-[480px] flex-col items-center gap-2 px-4 py-12 text-center", className)}>
       <h2 className="m-0 text-base leading-6 font-semibold text-foreground">{title}</h2>
@@ -26,7 +26,7 @@ export type ErrorStateProps = {
   className?: string;
 };
 
-export function ErrorState({ what, reference, retry, copy, className }: ErrorStateProps) {
+export function ErrorState({ what, reference, retry, copy, className }: Readonly<ErrorStateProps>) {
   return (
     <div role="alert" className={cn("flex min-w-0 flex-col items-start gap-3 p-4", className)}>
       <p className="m-0 flex min-w-0 items-baseline gap-2 text-sm leading-5 text-foreground">

@@ -27,7 +27,11 @@ const toneStyle: Record<BadgeTone, { className: string; Icon: LucideIcon }> = {
 const chip =
   "inline-flex h-5 max-w-full shrink-0 items-center gap-1 rounded-xs px-2 text-xs leading-4 font-medium whitespace-nowrap [&_svg]:size-3 [&_svg]:shrink-0 [&_svg]:stroke-2";
 
-export function Badge({ tone, children, className }: { tone: BadgeTone; children: ReactNode; className?: string }) {
+export function Badge({
+  tone,
+  children,
+  className,
+}: Readonly<{ tone: BadgeTone; children: ReactNode; className?: string }>) {
   const { className: toneClass, Icon } = toneStyle[tone];
   return (
     <span className={cn(chip, toneClass, className)}>
@@ -58,7 +62,7 @@ function changeTone(good: boolean): string {
   return good ? "bg-positive-soft text-positive" : "bg-negative-soft text-negative";
 }
 
-export function Delta({ change, className }: { change: Change; className?: string }) {
+export function Delta({ change, className }: Readonly<{ change: Change; className?: string }>) {
   const { className: toneClass, Icon, word } = changeLook(change);
   return (
     <span className={cn(chip, "tabular-nums", toneClass, className)}>

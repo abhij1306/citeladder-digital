@@ -40,7 +40,7 @@ export const tooltipProps = {
   labelStyle: { color: "var(--muted-foreground)", marginBottom: 4 },
 } as const;
 
-export function ChartFrame({ children }: { children: ReactElement }) {
+export function ChartFrame({ children }: Readonly<{ children: ReactElement }>) {
   return (
     <div className="h-full w-full min-w-0">
       <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 640, height: 240 }}>

@@ -1,4 +1,4 @@
-import { Children, type CSSProperties, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { cn } from "../lib/cn";
 import { Delta, type Change } from "./badge";
 import { InfoHint } from "./info-hint";
@@ -11,7 +11,7 @@ export type StatProps = {
   className?: string;
 };
 
-export function Stat({ label, value, hint, change, className }: StatProps) {
+export function Stat({ label, value, hint, change, className }: Readonly<StatProps>) {
   return (
     <div className={cn("flex min-w-0 flex-col gap-1 rounded-lg border bg-card p-4 shadow-card", className)}>
       <dt className="flex min-w-0 items-center gap-1 text-sm leading-5 text-muted-foreground">
@@ -26,17 +26,9 @@ export function Stat({ label, value, hint, change, className }: StatProps) {
   );
 }
 
-export function kpiColumns(count: number): string {
-  const wide = "lg:grid-cols-[repeat(var(--kpi-cols),minmax(0,1fr))]";
-  return count % 2 === 0 ? cn("sm:grid-cols-2", wide) : wide;
-}
+const kpiGrid =
+  "m-0 grid grid-cols-1 gap-4 sm:grid-cols-2 sm:[&:has(>:last-child:nth-child(odd))]:grid-cols-1 lg:grid-flow-col lg:auto-cols-fr lg:grid-cols-none lg:[&:has(>:last-child:nth-child(odd))]:grid-cols-none";
 
-export function KpiRow({ children, className }: { children: ReactNode; className?: string }) {
-  const count = Children.toArray(children).length;
-  const style = { "--kpi-cols": String(count) } as CSSProperties;
-  return (
-    <dl className={cn("m-0 grid grid-cols-1 gap-4", kpiColumns(count), className)} style={style}>
-      {children}
-    </dl>
-  );
+export function KpiRow({ children, className }: Readonly<{ children: ReactNode; className?: string }>) {
+  return <dl className={cn(kpiGrid, className)}>{children}</dl>;
 }

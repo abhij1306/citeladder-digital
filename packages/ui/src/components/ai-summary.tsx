@@ -8,7 +8,7 @@ export type AiSummaryProps = {
   className?: string;
 };
 
-export function AiSummary({ children, action, meta, className }: AiSummaryProps) {
+export function AiSummary({ children, action, meta, className }: Readonly<AiSummaryProps>) {
   return (
     <aside
       aria-label="AI summary"

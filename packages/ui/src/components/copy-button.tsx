@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Button } from "./button";
 
 type CopyStatus = "idle" | "copied" | "failed";
@@ -11,17 +11,23 @@ const statusText: Record<CopyStatus, string> = {
   failed: "Copy failed. Select the reference to copy it.",
 };
 
-export function CopyButton({ value, label }: { value: string; label: string }) {
+export function CopyButton({ value, label }: Readonly<{ value: string; label: string }>) {
   const [status, setStatus] = useState<CopyStatus>("idle");
+  const latest = useRef(0);
   const copy = () => {
+    const request = latest.current + 1;
+    latest.current = request;
+    const settle = (next: CopyStatus) => {
+      if (latest.current === request) setStatus(next);
+    };
     setStatus("idle");
     if (typeof navigator.clipboard?.writeText !== "function") {
-      setStatus("failed");
+      settle("failed");
       return;
     }
     navigator.clipboard.writeText(value).then(
-      () => setStatus("copied"),
-      () => setStatus("failed"),
+      () => settle("copied"),
+      () => settle("failed"),
     );
   };
   return (
@@ -29,9 +35,7 @@ export function CopyButton({ value, label }: { value: string; label: string }) {
       <Button variant="ghost" onClick={copy}>
         {label}
       </Button>
-      <span role="status" className="text-xs leading-4 text-muted-foreground">
-        {statusText[status]}
-      </span>
+      <output className="text-xs leading-4 text-muted-foreground">{statusText[status]}</output>
     </span>
   );
 }

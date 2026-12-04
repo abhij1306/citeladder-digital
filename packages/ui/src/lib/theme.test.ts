@@ -40,6 +40,8 @@ const markPairs: [string, string][] = [
   ["ring", "muted"],
   ["chart-1", "card"],
   ["chart-2", "card"],
+  ["chart-3", "card"],
+  ["chart-4", "card"],
 ];
 
 describe.each(["light", "dark"] as const)("%s theme", (theme) => {

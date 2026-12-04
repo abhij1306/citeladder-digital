@@ -6,7 +6,7 @@ export { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableRow
 export { Tabs, TabsContent, TabsList, TabsTrigger } from "./components/tabs";
 export { Badge, Delta, type BadgeTone, type Change } from "./components/badge";
 export { InfoHint } from "./components/info-hint";
-export { KpiRow, Stat, kpiColumns, type StatProps } from "./components/stat";
+export { KpiRow, Stat, type StatProps } from "./components/stat";
 export {
   Sidebar,
   SidebarClient,

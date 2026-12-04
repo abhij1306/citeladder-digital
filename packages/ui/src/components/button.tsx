@@ -28,7 +28,14 @@ export type ButtonProps = ComponentPropsWithoutRef<"button"> &
     asChild?: boolean;
   };
 
-export function Button({ className, variant, size, asChild = false, type = "button", ...props }: ButtonProps) {
+export function Button({
+  className,
+  variant,
+  size,
+  asChild = false,
+  type = "button",
+  ...props
+}: Readonly<ButtonProps>) {
   if (asChild) {
     return <Slot.Root className={cn(buttonVariants({ variant, size }), className)} {...props} />;
   }

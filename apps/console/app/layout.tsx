@@ -7,7 +7,7 @@ export const metadata: Metadata = {
   title: { default: "CiteLadder Digital", template: "%s · CiteLadder Digital" },
 };
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
   return (
     <html lang="en-IN" className={fontVariables}>
       <body>{children}</body>

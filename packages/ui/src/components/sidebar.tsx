@@ -6,7 +6,7 @@ import { cn } from "../lib/cn";
 const hideWhenCollapsed = "@max-[160px]/sidebar:sr-only";
 const centerWhenCollapsed = "@max-[160px]/sidebar:justify-center @max-[160px]/sidebar:px-0";
 
-export function Sidebar({ className, children }: { className?: string; children: ReactNode }) {
+export function Sidebar({ className, children }: Readonly<{ className?: string; children: ReactNode }>) {
   return (
     <div
       className={cn(
@@ -21,7 +21,7 @@ export function Sidebar({ className, children }: { className?: string; children:
 
 export type SidebarClientProps = ComponentPropsWithoutRef<"button"> & { name: string; meta: string };
 
-export function SidebarClient({ name, meta, className, ...props }: SidebarClientProps) {
+export function SidebarClient({ name, meta, className, ...props }: Readonly<SidebarClientProps>) {
   return (
     <button
       type="button"
@@ -50,7 +50,7 @@ export function SidebarClient({ name, meta, className, ...props }: SidebarClient
   );
 }
 
-export function SidebarNav({ label, children }: { label: string; children: ReactNode }) {
+export function SidebarNav({ label, children }: Readonly<{ label: string; children: ReactNode }>) {
   return (
     <nav aria-label={label} className="flex flex-col gap-4">
       {children}
@@ -58,7 +58,7 @@ export function SidebarNav({ label, children }: { label: string; children: React
   );
 }
 
-export function SidebarGroup({ label, children }: { label?: string; children: ReactNode }) {
+export function SidebarGroup({ label, children }: Readonly<{ label?: string; children: ReactNode }>) {
   return (
     <div className="flex flex-col gap-1">
       {label ? (
@@ -87,7 +87,7 @@ export function SidebarItem({
   trailing,
   className,
   ...props
-}: SidebarItemProps) {
+}: Readonly<SidebarItemProps>) {
   return (
     <li>
       <a

@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { Info } from "lucide-react";
 import { Tooltip } from "radix-ui";
 
-export function InfoHint({ label, children }: { label: string; children: ReactNode }) {
+export function InfoHint({ label, children }: Readonly<{ label: string; children: ReactNode }>) {
   return (
     <Tooltip.Provider delayDuration={200}>
       <Tooltip.Root>

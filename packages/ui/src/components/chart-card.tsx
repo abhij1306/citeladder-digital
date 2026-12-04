@@ -36,7 +36,7 @@ export function ChartCard({
   description,
   children,
   className,
-}: ChartCardProps) {
+}: Readonly<ChartCardProps>) {
   return (
     <Card className={cn("flex flex-col", className)}>
       <CardHeader title={title} meta={meta} actions={actions} />

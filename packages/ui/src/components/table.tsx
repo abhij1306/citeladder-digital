@@ -3,7 +3,7 @@ import { cn } from "../lib/cn";
 
 type TableProps = ComponentPropsWithoutRef<"table"> & { minWidth?: number };
 
-export function Table({ className, minWidth, style, ...props }: TableProps) {
+export function Table({ className, minWidth, style, ...props }: Readonly<TableProps>) {
   return (
     <div className="min-w-0 overflow-x-auto">
       <table
@@ -15,15 +15,15 @@ export function Table({ className, minWidth, style, ...props }: TableProps) {
   );
 }
 
-export function TableHeader(props: ComponentPropsWithoutRef<"thead">) {
+export function TableHeader(props: Readonly<ComponentPropsWithoutRef<"thead">>) {
   return <thead {...props} />;
 }
 
-export function TableBody(props: ComponentPropsWithoutRef<"tbody">) {
+export function TableBody(props: Readonly<ComponentPropsWithoutRef<"tbody">>) {
   return <tbody {...props} />;
 }
 
-export function TableRow({ className, ...props }: ComponentPropsWithoutRef<"tr">) {
+export function TableRow({ className, ...props }: Readonly<ComponentPropsWithoutRef<"tr">>) {
   return (
     <tr
       className={cn("relative border-t border-border transition-colors duration-150 hover:bg-muted/60", className)}
@@ -38,7 +38,12 @@ function cellAlign({ numeric, identity }: Align): string {
   return cn(numeric && "text-right tabular-nums whitespace-nowrap", identity && "w-full max-w-0");
 }
 
-export function TableHead({ className, numeric, identity, ...props }: ComponentPropsWithoutRef<"th"> & Align) {
+export function TableHead({
+  className,
+  numeric,
+  identity,
+  ...props
+}: Readonly<ComponentPropsWithoutRef<"th"> & Align>) {
   return (
     <th
       scope="col"
@@ -52,7 +57,12 @@ export function TableHead({ className, numeric, identity, ...props }: ComponentP
   );
 }
 
-export function TableCell({ className, numeric, identity, ...props }: ComponentPropsWithoutRef<"td"> & Align) {
+export function TableCell({
+  className,
+  numeric,
+  identity,
+  ...props
+}: Readonly<ComponentPropsWithoutRef<"td"> & Align>) {
   return (
     <td
       className={cn("h-10 px-3 align-middle first:pl-4 last:pr-4", cellAlign({ numeric, identity }), className)}
@@ -61,7 +71,7 @@ export function TableCell({ className, numeric, identity, ...props }: ComponentP
   );
 }
 
-export function TableRowLink({ className, ...props }: ComponentPropsWithoutRef<"a">) {
+export function TableRowLink({ className, ...props }: Readonly<ComponentPropsWithoutRef<"a">>) {
   return (
     <a
       className={cn(

@@ -7,8 +7,16 @@ import { cn } from "../lib/cn";
 export const Tabs = TabsPrimitive.Root;
 export const TabsContent = TabsPrimitive.Content;
 
-export function TabsList({ className, ...props }: ComponentPropsWithoutRef<typeof TabsPrimitive.List>) {
-  return <TabsPrimitive.List className={cn("flex min-w-0 items-end gap-4 border-b", className)} {...props} />;
+export function TabsList({ className, ...props }: Readonly<ComponentPropsWithoutRef<typeof TabsPrimitive.List>>) {
+  return (
+    <TabsPrimitive.List
+      className={cn(
+        "flex min-w-0 items-end gap-4 overflow-x-auto overflow-y-hidden shadow-[inset_0_-1px_0_var(--border)] [scrollbar-width:none]",
+        className,
+      )}
+      {...props}
+    />
+  );
 }
 
 type TabsTriggerProps = Omit<ComponentPropsWithoutRef<typeof TabsPrimitive.Trigger>, "children"> & {
@@ -16,11 +24,11 @@ type TabsTriggerProps = Omit<ComponentPropsWithoutRef<typeof TabsPrimitive.Trigg
   count?: number;
 };
 
-export function TabsTrigger({ className, label, count, ...props }: TabsTriggerProps) {
+export function TabsTrigger({ className, label, count, ...props }: Readonly<TabsTriggerProps>) {
   return (
     <TabsPrimitive.Trigger
       className={cn(
-        "-mb-px inline-flex h-8 shrink-0 items-center border-b-2 border-transparent text-sm leading-5 font-medium whitespace-nowrap text-muted-foreground transition-colors duration-150 hover:text-foreground focus-visible:rounded-xs data-[state=active]:border-accent data-[state=active]:text-foreground",
+        "inline-flex h-8 shrink-0 items-center border-b-2 border-transparent text-sm leading-5 font-medium whitespace-nowrap text-muted-foreground transition-colors duration-150 hover:text-foreground focus-visible:rounded-xs data-[state=active]:border-accent data-[state=active]:text-foreground",
         className,
       )}
       {...props}

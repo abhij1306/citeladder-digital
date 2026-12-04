@@ -23,7 +23,7 @@ const ticks = [0, 100000, 200000, 300000];
 
 const tooltipValue = (value: unknown) => (typeof value === "number" ? lakh(value) : "not reported");
 
-export function ClaimedChart({ rows }: { rows: ChannelClaim[] }) {
+export function ClaimedChart({ rows }: Readonly<{ rows: ChannelClaim[] }>) {
   return (
     <ChartFrame>
       <BarChart data={rows} barGap={2} barCategoryGap="28%" margin={{ top: 4, right: 0, bottom: 0, left: 0 }}>

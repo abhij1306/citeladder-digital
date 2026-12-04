@@ -12,7 +12,7 @@ export type PageHeaderProps = {
   className?: string;
 };
 
-export function PageHeader({ title, crumbs = [], meta, actions, className }: PageHeaderProps) {
+export function PageHeader({ title, crumbs = [], meta, actions, className }: Readonly<PageHeaderProps>) {
   return (
     <header
       className={cn(
@@ -26,6 +26,11 @@ export function PageHeader({ title, crumbs = [], meta, actions, className }: Pag
             <ol className="m-0 flex min-w-0 list-none items-center gap-1 p-0 text-xs leading-4 text-muted-foreground">
               {crumbs.map((crumb, index) => (
                 <Fragment key={`${crumb.label}-${index}`}>
+                  {index > 0 ? (
+                    <li aria-hidden className="flex shrink-0">
+                      <ChevronRight className="size-3 stroke-2" />
+                    </li>
+                  ) : null}
                   <li className="min-w-0 truncate">
                     {crumb.href ? (
                       <a
@@ -38,9 +43,6 @@ export function PageHeader({ title, crumbs = [], meta, actions, className }: Pag
                       crumb.label
                     )}
                   </li>
-                  <li aria-hidden className="flex shrink-0">
-                    <ChevronRight className="size-3 stroke-2" />
-                  </li>
                 </Fragment>
               ))}
             </ol>
@@ -50,12 +52,14 @@ export function PageHeader({ title, crumbs = [], meta, actions, className }: Pag
           <h1 className="m-0 max-w-[min(360px,100%)] min-w-0 shrink-0 truncate font-display text-[20px] leading-7 font-normal text-foreground sm:max-w-none">
             {title}
           </h1>
-          {meta ? <span className="min-w-0 truncate text-xs leading-4 text-muted-foreground">{meta}</span> : null}
+          {meta === undefined ? null : (
+            <span className="min-w-0 truncate text-xs leading-4 text-muted-foreground">{meta}</span>
+          )}
         </div>
       </div>
-      {actions ? (
+      {actions === undefined ? null : (
         <div className="flex min-w-0 flex-wrap items-center gap-2 sm:shrink-0 sm:flex-nowrap">{actions}</div>
-      ) : null}
+      )}
     </header>
   );
 }

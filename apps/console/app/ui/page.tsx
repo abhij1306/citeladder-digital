@@ -40,7 +40,7 @@ import { ClaimedChart, type ChannelClaim } from "./claimed-chart";
 
 export const metadata: Metadata = { title: "UI kit" };
 
-const base = "/c/demo_home_textiles";
+const base = "#demo";
 
 const claims: ChannelClaim[] = [
   { channel: "Meta ads", claimed: 290000, matched: 210000 },

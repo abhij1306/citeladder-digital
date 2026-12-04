@@ -21,7 +21,7 @@ export function themeVariables(css: string): Record<ThemeName, Map<string, strin
     const start = css.indexOf(selector);
     if (start < 0) throw new Error(`Missing block ${selector}`);
     const body = css.slice(css.indexOf("{", start) + 1, css.indexOf("}", start));
-    return new Map([...body.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map((m) => [m[1] ?? "", (m[2] ?? "").trim()]));
+    return new Map([...body.matchAll(/(--[\w-]+):([^;]+);/g)].map((m) => [m[1] ?? "", (m[2] ?? "").trim()]));
   };
   const light = block(":root {");
   const dark = new Map([...light, ...block(':root[data-theme="dark"] {')]);

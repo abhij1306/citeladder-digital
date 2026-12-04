@@ -27,7 +27,6 @@ import {
   TabsList,
   TabsTrigger,
   Text,
-  kpiColumns,
 } from "../index";
 
 afterEach(cleanup);
@@ -78,9 +77,17 @@ describe("Status chips", () => {
 });
 
 describe("KPI row", () => {
-  it("takes its columns from the figure count without a 2 + 1 orphan", () => {
-    expect(kpiColumns(4)).toContain("sm:grid-cols-2");
-    expect(kpiColumns(3)).not.toContain("sm:grid-cols-2");
+  it("takes one column per figure when wide and avoids a 2 + 1 orphan when odd", () => {
+    const { container } = render(
+      <KpiRow>
+        <Stat label="A" value="1" />
+        <Stat label="B" value="2" />
+        <Stat label="C" value="3" />
+      </KpiRow>,
+    );
+    const grid = container.querySelector("dl")?.className ?? "";
+    expect(grid).toContain("lg:grid-flow-col");
+    expect(grid).toContain("sm:[&:has(>:last-child:nth-child(odd))]:grid-cols-1");
   });
 
   it("shows label and value as a term and its description", () => {
