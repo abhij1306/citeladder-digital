@@ -48,6 +48,10 @@ CTR = clicks / impressions; compute it from sums, never average daily CTRs. A cr
 - Retire: `ctr_change_pct` ≤ −{{ctr_drop_pct}} and `spend_share_pct` ≥ {{min_spend_share_pct}}.
 - Brief: one creative's `spend_share_pct` ≥ {{dominant_spend_share_pct}} in a channel. One brief per channel.
 
+## A brief a marketer asked for
+
+When the run context has `"request": "creative_brief"`, a marketer pressed "Draft a creative brief" on the Creatives screen. Run the method as usual, then make sure one brief comes out of the run: if no channel crosses the brief threshold and no `creative_fatigue:creative_brief:<channel>` is open, brief the channel whose top creative has the largest `spend_share_pct`, with the same Action shape as below. If a brief is already open for that channel, raise nothing new.
+
 ## A good Action
 
 - Retire: `{"type": "retire_creative", "executor": "meta_mcp", "creative_id": "meta:<creative_id>"}` (`manual_other` for non-Meta creatives). Title `Retire "<name>" on <platform>`. Finding: the CTR drop in percent over {{ctr_window_days}} days, both CTRs as percents with one decimal (0.0220 → 2.2 %), and the spend share. `impact_kind`: `protects_spend`; `est_impact_paise_month`: the creative's window spend × 30 / {{ctr_window_days}}, rounded. `measurement`: `{"window_days": {{ctr_window_days}}, "metric": "ctr", "query_id": "channel_ctr", "params": {"channel": "<channel>"}}`. `fingerprint`: `creative_fatigue:retire_creative:<platform>:<creative_id>`.

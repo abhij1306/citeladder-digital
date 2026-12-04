@@ -38,6 +38,7 @@ Each builder updates its PR's row inside its own PR before merging. A new sessio
 | PR-32 | T073 | todo | | | | |
 | PR-33 | T074 | todo | | | | |
 | PR-34 | T075 | todo | | | | |
+| PR-16 | T034, T035 | merged | https://github.com/abhij1306/citeladder-digital/pull/PRNUM | yes | 2026-12-04 | Products `/c/<client>/products` (AI summary from profit_by_product, 4 KPIs, products by margin after ads with "AI says" from open Actions, cost sheet upload dialog with per-row errors; `GET/POST /api/c/:client/costs`, `products.cost_source`) and Creatives `/c/<client>/creatives` (AI summary from creative_fatigue, cards with 7 weekly click-rate bars, Fresh/Tiring/Tired, spend, AI note; "Draft a creative brief" enqueues a creative_fatigue run with `request: creative_brief` or points to the open brief); refresh fills `creatives`/`creative_daily`; `GET /api/c/:client/products|creatives`; e2e + axe light/dark + screenshots in `docs/screens/M3` |
 
 Statuses: `todo`, `open` (PR exists), `merged`, `blocked`. Add rows as PRs open; the PR plan is in `docs/10-plan.md`.
 

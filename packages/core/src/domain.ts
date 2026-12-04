@@ -99,6 +99,9 @@ export type AdPlatform = (typeof AD_PLATFORMS)[number];
 export const PLATFORMS = ["meta", "google", "whatsapp", "email", "social"] as const;
 export type Platform = (typeof PLATFORMS)[number];
 
+export const COST_SOURCES = ["shopify", "sheet"] as const;
+export type CostSource = (typeof COST_SOURCES)[number];
+
 export const CHANNELS = ["meta_ads", "google_ads", "whatsapp", "email", "social"] as const;
 export type Channel = (typeof CHANNELS)[number];
 

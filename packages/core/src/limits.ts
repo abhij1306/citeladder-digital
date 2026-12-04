@@ -48,4 +48,9 @@ export const LIMITS = {
   flowRows: 100,
   flowStepRows: 2_000,
   segmentCityChars: 80,
+  costSheetBytes: 512_000,
+  costSheetRows: 5_000,
+  costSheetErrorsShown: 20,
+  creativeWeeks: 7,
+  creativeCards: 60,
 } as const;

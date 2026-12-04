@@ -1,0 +1,102 @@
+"use client";
+
+import { Button, Dialog, DialogClose, DialogContent, DialogTrigger, Text } from "@citeladder/ui";
+import { useState } from "react";
+import { briefOutcomeSchema, type BriefOutcome } from "@/lib/brief";
+
+type Sent = BriefOutcome | { readonly kind: "failed" };
+
+async function requestBrief(clientId: string): Promise<Sent> {
+  try {
+    const response = await fetch(`/api/c/${clientId}/creatives/brief`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: "{}",
+    });
+    const parsed = briefOutcomeSchema.safeParse(await response.json().catch(() => undefined));
+    return parsed.success ? parsed.data.outcome : { kind: "failed" };
+  } catch {
+    return { kind: "failed" };
+  }
+}
+
+function Result({ sent, clientId }: Readonly<{ sent: Sent; clientId: string }>) {
+  switch (sent.kind) {
+    case "open":
+      return (
+        <Text as="p" role="status" className="m-0">
+          A creative brief is already waiting for review.{" "}
+          <a
+            href={`/c/${clientId}/actions/${sent.actionId}`}
+            className="font-medium text-foreground underline underline-offset-2"
+          >
+            Review the brief
+          </a>
+        </Text>
+      );
+    case "requested":
+      return (
+        <Text as="p" role="status" className="m-0">
+          Brief requested. The creative fatigue agent is drafting it; it appears in Actions to review when the run ends.
+        </Text>
+      );
+    case "unavailable":
+      return (
+        <Text as="p" role="alert" className="m-0 text-negative">
+          The agents did not get the request. Try again in a minute.
+        </Text>
+      );
+    case "failed":
+      return (
+        <Text as="p" role="alert" className="m-0 text-negative">
+          The request was not sent. Check your connection and try again.
+        </Text>
+      );
+    default: {
+      const unreachable: never = sent;
+      return unreachable;
+    }
+  }
+}
+
+function BriefRequest({ clientId }: Readonly<{ clientId: string }>) {
+  const [busy, setBusy] = useState(false);
+  const [sent, setSent] = useState<Sent | null>(null);
+  const draft = async () => {
+    setBusy(true);
+    setSent(await requestBrief(clientId));
+    setBusy(false);
+  };
+  const done = sent !== null && (sent.kind === "open" || sent.kind === "requested");
+  return (
+    <div className="flex flex-col gap-4">
+      {sent === null ? null : <Result sent={sent} clientId={clientId} />}
+      <div className="flex justify-end gap-2">
+        <DialogClose asChild>
+          <Button variant={done ? "primary" : "ghost"}>{done ? "Done" : "Cancel"}</Button>
+        </DialogClose>
+        {done ? null : (
+          <Button variant="primary" disabled={busy} onClick={draft}>
+            Draft brief
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function DraftBrief({ clientId }: Readonly<{ clientId: string }>) {
+  return (
+    <Dialog>
+      <DialogTrigger asChild>
+        <Button variant="primary">Draft a creative brief</Button>
+      </DialogTrigger>
+      <DialogContent
+        title="Draft a creative brief"
+        description="The creative fatigue agent reads the last 7 weeks of creative results and drafts a brief as an Action to review. Nothing changes in an ad account."
+      >
+        <BriefRequest clientId={clientId} />
+      </DialogContent>
+    </Dialog>
+  );
+}

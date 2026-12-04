@@ -1,6 +1,7 @@
 import {
   AD_PLATFORMS,
   CHANNELS,
+  COST_SOURCES,
   CONTACT_KEY_PATTERN,
   DEFAULT_CURRENCY,
   LANDING_SOURCES,
@@ -107,6 +108,7 @@ export function cleanTables(schemaName: string) {
       handle: text("handle").notNull(),
       mrpPaise: paise("mrp_paise").notNull(),
       costPaise: paise("cost_paise"),
+      costSource: text("cost_source", { enum: COST_SOURCES }),
       stock: integer("stock"),
       status: text("status").notNull(),
       imageUrl: text("image_url"),
@@ -115,6 +117,7 @@ export function cleanTables(schemaName: string) {
     (t) => [
       idBound("products", t.productId),
       check("products_money", sql.raw(`"mrp_paise" >= 0 and "cost_paise" >= 0`)),
+      check("products_cost_source", oneOf(t.costSource, COST_SOURCES)),
     ],
   );
 

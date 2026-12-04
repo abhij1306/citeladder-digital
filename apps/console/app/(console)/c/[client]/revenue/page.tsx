@@ -2,7 +2,6 @@ import { DEMO_CLIENT_SLUG, localDate } from "@citeladder/core";
 import { revenueTruthData } from "@citeladder/db";
 import {
   Absence,
-  AiSummary,
   Badge,
   Button,
   Card,
@@ -26,6 +25,7 @@ import {
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ClaimedChart } from "@/components/claimed-chart";
+import { SummaryBanner } from "@/components/summary-banner";
 import { requireClient } from "@/lib/clients";
 import { database } from "@/lib/db";
 import { insightWindow } from "@/lib/insights";
@@ -105,15 +105,6 @@ function ClaimsTable({ rows }: Readonly<{ rows: RevenueView["table"] }>) {
         </Text>
       </CardFlush>
     </Card>
-  );
-}
-
-function SummaryBanner({ summary }: Readonly<{ summary: NonNullable<RevenueView["summary"]> }>) {
-  const link = summary.action === undefined ? {} : { action: summary.action };
-  return (
-    <AiSummary meta={summary.meta} {...link}>
-      {summary.text}
-    </AiSummary>
   );
 }
 

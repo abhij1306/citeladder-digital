@@ -2,7 +2,14 @@ import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { MCP_SERVER_NAMES } from "@citeladder/agent-runtime";
-import { CHECK_KEYS, clientSlugSchema, SCHEDULE_TIMEZONE, type CheckKey, type Thresholds } from "@citeladder/core";
+import {
+  AGENT_REQUESTS,
+  CHECK_KEYS,
+  clientSlugSchema,
+  SCHEDULE_TIMEZONE,
+  type CheckKey,
+  type Thresholds,
+} from "@citeladder/core";
 import { z } from "zod";
 
 export const AGENTS_ROOT = fileURLToPath(new URL("..", import.meta.url));
@@ -36,6 +43,7 @@ export const checkContextSchema = z.object({
   as_of: z.iso.date(),
   timezone: z.string().min(1).default(SCHEDULE_TIMEZONE),
   decline_reasons: z.array(z.string().min(1)).max(DECLINE_REASONS_SHOWN).default([]),
+  request: z.enum(AGENT_REQUESTS).optional(),
 });
 export type CheckContext = z.infer<typeof checkContextSchema>;
 

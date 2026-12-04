@@ -136,11 +136,11 @@ export type InsightQuery = {
   readonly period: PeriodRange;
 };
 
-function cleanObject(clientId: string, name: string): SQL {
+export function cleanObject(clientId: string, name: string): SQL {
   return sql`${sql.identifier(cleanSchemaName(clientId))}.${sql.identifier(name)}`;
 }
 
-function viewCall(query: InsightQuery, name: string, range: PeriodRange): SQL {
+export function viewCall(query: InsightQuery, name: string, range: PeriodRange): SQL {
   const fn = cleanObject(query.clientId, name);
   return sql`${fn}(${range.from}::date, ${addDays(range.to, 1)}::date, ${query.timeZone})`;
 }
@@ -229,14 +229,18 @@ export async function homeData(
   };
 }
 
-async function latestSummary(db: Database, clientId: string): Promise<CheckSummary | null> {
+export async function latestSummary(
+  db: Database,
+  check: { readonly clientId: string; readonly checkKey: CheckKey },
+): Promise<CheckSummary | null> {
+  const { clientId } = check;
   const [run] = await db
     .select({ id: agentRuns.id, summary: agentRuns.summary, finishedAt: agentRuns.finishedAt })
     .from(agentRuns)
     .where(
       and(
         eq(agentRuns.clientId, clientId),
-        eq(agentRuns.checkKey, "revenue_truth"),
+        eq(agentRuns.checkKey, check.checkKey),
         eq(agentRuns.status, "ok"),
         isNotNull(agentRuns.finishedAt),
       ),
@@ -257,7 +261,7 @@ export async function revenueTruthData(db: Database, query: InsightQuery): Promi
     hasOrders(db, query.clientId),
     db.execute(sql`select * from ${viewCall(query, "v_revenue_truth", query.period)}`),
     channelSummary(db, query),
-    latestSummary(db, query.clientId),
+    latestSummary(db, { clientId: query.clientId, checkKey: "revenue_truth" }),
   ]);
   return { hasOrders: orders, totals: first(totals, truthSchema), channels, summary };
 }

@@ -1,0 +1,37 @@
+import {
+  AGENT_RUN_JOB,
+  AGENTS_QUEUE,
+  agentRunPayloadSchema,
+  QUEUE_PREFIX,
+  type AgentRunPayload,
+} from "@citeladder/core";
+import { Queue } from "bullmq";
+import { z } from "zod";
+
+const CONNECT_TIMEOUT_MS = 3_000;
+const redisUrlSchema = z.url({ protocol: /^rediss?$/ });
+
+export type Enqueued = { readonly kind: "queued"; readonly jobId: string } | { readonly kind: "unavailable" };
+
+export async function enqueueAgentRun(env: NodeJS.ProcessEnv, payload: AgentRunPayload): Promise<Enqueued> {
+  const url = redisUrlSchema.safeParse(env["REDIS_URL"]);
+  if (!url.success) return { kind: "unavailable" };
+  const queue = new Queue(AGENTS_QUEUE, {
+    prefix: QUEUE_PREFIX,
+    connection: {
+      url: url.data,
+      connectTimeout: CONNECT_TIMEOUT_MS,
+      maxRetriesPerRequest: 1,
+      retryStrategy: () => null,
+    },
+  });
+  queue.on("error", () => undefined);
+  try {
+    const job = await queue.add(AGENT_RUN_JOB, agentRunPayloadSchema.parse(payload));
+    return job.id === undefined ? { kind: "unavailable" } : { kind: "queued", jobId: job.id };
+  } catch {
+    return { kind: "unavailable" };
+  } finally {
+    await queue.close().catch(() => undefined);
+  }
+}

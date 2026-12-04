@@ -39,9 +39,9 @@ test.describe("shell, dev sign-in and admin", () => {
     await expect(page.getByRole("link", { name: /^Actions/ })).toHaveAttribute("href", `/c/${demo.id}/actions`);
     await expect(page.getByText("Attributed revenue")).toBeVisible();
     await expectNoAxeViolations(page);
-    await page.getByRole("link", { name: "Products" }).click();
+    await page.getByRole("link", { name: "Connections and agents" }).click();
     await expect(page.getByRole("heading", { name: "This page is not in the Console yet" })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Products" })).toHaveAttribute("aria-current", "page");
+    await expect(page.getByRole("link", { name: "Connections and agents" })).toHaveAttribute("aria-current", "page");
   });
 
   test("an admin creates a client, with in-app validation and an audit entry", async ({ page }) => {
