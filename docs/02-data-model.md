@@ -55,6 +55,8 @@ As built (PR-06): `packages/ingest` writes `raw_<client>.<source>_raw__stream_<s
 
 As built (PR-06b): `services/worker` runs the schedules below per client (queues `ingest` and `pipeline`, `GET /health` on `HEALTH_PORT`); `refresh` fills the clean tables from the raw streams, `match_orders` writes `order_attribution` with the rules below, `pull_engines` loads demo engine data until the adapters land. `ad_daily` has a nullable `reach` (Meta). Details in `docs/decisions.md`.
 
+As built (PR-31): `core.competitors`, `core.competitor_ads` and `core.competitor_ad_checks` (migration 0005) hold competitor ads per client; sources in `@citeladder/adapters/competitor-ads`, private assets in `@citeladder/adapters/asset-store`; `pnpm db:seed` gives the demo client 4 competitors and 40 captured ads. Rules in `docs/decisions.md`.
+
 ## Ingestion schedules (worker, Asia/Kolkata)
 
 | Job | Schedule | Lookback | Notes |

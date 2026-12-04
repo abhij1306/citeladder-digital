@@ -12,7 +12,9 @@
     "./twenty": "./twenty/index.ts",
     "./postiz": "./postiz/index.ts",
     "./meta-ads": "./meta-ads/index.ts",
-    "./n8n": "./n8n/index.ts"
+    "./n8n": "./n8n/index.ts",
+    "./competitor-ads": "./competitor-ads/index.ts",
+    "./asset-store": "./asset-store/index.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"

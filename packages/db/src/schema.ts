@@ -1,25 +1,35 @@
 import {
   ACTION_EVENT_TYPES,
   ACTION_STATUSES,
+  ASSET_KEY_PATTERN,
   CHECK_KEYS,
   CLIENT_SLUG_PATTERN,
+  COMPETITOR_AD_FORMATS,
+  COMPETITOR_AD_PLATFORMS,
+  COMPETITOR_AD_SOURCES,
+  COMPETITOR_AD_STATUSES,
+  COMPETITOR_SOURCES,
   CONFIDENCES,
   CONNECTION_KINDS,
   CONNECTION_STATES,
   DEFAULT_CURRENCY,
   DEFAULT_TIMEZONE,
+  FB_PAGE_ID_PATTERN,
+  IG_HANDLE_PATTERN,
   IMPACT_KINDS,
   LIMITS,
   OPEN_ACTION_STATUSES,
   PRIORITIES,
   RUN_STATUSES,
   USER_ROLES,
+  type CompetitorAdTags,
 } from "@citeladder/core";
 import { sql } from "drizzle-orm";
 import {
   bigint,
   boolean,
   check,
+  date,
   foreignKey,
   index,
   integer,
@@ -277,5 +287,104 @@ export const secrets = core.table(
       ),
     ),
     check("secrets_sealed", sql.raw(`starts_with("${t.sealed.name}", ${literal(SEALED_PREFIX)})`)),
+  ],
+);
+
+export const competitors = core.table(
+  "competitors",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    clientId: text("client_id")
+      .notNull()
+      .references(() => clients.id),
+    name: text("name").notNull(),
+    fbPageId: text("fb_page_id"),
+    igHandle: text("ig_handle"),
+    website: text("website"),
+    source: text("source", { enum: COMPETITOR_SOURCES }).notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    unique("competitors_client_id").on(t.clientId, t.id),
+    unique("competitors_client_name").on(t.clientId, t.name),
+    check("competitors_source", oneOf(t.source, COMPETITOR_SOURCES)),
+    check("competitors_name_length", sql.raw(`char_length("name") between 1 and ${LIMITS.competitorNameChars}`)),
+    check("competitors_fb_page_id", sql.raw(`"fb_page_id" ~ ${literal(FB_PAGE_ID_PATTERN.source)}`)),
+    check("competitors_ig_handle", sql.raw(`"ig_handle" ~ ${literal(IG_HANDLE_PATTERN.source)}`)),
+    check("competitors_website_bytes", maxBytes(t.website, LIMITS.externalTextBytes)),
+  ],
+);
+
+export const competitorAds = core.table(
+  "competitor_ads",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    clientId: text("client_id").notNull(),
+    competitorId: uuid("competitor_id").notNull(),
+    source: text("source", { enum: COMPETITOR_AD_SOURCES }).notNull(),
+    externalRef: text("external_ref"),
+    platform: text("platform", { enum: COMPETITOR_AD_PLATFORMS }).notNull(),
+    format: text("format", { enum: COMPETITOR_AD_FORMATS }),
+    firstSeen: date("first_seen", { mode: "string" }).notNull(),
+    startDate: date("start_date", { mode: "string" }),
+    lastSeenActive: date("last_seen_active", { mode: "string" }),
+    status: text("status", { enum: COMPETITOR_AD_STATUSES }).notNull().default("unknown"),
+    copyText: text("copy_text"),
+    assetRef: text("asset_ref"),
+    landingUrl: text("landing_url"),
+    tags: jsonb("tags").$type<CompetitorAdTags>().notNull(),
+    capturedBy: text("captured_by").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    unique("competitor_ads_client_id").on(t.clientId, t.id),
+    foreignKey({
+      name: "competitor_ads_competitor_fk",
+      columns: [t.clientId, t.competitorId],
+      foreignColumns: [competitors.clientId, competitors.id],
+    }),
+    uniqueIndex("competitor_ads_source_ref")
+      .on(t.clientId, t.source, t.externalRef)
+      .where(sql.raw(`"external_ref" is not null`)),
+    index("competitor_ads_client_competitor").on(t.clientId, t.competitorId, t.startDate.desc()),
+    check("competitor_ads_source", oneOf(t.source, COMPETITOR_AD_SOURCES)),
+    check("competitor_ads_platform", oneOf(t.platform, COMPETITOR_AD_PLATFORMS)),
+    check("competitor_ads_format", oneOf(t.format, COMPETITOR_AD_FORMATS)),
+    check("competitor_ads_status", oneOf(t.status, COMPETITOR_AD_STATUSES)),
+    check("competitor_ads_external_ref_bytes", maxBytes(t.externalRef, LIMITS.externalTextBytes)),
+    check("competitor_ads_ref_when_pulled", sql.raw(`"source" = 'manual' or "external_ref" is not null`)),
+    check("competitor_ads_start_when_manual", sql.raw(`"source" <> 'manual' or "start_date" is not null`)),
+    check(
+      "competitor_ads_dates",
+      sql.raw(`"start_date" is null or "last_seen_active" is null or "start_date" <= "last_seen_active"`),
+    ),
+    check("competitor_ads_copy_bytes", maxBytes(t.copyText, LIMITS.competitorAdCopyBytes)),
+    check("competitor_ads_asset_ref", sql.raw(`"asset_ref" ~ ${literal(ASSET_KEY_PATTERN.source)}`)),
+    check("competitor_ads_landing_url_bytes", maxBytes(t.landingUrl, LIMITS.externalTextBytes)),
+    check("competitor_ads_tags_object", sql.raw(`jsonb_typeof("tags") = 'object'`)),
+  ],
+);
+
+export const competitorAdChecks = core.table(
+  "competitor_ad_checks",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    clientId: text("client_id").notNull(),
+    competitorAdId: uuid("competitor_ad_id").notNull(),
+    checkedAt: timestamp("checked_at", { withTimezone: true }).notNull(),
+    status: text("status", { enum: COMPETITOR_AD_STATUSES }).notNull(),
+    source: text("source", { enum: COMPETITOR_AD_SOURCES }).notNull(),
+    checkedBy: text("checked_by"),
+  },
+  (t) => [
+    foreignKey({
+      name: "competitor_ad_checks_ad_fk",
+      columns: [t.clientId, t.competitorAdId],
+      foreignColumns: [competitorAds.clientId, competitorAds.id],
+    }),
+    index("competitor_ad_checks_ad_checked").on(t.competitorAdId, t.checkedAt.desc()),
+    check("competitor_ad_checks_status", oneOf(t.status, COMPETITOR_AD_STATUSES)),
+    check("competitor_ad_checks_source", oneOf(t.source, COMPETITOR_AD_SOURCES)),
+    check("competitor_ad_checks_checker", sql.raw(`("source" = 'manual') = ("checked_by" is not null)`)),
   ],
 );

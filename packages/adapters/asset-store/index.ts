@@ -1,0 +1,138 @@
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { assetContentType, assetExtension, LIMITS, type AssetContentType } from "@citeladder/core";
+import { z } from "zod";
+import { blankToNull, parseBaseUrl, type Fetch } from "../kit/index.ts";
+import { amzDate, sha256Hex, signS3, type S3Credentials } from "./s3.ts";
+
+export { signS3 } from "./s3.ts";
+
+export type StoredAsset = { readonly body: Uint8Array; readonly contentType: AssetContentType };
+
+export type AssetStore = {
+  readonly kind: "s3" | "local";
+  readonly put: (key: string, asset: StoredAsset) => Promise<void>;
+  readonly get: (key: string) => Promise<StoredAsset | null>;
+};
+
+export class AssetKeyError extends Error {
+  constructor(key: string) {
+    super(`not a storable asset key: ${key}`);
+    this.name = "AssetKeyError";
+  }
+}
+
+export class AssetTooLargeError extends Error {
+  constructor(bytes: number) {
+    super(`asset of ${bytes} bytes is over the ${LIMITS.competitorAdAssetBytes}-byte limit`);
+    this.name = "AssetTooLargeError";
+  }
+}
+
+export function competitorAssetKey(input: {
+  readonly clientId: string;
+  readonly adId: string;
+  readonly contentType: AssetContentType;
+}): string {
+  const key = `competitor-ads/${input.clientId}/${input.adId}.${assetExtension(input.contentType) ?? ""}`;
+  if (assetContentType(key) !== input.contentType) throw new AssetKeyError(key);
+  return key;
+}
+
+function checked(key: string, asset?: StoredAsset): AssetContentType {
+  const type = assetContentType(key);
+  if (type === null || (asset !== undefined && asset.contentType !== type)) throw new AssetKeyError(key);
+  if (asset !== undefined && asset.body.byteLength > LIMITS.competitorAdAssetBytes)
+    throw new AssetTooLargeError(asset.body.byteLength);
+  return type;
+}
+
+function isMissingFile(error: unknown): boolean {
+  return error instanceof Error && "code" in error && error.code === "ENOENT";
+}
+
+export function localAssetStore(root: string): AssetStore {
+  return {
+    kind: "local",
+    put: async (key, asset) => {
+      checked(key, asset);
+      const path = join(root, key);
+      await mkdir(dirname(path), { recursive: true });
+      await writeFile(path, asset.body);
+    },
+    get: async (key) => {
+      const contentType = checked(key);
+      try {
+        return { body: new Uint8Array(await readFile(join(root, key))), contentType };
+      } catch (error) {
+        if (isMissingFile(error)) return null;
+        throw error;
+      }
+    },
+  };
+}
+
+export type S3StoreConfig = {
+  readonly endpoint: string;
+  readonly bucket: string;
+  readonly region: string;
+  readonly prefix: string;
+  readonly credentials: S3Credentials;
+  readonly fetch: Fetch;
+  readonly now?: () => Date;
+};
+
+export function s3AssetStore(cfg: S3StoreConfig): AssetStore {
+  const send = (method: "GET" | "PUT", key: string, body?: Uint8Array) => {
+    const url = new URL(`${cfg.endpoint.replace(/\/+$/, "")}/${cfg.bucket}/${cfg.prefix}/${key}`);
+    const headers: Record<string, string> = {
+      "x-amz-content-sha256": sha256Hex(body ?? ""),
+      "x-amz-date": amzDate(cfg.now?.() ?? new Date()),
+      ...(body === undefined ? {} : { "content-type": checked(key) }),
+    };
+    const authorization = signS3({ method, url, headers, region: cfg.region, credentials: cfg.credentials });
+    return cfg.fetch(url.toString(), {
+      method,
+      headers: { ...headers, authorization },
+      ...(body === undefined ? {} : { body: Buffer.from(body) }),
+    });
+  };
+  return {
+    kind: "s3",
+    put: async (key, asset) => {
+      checked(key, asset);
+      const response = await send("PUT", key, asset.body);
+      if (!response.ok) throw new Error(`asset store PUT answered ${response.status}`);
+    },
+    get: async (key) => {
+      const contentType = checked(key);
+      const response = await send("GET", key);
+      if (response.status === 404) return null;
+      if (!response.ok) throw new Error(`asset store GET answered ${response.status}`);
+      return { body: new Uint8Array(await response.arrayBuffer()), contentType };
+    },
+  };
+}
+
+const s3EnvSchema = z.object({
+  BACKUP_S3_ENDPOINT: z.string().min(1),
+  BACKUP_S3_ACCESS_KEY_ID: z.string().min(1),
+  BACKUP_S3_SECRET_ACCESS_KEY: z.string().min(1),
+});
+
+export const DEFAULT_ASSET_DIR = join(tmpdir(), "citeladder-assets");
+
+export function assetStoreFromEnv(env: NodeJS.ProcessEnv, fetch: Fetch): AssetStore {
+  const bucket = blankToNull(env["BACKUP_S3_BUCKET"]);
+  if (bucket === null) return localAssetStore(blankToNull(env["ASSET_LOCAL_DIR"]) ?? DEFAULT_ASSET_DIR);
+  const s3 = s3EnvSchema.parse(env);
+  return s3AssetStore({
+    endpoint: parseBaseUrl("BACKUP_S3_ENDPOINT", s3.BACKUP_S3_ENDPOINT),
+    bucket,
+    region: blankToNull(env["BACKUP_S3_REGION"]) ?? "us-east-1",
+    prefix: `${blankToNull(env["BACKUP_S3_PREFIX"]) ?? "citeladder"}-assets`,
+    credentials: { accessKeyId: s3.BACKUP_S3_ACCESS_KEY_ID, secretAccessKey: s3.BACKUP_S3_SECRET_ACCESS_KEY },
+    fetch,
+  });
+}

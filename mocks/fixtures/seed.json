@@ -479,6 +479,76 @@
       }
     ]
   },
+  "metaAdLibrary": [
+    {
+      "id": "780000000001",
+      "pageId": "300000000001",
+      "pageName": "Rival Linen Co",
+      "creationTime": "2026-09-28T09:15:00+00:00",
+      "deliveryStartTime": "2026-10-01T00:00:00+00:00",
+      "deliveryStopTime": null,
+      "bodies": ["Sleep cooler this winter: breathable percale bed cover sets, rated by 12,000 homes."],
+      "linkTitles": ["Percale bed cover sets"],
+      "linkCaptions": ["rivallinen.example"],
+      "linkDescriptions": ["Free shipping over 999"],
+      "publisherPlatforms": ["FACEBOOK", "INSTAGRAM"],
+      "mediaType": "IMAGE",
+      "languages": ["en"],
+      "reachedCountries": ["GB", "IE"],
+      "euTotalReach": 41200
+    },
+    {
+      "id": "780000000002",
+      "pageId": "300000000001",
+      "pageName": "Rival Linen Co",
+      "creationTime": "2026-08-30T11:00:00+00:00",
+      "deliveryStartTime": "2026-09-02T00:00:00+00:00",
+      "deliveryStopTime": "2026-09-20T00:00:00+00:00",
+      "bodies": ["Festive gifting boxes with hand-block cushion covers."],
+      "linkTitles": ["Festive gift boxes"],
+      "linkCaptions": ["rivallinen.example"],
+      "linkDescriptions": [],
+      "publisherPlatforms": ["INSTAGRAM"],
+      "mediaType": "VIDEO",
+      "languages": ["en"],
+      "reachedCountries": ["GB"],
+      "euTotalReach": 9800
+    },
+    {
+      "id": "780000000003",
+      "pageId": "300000000001",
+      "pageName": "Rival Linen Co",
+      "creationTime": "2026-11-02T08:00:00+00:00",
+      "deliveryStartTime": "2026-11-03T00:00:00+00:00",
+      "deliveryStopTime": null,
+      "bodies": ["Diwali offer for shoppers in India only."],
+      "linkTitles": [],
+      "linkCaptions": [],
+      "linkDescriptions": [],
+      "publisherPlatforms": ["FACEBOOK"],
+      "mediaType": "IMAGE",
+      "languages": ["hi"],
+      "reachedCountries": ["IN"],
+      "euTotalReach": null
+    },
+    {
+      "id": "780000000004",
+      "pageId": "300000000002",
+      "pageName": "Cosy Weave",
+      "creationTime": "2026-10-10T10:00:00+00:00",
+      "deliveryStartTime": "2026-10-12T00:00:00+00:00",
+      "deliveryStopTime": null,
+      "bodies": ["Light AC blankets that stay soft after 50 washes."],
+      "linkTitles": ["AC blankets"],
+      "linkCaptions": ["cosyweave.example"],
+      "linkDescriptions": [],
+      "publisherPlatforms": ["FACEBOOK"],
+      "mediaType": "IMAGE",
+      "languages": ["en"],
+      "reachedCountries": ["DE"],
+      "euTotalReach": 15100
+    }
+  ],
   "whatsapp": {
     "templates": [
       {

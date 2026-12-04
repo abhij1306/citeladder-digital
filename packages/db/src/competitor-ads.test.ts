@@ -1,0 +1,157 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createClient } from "./clients.ts";
+import {
+  captureCompetitorAd,
+  competitorAdAssetRef,
+  CompetitorNotFoundError,
+  recordCompetitorAdCheck,
+  savePulledCompetitorAds,
+  upsertCompetitors,
+} from "./competitor-ads.ts";
+import { createTestDatabase, pgErrorCode, testDatabaseUrl, type TestDatabase } from "./test-database.ts";
+
+const adminUrl = testDatabaseUrl();
+const USER = "6b0d6c1e-9b1f-4c55-8f3e-2a8d4f1c7e90";
+const LATE_EVENING_UTC = new Date("2026-11-27T20:00:00Z");
+
+describe.skipIf(adminUrl === undefined)("competitor ad records", () => {
+  let database: TestDatabase;
+  let clientA: string;
+  let clientB: string;
+  let competitorA: string;
+  let competitorB: string;
+
+  const competitorId = async (clientId: string) => {
+    const [row] = await database.db.$client<{ id: string }[]>`
+      select id from core.competitors where client_id = ${clientId}`;
+    return row?.id ?? "";
+  };
+  const adRow = async (id: string) => {
+    const [row] = await database.db.$client<
+      { status: string; first_seen: string; last_seen_active: string | null; checks: number }[]
+    >`select status, first_seen::text, last_seen_active::text,
+        (select count(*)::int from core.competitor_ad_checks k where k.competitor_ad_id = a.id) as checks
+      from core.competitor_ads a where id = ${id}`;
+    return row;
+  };
+
+  beforeAll(async () => {
+    database = await createTestDatabase(adminUrl ?? "");
+    clientA = `${database.prefix}_a`;
+    clientB = `${database.prefix}_b`;
+    for (const slug of [clientA, clientB]) {
+      await createClient(database.db, { client: { slug, name: slug }, actor: "test" });
+      await upsertCompetitors(database.db, {
+        clientId: slug,
+        rows: [{ name: "Rival Linen Co", fbPageId: "300000000001", igHandle: null, website: null, source: "manual" }],
+      });
+    }
+    competitorA = await competitorId(clientA);
+    competitorB = await competitorId(clientB);
+  });
+
+  afterAll(() => database.close());
+
+  const capture = (competitor: string, adUrl: string) => ({
+    competitorId: competitor,
+    adUrl,
+    platform: "instagram" as const,
+    format: "image" as const,
+    startDate: "2026-11-01",
+    copyText: "Winter quilts at a lighter price.",
+    landingUrl: null,
+  });
+
+  it("captures a manual ad with its first check on the client's local day", async () => {
+    const id = await captureCompetitorAd(database.db, {
+      clientId: clientA,
+      capture: capture(competitorA, "https://www.facebook.com/ads/library/?id=1"),
+      assetRef: `competitor-ads/${clientA}/6b0d6c1e-9b1f-4c55-8f3e-2a8d4f1c7e91.png`,
+      userId: USER,
+      at: LATE_EVENING_UTC,
+    });
+    expect(await adRow(id)).toEqual({
+      status: "running",
+      first_seen: "2026-11-28",
+      last_seen_active: "2026-11-28",
+      checks: 1,
+    });
+    await recordCompetitorAdCheck(database.db, {
+      clientId: clientA,
+      adId: id,
+      status: "stopped",
+      at: new Date("2026-12-03T05:00:00Z"),
+      by: { source: "manual", userId: USER },
+    });
+    expect(await adRow(id)).toMatchObject({ status: "stopped", last_seen_active: "2026-11-28", checks: 2 });
+  });
+
+  it("refuses a competitor of another client and keeps assets scoped to their client", async () => {
+    await expect(
+      captureCompetitorAd(database.db, {
+        clientId: clientA,
+        capture: capture(competitorB, "https://www.facebook.com/ads/library/?id=2"),
+        assetRef: null,
+        userId: USER,
+        at: LATE_EVENING_UTC,
+      }),
+    ).rejects.toThrow(CompetitorNotFoundError);
+    const id = await captureCompetitorAd(database.db, {
+      clientId: clientB,
+      capture: capture(competitorB, "https://www.facebook.com/ads/library/?id=3"),
+      assetRef: `competitor-ads/${clientB}/6b0d6c1e-9b1f-4c55-8f3e-2a8d4f1c7e92.png`,
+      userId: USER,
+      at: LATE_EVENING_UTC,
+    });
+    expect(await competitorAdAssetRef(database.db, { clientId: clientB, adId: id })).toContain(clientB);
+    expect(await competitorAdAssetRef(database.db, { clientId: clientA, adId: id })).toBeNull();
+  });
+
+  it("upserts pulled ads by external ref and logs a source check for each pull", async () => {
+    const pulled = {
+      externalRef: "780000000001",
+      platform: "facebook" as const,
+      startDate: "2026-10-01",
+      lastSeenActive: "2026-11-29",
+      status: "running" as const,
+      copyText: "Percale bed cover sets.",
+    };
+    const save = (lastSeenActive: string, status: "running" | "stopped") =>
+      savePulledCompetitorAds(database.db, {
+        clientId: clientA,
+        competitorId: competitorA,
+        source: "meta_api",
+        ads: [
+          { ...pulled, lastSeenActive, status },
+          { ...pulled, lastSeenActive, status },
+        ],
+        at: new Date("2026-11-30T01:00:00Z"),
+      });
+    expect(await save("2026-11-29", "running")).toBe(1);
+    expect(await save("2026-11-20", "stopped")).toBe(1);
+    const [row] = await database.db.$client<{ id: string }[]>`
+      select id from core.competitor_ads where client_id = ${clientA} and external_ref = '780000000001'`;
+    expect(await adRow(row?.id ?? "")).toEqual({
+      status: "stopped",
+      first_seen: "2026-11-30",
+      last_seen_active: "2026-11-29",
+      checks: 2,
+    });
+  });
+
+  it("refuses rows the code never writes", async () => {
+    const [ad] = await database.db.$client<{ id: string }[]>`
+      select id from core.competitor_ads where client_id = ${clientA} limit 1`;
+    const manualWithoutPerson = database.db.$client`
+      insert into core.competitor_ad_checks (client_id, competitor_ad_id, checked_at, status, source)
+      values (${clientA}, ${ad?.id ?? ""}, now(), 'running', 'manual')`;
+    await expect(manualWithoutPerson).rejects.toSatisfy((error) => pgErrorCode(error) === "23514");
+    const crossClient = database.db.$client`
+      insert into core.competitor_ad_checks (client_id, competitor_ad_id, checked_at, status, source)
+      values (${clientB}, ${ad?.id ?? ""}, now(), 'running', 'meta_api')`;
+    await expect(crossClient).rejects.toSatisfy((error) => pgErrorCode(error) === "23503");
+    const badAsset = database.db.$client`
+      update core.competitor_ads set asset_ref = '../secrets.png' where id = ${ad?.id ?? ""}`;
+    await expect(badAsset).rejects.toSatisfy((error) => pgErrorCode(error) === "23514");
+  });
+});

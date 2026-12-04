@@ -1,0 +1,237 @@
+import {
+  UNTAGGED,
+  type CompetitorAdSourceKind,
+  type CompetitorAdStatus,
+  type ManualCapture,
+  type PulledCompetitorAd,
+} from "@citeladder/core";
+import { and, eq, sql } from "drizzle-orm";
+import type { Database } from "./connection.ts";
+import { competitorAdChecks, competitorAds, competitors } from "./schema.ts";
+
+type Tx = Parameters<Parameters<Database["transaction"]>[0]>[0];
+
+export type CompetitorRow = Omit<typeof competitors.$inferInsert, "clientId" | "createdAt">;
+export type CompetitorAdRow = Omit<typeof competitorAds.$inferInsert, "clientId" | "createdAt">;
+export type CompetitorAdCheckRow = Omit<typeof competitorAdChecks.$inferInsert, "clientId">;
+
+export type CheckedBy =
+  | { readonly source: "manual"; readonly userId: string }
+  | { readonly source: Exclude<CompetitorAdSourceKind, "manual"> };
+
+export class CompetitorNotFoundError extends Error {
+  constructor(id: string) {
+    super(`competitor ${id} not found for this client`);
+    this.name = "CompetitorNotFoundError";
+  }
+}
+
+function checker(by: CheckedBy): Pick<CompetitorAdCheckRow, "source" | "checkedBy"> {
+  return by.source === "manual" ? { source: "manual", checkedBy: by.userId } : { source: by.source, checkedBy: null };
+}
+
+function localDay(clientId: string, at: Date) {
+  return sql`(select (${at.toISOString()}::timestamptz at time zone "timezone")::date from "core"."clients" where "id" = ${clientId})`;
+}
+
+export async function upsertCompetitors(
+  db: Database,
+  input: { readonly clientId: string; readonly rows: readonly CompetitorRow[] },
+): Promise<number> {
+  if (input.rows.length === 0) return 0;
+  const saved = await db
+    .insert(competitors)
+    .values(input.rows.map((row) => ({ ...row, clientId: input.clientId })))
+    .onConflictDoUpdate({
+      target: [competitors.clientId, competitors.name],
+      set: {
+        fbPageId: sql`excluded."fb_page_id"`,
+        igHandle: sql`excluded."ig_handle"`,
+        website: sql`excluded."website"`,
+      },
+    })
+    .returning({ id: competitors.id });
+  return saved.length;
+}
+
+export async function insertCompetitorAds(
+  db: Database,
+  input: {
+    readonly clientId: string;
+    readonly ads: readonly CompetitorAdRow[];
+    readonly checks: readonly CompetitorAdCheckRow[];
+  },
+): Promise<{ readonly ads: number; readonly checks: number }> {
+  return db.transaction(async (tx) => {
+    const ads =
+      input.ads.length === 0
+        ? []
+        : await tx
+            .insert(competitorAds)
+            .values(input.ads.map((row) => ({ ...row, clientId: input.clientId })))
+            .onConflictDoNothing({ target: competitorAds.id })
+            .returning({ id: competitorAds.id });
+    const checks =
+      input.checks.length === 0
+        ? []
+        : await tx
+            .insert(competitorAdChecks)
+            .values(input.checks.map((row) => ({ ...row, clientId: input.clientId })))
+            .onConflictDoNothing({ target: competitorAdChecks.id })
+            .returning({ id: competitorAdChecks.id });
+    return { ads: ads.length, checks: checks.length };
+  });
+}
+
+async function addCheck(
+  tx: Tx,
+  input: {
+    readonly clientId: string;
+    readonly adId: string;
+    readonly status: CompetitorAdStatus;
+    readonly at: Date;
+    readonly by: CheckedBy;
+  },
+): Promise<void> {
+  await tx.insert(competitorAdChecks).values({
+    clientId: input.clientId,
+    competitorAdId: input.adId,
+    checkedAt: input.at,
+    status: input.status,
+    ...checker(input.by),
+  });
+  await tx
+    .update(competitorAds)
+    .set({
+      status: input.status,
+      ...(input.status === "running"
+        ? { lastSeenActive: sql`greatest(${competitorAds.lastSeenActive}, ${localDay(input.clientId, input.at)})` }
+        : {}),
+    })
+    .where(and(eq(competitorAds.clientId, input.clientId), eq(competitorAds.id, input.adId)));
+}
+
+export async function captureCompetitorAd(
+  db: Database,
+  input: {
+    readonly clientId: string;
+    readonly capture: ManualCapture;
+    readonly assetRef: string | null;
+    readonly userId: string;
+    readonly at: Date;
+  },
+): Promise<string> {
+  return db.transaction(async (tx) => {
+    const owner = await tx
+      .select({ id: competitors.id })
+      .from(competitors)
+      .where(and(eq(competitors.clientId, input.clientId), eq(competitors.id, input.capture.competitorId)));
+    if (owner.length === 0) throw new CompetitorNotFoundError(input.capture.competitorId);
+    const [ad] = await tx
+      .insert(competitorAds)
+      .values({
+        clientId: input.clientId,
+        competitorId: input.capture.competitorId,
+        source: "manual",
+        externalRef: input.capture.adUrl,
+        platform: input.capture.platform,
+        format: input.capture.format,
+        firstSeen: localDay(input.clientId, input.at),
+        startDate: input.capture.startDate,
+        copyText: input.capture.copyText,
+        assetRef: input.assetRef,
+        landingUrl: input.capture.landingUrl,
+        tags: UNTAGGED,
+        capturedBy: input.userId,
+      })
+      .returning({ id: competitorAds.id });
+    if (ad === undefined) throw new Error("competitor ad insert returned no row");
+    await addCheck(tx, {
+      clientId: input.clientId,
+      adId: ad.id,
+      status: "running",
+      at: input.at,
+      by: { source: "manual", userId: input.userId },
+    });
+    return ad.id;
+  });
+}
+
+export async function recordCompetitorAdCheck(
+  db: Database,
+  input: {
+    readonly clientId: string;
+    readonly adId: string;
+    readonly status: CompetitorAdStatus;
+    readonly at: Date;
+    readonly by: CheckedBy;
+  },
+): Promise<void> {
+  await db.transaction((tx) => addCheck(tx, input));
+}
+
+export async function savePulledCompetitorAds(
+  db: Database,
+  input: {
+    readonly clientId: string;
+    readonly competitorId: string;
+    readonly source: Exclude<CompetitorAdSourceKind, "manual">;
+    readonly ads: readonly PulledCompetitorAd[];
+    readonly at: Date;
+  },
+): Promise<number> {
+  const unique = [...new Map(input.ads.map((ad) => [ad.externalRef, ad])).values()];
+  if (unique.length === 0) return 0;
+  return db.transaction(async (tx) => {
+    const saved = await tx
+      .insert(competitorAds)
+      .values(
+        unique.map((ad) => ({
+          clientId: input.clientId,
+          competitorId: input.competitorId,
+          source: input.source,
+          externalRef: ad.externalRef,
+          platform: ad.platform,
+          firstSeen: localDay(input.clientId, input.at),
+          startDate: ad.startDate,
+          lastSeenActive: ad.lastSeenActive,
+          status: ad.status,
+          copyText: ad.copyText,
+          tags: UNTAGGED,
+          capturedBy: input.source,
+        })),
+      )
+      .onConflictDoUpdate({
+        target: [competitorAds.clientId, competitorAds.source, competitorAds.externalRef],
+        targetWhere: sql`"external_ref" is not null`,
+        set: {
+          status: sql`excluded."status"`,
+          lastSeenActive: sql`greatest(${competitorAds.lastSeenActive}, excluded."last_seen_active")`,
+          copyText: sql`excluded."copy_text"`,
+        },
+      })
+      .returning({ id: competitorAds.id, status: competitorAds.status });
+    await tx.insert(competitorAdChecks).values(
+      saved.map((ad) => ({
+        clientId: input.clientId,
+        competitorAdId: ad.id,
+        checkedAt: input.at,
+        status: ad.status,
+        source: input.source,
+        checkedBy: null,
+      })),
+    );
+    return saved.length;
+  });
+}
+
+export async function competitorAdAssetRef(
+  db: Database,
+  input: { readonly clientId: string; readonly adId: string },
+): Promise<string | null> {
+  const [row] = await db
+    .select({ assetRef: competitorAds.assetRef })
+    .from(competitorAds)
+    .where(and(eq(competitorAds.clientId, input.clientId), eq(competitorAds.id, input.adId)));
+  return row?.assetRef ?? null;
+}

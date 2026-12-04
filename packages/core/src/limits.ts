@@ -65,4 +65,9 @@ export const LIMITS = {
   secretValueBytes: 8_192,
   secretRotationDays: 90,
   consentKeysPerQuery: 10_000,
+  competitorNameChars: 120,
+  competitorAdCopyBytes: 8_192,
+  competitorAdTagChars: 120,
+  competitorAdAssetBytes: 26_214_400,
+  competitorAdPullPages: 20,
 } as const;
