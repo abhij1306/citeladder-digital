@@ -20,7 +20,7 @@ export async function GET(request: Request, context: RouteContext<"/api/c/[clien
   if (client === undefined) return problem("not_found");
   const view = boardView(await actionBoard(db, { clientId: client.id, now: new Date() }), client.timezone);
   return NextResponse.json({
-    counts: Object.fromEntries(view.tabs.map((tab) => [tab.key, tab.rows.length])),
+    counts: Object.fromEntries(view.tabs.map((tab) => [tab.key, tab.count])),
     kpis: view.kpis,
     rows: view.tabs.find((tab) => tab.key === query.data.status)?.rows ?? [],
   });

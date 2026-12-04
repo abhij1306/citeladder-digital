@@ -84,9 +84,7 @@ async function detectFor(deps: ActionDeps, input: { readonly action: StoredActio
   if (plan.kind !== "meta_source") return null;
   const note = await metaSourceNote(deps.db, { clientId: input.action.clientId, actionId: input.action.id });
   if (note === null) return null;
-  const detect: Detect = note.byHand
-    ? { kind: "budget", from: plan.from, to: plan.to }
-    : { kind: "budget_raised", ref: plan.to };
+  const detect: Detect = { kind: "budget_raised", ref: plan.to };
   return detect;
 }
 

@@ -130,6 +130,11 @@ function metaBudget(meta: MetaAdsConfig, run: Run, plan: Extract<Plan, { kind: "
   ]);
 }
 
+function unraisable(run: Run, plan: Extract<Plan, { kind: "meta_source" }>): Outcome | null {
+  const to = run.baseline[plan.to] ?? null;
+  return to === null ? refused(`the last sync has no daily budget for ${plan.to}, so its raise cannot be detected`) : null;
+}
+
 function metaSource(meta: MetaAdsConfig, run: Run, plan: Extract<Plan, { kind: "meta_source" }>): Promise<Outcome> {
   const from = run.baseline[plan.from] ?? null;
   const fromId = metaId(plan.from);
@@ -261,7 +266,9 @@ async function automatic(deps: ActionDeps, run: Run, plan: Ready): Promise<Outco
     case "meta_budget":
       return meta === null ? refused("Meta Ads is not connected for this client") : metaBudget(meta, run, plan);
     case "meta_source":
-      return meta === null ? { kind: "executed", steps: [] } : metaSource(meta, run, plan);
+      return (
+        unraisable(run, plan) ?? (meta === null ? { kind: "executed", steps: [] } : metaSource(meta, run, plan))
+      );
     case "meta_pause":
       return meta === null
         ? refused("Meta Ads is not connected for this client")

@@ -33,6 +33,7 @@ export type ActionListRow = {
 
 export type ActionBoard = {
   readonly rows: readonly ActionListRow[];
+  readonly counts: Readonly<Partial<Record<ActionStatus, number>>>;
   readonly decided: { readonly approved: number; readonly declined: number };
   readonly verified: { readonly count: number; readonly gainPaise: number };
   readonly lastRunAt: Date | null;
@@ -60,9 +61,14 @@ export async function actionBoard(db: Database, input: { clientId: string; now: 
       .where(and(eq(actions.clientId, input.clientId), where))
       .orderBy(sql`${actions.estImpactPaiseMonth} desc nulls last`, desc(actions.updatedAt))
       .limit(limit);
-  const [open, closed, decisions, measured, runs, enabled] = await Promise.all([
+  const [open, closed, statuses, decisions, measured, runs, enabled] = await Promise.all([
     rowsWhere(inArray(actions.status, [...OPEN_ACTION_STATUSES]), OPEN_ROWS),
     rowsWhere(notInArray(actions.status, [...OPEN_ACTION_STATUSES]), CLOSED_ROWS),
+    db
+      .select({ status: actions.status, total: count() })
+      .from(actions)
+      .where(eq(actions.clientId, input.clientId))
+      .groupBy(actions.status),
     db
       .select({ type: actionEvents.type, total: count() })
       .from(actionEvents)
@@ -88,6 +94,7 @@ export async function actionBoard(db: Database, input: { clientId: string; now: 
     .filter((row) => MONEY_QUERIES.includes(row.query_id) && row.change !== null);
   return {
     rows: [...open, ...closed],
+    counts: Object.fromEntries(statuses.map((row) => [row.status, row.total])),
     decided: { approved: decided("approved"), declined: decided("declined") },
     verified: { count: gains.length, gainPaise: gains.reduce((sum, row) => sum + Math.round(row.change ?? 0), 0) },
     lastRunAt: runs[0]?.at ?? null,

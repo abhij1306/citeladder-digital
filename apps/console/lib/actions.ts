@@ -92,7 +92,12 @@ export type ActionRowView = {
   readonly evidence: string;
 };
 
-export type TabView = { readonly key: TabKey; readonly label: string; readonly rows: readonly ActionRowView[] };
+export type TabView = {
+  readonly key: TabKey;
+  readonly label: string;
+  readonly count: number;
+  readonly rows: readonly ActionRowView[];
+};
 export type KpiView = { readonly label: string; readonly value: Display; readonly hint: string };
 
 export type BoardView = {
@@ -121,7 +126,11 @@ function boardKpis(board: ActionBoard, open: readonly ActionListRow[]): KpiView[
   const estimated = open.flatMap((row) => (row.impactPaise === null ? [] : [row.impactPaise]));
   const reviewed = board.decided.approved + board.decided.declined;
   return [
-    { label: "Open Actions", value: { kind: "shown", text: formatCount(open.length) }, hint: `${byPriority}.` },
+    {
+      label: "Open Actions",
+      value: { kind: "shown", text: formatCount(board.counts.to_review ?? 0) },
+      hint: `${byPriority}.`,
+    },
     {
       label: "Estimated impact",
       value:
@@ -153,8 +162,9 @@ export function boardView(board: ActionBoard, timeZone: string): BoardView {
   const tabs = TAB_KEYS.map((key) => ({
     key,
     label: TABS[key].label,
+    count: TABS[key].statuses.reduce((sum, status) => sum + (board.counts[status] ?? 0), 0),
     rows: board.rows.filter((row) => TABS[key].statuses.includes(row.status)).map(rowView),
-  })).filter((tab) => tab.key !== "ended" || tab.rows.length > 0);
+  })).filter((tab) => tab.key !== "ended" || tab.count > 0);
   const lastRun = board.lastRunAt === null ? undefined : `Last run ${formatWhen(board.lastRunAt, timeZone)}`;
   const checks = `${formatCount(board.checks)} checks`;
   return {
@@ -164,7 +174,7 @@ export function boardView(board: ActionBoard, timeZone: string): BoardView {
       board.rows.filter((row) => row.status === "to_review"),
     ),
     meta: lastRun === undefined ? undefined : `${lastRun} · ${checks}`,
-    empty: board.rows.length === 0,
+    empty: tabs.every((tab) => tab.count === 0),
   };
 }
 
@@ -319,6 +329,9 @@ const EXECUTOR_NOTES: Readonly<Record<Proposal["executor"], string>> = {
 };
 
 export function executorNote(proposal: Proposal): string {
+  if (proposal.executor === "manual_google" && proposal.type !== "budget_shift") {
+    return "Make this change by hand in Google Ads. The Action stays open until the next sync shows it.";
+  }
   return EXECUTOR_NOTES[proposal.executor];
 }
 

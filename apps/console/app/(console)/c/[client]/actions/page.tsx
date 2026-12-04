@@ -53,12 +53,20 @@ function ActionTable({ clientId, tab }: Readonly<{ clientId: string; tab: TabVie
   const showStatus = tab.key !== "review" && tab.key !== "declined";
   return (
     <Card aria-labelledby={`actions-${tab.key}`}>
-      <CardHeader titleId={`actions-${tab.key}`} title={tab.label} meta={TAB_META[tab.key]} />
-      {tab.rows.length === 0 ? (
+      <CardHeader
+        titleId={`actions-${tab.key}`}
+        title={tab.label}
+        meta={
+          tab.rows.length < tab.count
+            ? `${TAB_META[tab.key]} · first ${tab.rows.length.toLocaleString("en-IN")} of ${tab.count.toLocaleString("en-IN")}`
+            : TAB_META[tab.key]
+        }
+      />
+      {tab.count === 0 ? (
         <EmptyState title={`No Actions in ${tab.label}`}>{TAB_EMPTY[tab.key]}</EmptyState>
       ) : (
         <CardFlush>
-          <Table minWidth={880}>
+          <Table minWidth={880} label={`${tab.label} table`}>
             <TableHeader>
               <TableRow className="hover:bg-transparent">
                 <TableHead identity>Action</TableHead>
@@ -135,7 +143,7 @@ export default async function ActionsPage({ params, searchParams }: Readonly<Pag
         <Tabs defaultValue={current} className="flex min-w-0 flex-col gap-4">
           <TabsList aria-label="Actions by status">
             {view.tabs.map((tab) => (
-              <TabsTrigger key={tab.key} value={tab.key} label={tab.label} count={tab.rows.length} />
+              <TabsTrigger key={tab.key} value={tab.key} label={tab.label} count={tab.count} />
             ))}
           </TabsList>
           <KpiRow>

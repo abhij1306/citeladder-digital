@@ -28,6 +28,7 @@ const board: ActionBoard = {
     row({ status: "measuring" }),
     row({ status: "declined" }),
   ],
+  counts: { to_review: 3, measuring: 1, declined: 1 },
   decided: { approved: 3, declined: 1 },
   verified: { count: 0, gainPaise: 0 },
   lastRunAt: new Date("2026-12-04T00:30:00Z"),

@@ -108,6 +108,7 @@ function EditAmounts({
               type="number"
               inputMode="decimal"
               defaultValue={inUnits(amount)}
+              onChange={() => setInvalid((current) => current.filter((field) => field !== amount.field))}
               error={invalid.includes(amount.field) ? HELP[amount.field] : undefined}
             />
           ))}
@@ -132,13 +133,14 @@ function Decline({ send }: Readonly<{ send: Send }>) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [reason, setReason] = useState<string | null>(null);
-  const [errors, setErrors] = useState<{ reason?: string; note?: string }>({});
+  const [errors, setErrors] = useState<{ reason?: string | undefined; note?: string | undefined }>({});
   const [problem, setProblem] = useState<string | null>(null);
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = event.currentTarget;
-    const note = String(new FormData(form).get("note") ?? "").trim();
+    const raw = new FormData(form).get("note");
+    const note = typeof raw === "string" ? raw.trim() : "";
     const next = {
       ...(reason === null ? { reason: "Choose a reason." } : {}),
       ...(reason === "Other" && note === "" ? { note: "Say why, so the check can learn from it." } : {}),
@@ -182,7 +184,10 @@ function Decline({ send }: Readonly<{ send: Send }>) {
                   value={option}
                   label={option}
                   checked={reason === option}
-                  onChange={() => setReason(option)}
+                  onChange={() => {
+                    setReason(option);
+                    setErrors((current) => ({ ...current, reason: undefined }));
+                  }}
                 />
               ))}
             </div>
@@ -192,7 +197,13 @@ function Decline({ send }: Readonly<{ send: Send }>) {
               </Text>
             )}
           </fieldset>
-          <TextAreaField id="decline-note" name="note" label="Note (optional unless Other)" error={errors.note} />
+          <TextAreaField
+            id="decline-note"
+            name="note"
+            label="Note (optional unless Other)"
+            error={errors.note}
+            onChange={() => setErrors((current) => ({ ...current, note: undefined }))}
+          />
           <Problem text={problem} />
           <div className="flex justify-end gap-2">
             <DialogClose asChild>

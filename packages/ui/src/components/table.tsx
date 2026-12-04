@@ -1,13 +1,15 @@
 import type { ComponentPropsWithoutRef } from "react";
 import { cn } from "../lib/cn";
 
-type TableProps = ComponentPropsWithoutRef<"table"> & { minWidth?: number };
+type TableProps = ComponentPropsWithoutRef<"table"> & { minWidth?: number; label?: string };
 
-export function Table({ className, minWidth, style, ...props }: Readonly<TableProps>) {
+export function Table({ className, minWidth, label, style, ...props }: Readonly<TableProps>) {
+  const scrolls = minWidth !== undefined;
   return (
     <div
       className="min-w-0 overflow-x-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
-      tabIndex={minWidth === undefined ? undefined : 0}
+      {...(scrolls ? { tabIndex: 0 } : {})}
+      {...(scrolls && label !== undefined ? { role: "region", "aria-label": label } : {})}
     >
       <table
         className={cn("w-full border-collapse text-left text-sm leading-5", className)}

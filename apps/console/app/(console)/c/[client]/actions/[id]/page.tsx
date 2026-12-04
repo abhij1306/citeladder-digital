@@ -1,4 +1,4 @@
-import { CHECK_NAMES, LIMITS } from "@citeladder/core";
+import { addDays, CHECK_NAMES, LIMITS, localDate, zonedMidnight } from "@citeladder/core";
 import { actionDetail, editableFields, type ActionDetail } from "@citeladder/db";
 import {
   Badge,
@@ -97,7 +97,7 @@ function EvidenceCard({ detail }: Readonly<{ detail: ActionDetail }>) {
         {tables.map((table) => (
           <div key={table.key} className="min-w-0">
             {table.columns.length === 0 ? null : (
-              <Table minWidth={Math.max(480, table.columns.length * 128)}>
+              <Table minWidth={Math.max(480, table.columns.length * 128)} label={`Evidence: ${table.source}`}>
                 <TableHeader>
                   <TableRow className="hover:bg-transparent">
                     {table.columns.map((column, index) => (
@@ -187,7 +187,8 @@ const executedSchema = z.object({ type: z.literal("executed"), at: z.date() });
 function measuringUntil(detail: ActionDetail, timeZone: string): string {
   const executed = detail.events.map((event) => executedSchema.safeParse(event)).find((parsed) => parsed.success);
   if (executed?.data === undefined) return "Measuring.";
-  const end = new Date(executed.data.at.getTime() + detail.measurement.window_days * 86_400_000);
+  const day = addDays(localDate(executed.data.at, timeZone), detail.measurement.window_days);
+  const end = zonedMidnight(day, timeZone);
   return `Measuring until ${formatWhen(end, timeZone)}.`;
 }
 
