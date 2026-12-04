@@ -30,15 +30,15 @@ export type CrmSocialResult =
 
 export const NO_CRM_SOCIAL: CrmSocialSource = { contacts: null, social: null, flows: null };
 
-async function* replay<T>(items: readonly T[]): AsyncGenerator<T> {
-  for await (const item of items) yield item;
+async function* replay<T>(items: Promise<readonly T[]>): AsyncGenerator<T> {
+  for (const item of await items) yield item;
 }
 
 export function fixtureCrmSocial(records: readonly (FlowStepDay | FlowListed)[]): CrmSocialSource {
   if (records.length === 0) return NO_CRM_SOCIAL;
   const listing: FlowListing = { kind: "flows", flows: records.filter((record) => record.kind === "flow") };
   const steps = records.filter((record): record is FlowStepDay => record.kind !== "flow");
-  return { ...NO_CRM_SOCIAL, flows: () => replay<FlowRecord>([listing, ...steps]) };
+  return { ...NO_CRM_SOCIAL, flows: () => replay(Promise.resolve<readonly FlowRecord[]>([listing, ...steps])) };
 }
 
 async function writeContacts(db: Database, tables: CleanTables, rows: readonly ContactRecord[]): Promise<void> {
