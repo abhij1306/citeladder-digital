@@ -17,6 +17,13 @@ Each builder updates its PR's row inside its own PR before merging. A new sessio
 | PR-13 | T030 | merged | https://github.com/abhij1306/citeladder-digital/pull/9 | yes | 2026-12-04 | App shell in the `(console)` layout (floating sidebar, client switcher with open Action counts, user menu with theme, last client cookie), CF Access JWT auth + dev user picker, `/forbidden`, `/admin` (clients add/archive, users invite/role/deactivate, audit log) with zod route handlers, loading/error/not-found states; `packages/ui` `AppShell`, `PageFrame`, `Dialog`, `Menu`, `Field`, `Absence`. Gate `pnpm gate T030` (db + auth unit tests, `e2e/shell-admin.spec.ts`); screenshots in `docs/screens/M3/`. |
 | PR-18 | T040 | merged | https://github.com/abhij1306/citeladder-digital/pull/8 | yes | 2026-12-04 | Engine profiles `mail` (Listmonk), `flows` (n8n), `crm` (Twenty), `wa` (Chatwoot), `social` (Postiz + Temporal + Elasticsearch), `bi` (Metabase) on the shared pgvector Postgres 16; `deploy/engines/bootstrap.sh` (admin, API keys, per-client containers, idempotent) and `deploy/engines/check.sh` (gate T040: every profile healthy and bootstrapped twice). No profile is fixture-only. |
 | PR-24 | T050, T051 | merged | https://github.com/abhij1306/citeladder-digital/pull/11 | yes | 2026-12-04 | `deploy/compose.apps.yaml` (Postgres, Redis, migrate, console/worker/MCP behind package-detected profiles, Caddy, cloudflared, six engine profiles; healthchecks and `unless-stopped` everywhere), generic `deploy/docker/node-app.Dockerfile`, `deploy/apps.sh`, `install.sh` / `upgrade.sh` / `uninstall.sh` (interactive + `--non-interactive`), Access policies in `deploy/cloudflared/README.md`. Gate T050 builds console + migrate; gate T051 installs twice, upgrades and purges in a fresh Ubuntu container with engine `mail` (all six left to T055). Worker/MCP images build once PR-06/PR-07 land. |
+| PR-28b | docs | merged | PRURL | yes | 2026-12-04 | Docs only: `docs/11-additions.md` (owner spec: skills, competitor ads, ad creation); milestone M5b with T070–T075 and PR-29 to PR-34 in `docs/10-plan.md`; PR-27/PR-28 also depend on PR-34; decisions recorded. |
+| PR-29 | T070 | todo | | | | |
+| PR-30 | T071 | todo | | | | |
+| PR-31 | T072 | todo | | | | |
+| PR-32 | T073 | todo | | | | |
+| PR-33 | T074 | todo | | | | |
+| PR-34 | T075 | todo | | | | |
 
 Statuses: `todo`, `open` (PR exists), `merged`, `blocked`. Add rows as PRs open; the PR plan is in `docs/10-plan.md`.
 
@@ -34,4 +41,5 @@ None.
 | M3 | todo | | |
 | M4 | todo | | |
 | M5 | todo | | |
+| M5b | todo | | |
 | M6 | todo | | |
