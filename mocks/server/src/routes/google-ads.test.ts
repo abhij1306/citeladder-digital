@@ -103,6 +103,47 @@ describe("google ads search mock", () => {
     });
   });
 
+  it("filters metrics on window totals and keeps quoted keywords inside literals", async () => {
+    const { send } = mockApp();
+    const totals = await send(
+      search,
+      query("SELECT campaign.id, metrics.impressions FROM campaign WHERE metrics.impressions > 20000"),
+    );
+    const quoted = await send(
+      search,
+      query(
+        "SELECT search_term_view.search_term FROM search_term_view WHERE search_term_view.search_term IN ('bed and bath, from jaipur', 'cushion covers 16x16')",
+      ),
+    );
+    expect(totals.body).toMatchObject({
+      results: [{ campaign: { id: "5000000002" }, metrics: { impressions: "23800" } }],
+    });
+    expect(quoted.body).toMatchObject({ results: [{ searchTermView: { searchTerm: "cushion covers 16x16" } }] });
+  });
+
+  it("averages the budget-lost share only over days that report it", async () => {
+    const { send } = mockApp();
+    const { body } = await send(
+      search,
+      query(
+        "SELECT campaign.id, metrics.search_budget_lost_impression_share FROM campaign WHERE campaign.id = 5000000001",
+      ),
+    );
+    const share = (body as { results: { metrics: { searchBudgetLostImpressionShare: number } }[] }).results[0]?.metrics
+      .searchBudgetLostImpressionShare;
+    expect(share).toBeGreaterThan(0.2);
+  });
+
+  it("rejects an invalid LIMIT and unknown ORDER BY fields", async () => {
+    const { send } = mockApp();
+    const limit = await send(search, query("SELECT campaign.id FROM campaign LIMIT abc"));
+    const order = await send(search, query("SELECT campaign.id FROM campaign ORDER BY metrics.cost DESC"));
+    expect([limit.status, order.status]).toEqual([400, 400]);
+    expect(order.body).toMatchObject({
+      error: { details: [{ errors: [{ errorCode: { queryError: "UNRECOGNIZED_FIELD" } }] }] },
+    });
+  });
+
   it("requires a developer token", async () => {
     const { send } = mockApp();
     const response = await send(search, { headers: AUTH.bearer, json: { query: "SELECT campaign.id FROM campaign" } });

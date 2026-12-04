@@ -133,13 +133,13 @@ function groupRows(rows: readonly Row[], keys: readonly string[]): readonly Row[
     groups.set(key, [...(groups.get(key) ?? []), row]);
   }
   return [...groups.values()].map((members) => {
-    const first = members[0] ?? {};
-    const totals = Object.entries(first).map(([field, value]): [string, Value] => {
-      const values = members.map((member) => Number(member[field] ?? 0));
-      const total = values.reduce((sum, entry) => sum + entry, 0);
+    const fields = new Set(members.flatMap((member) => Object.keys(member)));
+    const totals = [...fields].map((field): [string, Value] => {
+      const present = members.map((member) => member[field]).filter((value) => value !== undefined);
+      const total = present.reduce<number>((sum, entry) => sum + Number(entry), 0);
       if (SUM_METRICS.has(field)) return [field, total];
-      if (MEAN_METRICS.has(field)) return [field, total / values.length];
-      return [field, value];
+      if (MEAN_METRICS.has(field)) return [field, total / present.length];
+      return [field, present[0] ?? ""];
     });
     return Object.fromEntries(totals);
   });
@@ -155,8 +155,10 @@ function compare(left: Value | undefined, right: string): number {
   return String(left).localeCompare(right);
 }
 
-function literal(token: string): string {
-  return token.replace(/^'(.*)'$/, "$1");
+type Unmask = (token: string) => string;
+
+function literal(token: string, unmask: Unmask): string {
+  return unmask(token).replace(/^'(.*)'$/, "$1");
 }
 
 const COMPARATORS = new Map<string, (order: number) => boolean>([
@@ -168,16 +170,16 @@ const COMPARATORS = new Map<string, (order: number) => boolean>([
   ["<", (order) => order < 0],
 ]);
 
-function parseCondition(text: string): Condition | undefined {
+function parseCondition(text: string, unmask: Unmask): Condition | undefined {
   const inList = /^([a-z_.]+)\s+IN\s+\(([^)]*)\)$/i.exec(text);
   if (inList?.[1] !== undefined && inList[2] !== undefined) {
-    const options = inList[2].split(",").map((entry) => literal(entry.trim()));
+    const options = inList[2].split(",").map((entry) => literal(entry.trim(), unmask));
     return { field: inList[1], test: (value) => options.some((option) => compare(value, option) === 0) };
   }
   const binary = /^([a-z_.]+)\s*(!=|>=|<=|=|>|<)\s*('[^']*'|-?\d+(?:\.\d+)?)$/i.exec(text);
   const comparator = COMPARATORS.get(binary?.[2] ?? "");
   if (binary?.[1] === undefined || binary[3] === undefined || comparator === undefined) return undefined;
-  const right = literal(binary[3]);
+  const right = literal(binary[3], unmask);
   return { field: binary[1], test: (value) => comparator(compare(value, right)) };
 }
 
@@ -192,7 +194,11 @@ type Query = {
 type Parsed = { readonly kind: "ok"; readonly query: Query } | { readonly kind: "error"; readonly message: string };
 
 function parseQuery(text: string): Parsed {
-  const parts = text.trim().split(/\s+(FROM|WHERE|ORDER\s+BY|LIMIT)\s+/i);
+  const literals: string[] = [];
+  const masked = text.replace(/'[^']*'/g, (token) => `'#${literals.push(token) - 1}'`);
+  const unmask: Unmask = (token) =>
+    token.replace(/'#(\d+)'/g, (_match, index: string) => literals[Number(index)] ?? "");
+  const parts = masked.trim().split(/\s+(FROM|WHERE|ORDER\s+BY|LIMIT)\s+/i);
   const head = /^SELECT\s+(.+)$/is.exec(parts[0] ?? "");
   const clauses = new Map<string, string>();
   for (let index = 1; index + 1 < parts.length; index += 2) {
@@ -205,7 +211,8 @@ function parseQuery(text: string): Parsed {
     /([a-z_.]+)\s+BETWEEN\s+('[^']*')\s+AND\s+('[^']*')/gi,
     "$1 >= $2 AND $1 <= $3",
   );
-  const conditions = whereText === "" ? [] : whereText.split(/\s+AND\s+/i).map((part) => parseCondition(part.trim()));
+  const conditions =
+    whereText === "" ? [] : whereText.split(/\s+AND\s+/i).map((part) => parseCondition(part.trim(), unmask));
   const where = conditions.filter((condition): condition is Condition => condition !== undefined);
   if (where.length !== conditions.length) return { kind: "error", message: `Unsupported WHERE clause: ${whereText}` };
   const orderBy = (clauses.get("ORDER BY") ?? "")
@@ -214,6 +221,9 @@ function parseQuery(text: string): Parsed {
     .filter(([field]) => field !== undefined && field !== "")
     .map(([field = "", direction = "ASC"]) => ({ field, descending: direction.toUpperCase() === "DESC" }));
   const limitText = clauses.get("LIMIT");
+  if (limitText !== undefined && !/^[1-9]\d{0,8}$/.test(limitText)) {
+    return { kind: "error", message: `Invalid LIMIT: ${limitText}` };
+  }
   return {
     kind: "ok",
     query: {
@@ -270,19 +280,27 @@ function run(data: MockDataset, query: Query): RunResult {
   }
   const all = build(data);
   const known = new Set(all.flatMap((row) => Object.keys(row)));
-  const unknown = [...query.select, ...query.where.map((condition) => condition.field)].find(
-    (field) => all.length > 0 && !known.has(field),
-  );
+  const fields = [
+    ...query.select,
+    ...query.where.map((condition) => condition.field),
+    ...query.orderBy.map((order) => order.field),
+  ];
+  const unknown = fields.find((field) => all.length > 0 && !known.has(field));
   if (unknown !== undefined) {
     return { kind: "error", message: `Unrecognized field ${unknown}`, code: { queryError: "UNRECOGNIZED_FIELD" } };
   }
-  const filtered = all.filter((row) => query.where.every((condition) => condition.test(row[condition.field])));
-  const grouped = query.select.includes("segments.date")
+  const byDate = query.select.includes("segments.date");
+  const early = query.where.filter((condition) => byDate || !condition.field.startsWith("metrics."));
+  const late = query.where.filter((condition) => !early.includes(condition));
+  const matches = (conditions: readonly Condition[]) => (row: Row) =>
+    conditions.every((condition) => condition.test(row[condition.field]));
+  const filtered = all.filter(matches(early));
+  const grouped = byDate
     ? filtered
     : groupRows(
         filtered.map((row) => ({ ...row, "segments.date": "" })),
         query.select.filter((field) => !field.startsWith("metrics.")),
-      );
+      ).filter(matches(late));
   const rows = sortRows(grouped, query.orderBy).slice(0, query.limit);
   return {
     kind: "ok",

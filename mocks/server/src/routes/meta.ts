@@ -8,6 +8,7 @@ import {
   hasBearer,
   isoDay,
   jsonText,
+  localDay,
   pick,
   readParams,
   rupees,
@@ -53,11 +54,15 @@ const insightsQuery = z.object({
     .default("last_30d"),
 });
 
-const updateBody = z.object({
-  daily_budget: z.coerce.number().int().positive().optional(),
-  status: z.enum(["ACTIVE", "PAUSED", "ARCHIVED", "DELETED"]).optional(),
-  name: z.string().min(1).optional(),
-});
+const updateBody = z
+  .object({
+    daily_budget: z.coerce.number().int().positive().optional(),
+    status: z.enum(["ACTIVE", "PAUSED", "ARCHIVED", "DELETED"]).optional(),
+    name: z.string().min(1).optional(),
+  })
+  .refine((change) => Object.values(change).some((value) => value !== undefined));
+
+const pageLimit = z.coerce.number().int().min(1).max(PAGE_LIMIT.max).catch(PAGE_LIMIT.fallback);
 
 const audienceBody = z.object({
   name: z.string().min(1),
@@ -79,7 +84,7 @@ function metaTime(iso: string): string {
   return new Date(iso).toISOString().replace(/\.\d{3}Z$/, "+0000");
 }
 
-function splitFields(text: string | undefined, fallback: readonly string[]): readonly string[] {
+export function splitFields(text: string | undefined, fallback: readonly string[]): readonly string[] {
   if (text === undefined || text === "") return fallback;
   return text
     .replace(/\{[^}]*\}/g, "")
@@ -252,8 +257,8 @@ function insights(meta: Meta, query: z.infer<typeof insightsQuery>, now: Date): 
     }));
 }
 
-function paged(c: Context, rows: readonly Json[], fields: readonly string[]) {
-  const limit = Math.min(Number(c.req.query("limit") ?? PAGE_LIMIT.fallback) || PAGE_LIMIT.fallback, PAGE_LIMIT.max);
+export function paged(c: Context, rows: readonly Json[], fields: readonly string[]) {
+  const limit = pageLimit.parse(c.req.query("limit") ?? PAGE_LIMIT.fallback);
   const offset = decodeCursor(c.req.query("after"));
   const end = offset + limit;
   const next = new URL(c.req.url);
@@ -282,7 +287,10 @@ function missing(c: Context, id: string) {
   );
 }
 
-function applyUpdate(meta: Meta, id: string, change: z.infer<typeof updateBody>): Meta | undefined {
+type Update =
+  { readonly kind: "updated"; readonly meta: Meta } | { readonly kind: "missing" } | { readonly kind: "no_budget" };
+
+function applyUpdate(meta: Meta, id: string, change: z.infer<typeof updateBody>): Update {
   const patch = <T extends { readonly id: string; readonly status: string }>(row: T): T =>
     row.id === id
       ? {
@@ -295,8 +303,12 @@ function applyUpdate(meta: Meta, id: string, change: z.infer<typeof updateBody>)
         }
       : row;
   const found = [meta.campaigns, meta.adsets, meta.ads].some((rows) => rows.some((row) => row.id === id));
-  if (!found) return undefined;
-  return { ...meta, campaigns: meta.campaigns.map(patch), adsets: meta.adsets.map(patch), ads: meta.ads.map(patch) };
+  if (!found) return { kind: "missing" };
+  if (change.daily_budget !== undefined && meta.ads.some((ad) => ad.id === id)) return { kind: "no_budget" };
+  return {
+    kind: "updated",
+    meta: { ...meta, campaigns: meta.campaigns.map(patch), adsets: meta.adsets.map(patch), ads: meta.ads.map(patch) },
+  };
 }
 
 export function metaRoutes(store: MockStore) {
@@ -311,7 +323,7 @@ export function metaRoutes(store: MockStore) {
       if (!query.success) return c.json(metaError(400, "Invalid parameter"), 400);
       const fields = splitFields(c.req.query("fields"), ["impressions", "spend"]);
       const keep = [...fields, "date_start", "date_stop"];
-      return c.json(paged(c, insights(data.meta, query.data, store.now()), keep));
+      return c.json(paged(c, insights(data.meta, query.data, localDay(store.now(), data.timeZone)), keep));
     }
     const rows = edgeRows(data.meta, c.req.param("edge"), account);
     if (rows === undefined)
@@ -331,8 +343,9 @@ export function metaRoutes(store: MockStore) {
     const body = updateBody.safeParse(await readParams(c));
     if (!body.success) return c.json(metaError(400, "Invalid parameter"), 400);
     const next = applyUpdate(store.state().data.meta, id, body.data);
-    if (next === undefined) return missing(c, id);
-    store.update((state) => ({ ...state, data: { ...state.data, meta: next } }));
+    if (next.kind === "missing") return missing(c, id);
+    if (next.kind === "no_budget") return c.json(metaError(400, "Invalid parameter (daily_budget)"), 400);
+    store.update((state) => ({ ...state, data: { ...state.data, meta: next.meta } }));
     store.record({ method: "POST", path: c.req.path, body: body.data });
     return c.json({ success: true });
   });

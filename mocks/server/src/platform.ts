@@ -55,6 +55,11 @@ export function isoDay(date: Date): string {
   return date.toISOString().slice(0, 10);
 }
 
+export function localDay(now: Date, timeZone: string): Date {
+  const day = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" });
+  return new Date(`${day.format(now)}T00:00:00Z`);
+}
+
 export function shiftDays(date: Date, days: number): Date {
   return new Date(date.getTime() + days * 86_400_000);
 }

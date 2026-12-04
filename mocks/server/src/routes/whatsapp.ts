@@ -1,14 +1,13 @@
 import { Hono, type Context } from "hono";
 import { z } from "zod";
 import type { MockDataset } from "../dataset.ts";
-import { decodeCursor, encodeCursor, hasBearer, pick, readParams, type Platform } from "../platform.ts";
+import { hasBearer, readParams, type Platform } from "../platform.ts";
 import type { MockStore } from "../store.ts";
-import { metaPlatform } from "./meta.ts";
+import { metaPlatform, paged, splitFields } from "./meta.ts";
 
 export const whatsappPlatform: Platform = { ...metaPlatform, prefix: "/whatsapp", authorized: hasBearer };
 
 const TEMPLATE_FIELDS = ["id", "name", "language", "status", "category", "components"] as const;
-const PAGE_LIMIT = 25;
 
 const messageBody = z.discriminatedUnion("type", [
   z.object({
@@ -67,19 +66,14 @@ export function whatsappRoutes(store: MockStore) {
     }
     const status = c.req.query("status");
     const name = c.req.query("name");
-    const fields = c.req.query("fields")?.split(",") ?? TEMPLATE_FIELDS;
+    const fields = splitFields(c.req.query("fields"), TEMPLATE_FIELDS);
     const rows = data.whatsapp.templates
       .filter(
         (template) =>
           (status === undefined || template.status === status) && (name === undefined || template.name.includes(name)),
       )
       .map(templateJson);
-    const offset = decodeCursor(c.req.query("after"));
-    const end = offset + PAGE_LIMIT;
-    return c.json({
-      data: rows.slice(offset, end).map((row) => pick(row, ["id", ...fields])),
-      paging: { cursors: { before: encodeCursor(offset), after: encodeCursor(end) } },
-    });
+    return c.json(paged(c, rows, ["id", ...fields]));
   });
 
   app.post("/:version/:phone/messages", async (c) => {

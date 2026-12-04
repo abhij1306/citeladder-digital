@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { z } from "zod";
 import type { MockDataset } from "../dataset.ts";
-import { hasBearer, isoDay, readParams, shiftDays, sumBy, type Platform } from "../platform.ts";
+import { hasBearer, isoDay, localDay, readParams, shiftDays, sumBy, type Platform } from "../platform.ts";
 import type { MockStore } from "../store.ts";
 
 type Daily = MockDataset["ga4"]["daily"][number];
@@ -53,11 +53,6 @@ function readerOf<T>(
 ): readonly { readonly name: string; readonly read: T }[] {
   const read = table.get(name);
   return read === undefined ? [] : [{ name, read }];
-}
-
-function localDay(now: Date, timeZone: string): Date {
-  const day = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" });
-  return new Date(`${day.format(now)}T00:00:00Z`);
 }
 
 function resolveDate(text: string, now: Date): string {

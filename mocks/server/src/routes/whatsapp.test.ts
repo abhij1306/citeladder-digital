@@ -37,6 +37,13 @@ describe("whatsapp cloud API mock", () => {
         { name: "win_back_offer", status: "PENDING" },
       ],
     });
+    const trimmed = await call("/whatsapp/v27.0/200000000001/message_templates?limit=1&fields=name, status", {
+      headers,
+    });
+    expect(trimmed.body).toMatchObject({
+      data: [{ id: "400000000001", name: "abandoned_checkout_reminder", status: "APPROVED" }],
+      paging: { next: expect.stringContaining("after=") as unknown },
+    });
     expect(approved.body).toMatchObject({
       data: [
         { id: "400000000001", name: "abandoned_checkout_reminder", status: "APPROVED" },

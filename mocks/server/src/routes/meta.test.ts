@@ -65,6 +65,16 @@ describe("meta marketing API mock", () => {
     });
   });
 
+  it("pages with a valid limit and a next link", async () => {
+    const { call } = mockApp();
+    const first = await call(`${account}/campaigns?limit=1&fields=name`, { headers });
+    const negative = await call(`${account}/campaigns?limit=-1&fields=name`, { headers });
+    const page = first.body as { data: unknown[]; paging: { next?: string } };
+    expect(page.data).toHaveLength(1);
+    expect(page.paging.next).toContain("after=");
+    expect((negative.body as { data: unknown[] }).data).toHaveLength(2);
+  });
+
   it("updates a campaign budget and pauses an ad, recording both writes", async () => {
     const { call, send } = mockApp();
     const budget = await call("/meta/v27.0/120000000001", {
@@ -110,10 +120,13 @@ describe("meta marketing API mock", () => {
     });
   });
 
-  it("refuses other ad accounts and unknown objects with Graph errors", async () => {
+  it("refuses other ad accounts, unknown objects, empty updates and ad budgets with Graph errors", async () => {
     const { call, send } = mockApp();
     const other = await call("/meta/v27.0/act_999/campaigns", { headers });
     const missing = await send("/meta/v27.0/999", { headers, json: { status: "PAUSED" } });
+    const empty = await send("/meta/v27.0/120000000001", { headers, json: {} });
+    const adBudget = await send("/meta/v27.0/120000000202", { headers, json: { daily_budget: 90000 } });
+    expect([empty.status, adBudget.status]).toEqual([400, 400]);
     expect(other.status).toBe(400);
     expect(other.body).toMatchObject({ error: { type: "OAuthException", code: 100 } });
     expect(missing.status).toBe(400);
