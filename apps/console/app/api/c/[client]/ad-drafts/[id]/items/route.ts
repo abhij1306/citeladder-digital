@@ -1,0 +1,54 @@
+import { adUtm, copyNote, preScore, withUtm, type CopyField } from "@citeladder/core";
+import { addAdItem, adHistory, draftChoices } from "@citeladder/db";
+import { NextResponse } from "next/server";
+import { problem, readJson } from "@/lib/api";
+import { actorOf, draftRequest } from "@/lib/ad-draft-api";
+import { addItemSchema, critiqueOf } from "@/lib/ad-drafts";
+
+export async function POST(request: Request, context: RouteContext<"/api/c/[client]/ad-drafts/[id]/items">) {
+  const scoped = await draftRequest(await context.params);
+  if (scoped.kind === "denied") return scoped.response;
+  const body = await readJson(request, addItemSchema);
+  if (body.kind === "denied") return body.response;
+  const { db, client, draft } = scoped.scope;
+  const item = body.data;
+  const note = (field: CopyField, text: string) =>
+    draft.copy?.[field].find((variant) => variant.text === text)?.note ?? null;
+  const [history, choices] = await Promise.all([
+    adHistory(db, { clientId: client.id, timeZone: client.timeZone, at: new Date() }),
+    draftChoices(db, client.id),
+  ]);
+  const campaign = choices.campaigns.find((row) => row.ref === draft.campaignRef);
+  const utm = adUtm({
+    utmCampaign: campaign?.utmCampaign ?? draft.campaignRef.replace(":", "-"),
+    content: `draft-${draft.id.slice(0, 8)}-${draft.items.length + 1}`,
+  });
+  const outcome = await addAdItem(db, {
+    clientId: client.id,
+    draftId: draft.id,
+    actor: actorOf(scoped.scope),
+    item: {
+      assetId: item.asset_id,
+      primaryText: item.primary_text,
+      headline: item.headline,
+      description: item.description,
+      url: withUtm(item.url, utm),
+      utm,
+      score: preScore({
+        history,
+        campaign: draft.campaignRef,
+        copy: { primaryText: item.primary_text, headline: item.headline },
+      }),
+      critique: critiqueOf([
+        note("primary_text", item.primary_text),
+        note("headline", item.headline),
+        note("description", item.description),
+        copyNote("primary_text", item.primary_text),
+        copyNote("headline", item.headline),
+      ]),
+    },
+  });
+  if (outcome === "not_found") return problem("not_found");
+  if (outcome !== "added") return problem("invalid", ["asset_id"]);
+  return NextResponse.json({ outcome }, { status: 201 });
+}

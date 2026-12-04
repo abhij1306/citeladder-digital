@@ -2,7 +2,7 @@ import type { Logger } from "@citeladder/core";
 import { loadSecrets, secretBox, type Database, type SecretBox } from "@citeladder/db";
 
 export const STORED_SECRET_PATTERN =
-  /^(META|GOOGLE_ADS|SHOPIFY|GA4|LISTMONK|CHATWOOT|N8N|TWENTY|POSTIZ|WHATSAPP)_([A-Z0-9]+_)*(TOKEN|API_KEY|API_USER|CLIENT_SECRET)(_[A-Z0-9]+)*$/;
+  /^(META|GOOGLE_ADS|SHOPIFY|GA4|LISTMONK|CHATWOOT|N8N|TWENTY|POSTIZ|WHATSAPP|MEDIA)_([A-Z0-9]+_)*(TOKEN|API_KEY|API_USER|CLIENT_SECRET)(_[A-Z0-9]+)*$/;
 
 export function boxFromEnv(env: NodeJS.ProcessEnv): SecretBox | null {
   const key = env["APP_ENCRYPTION_KEY"]?.trim() ?? "";

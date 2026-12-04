@@ -1,0 +1,144 @@
+import {
+  AD_PLACEMENTS,
+  adCopyResultSchema,
+  adGenerateResultSchema,
+  assetExtension,
+  COPY_FIELD_CHARS,
+  formatInr,
+  generateAllowance,
+  LIMITS,
+  PLACEMENT_NAMES,
+  preScoreBasis,
+  type AdAssetKind,
+  type AssetContentType,
+  type GenerationUsage,
+  type MediaGeneratorConfig,
+} from "@citeladder/core";
+import type { AdDraftDetail, AdDraftSummary } from "@citeladder/db";
+import { z } from "zod";
+import { formatCount } from "./insights";
+
+export const newDraftSchema = z
+  .object({
+    brief: z.string().trim().min(1).max(LIMITS.adBriefChars),
+    product_id: z.string().trim().min(1).max(LIMITS.actionRefChars).nullable(),
+    campaign_ref: z.string().regex(/^meta:\d{1,30}$/),
+    ad_set_id: z
+      .string()
+      .trim()
+      .regex(/^\d{1,30}$/),
+    placement: z.enum(AD_PLACEMENTS),
+    brief_action_id: z.uuid().nullable(),
+  })
+  .strict();
+export type NewDraftBody = z.infer<typeof newDraftSchema>;
+
+export const addItemSchema = z
+  .object({
+    asset_id: z.uuid(),
+    primary_text: z.string().trim().min(1).max(COPY_FIELD_CHARS.primary_text),
+    headline: z.string().trim().min(1).max(COPY_FIELD_CHARS.headline),
+    description: z.string().trim().min(1).max(COPY_FIELD_CHARS.description),
+    url: z.url({ protocol: /^https?$/ }).max(LIMITS.externalTextBytes),
+  })
+  .strict();
+
+const base64Bytes = (data: string) => Math.floor((data.length * 3) / 4);
+
+export const uploadSchema = z
+  .object({
+    content_type: z.string().refine((value): value is AssetContentType => assetExtension(value) !== null),
+    data: z
+      .string()
+      .min(1)
+      .regex(/^[A-Za-z0-9+/]+={0,2}$/)
+      .refine((data) => base64Bytes(data) <= LIMITS.adAssetBytes),
+  })
+  .strict();
+
+export const generateSchema = z
+  .object({
+    note: z
+      .string()
+      .trim()
+      .max(LIMITS.adPromptNoteChars)
+      .transform((note) => (note === "" ? null : note)),
+  })
+  .strict();
+
+export const assetDecisionSchema = z.object({ decision: z.enum(["accept", "discard"]) }).strict();
+
+export const draftCreatedSchema = z.object({ id: z.uuid() });
+export const copyOutcomeSchema = z.object({
+  outcome: z.union([adCopyResultSchema, z.object({ kind: z.literal("pending") })]),
+});
+export const generateOutcomeSchema = z.object({
+  outcome: z.union([adGenerateResultSchema, z.object({ kind: z.literal("pending") })]),
+});
+export const itemOutcomeSchema = z.object({ outcome: z.enum(["added", "asset_not_ready", "full", "not_found"]) });
+
+export function assetKind(contentType: AssetContentType): AdAssetKind {
+  return contentType.startsWith("video/") ? "video" : "image";
+}
+
+export type GeneratorView =
+  { readonly kind: "off" } | { readonly kind: "on"; readonly usage: string; readonly disabled: string | null };
+
+export function generatorView(config: MediaGeneratorConfig, usage: GenerationUsage): GeneratorView {
+  if (config.kind === "none") return { kind: "off" };
+  const allowance = generateAllowance(config, usage);
+  const counts = `${formatCount(usage.count)} of ${formatCount(config.monthly_count_cap)} generations this month`;
+  const money = `${formatInr(usage.paise)} of ${formatInr(config.monthly_paise_cap)}`;
+  return {
+    kind: "on",
+    usage: `${counts} · ${money}`,
+    disabled: allowance.kind === "capped" ? allowance.reason : null,
+  };
+}
+
+export type ItemView = {
+  readonly id: string;
+  readonly assetId: string;
+  readonly primaryText: string;
+  readonly headline: string;
+  readonly description: string;
+  readonly url: string;
+  readonly score: string;
+  readonly basis: string;
+  readonly critique: string | null;
+};
+
+export function itemViews(draft: AdDraftDetail): readonly ItemView[] {
+  return draft.items.map((item) => ({
+    id: item.id,
+    assetId: item.assetId,
+    primaryText: item.primaryText,
+    headline: item.headline,
+    description: item.description,
+    url: item.url,
+    score: item.score.kind === "scored" ? String(item.score.score) : "Not enough history",
+    basis: preScoreBasis(item.score),
+    critique: item.critique,
+  }));
+}
+
+export function draftMeta(draft: Pick<AdDraftDetail, "placement" | "adSetRef">): string {
+  return `${PLACEMENT_NAMES[draft.placement]} · Ad set ${draft.adSetRef.replace(/^meta:/, "")} · Ads start paused`;
+}
+
+export function draftTitle(draft: Pick<AdDraftSummary, "brief">): string {
+  const text = draft.brief.text.split("\n")[0] ?? "";
+  return text.length <= LIMITS.segmentNameChars ? text : `${text.slice(0, LIMITS.segmentNameChars - 1).trimEnd()}…`;
+}
+
+export const DRAFT_STATUS_WORDS = {
+  draft: "Draft",
+  in_review: "In review",
+  launched: "Launched",
+  declined: "Declined",
+} as const;
+
+export function critiqueOf(notes: readonly (string | null)[]): string | null {
+  const kept = [...new Set(notes.filter((note): note is string => note !== null))];
+  return kept.length === 0 ? null : kept.join(" ");
+}

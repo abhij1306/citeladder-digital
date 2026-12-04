@@ -14,7 +14,8 @@
     "./meta-ads": "./meta-ads/index.ts",
     "./n8n": "./n8n/index.ts",
     "./competitor-ads": "./competitor-ads/index.ts",
-    "./asset-store": "./asset-store/index.ts"
+    "./asset-store": "./asset-store/index.ts",
+    "./media-generator": "./media-generator/index.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"
@@ -22,6 +23,7 @@
   "dependencies": {
     "@citeladder/core": "workspace:*",
     "@citeladder/ingest": "workspace:*",
+    "@modelcontextprotocol/client": "2.4.0",
     "zod": "4.6.7"
   },
   "devDependencies": {

@@ -1,0 +1,538 @@
+import {
+  addDays,
+  adBriefSchema,
+  copyVariantsSchema,
+  LIMITS,
+  localDate,
+  mediaGeneratorSchema,
+  preScoreSchema,
+  type AdAssetKind,
+  type AdBrief,
+  type AdCopyState,
+  type AdDraftStatus,
+  type AdPlacement,
+  type CopyVariants,
+  type GenerationUsage,
+  type MediaGeneratorConfig,
+  type PastAd,
+  type PreScore,
+} from "@citeladder/core";
+import { and, asc, count, desc, eq, gte, isNull, sql } from "drizzle-orm";
+import { z } from "zod";
+import type { Database } from "./connection.ts";
+import { cleanObject } from "./insights.ts";
+import { adAssets, adDraftItems, adDrafts, auditLog, clients, competitors, mediaGenerator } from "./schema.ts";
+
+export type DraftScope = { readonly clientId: string; readonly draftId: string };
+export type Actor = { readonly id: string; readonly email: string };
+
+export type NewAdDraft = {
+  readonly brief: AdBrief;
+  readonly briefActionId: string | null;
+  readonly campaignRef: string;
+  readonly adSetRef: string;
+  readonly placement: AdPlacement;
+};
+
+export type AdAssetRow = {
+  readonly id: string;
+  readonly kind: AdAssetKind;
+  readonly storageRef: string;
+  readonly origin: "upload" | "generated";
+  readonly model: string | null;
+  readonly prompt: string | null;
+  readonly accepted: boolean;
+  readonly discarded: boolean;
+};
+
+export type AdItemRow = {
+  readonly id: string;
+  readonly assetId: string;
+  readonly primaryText: string;
+  readonly headline: string;
+  readonly description: string;
+  readonly url: string;
+  readonly score: PreScore;
+  readonly critique: string | null;
+  readonly adStatus: "paused" | "active";
+};
+
+export type AdDraftDetail = {
+  readonly id: string;
+  readonly brief: AdBrief;
+  readonly briefActionId: string | null;
+  readonly campaignRef: string;
+  readonly adSetRef: string;
+  readonly placement: AdPlacement;
+  readonly status: AdDraftStatus;
+  readonly copyState: AdCopyState;
+  readonly copy: CopyVariants | null;
+  readonly copyError: string | null;
+  readonly assets: readonly AdAssetRow[];
+  readonly items: readonly AdItemRow[];
+};
+
+export type AdDraftSummary = {
+  readonly id: string;
+  readonly brief: AdBrief;
+  readonly status: AdDraftStatus;
+  readonly items: number;
+  readonly updatedAt: Date;
+};
+
+export async function createAdDraft(
+  db: Database,
+  input: { readonly clientId: string; readonly actor: Actor; readonly draft: NewAdDraft },
+): Promise<string> {
+  return db.transaction(async (tx) => {
+    const [row] = await tx
+      .insert(adDrafts)
+      .values({
+        clientId: input.clientId,
+        brief: adBriefSchema.parse(input.draft.brief),
+        briefActionId: input.draft.briefActionId,
+        campaignRef: input.draft.campaignRef,
+        adSetRef: input.draft.adSetRef,
+        placement: input.draft.placement,
+        createdBy: input.actor.id,
+      })
+      .returning({ id: adDrafts.id });
+    if (row === undefined) throw new Error("ad draft insert returned no row");
+    await tx.insert(auditLog).values({
+      actor: input.actor.email,
+      verb: "ad_draft.create",
+      target: `ad_draft:${input.clientId}:${row.id}`,
+      payload: { brief_action_id: input.draft.briefActionId },
+    });
+    return row.id;
+  });
+}
+
+export async function listAdDrafts(db: Database, clientId: string): Promise<readonly AdDraftSummary[]> {
+  const rows = await db
+    .select({
+      id: adDrafts.id,
+      brief: adDrafts.brief,
+      status: adDrafts.status,
+      updatedAt: adDrafts.updatedAt,
+      items: sql<number>`(select count(*)::int from ${adDraftItems} where ${adDraftItems.clientId} = ${adDrafts.clientId} and ${adDraftItems.draftId} = ${adDrafts.id})`,
+    })
+    .from(adDrafts)
+    .where(eq(adDrafts.clientId, clientId))
+    .orderBy(desc(adDrafts.updatedAt))
+    .limit(LIMITS.adDraftRows);
+  return rows.map((row) => ({ ...row, brief: adBriefSchema.parse(row.brief), items: Number(row.items) }));
+}
+
+function assetRow(row: typeof adAssets.$inferSelect): AdAssetRow {
+  return {
+    id: row.id,
+    kind: row.kind,
+    storageRef: row.storageRef,
+    origin: row.origin,
+    model: row.model,
+    prompt: row.prompt,
+    accepted: row.acceptedAt !== null,
+    discarded: row.discardedAt !== null,
+  };
+}
+
+export async function adDraftById(db: Database, scope: DraftScope): Promise<AdDraftDetail | null> {
+  const [draft] = await db
+    .select()
+    .from(adDrafts)
+    .where(and(eq(adDrafts.clientId, scope.clientId), eq(adDrafts.id, scope.draftId)));
+  if (draft === undefined) return null;
+  const owned = (table: typeof adAssets | typeof adDraftItems) =>
+    and(eq(table.clientId, scope.clientId), eq(table.draftId, scope.draftId));
+  const [assets, items] = await Promise.all([
+    db.select().from(adAssets).where(owned(adAssets)).orderBy(asc(adAssets.createdAt)).limit(LIMITS.adDraftAssets),
+    db
+      .select()
+      .from(adDraftItems)
+      .where(owned(adDraftItems))
+      .orderBy(asc(adDraftItems.createdAt))
+      .limit(LIMITS.adDraftItems),
+  ]);
+  return {
+    id: draft.id,
+    brief: adBriefSchema.parse(draft.brief),
+    briefActionId: draft.briefActionId,
+    campaignRef: draft.campaignRef,
+    adSetRef: draft.adSetRef,
+    placement: draft.placement,
+    status: draft.status,
+    copyState: draft.copyState,
+    copy: draft.copyVariants === null ? null : copyVariantsSchema.parse(draft.copyVariants),
+    copyError: draft.copyError,
+    assets: assets.map(assetRow),
+    items: items.map((item) => ({
+      id: item.id,
+      assetId: item.assetId,
+      primaryText: item.primaryText,
+      headline: item.headline,
+      description: item.description,
+      url: item.url,
+      score: preScoreSchema.parse(item.scoreBasis),
+      critique: item.critique,
+      adStatus: item.adStatus,
+    })),
+  };
+}
+
+function ownDraft(scope: DraftScope) {
+  return and(eq(adDrafts.clientId, scope.clientId), eq(adDrafts.id, scope.draftId));
+}
+
+export async function setCopyWriting(db: Database, scope: DraftScope): Promise<boolean> {
+  const rows = await db
+    .update(adDrafts)
+    .set({ copyState: "writing", copyError: null, updatedAt: sql`now()` })
+    .where(and(ownDraft(scope), eq(adDrafts.status, "draft")))
+    .returning({ id: adDrafts.id });
+  return rows.length > 0;
+}
+
+export async function saveCopy(db: Database, input: DraftScope & { readonly copy: CopyVariants }): Promise<void> {
+  await db
+    .update(adDrafts)
+    .set({
+      copyState: "ready",
+      copyVariants: copyVariantsSchema.parse(input.copy),
+      copyError: null,
+      updatedAt: sql`now()`,
+    })
+    .where(ownDraft(input));
+}
+
+export async function failCopy(db: Database, input: DraftScope & { readonly reason: string }): Promise<void> {
+  await db
+    .update(adDrafts)
+    .set({
+      copyState: "failed",
+      copyError: input.reason.slice(0, LIMITS.externalTextBytes / 4),
+      updatedAt: sql`now()`,
+    })
+    .where(ownDraft(input));
+}
+
+export type NewAdAsset =
+  | { readonly origin: "upload"; readonly id: string; readonly kind: AdAssetKind; readonly storageRef: string }
+  | {
+      readonly origin: "generated";
+      readonly id: string;
+      readonly kind: AdAssetKind;
+      readonly storageRef: string;
+      readonly generatorKind: "mcp" | "api";
+      readonly model: string;
+      readonly prompt: string;
+      readonly costPaise: number;
+    };
+
+export async function insertAdAssets(
+  db: Database,
+  input: DraftScope & { readonly actor: Actor; readonly assets: readonly NewAdAsset[] },
+): Promise<void> {
+  if (input.assets.length === 0) return;
+  await db.transaction(async (tx) => {
+    await tx.insert(adAssets).values(
+      input.assets.map((asset) => ({
+        id: asset.id,
+        clientId: input.clientId,
+        draftId: input.draftId,
+        kind: asset.kind,
+        storageRef: asset.storageRef,
+        origin: asset.origin,
+        createdBy: input.actor.id,
+        ...(asset.origin === "upload"
+          ? { acceptedBy: input.actor.id, acceptedAt: sql`now()` }
+          : {
+              generatorKind: asset.generatorKind,
+              model: asset.model,
+              prompt: asset.prompt,
+              costPaise: asset.costPaise,
+            }),
+      })),
+    );
+    await tx
+      .update(adDrafts)
+      .set({ updatedAt: sql`now()` })
+      .where(ownDraft(input));
+    await tx.insert(auditLog).values({
+      actor: input.actor.email,
+      verb: input.assets[0]?.origin === "generated" ? "ad_asset.generate" : "ad_asset.upload",
+      target: `ad_draft:${input.clientId}:${input.draftId}`,
+      payload: { assets: input.assets.map((asset) => asset.id) },
+    });
+  });
+}
+
+export type AssetDecision = "accept" | "discard";
+
+export async function decideAdAsset(
+  db: Database,
+  input: {
+    readonly clientId: string;
+    readonly assetId: string;
+    readonly actor: Actor;
+    readonly decision: AssetDecision;
+  },
+): Promise<"decided" | "not_found"> {
+  return db.transaction(async (tx) => {
+    const pending = and(
+      eq(adAssets.clientId, input.clientId),
+      eq(adAssets.id, input.assetId),
+      eq(adAssets.origin, "generated"),
+      isNull(adAssets.acceptedAt),
+      isNull(adAssets.discardedAt),
+    );
+    const set =
+      input.decision === "accept"
+        ? { acceptedBy: input.actor.id, acceptedAt: sql`now()` }
+        : { discardedAt: sql`now()` };
+    const rows = await tx.update(adAssets).set(set).where(pending).returning({ draftId: adAssets.draftId });
+    if (rows.length === 0) return "not_found";
+    await tx.insert(auditLog).values({
+      actor: input.actor.email,
+      verb: `ad_asset.${input.decision}`,
+      target: `ad_asset:${input.clientId}:${input.assetId}`,
+      payload: { draft_id: rows[0]?.draftId },
+    });
+    return "decided";
+  });
+}
+
+export async function adAssetRef(
+  db: Database,
+  input: { readonly clientId: string; readonly assetId: string },
+): Promise<string | null> {
+  const [row] = await db
+    .select({ ref: adAssets.storageRef })
+    .from(adAssets)
+    .where(and(eq(adAssets.clientId, input.clientId), eq(adAssets.id, input.assetId)));
+  return row?.ref ?? null;
+}
+
+export type NewAdItem = {
+  readonly assetId: string;
+  readonly primaryText: string;
+  readonly headline: string;
+  readonly description: string;
+  readonly url: string;
+  readonly utm: string;
+  readonly score: PreScore;
+  readonly critique: string | null;
+};
+
+export async function addAdItem(
+  db: Database,
+  input: DraftScope & { readonly actor: Actor; readonly item: NewAdItem },
+): Promise<"added" | "not_found" | "asset_not_ready" | "full"> {
+  return db.transaction(async (tx) => {
+    const [draft] = await tx
+      .select({ id: adDrafts.id })
+      .from(adDrafts)
+      .where(and(ownDraft(input), eq(adDrafts.status, "draft")))
+      .for("update");
+    if (draft === undefined) return "not_found";
+    const [asset] = await tx
+      .select({ id: adAssets.id })
+      .from(adAssets)
+      .where(
+        and(
+          eq(adAssets.clientId, input.clientId),
+          eq(adAssets.draftId, input.draftId),
+          eq(adAssets.id, input.item.assetId),
+          isNull(adAssets.discardedAt),
+          sql`${adAssets.acceptedAt} is not null`,
+        ),
+      );
+    if (asset === undefined) return "asset_not_ready";
+    const [items] = await tx
+      .select({ n: count() })
+      .from(adDraftItems)
+      .where(and(eq(adDraftItems.clientId, input.clientId), eq(adDraftItems.draftId, input.draftId)));
+    if ((items?.n ?? LIMITS.adDraftItems) >= LIMITS.adDraftItems) return "full";
+    const { score, ...item } = input.item;
+    const [row] = await tx
+      .insert(adDraftItems)
+      .values({
+        ...item,
+        clientId: input.clientId,
+        draftId: input.draftId,
+        score: score.kind === "scored" ? score.score : null,
+        scoreBasis: score,
+      })
+      .returning({ id: adDraftItems.id });
+    await tx
+      .update(adDrafts)
+      .set({ updatedAt: sql`now()` })
+      .where(ownDraft(input));
+    await tx.insert(auditLog).values({
+      actor: input.actor.email,
+      verb: "ad_draft.add_ad",
+      target: `ad_draft:${input.clientId}:${input.draftId}`,
+      payload: { item_id: row?.id, asset_id: input.item.assetId },
+    });
+    return "added";
+  });
+}
+
+const OFF: MediaGeneratorConfig = { kind: "none" };
+
+export async function mediaGeneratorConfig(db: Database): Promise<MediaGeneratorConfig> {
+  const [row] = await db.select().from(mediaGenerator).where(eq(mediaGenerator.id, 1));
+  if (row?.enabled !== true) return OFF;
+  const parsed = mediaGeneratorSchema.safeParse({
+    kind: row.kind,
+    endpoint: row.endpoint,
+    ...(row.kind === "mcp" ? { tool: row.tool } : {}),
+    model: row.model,
+    secret_ref: row.secretRef,
+    monthly_count_cap: row.monthlyCountCap,
+    monthly_paise_cap: row.monthlyPaiseCap,
+    cost_per_generation_paise: row.costPerGenerationPaise,
+  });
+  return parsed.success && row.kind !== "none" ? parsed.data : OFF;
+}
+
+export async function setMediaGenerator(db: Database, input: MediaGeneratorConfig): Promise<void> {
+  const config = mediaGeneratorSchema.parse(input);
+  const values =
+    config.kind === "none"
+      ? {
+          kind: "none" as const,
+          endpoint: null,
+          tool: null,
+          model: null,
+          secretRef: null,
+          monthlyCountCap: 0,
+          monthlyPaiseCap: 0,
+          costPerGenerationPaise: 0,
+          enabled: false,
+        }
+      : {
+          kind: config.kind,
+          endpoint: config.endpoint,
+          tool: config.kind === "mcp" ? config.tool : null,
+          model: config.model,
+          secretRef: config.secret_ref,
+          monthlyCountCap: config.monthly_count_cap,
+          monthlyPaiseCap: config.monthly_paise_cap,
+          costPerGenerationPaise: config.cost_per_generation_paise,
+          enabled: true,
+        };
+  await db
+    .insert(mediaGenerator)
+    .values({ id: 1, ...values })
+    .onConflictDoUpdate({ target: mediaGenerator.id, set: { ...values, updatedAt: sql`now()` } });
+}
+
+export async function generationUsage(
+  db: Database,
+  input: { readonly clientId: string; readonly at: Date },
+): Promise<GenerationUsage> {
+  const [client] = await db.select({ tz: clients.timezone }).from(clients).where(eq(clients.id, input.clientId));
+  const timeZone = client?.tz ?? "UTC";
+  const monthStart = `${localDate(input.at, timeZone).slice(0, 7)}-01`;
+  const [row] = await db
+    .select({ n: count(), paise: sql<string>`coalesce(sum(${adAssets.costPaise}), 0)::text` })
+    .from(adAssets)
+    .where(
+      and(
+        eq(adAssets.clientId, input.clientId),
+        eq(adAssets.origin, "generated"),
+        gte(adAssets.createdAt, sql`(${monthStart}::timestamp at time zone ${timeZone})`),
+      ),
+    );
+  return { count: row?.n ?? 0, paise: Number(row?.paise ?? 0) };
+}
+
+const pastAdSchema = z.object({ campaign: z.string(), matched_return: z.coerce.number() });
+
+export async function adHistory(
+  db: Database,
+  input: { readonly clientId: string; readonly timeZone: string; readonly at: Date },
+): Promise<readonly PastAd[]> {
+  const to = addDays(localDate(input.at, input.timeZone), 1);
+  const from = sql`(${to}::date - make_interval(months => ${LIMITS.adScoreHistoryMonths}))::date`;
+  const adDaily = cleanObject(input.clientId, "ad_daily");
+  const attribution = cleanObject(input.clientId, "order_attribution");
+  const orders = cleanObject(input.clientId, "period_orders");
+  const rows = await db.execute(sql`
+    with spend as (
+      select platform, campaign_id, ad_id, sum(spend_paise) as spend
+      from ${adDaily} where date >= ${from} and date < ${to}::date
+      group by platform, campaign_id, ad_id having sum(spend_paise) > 0
+    ),
+    campaign_spend as (
+      select platform, campaign_id, sum(spend) as spend from spend group by platform, campaign_id
+    ),
+    matched as (
+      select a.platform, a.campaign_id, sum(o.total_paise) as revenue
+      from ${orders}(${from}, ${to}::date, ${input.timeZone}) o
+      join ${attribution} a on a.order_id = o.order_id
+      where a.method in ('coupon', 'utm') and a.campaign_id is not null
+      group by a.platform, a.campaign_id
+    )
+    select s.platform || ':' || s.campaign_id as campaign, m.revenue::float8 / c.spend::float8 as matched_return
+    from spend s
+    join campaign_spend c on c.platform = s.platform and c.campaign_id = s.campaign_id
+    join matched m on m.platform = s.platform and m.campaign_id = s.campaign_id
+    where m.revenue > 0
+    limit ${LIMITS.adScoreHistoryRows}
+  `);
+  return rows.map((row) => {
+    const parsed = pastAdSchema.parse(row);
+    return { campaign: parsed.campaign, matchedReturn: parsed.matched_return };
+  });
+}
+
+export type DraftCampaign = { readonly ref: string; readonly name: string; readonly utmCampaign: string | null };
+export type DraftProduct = { readonly id: string; readonly title: string; readonly url: string | null };
+
+const campaignSchema = z.object({ campaign_id: z.string(), name: z.string(), utm_campaign: z.string().nullable() });
+const productSchema = z.object({ product_id: z.string(), title: z.string(), url: z.string().nullable() });
+
+export async function draftChoices(
+  db: Database,
+  clientId: string,
+): Promise<{ readonly campaigns: readonly DraftCampaign[]; readonly products: readonly DraftProduct[] }> {
+  const [campaigns, products] = await Promise.all([
+    db.execute(
+      sql`select campaign_id, name, utm_campaign from ${cleanObject(clientId, "campaigns")} where platform = 'meta' order by name limit ${LIMITS.campaignRows}`,
+    ),
+    db.execute(
+      sql`select product_id, title, url from ${cleanObject(clientId, "products")} where status = 'active' order by title limit ${LIMITS.adDraftProducts}`,
+    ),
+  ]);
+  return {
+    campaigns: campaigns.map((row) => {
+      const parsed = campaignSchema.parse(row);
+      return { ref: `meta:${parsed.campaign_id}`, name: parsed.name, utmCampaign: parsed.utm_campaign };
+    }),
+    products: products.map((row) => {
+      const parsed = productSchema.parse(row);
+      return { id: parsed.product_id, title: parsed.title, url: parsed.url };
+    }),
+  };
+}
+
+export async function competitorNames(db: Database, clientId: string): Promise<readonly string[]> {
+  const rows = await db.select({ name: competitors.name }).from(competitors).where(eq(competitors.clientId, clientId));
+  return rows.map((row) => row.name);
+}
+
+const draftProductSchema = z.object({ title: z.string(), mrp_paise: z.coerce.number().int().nullable() });
+
+export async function draftProduct(
+  db: Database,
+  input: { readonly clientId: string; readonly productId: string },
+): Promise<{ readonly title: string; readonly mrpPaise: number | null } | null> {
+  const [row] = await db.execute(
+    sql`select title, mrp_paise from ${cleanObject(input.clientId, "products")} where product_id = ${input.productId}`,
+  );
+  if (row === undefined) return null;
+  const parsed = draftProductSchema.parse(row);
+  return { title: parsed.title, mrpPaise: parsed.mrp_paise };
+}
