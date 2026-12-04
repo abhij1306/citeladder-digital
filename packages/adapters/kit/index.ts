@@ -1,0 +1,142 @@
+import { LIMITS, type ConnectionKind, type Logger } from "@citeladder/core";
+import { DEFAULT_RETRY, fetchWithRetry, HttpError, type Fetch, type RetryPolicy } from "@citeladder/ingest";
+import type { z } from "zod";
+
+export { HttpError, type Fetch, type RetryPolicy };
+
+export type HealthResult =
+  { readonly kind: "ok"; readonly detail: string } | { readonly kind: "down"; readonly reason: string };
+
+export type WriteResult =
+  | { readonly kind: "applied"; readonly ref: string }
+  | { readonly kind: "unchanged"; readonly ref: string }
+  | { readonly kind: "drifted"; readonly note: string }
+  | { readonly kind: "refused"; readonly note: string };
+
+export type Adapter<Cfg, Rec> = {
+  readonly kind: ConnectionKind;
+  readonly health: (cfg: Cfg) => Promise<HealthResult>;
+  readonly pull: (cfg: Cfg, since: Date) => AsyncIterable<Rec>;
+};
+
+export type EngineHttp = {
+  readonly engine: ConnectionKind;
+  readonly baseUrl: string;
+  readonly headers: Readonly<Record<string, string>>;
+  readonly fetch: Fetch;
+  readonly retry: RetryPolicy;
+  readonly logger: Logger;
+  readonly timeoutMs: number;
+};
+
+export type HttpSettings = Pick<EngineHttp, "fetch" | "logger"> & Partial<Pick<EngineHttp, "retry" | "timeoutMs">>;
+
+export const DEFAULT_TIMEOUT_MS = 30_000;
+
+export type EngineRequest<T> = {
+  readonly method: "GET" | "POST" | "PUT";
+  readonly path: string;
+  readonly query?: readonly (readonly [string, string])[];
+  readonly body?: unknown;
+  readonly idempotencyKey?: string;
+  readonly schema: z.ZodType<T>;
+};
+
+function trimSlashes(url: string): string {
+  let end = url.length;
+  while (end > 0 && url.charAt(end - 1) === "/") end -= 1;
+  return url.slice(0, end);
+}
+
+export function engineHttp(
+  target: Pick<EngineHttp, "engine" | "baseUrl" | "headers">,
+  settings: HttpSettings,
+): EngineHttp {
+  return {
+    ...target,
+    baseUrl: trimSlashes(target.baseUrl),
+    fetch: settings.fetch,
+    logger: settings.logger,
+    retry: settings.retry ?? DEFAULT_RETRY,
+    timeoutMs: settings.timeoutMs ?? DEFAULT_TIMEOUT_MS,
+  };
+}
+
+function requestHeaders(http: EngineHttp, request: EngineRequest<unknown>): Record<string, string> {
+  return {
+    accept: "application/json",
+    ...http.headers,
+    ...(request.body === undefined ? {} : { "content-type": "application/json" }),
+    ...(request.idempotencyKey === undefined ? {} : { "idempotency-key": request.idempotencyKey }),
+  };
+}
+
+export async function requestJson<T>(http: EngineHttp, request: EngineRequest<T>): Promise<T> {
+  const search = new URLSearchParams(
+    request.query?.map(([key, value]): [string, string] => [key, value]) ?? [],
+  ).toString();
+  const url = `${http.baseUrl}${request.path}${search === "" ? "" : `?${search}`}`;
+  const init: RequestInit = {
+    method: request.method,
+    headers: requestHeaders(http, request),
+    signal: AbortSignal.timeout(http.timeoutMs),
+    ...(request.body === undefined ? {} : { body: JSON.stringify(request.body) }),
+  };
+  const started = Date.now();
+  const response = await fetchWithRetry(http.fetch, { url, init }, http.retry);
+  const fields = { engine: http.engine, method: request.method, path: request.path, status: response.status };
+  http.logger.info("engine request", { ...fields, ms: Date.now() - started });
+  if (!response.ok) {
+    await response.body?.cancel();
+    throw new HttpError(response.status, `${http.baseUrl}${request.path}`);
+  }
+  return request.schema.parse(await response.json());
+}
+
+export function isNotFound(error: unknown): boolean {
+  return error instanceof HttpError && error.status === 404;
+}
+
+export async function health(http: EngineHttp, probe: () => Promise<string>): Promise<HealthResult> {
+  try {
+    return { kind: "ok", detail: await probe() };
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    http.logger.warn("engine health failed", { engine: http.engine, reason });
+    return { kind: "down", reason };
+  }
+}
+
+export type IdempotencyLedger = {
+  readonly seen: (key: string) => Promise<boolean>;
+  readonly record: (key: string) => Promise<void>;
+};
+
+export function memoryLedger(): IdempotencyLedger {
+  const keys = new Set<string>();
+  return {
+    seen: (key) => Promise.resolve(keys.has(key)),
+    record: (key) => {
+      keys.add(key);
+      return Promise.resolve();
+    },
+  };
+}
+
+export async function* pages<T>(
+  fetchPage: (page: number) => Promise<readonly T[]>,
+  more: (page: number, rows: readonly T[]) => boolean,
+): AsyncGenerator<readonly T[]> {
+  let page = 1;
+  let rows = await fetchPage(page);
+  while (rows.length > 0) {
+    yield rows;
+    if (!more(page, rows) || page >= LIMITS.engineListPages) return;
+    page += 1;
+    rows = await fetchPage(page);
+  }
+}
+
+export function blankToNull(value: string | undefined): string | null {
+  return value === undefined || value.trim() === "" ? null : value.trim();
+}
