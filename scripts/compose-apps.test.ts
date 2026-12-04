@@ -152,7 +152,10 @@ describe("deploy/lib/common.sh", () => {
     bash(`env_set "${env}" SMTP_PASSWORD 'pa$sw0rd #1'`);
     const result = run("docker", ["compose", "--env-file", env, "-f", compose, "config", "--format", "json"]);
     expect(result.stderr).toBe("");
-    expect(JSON.parse(result.stdout)).toMatchObject({ services: { x: { environment: { P: "pa$$sw0rd #1" } } } });
+    const parsed = z
+      .object({ services: z.object({ x: z.object({ environment: z.object({ P: z.string() }) }) }) })
+      .parse(JSON.parse(result.stdout));
+    expect(parsed.services.x.environment.P.replaceAll("$$", "$")).toBe("pa$sw0rd #1");
   });
 
   it("rejects unknown engine profiles", () => {

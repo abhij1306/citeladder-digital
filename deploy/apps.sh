@@ -10,7 +10,7 @@ settings that deploy/install.sh wrote to $CITELADDER_DIR/.env (default /opt/cite
 
   up       Start every enabled profile and wait until all services are healthy.
   build    Build the CiteLadder images (console, worker, MCP servers, migrations).
-  pull     Pull the pinned engine images.
+  pull     Pull the pinned engine images that are not present yet.
   down     Stop every service; extra args go to docker compose down (e.g. --volumes).
   exec     Run a command in a running service without a TTY.
 USAGE
@@ -26,6 +26,7 @@ action="${1:-}"
 if [[ $# -gt 0 ]]; then shift; fi
 case "$action" in
   -h | --help | "") usage; exit 0 ;;
+  *) ;;
 esac
 
 command -v docker >/dev/null || die "docker is not installed"
@@ -44,7 +45,7 @@ compose=(docker compose --project-name "${project:-citeladder}" --env-file "$ver
 case "$action" in
   up) exec "${compose[@]}" up --detach --wait --wait-timeout "${wait_timeout:-1800}" --remove-orphans "$@" ;;
   build) exec "${compose[@]}" build "$@" ;;
-  pull) exec "${compose[@]}" pull --ignore-buildable "$@" ;;
+  pull) exec "${compose[@]}" pull --ignore-buildable --policy missing "$@" ;;
   down) COMPOSE_PROFILES='*' exec "${compose[@]}" down --remove-orphans "$@" ;;
   exec) exec "${compose[@]}" exec -T "$@" ;;
   ps | logs | config) exec "${compose[@]}" "$action" "$@" ;;

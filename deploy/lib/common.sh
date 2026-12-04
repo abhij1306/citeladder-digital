@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
 
+CITELADDER_MARKER=.citeladder-install
+export CITELADDER_MARKER
+
 install_dir() { printf '%s' "${CITELADDER_DIR:-/opt/citeladder-digital}"; }
 CITELADDER_ENGINE_PROFILES=(mail flows crm wa social bi)
 CITELADDER_APP_PACKAGES=(console:apps/console worker:services/worker actions-mcp:services/actions-mcp warehouse-mcp:services/warehouse-mcp)

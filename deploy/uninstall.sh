@@ -59,8 +59,8 @@ if command -v systemctl >/dev/null && [[ -d /etc/systemd/system ]]; then
   if [[ ${#units[@]} -gt 0 ]]; then systemctl daemon-reload || true; fi
 fi
 
-if [[ ! -f "$env_file" ]]; then
-  log "nothing installed in $dir"
+if [[ ! -f "$env_file" || ! -f "$dir/$CITELADDER_MARKER" ]]; then
+  log "nothing installed in $dir (no $CITELADDER_MARKER from deploy/install.sh)"
   exit 0
 fi
 

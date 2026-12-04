@@ -44,7 +44,7 @@ if [[ -n "$config" && ! -f "$config" ]]; then die "config file not found: $confi
 env_file="$dir/.env"
 
 check_host() {
-  local cpus mem_gb disk_gb
+  local cpus mem_mb disk_gb
   [[ -r /etc/os-release ]] || die "cannot read /etc/os-release"
   # shellcheck source=/dev/null
   source /etc/os-release
@@ -54,12 +54,12 @@ check_host() {
     *) warn "Ubuntu ${VERSION_ID:-unknown} is untested; 22.04 and 24.04 are supported" ;;
   esac
   cpus="$(nproc)"
-  mem_gb="$(awk '/^MemTotal:/ { print int($2 / 1048576) }' /proc/meminfo)"
+  mem_mb="$(awk '/^MemTotal:/ { print int($2 / 1024) }' /proc/meminfo)"
   mkdir -p "$dir"
   disk_gb="$(df -BG --output=avail "$dir" | tail -n 1 | tr -dc 0-9)"
-  log "host: ${cpus} vCPU, ${mem_gb} GB RAM, ${disk_gb} GB free"
-  if ((cpus < 2 || mem_gb < 3 || disk_gb < 20)); then die "at least 2 vCPU, 4 GB RAM and 20 GB free disk are needed"; fi
-  if ((cpus < 8 || mem_gb < 30 || disk_gb < 200)); then warn "8 vCPU, 32 GB RAM and 200 GB disk are recommended"; fi
+  log "host: ${cpus} vCPU, ${mem_mb} MiB RAM, ${disk_gb} GB free"
+  if ((cpus < 2 || mem_mb < 3800 || disk_gb < 20)); then die "at least 2 vCPU, 4 GB RAM and 20 GB free disk are needed"; fi
+  if ((cpus < 8 || mem_mb < 30000 || disk_gb < 200)); then warn "8 vCPU, 32 GB RAM and 200 GB disk are recommended"; fi
 }
 
 apt_install() {
@@ -77,24 +77,29 @@ ensure_tools() {
 }
 
 ensure_docker() {
-  local packages=(docker-ce-cli docker-buildx-plugin docker-compose-plugin) codename arch
-  if docker compose version >/dev/null 2>&1 && docker buildx version >/dev/null 2>&1; then
-    log "Docker $(docker version --format '{{.Server.Version}}' 2>/dev/null || printf 'client') is installed"
-    return 0
+  if ! docker compose version >/dev/null 2>&1 || ! docker buildx version >/dev/null 2>&1; then
+    install_docker
   fi
+  if ! docker info >/dev/null 2>&1 && [[ $EUID -eq 0 ]] && command -v systemctl >/dev/null; then
+    systemctl enable --now docker
+  fi
+  docker info >/dev/null 2>&1 || die "the Docker daemon is not reachable"
+  log "Docker $(docker version --format '{{.Server.Version}}') is running"
+}
+
+install_docker() {
+  local packages=(docker-ce-cli docker-buildx-plugin docker-compose-plugin) codename arch
   [[ $EUID -eq 0 ]] || die "Docker Engine with the compose plugin is missing: re-run as root to install it"
   log "installing Docker Engine and the compose plugin from download.docker.com"
   codename="$(sed -n 's/^VERSION_CODENAME=//p' /etc/os-release)"
   arch="$(dpkg --print-architecture)"
   install -m 0755 -d /etc/apt/keyrings
-  curl -fsSL https://download.docker.com/linux/ubuntu/gpg | gpg --dearmor --yes -o /etc/apt/keyrings/docker.gpg
+  curl -fsSL --proto '=https' --tlsv1.2 https://download.docker.com/linux/ubuntu/gpg | gpg --dearmor --yes -o /etc/apt/keyrings/docker.gpg
   chmod a+r /etc/apt/keyrings/docker.gpg
   printf 'deb [arch=%s signed-by=/etc/apt/keyrings/docker.gpg] https://download.docker.com/linux/ubuntu %s stable\n' \
     "$arch" "$codename" >/etc/apt/sources.list.d/docker.list
   if [[ ! -S /var/run/docker.sock ]]; then packages+=(docker-ce containerd.io); fi
   apt_install "${packages[@]}"
-  if ! docker info >/dev/null 2>&1 && command -v systemctl >/dev/null; then systemctl enable --now docker; fi
-  docker info >/dev/null 2>&1 || die "the Docker daemon is not reachable"
 }
 
 setting() {
@@ -133,9 +138,9 @@ keep_or() {
 }
 
 write_settings() {
-  local domain engines key admin_password runtime
+  local domain engines key runtime
   install -d -m 700 "$dir"
-  touch "$env_file"
+  touch "$dir/$CITELADDER_MARKER" "$env_file"
   chmod 600 "$env_file"
   ask BASE_DOMAIN "Base domain, e.g. marketing.example.com" required
   domain="$(env_get "$env_file" BASE_DOMAIN)"
@@ -159,8 +164,7 @@ write_settings() {
     keep_secret "$key" "$(random_hex 32)"
   done
   keep_secret CHATWOOT_SECRET_KEY_BASE "$(random_hex 64)"
-  admin_password="Cl-$(random_hex 16)-A1!"
-  keep_secret ENGINE_ADMIN_PASSWORD "$admin_password"
+  keep_secret ENGINE_ADMIN_PASSWORD "Cl-$(random_hex 16)-A1!"
   keep_or ENGINE_ADMIN_USER citeladder
   keep_or ENGINE_ADMIN_EMAIL "$(env_get "$env_file" ADMIN_EMAIL)"
 
@@ -207,6 +211,24 @@ start_stack() {
     ENGINE_EXEC_SCRIPT="$root/deploy/apps.sh" \
       bash "$root/deploy/engines/bootstrap.sh" "${engines[@]}" --env-file "$env_file" --non-interactive
   fi
+  if [[ ",$(env_get "$env_file" ENGINES)," == *,mail,* && -n "$(env_get "$env_file" SMTP_HOST)" ]]; then listmonk_smtp; fi
+}
+
+listmonk_smtp() {
+  local url auth settings
+  url="$(env_get "$env_file" LISTMONK_BASE_URL)"
+  auth="Authorization: token $(env_get "$env_file" LISTMONK_API_USER):$(env_get "$env_file" LISTMONK_API_TOKEN)"
+  settings="$(curl -fsS -H "$auth" "$url/api/settings" | jq -c '.data')"
+  settings="$(jq -c --arg host "$(env_get "$env_file" SMTP_HOST)" --arg port "$(env_get "$env_file" SMTP_PORT)" \
+    --arg user "$(env_get "$env_file" SMTP_USERNAME)" --arg password "$(env_get "$env_file" SMTP_PASSWORD)" \
+    --arg from "$(env_get "$env_file" SMTP_FROM)" '
+    .smtp = [(.smtp[0] // {}) + {enabled: true, host: $host, port: (($port | select(. != "")) // "587" | tonumber),
+      auth_protocol: (if $user == "" then "none" else "login" end), username: $user, password: $password,
+      tls_type: "STARTTLS", tls_skip_verify: false, max_conns: 10, idle_timeout: "15s", wait_timeout: "5s",
+      max_msg_retries: 2, email_headers: [], hello_hostname: ""}]
+    | if $from == "" then . else .["app.from_email"] = $from end' <<<"$settings")"
+  curl -fsS -X PUT -H "$auth" -H 'Content-Type: application/json' --data-binary @- "$url/api/settings" <<<"$settings" >/dev/null
+  log "Listmonk sends through $(env_get "$env_file" SMTP_HOST)"
 }
 
 optional_parts() {

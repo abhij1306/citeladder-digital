@@ -52,6 +52,9 @@ ENGINES=${INSTALL_TEST_ENGINES:-mail}
 COMPOSE_PROJECT_NAME=$project
 WAIT_TIMEOUT=1200
 EXTRA_CA_FILE=$ca
+SMTP_HOST=smtp.citeladder.test
+SMTP_PORT=2525
+SMTP_FROM=CiteLadder <news@citeladder.test>
 CADDY_LOCAL_PORT=$((base + 80))
 LISTMONK_LOCAL_PORT=$((base + 90))
 N8N_LOCAL_PORT=$((base + 78))
@@ -88,6 +91,14 @@ for site in console mail; do
   [[ "$code" -lt 500 && "$code" != 000 && "$code" != 421 ]]
 done
 [[ "$(status unknown)" == 421 ]]
+api="$(sed -n 's/^LISTMONK_API_USER=//p; s/^LISTMONK_API_TOKEN=//p' "$WORK/opt/.env" | tr -d "'" | paste -sd: -)"
+mail_port="$(sed -n 's/^LISTMONK_LOCAL_PORT=//p' "$WORK/opt/.env" | tr -d "'")"
+smtp="$(curl -fsS --retry 10 --retry-all-errors --retry-delay 2 -H "Authorization: token $api" "http://127.0.0.1:$mail_port/api/settings" | jq -r '.data.smtp[0].host')"
+echo "listmonk smtp host: $smtp"
+[[ "$smtp" == smtp.citeladder.test ]]
+mkdir -p "$WORK/other" && touch "$WORK/other/.env"
+bash "$ROOT/deploy/uninstall.sh" --purge --non-interactive --dir "$WORK/other"
+[[ -f "$WORK/other/.env" ]]
 [[ "$(stat -c %a "$WORK/opt/.env")" == 600 ]]
 echo "== uninstall --purge"
 bash "$ROOT/deploy/uninstall.sh" --purge --non-interactive --dir "$WORK/opt"
