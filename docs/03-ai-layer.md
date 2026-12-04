@@ -1,0 +1,116 @@
+# 03 — AI layer
+
+Each **check** is one Claude agent with read-only tools and one write path: creating Actions through `actions-mcp`. Nothing touches a client's ad account or customers until a marketer approves.
+
+## AgentRuntime
+
+`packages/agent-runtime` exposes:
+
+```ts
+interface AgentRuntime {
+  runCheck(input: {
+    clientId: string;
+    checkKey: CheckKey;
+    instructions: string;        // packages/agents/<check>/instructions.md rendered with thresholds
+    tools: ToolBinding[];        // MCP servers allowed for this check
+    tokenBudget: number;
+    context: Record<string, unknown>; // period, client timezone, last decline reasons
+  }): Promise<{ status: 'ok' | 'failed' | 'budget_stopped'; tokensIn: number; tokensOut: number; costUsdMicros: number; transcriptRef: string; error?: string }>;
+}
+```
+
+Implementations:
+
+| Impl | Used in | Notes |
+| --- | --- | --- |
+| `ManagedAgentsRuntime` | production, `@live` tests | Claude Managed Agents. Read the current docs at docs.claude.com before writing it. One agent definition per check (instructions + MCP tools), started per run with `clientId` and context. Model: Claude Sonnet (latest); configurable per check. If the Managed Agents API cannot do something this spec needs, implement `AgentSdkRuntime` with the Claude Agent SDK (TypeScript) behind the same interface, record the decision, and use it. |
+| `FakeRuntime` | CI and default tests | Deterministic: for a check and a fixture scenario, calls the same MCP tools with scripted queries and emits the scripted Actions. Lets every downstream path be tested without a model. |
+
+The worker picks the runtime from `AGENT_RUNTIME=managed|sdk|fake` (default `fake` when `ANTHROPIC_API_KEY` is unset).
+
+## Tools exposed to agents
+
+| Tool (MCP) | Server | Scope |
+| --- | --- | --- |
+| `sql.query` | warehouse-mcp | Read-only on `c_<client>`; 30 s timeout; 5,000-row cap; every query logged with row count |
+| `sql.schema` | warehouse-mcp | Table/column list with descriptions for `c_<client>` |
+| `google_ads.*` | Google Ads MCP (official) or mock | Read only |
+| `meta_ads.*` | Meta Ads MCP (official) or mock | Read only during checks |
+| `ga4.*` | Google Analytics MCP (official) or mock | Read only |
+| `citeladder.*` | CiteLadder MCP or mock | Read only |
+| `actions.create`, `actions.list_open` | actions-mcp | Create; list open Actions for dedupe |
+
+## Action contract
+
+Defined once as zod in `packages/core/action.ts`, exported as JSON Schema for actions-mcp.
+
+```json
+{
+  "client_id": "demo_home_textiles",
+  "check": "revenue_truth",
+  "title": "Move ₹15,000 from Meta prospecting to Google Shopping",
+  "priority": "high",
+  "est_impact_paise_month": 3800000,
+  "impact_kind": "revenue",
+  "confidence": "medium",
+  "finding": "Meta claims 58 orders; 41 match Shopify. Shopping loses 34% of impressions to budget.",
+  "reasoning": ["17 claimed orders have no Shopify match in 7 days", "..."],
+  "evidence": [
+    {"source": "sql", "query": "select ...", "rows": 12, "snapshot": [{"campaign": "...", "matched_orders": 41}]},
+    {"source": "google_ads", "call": "impression_share", "result": {"lost_budget": 0.34}}
+  ],
+  "proposal": {"type": "budget_shift", "executor": "manual_google", "from": "meta:123", "to": "google:456", "amount_paise_month": 1500000},
+  "measurement": {"window_days": 14, "metric": "matched_revenue", "query_id": "matched_rev_by_campaign", "params": {"campaigns": ["meta:123","google:456"]}, "guardrail": {"metric": "cpa_paise", "campaign": "google:456", "op": ">", "value": 70000}},
+  "fingerprint": "revenue_truth:budget_shift:meta:123>google:456"
+}
+```
+
+`proposal.type` ∈ `budget_shift`, `pause_ads`, `resume_ads`, `fix_listing`, `fix_price`, `content_brief`, `bid_change`, `retire_creative`, `creative_brief`, `create_flow`, `segment_campaign`, `copy_change`, `investigate`, `test_plan`.
+`proposal.executor` ∈ `meta_mcp`, `manual_google`, `manual_other`, `n8n_flow`, `listmonk`, `chatwoot`, `none`.
+
+### Rules actions-mcp enforces (reject with a reason the agent can act on)
+
+1. Schema valid; `client_id` equals the run's client.
+2. Every number that appears in `title` and `finding` appears in `evidence` (normalize ₹, commas, %, L/K suffixes).
+3. At most 5 Actions per run.
+4. Dedupe: same `fingerprint` open → reject; recently declined (14 days) → reject unless any evidence number moved ≥ 20 %.
+5. `measurement.query_id` exists in `packages/agents/measurement-queries/`.
+6. Run budget: actions-mcp refuses writes after the run is marked `budget_stopped`.
+
+## The 9 checks
+
+All live in `packages/agents/<check_key>/` with `instructions.md`, `tools.json`, `defaults.json` (schedule, thresholds, token budget), `scenarios/` (fixture scenarios with expected fingerprints for the eval harness).
+
+| check_key | Schedule (IST) | Tools | Raises an Action when (default thresholds) | Typical proposal → executor |
+| --- | --- | --- | --- | --- |
+| `revenue_truth` | Mon 06:00 | sql, google_ads, meta_ads | A campaign's claims exceed matched orders by ≥ 25 % for 14 days; or matched return differs by ≥ 1.0× between campaigns while the better one loses ≥ 20 % impression share to budget | budget_shift → meta_mcp / manual_google |
+| `profit_by_product` | daily 06:00 | sql | Margin after ads < 0 for 14 days; stock < 10 with ads running; return rate ≥ 15 % with ads running | pause_ads → meta_mcp; fix_price → manual_other |
+| `feed_audit` | Wed 06:00 | sql, google_ads, meta_ads, citeladder | Site vs catalog price differs; required fields missing; product page lacks dated Offer data; ads without UTM | fix_price / fix_listing → manual_other |
+| `paid_vs_ai_answers` | Thu 06:00 | sql, google_ads, citeladder | Paid term where brand ranks #1 organically and is named in AI answers (cut bids); topic weak in both paid and AI answers (content brief) | bid_change → manual_google; content_brief → none |
+| `creative_fatigue` | daily 06:00 | sql, meta_ads | CTR down ≥ 30 % over 14 days on a creative with ≥ 20 % of channel spend; one creative ≥ 50 % of spend | retire_creative → meta_mcp; creative_brief → none |
+| `customer_voice_copy` | 1st of month 06:00 | sql, citeladder | Objection raised on ≥ 5 pages not answered on product pages / ad copy | copy_change → manual_other |
+| `lifecycle_gaps` | Fri 06:00 | sql | Segment ≥ 500 reachable contacts with no flow; flow conversion < half of 30-day median | create_flow → n8n_flow; segment_campaign → listmonk / chatwoot |
+| `budget_anomalies` | hourly | sql | Daily spend or CPA moves ≥ 50 % from its 14-day median | investigate → none |
+| `incrementality_plan` | quarterly (1 Jan/Apr/Jul/Oct) | sql | ≥ 104 weeks of spend history and a channel ≥ 20 % of spend | test_plan → none |
+
+`instructions.md` structure for every check: role (one paragraph), the data to look at (tables and columns), the method as numbered steps with the SQL patterns to use, the thresholds (templated), what makes a good Action, what never to propose, output = `actions.create` calls only. Include the client's last 10 decline reasons for this check from context.
+
+## Lifecycle
+
+1. Worker enqueues `agent_run` after `refresh` (or on schedule / Console "Run checks now").
+2. Runtime runs; actions-mcp stores Actions as `to_review`; worker writes `agent_runs`.
+3. Console: approve (optionally edit numeric proposal fields) / decline (reason required, chosen from a list + free text).
+4. `execute_action`:
+   - `meta_mcp`: one-shot execution with write scope for exactly the approved change (adapter `metaAds.applyBudget` / `pauseAd`), result into `action_events`.
+   - `listmonk` / `chatwoot` / `n8n_flow`: adapter call (schedule campaign, enable flow template).
+   - `manual_*`: Action shows a task card with steps; worker detects completion from the next sync (budget changed, price matches) and marks `executed`.
+   - `none`: marked executed when the marketer clicks "Done".
+5. `measure_action` at `executed_at + window_days`: run `query_id` before vs after windows, write the measured gain or "no effect"; guardrail breach during the window → alert + suggested revert Action.
+
+## Evaluation harness
+
+`pnpm eval` runs every check's `scenarios/` through the chosen runtime against seeded fixtures and reports: Actions raised, fingerprint match vs expected, contract rejections, tokens, cost. CI runs it with `FakeRuntime` (must be 100 %). With `AGENT_RUNTIME=managed` it is the quality bar: ≥ 80 % expected fingerprints found, 0 invalid Actions, per-run cost under the check's budget. Write results to `docs/eval-report.md`.
+
+## Cost control
+
+Per-check `token_budget` (default 150k tokens; hourly `budget_anomalies` 30k). Runs stop at budget (`budget_stopped`). Daily cost per client shows on Connections and agents.

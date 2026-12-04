@@ -1,0 +1,15 @@
+# 08 — Security, privacy and consent
+
+Cube27 processes client customers' data on the client's behalf: the client is the data fiduciary, Cube27 the processor under India's DPDP Act 2023. The DPDP Rules were notified on 14 November 2025 with phased compliance; notice, consent and security duties apply from 13 May 2027. Build to them now.
+
+## Requirements
+
+1. **Access**: Cloudflare Access in front of everything; app-level roles `admin`, `marketer`; every write in `audit_log`.
+2. **Data minimisation for AI**: `c_<client>` stores `contact_key = HMAC-SHA256(email or phone, per-client salt)`. No names, emails or phone numbers in any table agents can read, in prompts, or in logs. Plain contact details stay in Twenty and Shopify; the Console fetches them on demand for admins only.
+3. **Per-client isolation**: agent DB role `agent_ro_<client>` can read only its schema; warehouse-mcp sets `search_path` and role per session; a test proves cross-client reads fail.
+4. **Consent**: email and WhatsApp sends only to contacts with a stored opt-in, source and timestamp; opt-outs from any engine sync to Twenty and `contacts` within an hour; adapters refuse sends to segments containing non-consented contacts.
+5. **Platform tokens**: least privilege; Meta write scope used only by `execute_action`; encrypted at rest; rotation reminder at 90 days on Connections.
+6. **Execution safety**: only approved Actions execute; execution re-checks the proposal against current state (budget still as expected) and aborts with a note if it drifted.
+7. **Retention**: raw data 25 months; client offboarding deletes schemas, engine containers' client data and backups older than 30 days.
+8. **Secrets**: never committed; `.env.example` lists every variable with a comment. Gitleaks runs in CI.
+9. **Dependencies**: pinned; `pnpm audit` in CI (fail on high/critical in production deps).

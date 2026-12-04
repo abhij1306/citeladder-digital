@@ -1,0 +1,38 @@
+# 05 — Adapters
+
+Adapters wrap only the API calls the Console and worker need. They live in `packages/adapters/<name>/`, share one interface, and never hold product logic.
+
+```ts
+interface Adapter<Cfg> {
+  kind: ConnectionKind;
+  health(cfg: Cfg): Promise<HealthResult>;
+  pull?(cfg: Cfg, since: Date): AsyncIterable<WarehouseRecord>;   // engine → c_<client>
+  // writes are explicit named methods per adapter, each idempotent with a client-supplied key
+}
+```
+
+Every adapter: typed request/response (zod), retries with backoff on 429/5xx, idempotency keys on writes, structured logs, base URL from env, contract tests against the real engine container (profile in `deploy/compose.dev.yaml`) **or** recorded fixtures when the container can't run in the session.
+
+**Before writing any adapter, read that engine's current API docs** and pin the image version you tested against in `deploy/versions.env`. If the API differs from the table below, follow the real API, keep the method names, and note it in `docs/decisions.md`.
+
+| Adapter | One container per client | Reads (pull → table) | Writes (Console) | Deep links | Test target |
+| --- | --- | --- | --- | --- | --- |
+| `listmonk` | Lists tagged `client:<slug>`; one sender per client | Campaign stats → `messaging_daily`; lists → segments sizes | `scheduleCampaign`, `pauseCampaign`, `sendTest` | Campaign editor | Real container (light) |
+| `chatwoot` | One account per client; WhatsApp inbox on Cloud API | Campaign stats, template status → `messaging_daily` | `scheduleWhatsappCampaign` (approved template + segment) | Conversation inbox | Real container if memory allows, else fixtures |
+| `twenty` | One workspace per client | People (hashed into `contacts`), segments (views/filters) → `segments` | `createSegment`, `updateConsent` | Person record | Real container if memory allows, else fixtures |
+| `n8n` | Workflows tagged `client:<slug>`; templates in `deploy/n8n/templates/` | Executions per node → `flow_steps_daily` | `setActive`, `updateParams` (wait durations, offer code/value via workflow static data), `createFromTemplate` | Workflow canvas | Real container (light) |
+| `postiz` | One organisation per client | Posts + stats → `social_posts` | `schedulePost`, `pausePost` | Post editor | Fixtures (heavier image) |
+| `metaAds` | Ad account per client | Via ingestion; creative stats → `creative_daily` | `applyBudget(campaign, daily_budget_paise)`, `pauseAd`, `retireCreative`, `syncCustomAudience(segment)` | Ads Manager URL | Mock server |
+| `googleAds` | Ad account per client | Via ingestion; impression share, search terms | none (manual) | Google Ads URL | Mock server |
+| `shopify` | Store per client | Via ingestion (Airbyte in prod); webhooks → n8n | none | Admin order/product URL | Mock server |
+| `ga4` | Property per client | AI referral sessions → `ai_referrals_daily` | none | — | Mock server |
+| `citeladder` | Project per client | Topic visibility → `visibility_weekly`; objections for `customer_voice_copy` | none | CiteLadder project URL | Mock server |
+| `whatsappCloud` | WABA per client | Template approval status | none (sends go through Chatwoot) | — | Mock server |
+
+## Deep links
+
+`packages/adapters/<name>/links.ts` builds URLs to the engine's own screen for a given record, on the engine's subdomain (Cloudflare Access already logged the user in). Open in a new tab with an "Opens Listmonk" label.
+
+## n8n flow templates (ship these)
+
+`abandoned_checkout` (Shopify checkout webhook → wait 1 h → WhatsApp template via Chatwoot → branch on order → wait 24 h → email via Listmonk with code → add to Meta retargeting audience → exit after 7 days), `welcome_series`, `repeat_purchase`, `win_back`. Parameters (wait times, code, discount value) live in workflow static data so the Console can edit them.

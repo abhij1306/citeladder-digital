@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Connections and agents</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cal+Sans&amp;family=Geist:wght@400;500&amp;family=Geist+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#f4f4f4}
+*{box-sizing:border-box}
+a{color:#111;text-decoration:none}a:hover{text-decoration:underline}
+.nav{display:flex;align-items:center;gap:8px;height:30px;padding:0 8px;border-radius:4px;font-size:13px;color:#525252}
+.th{font:500 12px Geist,sans-serif;color:#6b6b6b;text-align:left;padding:0 12px;height:36px;background:#ececec}
+.td{font-size:13px;color:#111;padding:0 12px;height:40px;border-top:1px solid #e5e5e5;white-space:nowrap}
+.card{background:#fff;border-radius:8px;box-shadow:0 0 0 1px rgba(17,17,17,.06),0 1px 2px rgba(17,17,17,.04),0 6px 16px -4px rgba(17,17,17,.06);padding:16px}
+.eyebrow{font:500 11px 'Geist Mono',monospace;color:#6b6b6b;text-transform:uppercase;letter-spacing:.04em}
+.stat{font:500 28px/36px Geist,sans-serif;color:#111}
+.mono{font:13px 'Geist Mono',monospace}
+.tag{font-size:12px;padding:2px 6px;border-radius:2px;background:#ececec;color:#525252}
+.live{font-size:12px;padding:2px 6px;border-radius:2px;background:#d6f2ef;color:#0b6e69}
+.tab{height:40px;display:flex;align-items:center;font-size:14px;color:#525252;border-bottom:2px solid transparent}
+.btn2{height:32px;padding:0 12px;border-radius:6px;border:0;background:#fff;box-shadow:0 0 0 1px rgba(17,17,17,.08),0 1px 2px rgba(17,17,17,.06);font:500 13px Geist,sans-serif;color:#111}
+.hi{font-size:12px;padding:2px 6px;border-radius:2px;background:#ffe2e6;color:#c4122f}.md{font-size:12px;padding:2px 6px;border-radius:2px;background:#fff0d1;color:#8a5000}.lo{font-size:12px;padding:2px 6px;border-radius:2px;background:#ececec;color:#525252}
+.ai{font:500 11px 'Geist Mono',monospace;padding:2px 6px;border-radius:2px;background:#ffe6da;color:#111;text-transform:uppercase}
+.btn1{height:32px;padding:0 12px;border-radius:6px;border:0;background:#111;color:#fff;font:500 13px Geist,sans-serif}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 100vh; font-family: Geist, system-ui, sans-serif; color: #111111">
+  <nav aria-label="Main navigation" style="flex: 0 0 232px; background: #f4f4f4; border-right: 1px solid #e5e5e5; padding: 0 12px 16px; display: flex; flex-direction: column; gap: 1px">
+    <div style="height: 56px; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid #e5e5e5; margin: 0 -12px 8px; padding: 0 12px">
+      <span style="width: 24px; height: 24px; border-radius: 2px; background: #111111; color: #ffffff; font-size: 12px; font-weight: 500; display: flex; align-items: center; justify-content: center">P</span>
+      <span style="font-size: 14px; font-weight: 500">Pluchi</span>
+      <span style="margin-left: auto; font-size: 12px; color: #6b6b6b">8 clients</span>
+    </div>
+    <a class="nav" href="Main.dc.html">Home</a>
+    <a class="nav" href="Actions.dc.html">Actions<span style="margin-left: auto; font-size: 12px; color: #6b6b6b">12</span></a>
+    <div class="eyebrow" style="padding: 12px 8px 4px">Insights</div>
+    <a class="nav" href="Revenue.dc.html">Revenue truth</a>
+    <a class="nav" href="Products.dc.html">Products</a>
+    <a class="nav" href="Creatives.dc.html">Creatives</a>
+    <span class="nav">AI visibility<span style="margin-left: auto; font-size: 11px; color: #6b6b6b">CiteLadder</span></span>
+    <div class="eyebrow" style="padding: 12px 8px 4px">Run</div>
+    <a class="nav" href="Campaigns.dc.html">Campaigns</a>
+    <a class="nav" href="Flow.dc.html">Flows</a>
+    <a class="nav" href="Contacts.dc.html">Contacts and segments</a>
+    <div class="eyebrow" style="padding: 12px 8px 4px">Settings</div>
+    <a class="nav" href="Connections.dc.html" style="background: #ffffff; color: #111111; box-shadow: 0 0 0 1px rgba(17,17,17,.08)"><span style="width: 3px; height: 14px; background: #e8501a; border-radius: 2px"></span>Connections and agents</a>
+  </nav>
+  <main style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column">
+    <header style="height: 56px; border-bottom: 1px solid #e5e5e5; display: flex; align-items: center; gap: 12px; padding: 0 24px; flex-wrap: wrap">
+      <span style="font-size: 13px; color: #6b6b6b">Pluchi / Settings /</span>
+      <h1 style="margin: 0; font: 400 24px/32px 'Cal Sans', Geist, sans-serif">Connections and agents</h1>
+      <button type="button" class="btn2" style="margin-left: auto">Add connection</button>
+    </header>
+    <div style="padding: 16px 24px 32px; display: flex; flex-direction: column; gap: 12px; max-width: 1440px">
+      <section class="card" style="padding: 0; overflow: hidden">
+        <div style="display: flex; align-items: center; padding: 12px 16px; gap: 8px; flex-wrap: wrap">
+          <h2 style="margin: 0; font-size: 16px; line-height: 24px; font-weight: 500">Data connections</h2>
+          <span style="margin-left: auto; font-size: 12px; color: #6b6b6b">Sample data</span>
+        </div>
+        <div style="overflow-x: auto">
+        <table style="width: 100%; border-collapse: collapse">
+          <thead><tr><th class="th">Source</th><th class="th">Through</th><th class="th">Access</th><th class="th">Last sync</th><th class="th">State</th></tr></thead>
+          <tbody>
+            <sc-for list="{{conns}}" as="c" hint-placeholder-count="9">
+              <tr>
+                <td class="td" style="font-weight: 500">{{c.s}}</td>
+                <td class="td" style="color: #525252">{{c.via}}</td>
+                <td class="td" style="color: #525252">{{c.acc}}</td>
+                <td class="td mono">{{c.last}}</td>
+                <td class="td"><span class="{{c.cls}}">{{c.st}}</span></td>
+              </tr>
+            </sc-for>
+          </tbody>
+        </table>
+        </div>
+      </section>
+
+      <section class="card" style="padding: 0; overflow: hidden">
+        <div style="display: flex; align-items: center; padding: 12px 16px; gap: 8px; flex-wrap: wrap">
+          <h2 style="margin: 0; font-size: 16px; line-height: 24px; font-weight: 500">Agents</h2>
+          <span style="margin-left: auto; font-size: 12px; color: #6b6b6b">Claude via Managed Agents · read-only data access · every Action needs approval</span>
+        </div>
+        <div style="overflow-x: auto">
+        <table style="width: 100%; border-collapse: collapse">
+          <thead><tr><th class="th">Check</th><th class="th">Reads</th><th class="th">Schedule</th><th class="th">Last run</th><th class="th">Actions, 30 days</th><th class="th">Accepted</th><th class="th">On</th></tr></thead>
+          <tbody>
+            <sc-for list="{{agents}}" as="a" hint-placeholder-count="9">
+              <tr>
+                <td class="td" style="font-weight: 500">{{a.n}}</td>
+                <td class="td" style="color: #525252; max-width: 320px; overflow: hidden; text-overflow: ellipsis">{{a.r}}</td>
+                <td class="td" style="color: #525252">{{a.sch}}</td>
+                <td class="td mono">{{a.last}}</td>
+                <td class="td mono">{{a.n30}}</td>
+                <td class="td mono">{{a.acc}}</td>
+                <td class="td"><span class="{{a.cls}}">{{a.on}}</span></td>
+              </tr>
+            </sc-for>
+          </tbody>
+        </table>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1100}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const c = (s, via, acc, last, st) => ({ s, via, acc, last, st, cls: st === 'Healthy' ? 'live' : st === 'Needs attention' ? 'hi' : 'lo' });
+    const a = (n, r, sch, last, n30, acc, on) => ({ n, r, sch, last, n30, acc, on, cls: on === 'On' ? 'live' : 'lo' });
+    return {
+      conns: [
+        c('Shopify', 'Airbyte', 'Read', '4 Dec, 11:00', 'Healthy'),
+        c('Google Ads', 'Airbyte + Google Ads MCP', 'Read; assets only', '4 Dec, 06:00', 'Healthy'),
+        c('Meta Ads', 'Airbyte + Meta Ads MCP', 'Read and manage', '4 Dec, 06:00', 'Healthy'),
+        c('Google Analytics 4', 'Google Analytics MCP', 'Read', '4 Dec, 06:00', 'Healthy'),
+        c('Amazon Seller', 'Airbyte', 'Read', '2 Dec, 06:00', 'Needs attention'),
+        c('CiteLadder', 'CiteLadder MCP', 'Read', '4 Dec, 06:00', 'Healthy'),
+        c('WhatsApp Business', 'Chatwoot, Cloud API', 'Send templates', 'Live', 'Healthy'),
+        c('Email', 'Listmonk', 'Send', 'Live', 'Healthy'),
+        c('Instagram, Pinterest', 'Postiz', 'Publish', 'Live', 'Healthy')
+      ],
+      agents: [
+        a('Revenue truth', 'Ad platforms, Shopify orders', 'Weekly, Mon 06:00', '2 Dec', '4', '3 of 4', 'On'),
+        a('Profit by product', 'Ad spend, Shopify margin, stock, returns', 'Daily 06:00', '4 Dec', '9', '7 of 9', 'On'),
+        a('Feed and listing audit', 'Merchant Center, Meta catalog, Amazon, Site Health', 'Weekly, Wed 06:00', '4 Dec', '6', '6 of 6', 'On'),
+        a('Paid vs AI answers', 'Google search terms, CiteLadder visibility', 'Weekly, Thu 06:00', '28 Nov', '3', '2 of 3', 'On'),
+        a('Creative fatigue', 'Creative results on Meta, YouTube, WhatsApp, email', 'Daily 06:00', '4 Dec', '5', '4 of 5', 'On'),
+        a('Customer voice to copy', 'CiteLadder Customer voice, page and ad copy', 'Monthly', '1 Dec', '2', '1 of 2', 'On'),
+        a('Lifecycle gaps', 'Shopify orders, opt-ins, flow results', 'Weekly, Fri 06:00', '29 Nov', '3', '2 of 3', 'On'),
+        a('Budget pacing and anomalies', 'Daily spend, cost per order, return', 'Hourly', '4 Dec, 12:00', '7', '5 of 7', 'On'),
+        a('Incrementality plan', 'Spend history, sales by state', 'Quarterly', '1 Oct', '1', '0 of 1', 'Off')
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>
