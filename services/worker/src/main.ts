@@ -1,32 +1,17 @@
 import { createLogger, DEMO_CLIENT_SLUG } from "@citeladder/core";
 import { connect, schema } from "@citeladder/db";
+import { ingestorFromEnv } from "@citeladder/ingest";
 import { demoData } from "@citeladder/mocks-server/airbyte";
-import { eq } from "drizzle-orm";
-import { configFromEnv, type WorkerConfig } from "./config.ts";
-import { airbyteSettings, createAirbyteClient, createAirbyteIngestor } from "./ingest/airbyte.ts";
-import { createFixtureIngestor } from "./ingest/fixture.ts";
-import type { Ingestor } from "./ingest/ingestor.ts";
+import { eq, sql } from "drizzle-orm";
+import { configFromEnv } from "./config.ts";
+import { listenHealth } from "./health.ts";
 import { closeAll, createQueues, createWorkers } from "./queues.ts";
 import { syncSchedules } from "./schedules.ts";
-import type { Database } from "@citeladder/db";
 
 const logger = createLogger("worker");
-const config = configFromEnv();
+const config = configFromEnv(process.env);
 const connection = connect(config.databaseUrl);
 const demoOnly = (clientId: string) => (clientId === DEMO_CLIENT_SLUG ? demoData() : null);
-
-function ingestorFor(db: Database, ingest: WorkerConfig["ingest"]): Ingestor {
-  switch (ingest.kind) {
-    case "fixture":
-      return createFixtureIngestor(db, demoOnly);
-    case "airbyte":
-      return createAirbyteIngestor(createAirbyteClient(airbyteSettings(ingest)), ingest.connections);
-    default: {
-      const unreachable: never = ingest;
-      return unreachable;
-    }
-  }
-}
 
 const settings = {
   connection: { url: config.redisUrl, maxRetriesPerRequest: null },
@@ -39,8 +24,8 @@ const workers = createWorkers(
   settings,
   {
     db: connection.db,
-    ingestor: ingestorFor(connection.db, config.ingest),
-    engineFixtures: config.ingest.kind === "fixture" ? demoOnly : () => null,
+    ingestor: ingestorFromEnv(process.env, { db: connection.db, fixtureFor: demoOnly }),
+    engineFixtures: config.ingestMode === "fixture" ? demoOnly : () => null,
     contactKeySecret: config.contactKeySecret,
     logger,
     now: () => new Date(),
@@ -53,10 +38,20 @@ const active = await connection.db
   .from(schema.clients)
   .where(eq(schema.clients.active, true));
 const scheduled = await syncSchedules(queues, active);
-logger.info("worker started", { ingest: config.ingest.kind, clients: active.length, schedules: scheduled });
+const health = await listenHealth(config.healthPort, async () => {
+  await connection.db.execute(sql`select 1`);
+  return workers.every((worker) => worker.isRunning());
+});
+logger.info("worker started", {
+  ingest: config.ingestMode,
+  clients: active.length,
+  schedules: scheduled,
+  healthPort: config.healthPort,
+});
 
 async function shutdown(signal: string): Promise<void> {
   logger.info("worker stopping", { signal });
+  health.close();
   await closeAll(workers);
   await closeAll(Object.values(queues));
   await connection.close();

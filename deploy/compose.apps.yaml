@@ -1,0 +1,514 @@
+name: citeladder
+
+x-engine: &engine
+  restart: unless-stopped
+  depends_on:
+    engine-db:
+      condition: service_completed_successfully
+    redis:
+      condition: service_healthy
+
+x-app-build: &app-build
+  context: ..
+  dockerfile: deploy/docker/node-app.Dockerfile
+  secrets: [extra_ca]
+
+x-app-env: &app-env
+  NODE_ENV: production
+  TZ: Etc/UTC
+  DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD:?}@postgres:5432/citeladder
+  REDIS_URL: redis://:${REDIS_PASSWORD:?}@redis:6379/0
+  APP_ENCRYPTION_KEY: ${APP_ENCRYPTION_KEY:?}
+  CONTACT_KEY_SECRET: ${CONTACT_KEY_SECRET:?}
+  INGEST_MODE: ${INGEST_MODE:-fixture}
+  AGENT_RUNTIME: ${AGENT_RUNTIME:-managed}
+  ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+  AUTH_MODE: access
+  CF_ACCESS_TEAM_DOMAIN: ${CF_ACCESS_TEAM_DOMAIN:-}
+  CF_ACCESS_AUD: ${CF_ACCESS_AUD:-}
+  CONSOLE_ADMIN_EMAIL: ${ADMIN_EMAIL:?}
+  BASE_DOMAIN: ${BASE_DOMAIN:?}
+
+x-app: &app
+  restart: unless-stopped
+  init: true
+  environment: *app-env
+  depends_on:
+    migrate:
+      condition: service_completed_successfully
+    redis:
+      condition: service_healthy
+
+x-node-health: &node-health
+  interval: 10s
+  timeout: 5s
+  retries: 30
+  start_period: 30s
+
+x-chatwoot-env: &chatwoot-env
+  RAILS_ENV: production
+  NODE_ENV: production
+  INSTALLATION_ENV: docker
+  RAILS_LOG_TO_STDOUT: "true"
+  SECRET_KEY_BASE: ${CHATWOOT_SECRET_KEY_BASE:?}
+  FRONTEND_URL: https://wa.${BASE_DOMAIN:?}
+  ENABLE_ACCOUNT_SIGNUP: "false"
+  POSTGRES_HOST: postgres
+  POSTGRES_USERNAME: postgres
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+  POSTGRES_DATABASE: chatwoot
+  REDIS_URL: redis://:${REDIS_PASSWORD:?}@redis:6379/2
+  ACTIVE_STORAGE_SERVICE: local
+
+x-twenty-env: &twenty-env
+  NODE_PORT: "3000"
+  SERVER_URL: https://crm.${BASE_DOMAIN:?}
+  PG_DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD:?}@postgres:5432/twenty
+  REDIS_URL: redis://:${REDIS_PASSWORD:?}@redis:6379/1
+  APP_SECRET: ${TWENTY_APP_SECRET:?}
+  STORAGE_TYPE: local
+  IS_MULTIWORKSPACE_ENABLED: "true"
+  DEFAULT_SUBDOMAIN: app
+
+services:
+  postgres:
+    image: ${POSTGRES_IMAGE:?set in deploy/versions.env}
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_DB: citeladder
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d citeladder"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  redis:
+    image: ${REDIS_IMAGE:?set in deploy/versions.env}
+    restart: unless-stopped
+    command: ["sh", "-c", 'exec redis-server --appendonly yes --requirepass "$$REDISCLI_AUTH"']
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD:?}
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  engine-db:
+    image: ${POSTGRES_IMAGE:?set in deploy/versions.env}
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGHOST: postgres
+      PGUSER: postgres
+      PGPASSWORD: ${POSTGRES_PASSWORD:?}
+      PGDATABASE: citeladder
+      ENGINE_DATABASES: listmonk n8n twenty chatwoot postiz metabase
+    volumes:
+      - ./engines/create-databases.sh:/usr/local/bin/create-databases.sh:ro
+    command: ["bash", "/usr/local/bin/create-databases.sh"]
+
+  migrate:
+    image: citeladder/db:${APP_VERSION:-local}
+    build:
+      <<: *app-build
+      args:
+        NODE_IMAGE: ${NODE_IMAGE:?set in deploy/versions.env}
+        PACKAGE: "@citeladder/db"
+        PACKAGE_DIR: packages/db
+    restart: "no"
+    init: true
+    command: ["node", "--run", "db:migrate"]
+    environment: *app-env
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  console:
+    <<: *app
+    profiles: [console]
+    image: citeladder/console:${APP_VERSION:-local}
+    build:
+      <<: *app-build
+      args:
+        NODE_IMAGE: ${NODE_IMAGE:?set in deploy/versions.env}
+        PACKAGE: "@citeladder/console"
+        PACKAGE_DIR: apps/console
+    healthcheck:
+      <<: *node-health
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/login', { redirect: 'manual' }).then(() => process.exit(0), () => process.exit(1))",
+        ]
+
+  worker:
+    <<: *app
+    profiles: [worker]
+    image: citeladder/worker:${APP_VERSION:-local}
+    build:
+      <<: *app-build
+      args:
+        NODE_IMAGE: ${NODE_IMAGE:?set in deploy/versions.env}
+        PACKAGE: "@citeladder/worker"
+        PACKAGE_DIR: services/worker
+    healthcheck:
+      <<: *node-health
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:' + (process.env.HEALTH_PORT ?? '8080') + '/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))",
+        ]
+
+  actions-mcp:
+    <<: *app
+    profiles: [actions-mcp]
+    image: citeladder/actions-mcp:${APP_VERSION:-local}
+    build:
+      <<: *app-build
+      args:
+        NODE_IMAGE: ${NODE_IMAGE:?set in deploy/versions.env}
+        PACKAGE: "@citeladder/actions-mcp"
+        PACKAGE_DIR: services/actions-mcp
+    healthcheck:
+      <<: *node-health
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:' + (process.env.HEALTH_PORT ?? '8080') + '/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))",
+        ]
+
+  warehouse-mcp:
+    <<: *app
+    profiles: [warehouse-mcp]
+    image: citeladder/warehouse-mcp:${APP_VERSION:-local}
+    build:
+      <<: *app-build
+      args:
+        NODE_IMAGE: ${NODE_IMAGE:?set in deploy/versions.env}
+        PACKAGE: "@citeladder/warehouse-mcp"
+        PACKAGE_DIR: services/warehouse-mcp
+    healthcheck:
+      <<: *node-health
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:' + (process.env.HEALTH_PORT ?? '8080') + '/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))",
+        ]
+
+  caddy:
+    image: ${CADDY_IMAGE:?set in deploy/versions.env}
+    restart: unless-stopped
+    environment:
+      BASE_DOMAIN: ${BASE_DOMAIN:?}
+    ports:
+      - "127.0.0.1:${CADDY_LOCAL_PORT:-8080}:80"
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:80/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  cloudflared:
+    profiles: [tunnel]
+    image: ${CLOUDFLARED_IMAGE:?set in deploy/versions.env}
+    restart: unless-stopped
+    command: ["tunnel", "--no-autoupdate", "--metrics", "127.0.0.1:20241", "run"]
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
+    depends_on:
+      caddy:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "cloudflared", "tunnel", "--metrics", "127.0.0.1:20241", "ready"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  listmonk:
+    <<: *engine
+    profiles: [mail]
+    image: ${LISTMONK_IMAGE:?set in deploy/versions.env}
+    command:
+      [
+        "sh",
+        "-c",
+        "./listmonk --install --idempotent --yes --config '' && ./listmonk --upgrade --yes --config '' && exec ./listmonk --config ''",
+      ]
+    environment:
+      LISTMONK_app__address: 0.0.0.0:9000
+      LISTMONK_app__root_url: https://mail.${BASE_DOMAIN:?}
+      LISTMONK_db__host: postgres
+      LISTMONK_db__port: "5432"
+      LISTMONK_db__user: postgres
+      LISTMONK_db__password: ${POSTGRES_PASSWORD:?}
+      LISTMONK_db__database: listmonk
+      LISTMONK_db__ssl_mode: disable
+      LISTMONK_ADMIN_USER: ${ENGINE_ADMIN_USER:-citeladder}
+      LISTMONK_ADMIN_PASSWORD: ${ENGINE_ADMIN_PASSWORD:?}
+      TZ: Etc/UTC
+    ports:
+      - "127.0.0.1:${LISTMONK_LOCAL_PORT:-9000}:9000"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:9000/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+
+  n8n:
+    <<: *engine
+    profiles: [flows]
+    image: ${N8N_IMAGE:?set in deploy/versions.env}
+    environment:
+      DB_TYPE: postgresdb
+      DB_POSTGRESDB_HOST: postgres
+      DB_POSTGRESDB_PORT: "5432"
+      DB_POSTGRESDB_DATABASE: n8n
+      DB_POSTGRESDB_USER: postgres
+      DB_POSTGRESDB_PASSWORD: ${POSTGRES_PASSWORD:?}
+      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY:?}
+      N8N_PORT: "5678"
+      N8N_LISTEN_ADDRESS: 0.0.0.0
+      N8N_PROTOCOL: https
+      N8N_HOST: flows.${BASE_DOMAIN:?}
+      N8N_PROXY_HOPS: "1"
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      N8N_PERSONALIZATION_ENABLED: "false"
+      N8N_PUBLIC_API_DISABLED: "false"
+      WEBHOOK_URL: https://flows.${BASE_DOMAIN:?}/
+      GENERIC_TIMEZONE: Etc/UTC
+      TZ: Etc/UTC
+    ports:
+      - "127.0.0.1:${N8N_LOCAL_PORT:-5678}:5678"
+    volumes:
+      - n8n-data:/home/node/.n8n
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:5678/healthz/readiness"]
+      interval: 5s
+      timeout: 5s
+      retries: 40
+      start_period: 20s
+
+  twenty:
+    <<: *engine
+    profiles: [crm]
+    image: ${TWENTY_IMAGE:?set in deploy/versions.env}
+    stop_grace_period: 30s
+    environment: *twenty-env
+    ports:
+      - "127.0.0.1:${TWENTY_LOCAL_PORT:-3020}:3000"
+    volumes:
+      - twenty-data:/app/packages/twenty-server/.local-storage
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:3000/healthz > /dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 60
+      start_period: 60s
+
+  twenty-worker:
+    profiles: [crm]
+    image: ${TWENTY_IMAGE:?set in deploy/versions.env}
+    restart: unless-stopped
+    command: ["yarn", "worker:prod"]
+    environment:
+      <<: *twenty-env
+      DISABLE_DB_MIGRATIONS: "true"
+      DISABLE_CRON_JOBS_REGISTRATION: "true"
+    depends_on:
+      twenty:
+        condition: service_healthy
+    volumes:
+      - twenty-data:/app/packages/twenty-server/.local-storage
+    healthcheck:
+      test: ["CMD-SHELL", "grep -qa worker /proc/1/cmdline"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  chatwoot:
+    <<: *engine
+    profiles: [wa]
+    image: ${CHATWOOT_IMAGE:?set in deploy/versions.env}
+    entrypoint: ["docker/entrypoints/rails.sh"]
+    command: ["sh", "-c", "bundle exec rails db:chatwoot_prepare && exec bundle exec rails s -p 3000 -b 0.0.0.0"]
+    environment: *chatwoot-env
+    ports:
+      - "127.0.0.1:${CHATWOOT_LOCAL_PORT:-3030}:3000"
+    volumes:
+      - chatwoot-data:/app/storage
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:3000/api"]
+      interval: 10s
+      timeout: 5s
+      retries: 60
+      start_period: 60s
+
+  chatwoot-sidekiq:
+    profiles: [wa]
+    image: ${CHATWOOT_IMAGE:?set in deploy/versions.env}
+    restart: unless-stopped
+    command: ["bundle", "exec", "sidekiq", "-C", "config/sidekiq.yml"]
+    environment: *chatwoot-env
+    depends_on:
+      chatwoot:
+        condition: service_healthy
+    volumes:
+      - chatwoot-data:/app/storage
+    healthcheck:
+      test: ["CMD-SHELL", "grep -qa sidekiq /proc/1/cmdline"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  temporal-elasticsearch:
+    profiles: [social]
+    image: ${ELASTICSEARCH_IMAGE:?set in deploy/versions.env}
+    restart: unless-stopped
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      ES_JAVA_OPTS: -Xms256m -Xmx256m
+      cluster.routing.allocation.disk.threshold_enabled: "false"
+    volumes:
+      - temporal-elasticsearch-data:/usr/share/elasticsearch/data
+    healthcheck:
+      test:
+        ["CMD-SHELL", "curl -fsS 'http://127.0.0.1:9200/_cluster/health?wait_for_status=yellow&timeout=5s' > /dev/null"]
+      interval: 10s
+      timeout: 10s
+      retries: 30
+      start_period: 30s
+
+  temporal:
+    profiles: [social]
+    image: ${TEMPORAL_IMAGE:?set in deploy/versions.env}
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      temporal-elasticsearch:
+        condition: service_healthy
+    environment:
+      DB: postgres12
+      DB_PORT: "5432"
+      POSTGRES_SEEDS: postgres
+      POSTGRES_USER: postgres
+      POSTGRES_PWD: ${POSTGRES_PASSWORD:?}
+      ENABLE_ES: "true"
+      ES_SEEDS: temporal-elasticsearch
+      ES_VERSION: v7
+      DBNAME: temporal
+      VISIBILITY_DBNAME: temporal_visibility
+      TEMPORAL_NAMESPACE: default
+    healthcheck:
+      test: ["CMD", "temporal", "operator", "cluster", "health", "--address", "temporal:7233"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
+  postiz:
+    profiles: [social]
+    image: ${POSTIZ_IMAGE:?set in deploy/versions.env}
+    restart: unless-stopped
+    depends_on:
+      engine-db:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+      temporal:
+        condition: service_healthy
+    environment:
+      MAIN_URL: https://social.${BASE_DOMAIN:?}
+      FRONTEND_URL: https://social.${BASE_DOMAIN:?}
+      NEXT_PUBLIC_BACKEND_URL: https://social.${BASE_DOMAIN:?}/api
+      BACKEND_INTERNAL_URL: http://localhost:3000
+      JWT_SECRET: ${POSTIZ_JWT_SECRET:?}
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:?}@postgres:5432/postiz
+      REDIS_URL: redis://:${REDIS_PASSWORD:?}@redis:6379/3
+      TEMPORAL_ADDRESS: temporal:7233
+      IS_GENERAL: "true"
+      DISABLE_REGISTRATION: "false"
+      RUN_CRON: "true"
+      STORAGE_PROVIDER: local
+      UPLOAD_DIRECTORY: /uploads
+      NEXT_PUBLIC_UPLOAD_DIRECTORY: /uploads
+    ports:
+      - "127.0.0.1:${POSTIZ_LOCAL_PORT:-4007}:5000"
+    volumes:
+      - postiz-uploads:/uploads
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:5000/api/').then((r) => process.exit(r.status < 500 ? 0 : 1), () => process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 60
+      start_period: 120s
+
+  metabase:
+    <<: *engine
+    profiles: [bi]
+    image: ${METABASE_IMAGE:?set in deploy/versions.env}
+    environment:
+      MB_DB_TYPE: postgres
+      MB_DB_HOST: postgres
+      MB_DB_PORT: "5432"
+      MB_DB_DBNAME: metabase
+      MB_DB_USER: postgres
+      MB_DB_PASS: ${POSTGRES_PASSWORD:?}
+      MB_SITE_URL: https://bi.${BASE_DOMAIN:?}
+      MB_ANON_TRACKING_ENABLED: "false"
+      MB_CHECK_FOR_UPDATES: "false"
+      JAVA_OPTS: -Xmx2g
+      JAVA_TIMEZONE: Etc/UTC
+    ports:
+      - "127.0.0.1:${METABASE_LOCAL_PORT:-3040}:3000"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:3000/api/health > /dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 60
+      start_period: 60s
+
+secrets:
+  extra_ca:
+    file: ${EXTRA_CA_FILE:-/dev/null}
+
+volumes:
+  postgres-data:
+  redis-data:
+  caddy-data:
+  caddy-config:
+  n8n-data:
+  twenty-data:
+  chatwoot-data:
+  postiz-uploads:
+  temporal-elasticsearch-data:

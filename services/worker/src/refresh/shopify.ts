@@ -3,7 +3,7 @@ import type { CleanTables, Database } from "@citeladder/db";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 import type { ContactKeyer } from "../contact-key.ts";
-import { eachRawBatch, type RawRow } from "../raw.ts";
+import { eachRawBatch, type RawRead, type RawRow } from "@citeladder/ingest";
 import { excludedSet, instant, isBoundedId, lastByKey, providerId, rupeesToPaise, withinBytes } from "./values.ts";
 
 export type RefreshScope = {
@@ -144,7 +144,7 @@ function lineRows(order: Order) {
   );
 }
 
-export async function refreshOrders(scope: RefreshScope): Promise<number> {
+export async function refreshOrders(scope: RefreshScope): Promise<RawRead> {
   const { db, tables } = scope;
   return eachRawBatch(db, { slug: scope.clientId, name: { source: SHOPIFY, stream: "orders" } }, async (rows) => {
     const orders = parseAll(rows, orderSchema).filter((order) => isBoundedId(order.id));
@@ -181,7 +181,7 @@ async function inventoryCosts(scope: RefreshScope): Promise<ReadonlyMap<string, 
   return costs;
 }
 
-export async function refreshProducts(scope: RefreshScope): Promise<number> {
+export async function refreshProducts(scope: RefreshScope): Promise<RawRead> {
   const { db, tables } = scope;
   const costs = await inventoryCosts(scope);
   return eachRawBatch(db, { slug: scope.clientId, name: { source: SHOPIFY, stream: "products" } }, async (rows) => {
@@ -218,7 +218,7 @@ export async function refreshProducts(scope: RefreshScope): Promise<number> {
   });
 }
 
-export async function refreshContacts(scope: RefreshScope): Promise<number> {
+export async function refreshContacts(scope: RefreshScope): Promise<RawRead> {
   const { db, tables } = scope;
   const count = await eachRawBatch(
     db,

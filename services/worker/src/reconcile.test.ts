@@ -1,4 +1,4 @@
-import { formatInr, formatInrCompact } from "@citeladder/core";
+import { formatCompact, formatInr, formatInrCompact } from "@citeladder/core";
 import { cleanSchemaName } from "@citeladder/db";
 import { testDatabaseUrl } from "@citeladder/db/testing";
 import { sql } from "drizzle-orm";
@@ -10,6 +10,8 @@ const adminUrl = testDatabaseUrl();
 const NOVEMBER = { from: "2026-11-01", to: "2026-12-01" } as const;
 const OCTOBER = { from: "2026-10-01", to: "2026-11-01" } as const;
 const TZ = "Asia/Kolkata";
+const LAKH_PAISE = 10_000_000;
+const DASH = "—";
 
 const int = z.coerce.number().int();
 const nullableInt = int.nullable();
@@ -26,6 +28,7 @@ const homeSchema = z.object({
 const channelSchema = z.object({
   channel: z.string(),
   spend_paise: nullableInt,
+  reach: nullableInt,
   sent: nullableInt,
   clicks: nullableInt,
   orders: int,
@@ -47,15 +50,43 @@ const productSchema = z.object({
   title: z.string(),
   mrp_paise: int,
   stock: nullableInt,
-  units: int,
-  revenue_paise: int,
   ad_spend_paise: nullableInt,
   margin_paise: nullableInt,
   return_rate: nullableFloat,
 });
 
+type Channel = z.infer<typeof channelSchema>;
+
+const count = new Intl.NumberFormat("en-IN");
+
 function times(value: number | null): string {
-  return value === null ? "—" : `${value.toFixed(1)}×`;
+  return value === null ? DASH : `${value.toFixed(1)}×`;
+}
+
+function money(paise: number): string {
+  return Math.abs(paise) >= LAKH_PAISE ? formatInrCompact(paise) : formatInr(paise);
+}
+
+function reachOrSent(row: Channel): string {
+  if (row.reach !== null) return `${formatCompact(row.reach)} reach`;
+  return row.sent === null ? DASH : `${count.format(row.sent)} sent`;
+}
+
+function channelRow(row: Channel) {
+  return {
+    channel: row.channel,
+    spend: row.spend_paise === null ? DASH : formatInr(row.spend_paise),
+    reachOrSent: reachOrSent(row),
+    clicks: row.clicks === null ? DASH : count.format(row.clicks),
+    orders: row.orders,
+    revenue: money(row.revenue_paise),
+    return: row.spend_paise === null || row.spend_paise === 0 ? DASH : times(row.revenue_paise / row.spend_paise),
+  };
+}
+
+function claimBar(row: Channel): string {
+  const claimed = row.claimed_revenue_paise === null ? DASH : formatInrCompact(row.claimed_revenue_paise);
+  return `${claimed} → ${formatInrCompact(row.revenue_paise)}`;
 }
 
 describe.skipIf(adminUrl === undefined)("demo numbers reconcile with the mockups (Nov 2026)", () => {
@@ -81,44 +112,31 @@ describe.skipIf(adminUrl === undefined)("demo numbers reconcile with the mockups
   it("Home: KPI cards", async () => {
     const [november] = await view("v_home_kpis", NOVEMBER, homeSchema);
     const [october] = await view("v_home_kpis", OCTOBER, homeSchema);
-    expect(november).toBeDefined();
-    expect(october).toBeDefined();
     const now = homeSchema.parse(november);
     const before = homeSchema.parse(october);
     expect({
       attributed: formatInrCompact(now.matched_revenue_paise),
-      orders: now.matched_orders,
-      growth: Math.round((now.matched_revenue_paise / before.matched_revenue_paise - 1) * 100),
-      spendPaise: now.spend_paise,
+      orders: `${now.matched_orders} orders · ↑ ${Math.round((now.matched_revenue_paise / before.matched_revenue_paise - 1) * 100)}% vs Oct`,
+      spend: formatInrCompact(now.spend_paise ?? Number.NaN),
       returnOnSpend: times(now.return_on_spend),
-      newContacts: now.new_contacts,
+      newContacts: count.format(now.new_contacts),
     }).toEqual({
       attributed: "₹4.8L",
-      orders: 214,
-      growth: 18,
-      spendPaise: 12_640_000,
+      orders: "214 orders · ↑ 18% vs Oct",
+      spend: "₹1.26L",
       returnOnSpend: "3.8×",
-      newContacts: 1_240,
+      newContacts: "1,240",
     });
   });
 
   it("Home: by channel", async () => {
     const rows = await view("v_channel_summary", NOVEMBER, channelSchema);
-    const shown = rows.map((row) => ({
-      channel: row.channel,
-      spend: row.spend_paise === null ? "—" : formatInr(row.spend_paise),
-      sent: row.sent,
-      clicks: row.clicks,
-      orders: row.orders,
-      revenue: row.revenue_paise >= 10_000_000 ? formatInrCompact(row.revenue_paise) : formatInr(row.revenue_paise),
-      return: row.spend_paise === null || row.spend_paise === 0 ? "—" : times(row.revenue_paise / row.spend_paise),
-    }));
-    expect(shown).toEqual([
+    expect(rows.map(channelRow)).toEqual([
       {
         channel: "meta_ads",
         spend: "₹78,000",
-        sent: null,
-        clicks: 6_200,
+        reachOrSent: "4.1L reach",
+        clicks: "6,200",
         orders: 96,
         revenue: "₹2.1L",
         return: "2.7×",
@@ -126,8 +144,8 @@ describe.skipIf(adminUrl === undefined)("demo numbers reconcile with the mockups
       {
         channel: "google_ads",
         spend: "₹42,000",
-        sent: null,
-        clicks: 3_100,
+        reachOrSent: DASH,
+        clicks: "3,100",
         orders: 61,
         revenue: "₹1.4L",
         return: "3.3×",
@@ -135,88 +153,123 @@ describe.skipIf(adminUrl === undefined)("demo numbers reconcile with the mockups
       {
         channel: "whatsapp",
         spend: "₹6,400",
-        sent: 5_200,
-        clicks: 1_900,
+        reachOrSent: "5,200 sent",
+        clicks: "1,900",
         orders: 31,
         revenue: "₹71,000",
         return: "11.1×",
       },
-      { channel: "email", spend: "₹0", sent: 18_400, clicks: 1_050, orders: 22, revenue: "₹48,000", return: "—" },
-      { channel: "social", spend: "—", sent: null, clicks: null, orders: 4, revenue: "₹9,000", return: "—" },
+      {
+        channel: "email",
+        spend: DASH,
+        reachOrSent: "18,400 sent",
+        clicks: "1,050",
+        orders: 22,
+        revenue: "₹48,000",
+        return: DASH,
+      },
+      {
+        channel: "social",
+        spend: DASH,
+        reachOrSent: "62K reach",
+        clicks: "840",
+        orders: 4,
+        revenue: "₹9,000",
+        return: DASH,
+      },
     ]);
   });
 
-  it("Revenue truth: cards, claims by channel and orders with no campaign", async () => {
+  it("Revenue truth: cards, summary, claims by channel and orders with no campaign", async () => {
     const [truth] = await view("v_revenue_truth", NOVEMBER, truthSchema);
     const summary = truthSchema.parse(truth);
     const unmatched = Object.values(summary.unmatched_by_source);
+    const bySource = (source: string) => {
+      const row = summary.unmatched_by_source[source];
+      return row === undefined ? "missing" : `${row.orders} · ${formatInrCompact(row.revenue_paise)}`;
+    };
     expect({
-      shopify: [formatInrCompact(summary.shopify_revenue_paise), summary.shopify_orders],
-      matched: [formatInrCompact(summary.matched_revenue_paise), summary.matched_orders],
+      shopify: [formatInrCompact(summary.shopify_revenue_paise), `${summary.shopify_orders} orders`],
+      matched: [formatInrCompact(summary.matched_revenue_paise), `${summary.matched_orders} orders`],
       claimed: formatInrCompact(summary.claimed_revenue_paise ?? Number.NaN),
-      overClaimed: summary.over_claimed_orders,
+      overClaimed: `${summary.over_claimed_orders} orders`,
       paidLanded: summary.paid_landed_orders,
-      noCampaign: [
-        unmatched.reduce((sum, row) => sum + row.orders, 0),
-        formatInrCompact(unmatched.reduce((sum, row) => sum + row.revenue_paise, 0)),
-      ],
-      bySource: summary.unmatched_by_source,
+      noCampaign: `${unmatched.reduce((sum, row) => sum + row.orders, 0)} orders · ${formatInrCompact(unmatched.reduce((sum, row) => sum + row.revenue_paise, 0))}`,
+      unmatched: ["direct", "organic", "referral", "ai_assistant"].map(bySource),
     }).toEqual({
-      shopify: ["₹9.6L", 402],
-      matched: ["₹4.8L", 214],
+      shopify: ["₹9.6L", "402 orders"],
+      matched: ["₹4.8L", "214 orders"],
       claimed: "₹6.1L",
-      overClaimed: 38,
+      overClaimed: "38 orders",
       paidLanded: 212,
-      noCampaign: [188, "₹4.8L"],
-      bySource: {
-        direct: { orders: 96, revenue_paise: 23_200_000 },
-        organic: { orders: 52, revenue_paise: 13_000_000 },
-        referral: { orders: 31, revenue_paise: 9_600_000 },
-        ai_assistant: { orders: 9, revenue_paise: 2_400_000 },
-      },
+      noCampaign: "188 orders · ₹4.8L",
+      unmatched: ["96 · ₹2.3L", "52 · ₹1.3L", "31 · ₹96K", "9 · ₹24K"],
     });
 
     const channels = await view("v_channel_summary", NOVEMBER, channelSchema);
-    expect(
-      channels.map((row) => ({
-        channel: row.channel,
-        claimed: row.claimed_orders,
-        matched: row.orders,
-        claimedPaise: row.claimed_revenue_paise,
-        matchedPaise: row.revenue_paise,
-      })),
-    ).toEqual([
-      { channel: "meta_ads", claimed: 168, matched: 96, claimedPaise: 29_000_000, matchedPaise: 21_000_000 },
-      { channel: "google_ads", claimed: 82, matched: 61, claimedPaise: 20_000_000, matchedPaise: 14_000_000 },
-      { channel: "whatsapp", claimed: 31, matched: 31, claimedPaise: 7_100_000, matchedPaise: 7_100_000 },
-      { channel: "email", claimed: 24, matched: 22, claimedPaise: 5_200_000, matchedPaise: 4_800_000 },
-      { channel: "social", claimed: null, matched: 4, claimedPaise: null, matchedPaise: 900_000 },
-    ]);
+    const paid = channels.filter((row) => row.channel === "meta_ads" || row.channel === "google_ads");
+    expect({
+      paidClaimed: formatInrCompact(paid.reduce((sum, row) => sum + (row.claimed_revenue_paise ?? Number.NaN), 0)),
+      paidMatched: formatInrCompact(paid.reduce((sum, row) => sum + row.revenue_paise, 0)),
+      bars: channels.map(claimBar),
+      orders: channels.map((row) => [row.channel, row.claimed_orders, row.orders]),
+    }).toEqual({
+      paidClaimed: "₹4.9L",
+      paidMatched: "₹3.5L",
+      bars: ["₹2.9L → ₹2.1L", "₹2.0L → ₹1.4L", "₹71K → ₹71K", "₹52K → ₹48K", "— → ₹9K"],
+      orders: [
+        ["meta_ads", 168, 96],
+        ["google_ads", 82, 61],
+        ["whatsapp", 31, 31],
+        ["email", 24, 22],
+        ["social", null, 4],
+      ],
+    });
   });
 
-  it("Products: MRP, stock, ZOLA returns and low stock for the nine products", async () => {
+  it("Products: MRP, margin after ads, stock and returns for the nine products, and the summary counts", async () => {
     const rows = await view("v_product_margin", NOVEMBER, productSchema);
     const byTitle = new Map(rows.map((row) => [row.title, row]));
-    const zola = "ZOLA Natural Melange knitted king bed cover set (6 pcs)";
-    const expected: readonly (readonly [string, string, number])[] = [
-      ["Zig Zag Wreath Green knitted king bed cover set (6 pcs)", "₹12,999", 42],
-      ["Waseme Nutmeg and Rosy Brown king bed cover set (6 pcs)", "₹12,999", 35],
-      ["Zig Zag Kelp Brown knitted king bed cover set (6 pcs)", "₹12,999", 28],
-      ["Baby blanket and soft toy gift set", "₹2,499", 210],
-      ["Cushion cover set of 5", "₹1,999", 160],
-      ["Cecilia Ivory embroidered king bed cover set (4 pcs)", "₹11,999", 19],
-      ["Knitted cotton AC blanket, double", "₹1,799", 340],
-      ["Pathway Monument Grey king bed cover set (3 pcs)", "₹10,999", 24],
-      [zola, "₹12,999", 3],
+    const expected: readonly (readonly [string, string, string, number, string])[] = [
+      ["Zig Zag Wreath Green knitted king bed cover set (6 pcs)", "₹12,999", "₹58,000", 42, "4%"],
+      ["Waseme Nutmeg and Rosy Brown king bed cover set (6 pcs)", "₹12,999", "₹49,000", 35, "3%"],
+      ["Zig Zag Kelp Brown knitted king bed cover set (6 pcs)", "₹12,999", "₹33,000", 28, "5%"],
+      ["Baby blanket and soft toy gift set", "₹2,499", "₹41,000", 210, "2%"],
+      ["Cushion cover set of 5", "₹1,999", "₹38,000", 160, "3%"],
+      ["Cecilia Ivory embroidered king bed cover set (4 pcs)", "₹11,999", "₹14,000", 19, "6%"],
+      ["Knitted cotton AC blanket, double", "₹1,799", "₹6,000", 340, "7%"],
+      ["Pathway Monument Grey king bed cover set (3 pcs)", "₹10,999", "−₹4,000", 24, "12%"],
+      ["ZOLA Natural Melange knitted king bed cover set (6 pcs)", "₹12,999", "−₹6,200", 3, "18%"],
     ];
+    expect(rows).toHaveLength(expected.length);
     expect(
       expected.map(([title]) => {
         const row = byTitle.get(title);
-        return row === undefined ? [title, "missing"] : [title, formatInr(row.mrp_paise), row.stock];
+        if (row === undefined) return [title, "missing"];
+        return [
+          title,
+          formatInr(row.mrp_paise),
+          row.margin_paise === null ? DASH : formatInr(row.margin_paise),
+          row.stock,
+          row.return_rate === null ? DASH : `${Math.round(row.return_rate * 100)}%`,
+        ];
       }),
     ).toEqual(expected);
-    expect(rows).toHaveLength(expected.length);
-    expect(Math.round((byTitle.get(zola)?.return_rate ?? Number.NaN) * 100)).toBe(18);
-    expect(rows.filter((row) => (row.stock ?? Number.POSITIVE_INFINITY) < 10).map((row) => row.title)).toEqual([zola]);
+    const losing = rows.filter((row) => row.margin_paise !== null && row.margin_paise < 0);
+    const lowStockWithAds = rows.filter(
+      (row) => row.stock !== null && row.stock < 10 && row.ad_spend_paise !== null && row.ad_spend_paise > 0,
+    );
+    const top = ["Zig Zag Wreath Green", "Waseme Nutmeg"].map((prefix) =>
+      rows.find((row) => row.title.startsWith(prefix)),
+    );
+    expect({
+      lossMaking: losing.length,
+      lowStockWithAds: lowStockWithAds.map((row) => row.title),
+      topTwoMargin: formatInrCompact(top.reduce((sum, row) => sum + (row?.margin_paise ?? Number.NaN), 0)),
+    }).toEqual({
+      lossMaking: 2,
+      lowStockWithAds: ["ZOLA Natural Melange knitted king bed cover set (6 pcs)"],
+      topTwoMargin: "₹1.07L",
+    });
   });
 });

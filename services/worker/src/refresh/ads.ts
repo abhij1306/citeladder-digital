@@ -1,6 +1,6 @@
 import type { AdPlatform } from "@citeladder/core";
 import { z } from "zod";
-import { eachRawBatch, type RawRow } from "../raw.ts";
+import { eachRawBatch, type RawRead, type RawRow } from "@citeladder/ingest";
 import type { RefreshScope } from "./shopify.ts";
 import { excludedSet, isBoundedId, isoDay, lastByKey, providerId, rupeesToPaise } from "./values.ts";
 
@@ -44,6 +44,7 @@ const metaInsightSchema = z.object({
   date_start: isoDay,
   spend: rupeesToPaise,
   impressions: count,
+  reach: count.nullable().default(null),
   clicks: count,
   actions: actionList,
   action_values: actionList,
@@ -135,7 +136,7 @@ async function upsertAdDaily(scope: RefreshScope, rows: readonly (typeof scope.t
     });
 }
 
-async function refreshMeta(scope: RefreshScope): Promise<number> {
+async function refreshMeta(scope: RefreshScope): Promise<RawRead> {
   const [campaigns, ads, creatives] = await Promise.all([
     collect(scope, { source: META, stream: "campaigns" }, metaCampaignSchema),
     collect(scope, { source: META, stream: "ads" }, metaAdSchema),
@@ -169,6 +170,7 @@ async function refreshMeta(scope: RefreshScope): Promise<number> {
         date: row.date_start,
         spendPaise: row.spend,
         impressions: row.impressions,
+        reach: row.reach,
         clicks: row.clicks,
         platformOrders: purchases(row.actions),
         platformRevenuePaise: Math.round(purchases(row.action_values) * PAISE_PER_RUPEE),
@@ -178,7 +180,7 @@ async function refreshMeta(scope: RefreshScope): Promise<number> {
   );
 }
 
-async function refreshGoogle(scope: RefreshScope): Promise<number> {
+async function refreshGoogle(scope: RefreshScope): Promise<RawRead> {
   const campaignDays = await collect(scope, { source: GOOGLE, stream: "campaign" }, googleCampaignSchema);
   const lostShare = new Map(
     campaignDays.map((row) => [
@@ -215,6 +217,7 @@ async function refreshGoogle(scope: RefreshScope): Promise<number> {
         date: row["segments.date"],
         spendPaise: Math.round(row["metrics.cost_micros"] / MICROS_PER_PAISE),
         impressions: row["metrics.impressions"],
+        reach: null,
         clicks: row["metrics.clicks"],
         platformOrders: row["metrics.conversions"],
         platformRevenuePaise: Math.round(row["metrics.conversions_value"] * PAISE_PER_RUPEE),
@@ -224,7 +227,7 @@ async function refreshGoogle(scope: RefreshScope): Promise<number> {
   );
 }
 
-export async function refreshAds(scope: RefreshScope): Promise<{ readonly meta: number; readonly google: number }> {
+export async function refreshAds(scope: RefreshScope): Promise<{ readonly meta: RawRead; readonly google: RawRead }> {
   const meta = await refreshMeta(scope);
   const google = await refreshGoogle(scope);
   return { meta, google };

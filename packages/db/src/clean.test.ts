@@ -126,14 +126,23 @@ describe.skipIf(adminUrl === undefined)("clean schema and views", () => {
     ).toEqual([{ shopify_orders: 1, unmatched_by_source: { unattributed: { orders: 1, revenue_paise: 90_000 } } }]);
   });
 
-  it("summarises every channel and leaves unmeasured values null", async () => {
-    const none = { spend_paise: null, impressions: null, sent: null, clicks: null, orders: 0, revenue_paise: 0 };
+  it("summarises every channel with reach from Meta and social posts and leaves unmeasured values null", async () => {
+    const none = {
+      spend_paise: null,
+      impressions: null,
+      reach: null,
+      sent: null,
+      clicks: null,
+      orders: 0,
+      revenue_paise: 0,
+    };
     const unclaimed = { claimed_orders: null, claimed_revenue_paise: null };
     expect(await rowsOf(`select * from "c_${a}".v_channel_summary(${NOVEMBER})`)).toEqual([
       {
         channel: "meta_ads",
         spend_paise: 300_000,
         impressions: 10_000,
+        reach: 8_000,
         sent: null,
         clicks: 200,
         orders: 1,
@@ -145,6 +154,7 @@ describe.skipIf(adminUrl === undefined)("clean schema and views", () => {
         channel: "google_ads",
         spend_paise: 100_000,
         impressions: 5_000,
+        reach: null,
         sent: null,
         clicks: 100,
         orders: 1,
@@ -156,6 +166,7 @@ describe.skipIf(adminUrl === undefined)("clean schema and views", () => {
         channel: "whatsapp",
         spend_paise: 40_000,
         impressions: null,
+        reach: null,
         sent: 500,
         clicks: 60,
         orders: 1,
@@ -164,7 +175,7 @@ describe.skipIf(adminUrl === undefined)("clean schema and views", () => {
         claimed_revenue_paise: 150_000,
       },
       { channel: "email", ...none, ...unclaimed },
-      { channel: "social", ...none, ...unclaimed },
+      { channel: "social", ...none, reach: 1_200, clicks: 30, ...unclaimed },
     ]);
   });
 

@@ -15,7 +15,8 @@ Metabase collection. Credentials are written to the env file (default .env, mode
 Safe to re-run.
 
 Environment: ENGINE_ADMIN_USER, ENGINE_ADMIN_EMAIL, ENGINE_ADMIN_PASSWORD, <ENGINE>_BASE_URL,
-METABASE_WAREHOUSE_* and DEV_*_PORT, read from the env file when not set.
+METABASE_WAREHOUSE_* and DEV_*_PORT, read from the env file when not set. ENGINE_EXEC_SCRIPT
+(default deploy/stack.sh) runs "exec" in engine containers; install.sh sets deploy/apps.sh.
 USAGE
 }
 
@@ -277,7 +278,7 @@ twenty_client() {
 
 chatwoot_admin() {
   local output token user_id body
-  output="$(bash "$root/deploy/stack.sh" exec -e "ADMIN_EMAIL=$admin_email" chatwoot bundle exec rails runner \
+  output="$(bash "${ENGINE_EXEC_SCRIPT:-$root/deploy/stack.sh}" exec -e "ADMIN_EMAIL=$admin_email" chatwoot bundle exec rails runner \
     'print "PLATFORM_TOKEN=", PlatformApp.find_or_create_by!(name: "citeladder").access_token.token, "\n"; user = User.find_by(email: ENV.fetch("ADMIN_EMAIL")); print "USER_ID=", user.id, "\n" if user' 2>/dev/null)"
   token="$(sed -n 's/^PLATFORM_TOKEN=//p' <<<"$output")"
   user_id="$(sed -n 's/^USER_ID=//p' <<<"$output")"

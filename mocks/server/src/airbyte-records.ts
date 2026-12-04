@@ -1,10 +1,10 @@
 import { generateDemo, type DemoData } from "../../fixtures/generate.ts";
-
-export type { DemoData, DemoMessagingDay } from "../../fixtures/generate.ts";
 import type { MockDataset, ShopifyOrder } from "./dataset.ts";
 import { rupees } from "./platform.ts";
-import { customerJson, orderJson, productJson } from "./routes/shopify.ts";
 import { adJson, campaignJson, creativeJson } from "./routes/meta.ts";
+import { customerJson, orderJson, productJson } from "./routes/shopify.ts";
+
+export type { DemoData } from "../../fixtures/generate.ts";
 
 export const AIRBYTE_SOURCES = ["shopify", "facebook_marketing", "google_ads"] as const;
 export type AirbyteSource = (typeof AIRBYTE_SOURCES)[number];
@@ -39,10 +39,25 @@ function utmOf(data: DemoData, platform: "meta" | "google"): ReadonlyMap<string,
 
 function shopifyStreams(data: DemoData): AirbyteStream[] {
   const shop = data.dataset.shopify;
-  const ordersByCustomer = shop.orders.reduce((groups, order) => {
-    if (order.customerId !== null) groups.set(order.customerId, [...(groups.get(order.customerId) ?? []), order]);
-    return groups;
-  }, new Map<string, ShopifyOrder[]>());
+  const ordersByCustomer = new Map<string, ShopifyOrder[]>();
+  for (const order of shop.orders) {
+    if (order.customerId === null) continue;
+    const own = ordersByCustomer.get(order.customerId);
+    if (own === undefined) ordersByCustomer.set(order.customerId, [order]);
+    else own.push(order);
+  }
+  const customerOf = new Map(shop.customers.map((customer) => [customer.id, customer]));
+  const scopedTo = (order: ShopifyOrder): MockDataset => {
+    const customer = customerOf.get(order.customerId ?? "");
+    return {
+      ...data.dataset,
+      shopify: {
+        ...shop,
+        customers: customer === undefined ? [] : [customer],
+        orders: customer === undefined ? [] : (ordersByCustomer.get(customer.id) ?? []),
+      },
+    };
+  };
   const costBySku = new Map(data.costSheet.map((row) => [row.sku, row.costPaise]));
   const variants = shop.products.flatMap((product) => product.variants);
   const stream = (name: string, records: AirbyteRecord[]): AirbyteStream => ({
@@ -53,7 +68,7 @@ function shopifyStreams(data: DemoData): AirbyteStream[] {
   return [
     stream(
       "orders",
-      shop.orders.map((order) => ({ key: order.id, data: orderJson(order, data.dataset) })),
+      shop.orders.map((order) => ({ key: order.id, data: orderJson(order, scopedTo(order)) })),
     ),
     stream(
       "products",

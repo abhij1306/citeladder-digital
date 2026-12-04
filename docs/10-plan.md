@@ -108,12 +108,13 @@ One PR per row, in order; a PR starts when the PRs it depends on are merged. Up 
 | PR-04b | `pr/04b-mock-ads-apis` | T010 part 2: Google Ads, Meta, WhatsApp | data | PR-04 |
 | PR-05 | `pr/05-demo-data-views` | T012 (T011 moved to PR-05b) | data | PR-02 |
 | PR-05b | `pr/05b-demo-generator` | T011 | data | PR-04b |
-| PR-06 | `pr/06-ingest-worker` | T013, T014, T015 | backend (+ data, qa) | PR-05, PR-05b |
+| PR-06 | `pr/06-ingest-worker` | T013 (T014, T015 moved to PR-06b) | data | PR-05, PR-05b |
+| PR-06b | `pr/06b-worker-matching` | T014, T015 | backend (+ qa) | PR-06 |
 | PR-07 | `pr/07-mcp-servers` | T020, T021 | ai | PR-05 |
 | PR-08 | `pr/08-runtime` | T022, T023 | ai | PR-07 |
 | PR-09 | `pr/09-checks-a` | T024: revenue_truth, profit_by_product, feed_audit, paid_vs_ai_answers, creative_fatigue | ai | PR-08 |
 | PR-10 | `pr/10-checks-b` | T024: customer_voice_copy, lifecycle_gaps, budget_anomalies, incrementality_plan; eval at 100 % | ai | PR-09 |
-| PR-11 | `pr/11-agent-runs-meta` | T025, T026 | backend | PR-06, PR-10 |
+| PR-11 | `pr/11-agent-runs-meta` | T025, T026 | backend | PR-06b, PR-10 |
 | PR-12 | `pr/12-execution-eval` | T027, T028 | backend (+ ai) | PR-11 |
 | PR-13 | `pr/13-shell-admin` | T030 | frontend | PR-02, PR-03 |
 | PR-14 | `pr/14-home-revenue` | T031, T033 | frontend | PR-13, PR-11 |
@@ -121,8 +122,8 @@ One PR per row, in order; a PR starts when the PRs it depends on are merged. Up 
 | PR-16 | `pr/16-products-creatives` | T034, T035 | frontend | PR-14 |
 | PR-17 | `pr/17-connections-agents` | T036 | frontend | PR-13, PR-11 |
 | PR-18 | `pr/18-engine-profiles` | T040 | infra | PR-01 |
-| PR-19 | `pr/19-listmonk-chatwoot` | T041, T042 | backend | PR-18, PR-06 |
-| PR-20 | `pr/20-twenty-postiz` | T043, T045 | backend | PR-18, PR-06 |
+| PR-19 | `pr/19-listmonk-chatwoot` | T041, T042 | backend | PR-18, PR-06b |
+| PR-20 | `pr/20-twenty-postiz` | T043, T045 | backend | PR-18, PR-06b |
 | PR-21 | `pr/21-n8n-flows` | T044 | backend | PR-19, PR-20 |
 | PR-22 | `pr/22-campaigns` | T046 | frontend | PR-19, PR-20, PR-13 |
 | PR-23 | `pr/23-flows-contacts` | T047, T048 | frontend | PR-21, PR-13 |
@@ -132,7 +133,7 @@ One PR per row, in order; a PR starts when the PRs it depends on are merged. Up 
 | PR-27 | `pr/27-regression-visual` | T060 | qa | all above |
 | PR-28 | `pr/28-handover-docs` | T061 | backend | PR-27 |
 
-Milestone gates run after the last PR of each milestone (M0: PR-03, M1: PR-06, M2: PR-12, M3: PR-17, M4: PR-23, M5: PR-26, M6: PR-28). A fix found by a milestone gate goes in its own PR, sized by the same rule (batch small fixes together).
+Milestone gates run after the last PR of each milestone (M0: PR-03, M1: PR-06b, M2: PR-12, M3: PR-17, M4: PR-23, M5: PR-26, M6: PR-28). A fix found by a milestone gate goes in its own PR, sized by the same rule (batch small fixes together).
 
 ## Final acceptance (all must pass)
 

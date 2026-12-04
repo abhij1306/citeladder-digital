@@ -2,7 +2,7 @@ import { PLATFORMS } from "@citeladder/core";
 import type { CleanTables, Database } from "@citeladder/db";
 import { and, gt, gte, inArray, or, sql } from "drizzle-orm";
 import { z } from "zod";
-import { RAW_BATCH } from "../raw.ts";
+import { RAW_BATCH } from "@citeladder/ingest";
 import { excludedSet } from "../refresh/values.ts";
 import { indexCampaigns, matchOrder, type CampaignIndex } from "./rules.ts";
 

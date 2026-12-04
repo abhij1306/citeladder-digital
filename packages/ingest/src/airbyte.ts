@@ -1,7 +1,12 @@
 import { z } from "zod";
-import type { AirbyteConnections } from "../config.ts";
 import { DEFAULT_RETRY, fetchWithRetry, HttpError, type Fetch, type RetryPolicy } from "./http.ts";
-import type { Ingestor } from "./ingestor.ts";
+import { INGEST_TARGETS, type Ingestor } from "./ingestor.ts";
+
+export const airbyteConnectionsSchema = z.record(
+  z.string(),
+  z.partialRecord(z.enum(INGEST_TARGETS), z.array(z.uuid()).min(1)),
+);
+export type AirbyteConnections = z.infer<typeof airbyteConnectionsSchema>;
 
 export const AIRBYTE_JOB_STATUSES = ["pending", "running", "incomplete", "failed", "succeeded", "cancelled"] as const;
 export type AirbyteJobStatus = (typeof AIRBYTE_JOB_STATUSES)[number];
@@ -25,6 +30,7 @@ export type AirbyteSettings = {
   readonly retry: RetryPolicy;
   readonly pollMs: number;
   readonly timeoutMs: number;
+  readonly requestTimeoutMs: number;
 };
 
 export class AirbyteSyncError extends Error {
@@ -44,15 +50,28 @@ export type AirbyteClient = {
 };
 
 const TERMINAL = new Set<AirbyteJobStatus>(["failed", "succeeded", "cancelled"]);
+const CONFLICT = 409;
+const ACTIVE_JOB_SCAN = 5;
+
+function withoutTrailingSlashes(url: string): string {
+  let end = url.length;
+  while (end > 0 && url.charAt(end - 1) === "/") end -= 1;
+  return url.slice(0, end);
+}
 
 export function createAirbyteClient(settings: AirbyteSettings): AirbyteClient {
-  const base = settings.apiBase.replace(/\/+$/, "");
+  const base = withoutTrailingSlashes(settings.apiBase);
 
-  async function call(path: string, init: RequestInit): Promise<Response> {
+  async function call(path: string, init: RequestInit, conflictOk = false): Promise<Response> {
     const url = `${base}${path}`;
-    const response = await fetchWithRetry(settings.fetch, { url, init }, settings.retry);
-    if (!response.ok && response.status !== 409) throw new HttpError(response.status, url);
-    return response;
+    const response = await fetchWithRetry(
+      settings.fetch,
+      { url, init: { ...init, signal: AbortSignal.timeout(settings.requestTimeoutMs) } },
+      settings.retry,
+    );
+    if (response.ok || (conflictOk && response.status === CONFLICT)) return response;
+    await response.body?.cancel();
+    throw new HttpError(response.status, url);
   }
 
   let cached: { readonly value: string; readonly until: number } | undefined;
@@ -73,29 +92,35 @@ export function createAirbyteClient(settings: AirbyteSettings): AirbyteClient {
     return parsed.access_token;
   }
 
-  async function authed(path: string, init: RequestInit = {}): Promise<Response> {
-    const bearer = await token();
-    return call(path, {
-      ...init,
-      headers: { ...init.headers, authorization: `Bearer ${bearer}`, "content-type": "application/json" },
-    });
+  async function authed(path: string, init: RequestInit = {}, conflictOk = false): Promise<Response> {
+    const headers = new Headers(init.headers);
+    headers.set("authorization", `Bearer ${await token()}`);
+    headers.set("content-type", "application/json");
+    return call(path, { ...init, headers }, conflictOk);
   }
 
-  async function runningJob(connectionId: string): Promise<AirbyteJob | undefined> {
-    const query = new URLSearchParams({ connectionId, jobType: "sync", status: "running", limit: "1" });
+  async function activeJob(connectionId: string): Promise<AirbyteJob | undefined> {
+    const query = new URLSearchParams({
+      connectionId,
+      jobType: "sync",
+      orderBy: "createdAt|DESC",
+      limit: String(ACTIVE_JOB_SCAN),
+    });
     const response = await authed(`/jobs?${query.toString()}`);
-    return jobListSchema.parse(await response.json()).data[0];
+    return jobListSchema.parse(await response.json()).data.find((job) => !TERMINAL.has(job.status));
   }
 
   async function triggerSync(connectionId: string): Promise<AirbyteJob> {
-    const response = await authed("/jobs", {
-      method: "POST",
-      body: JSON.stringify({ connectionId, jobType: "sync" }),
-    });
-    if (response.status !== 409) return jobSchema.parse(await response.json());
-    const running = await runningJob(connectionId);
-    if (running === undefined) throw new HttpError(409, `${base}/jobs`);
-    return running;
+    const response = await authed(
+      "/jobs",
+      { method: "POST", body: JSON.stringify({ connectionId, jobType: "sync" }) },
+      true,
+    );
+    if (response.status !== CONFLICT) return jobSchema.parse(await response.json());
+    await response.body?.cancel();
+    const active = await activeJob(connectionId);
+    if (active === undefined) throw new HttpError(CONFLICT, `${base}/jobs`);
+    return active;
   }
 
   async function getJob(jobId: string): Promise<AirbyteJob> {
@@ -146,5 +171,6 @@ export function airbyteSettings(
     retry: DEFAULT_RETRY,
     pollMs: 15_000,
     timeoutMs: 3_600_000,
+    requestTimeoutMs: 60_000,
   };
 }

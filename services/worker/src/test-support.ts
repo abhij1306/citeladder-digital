@@ -2,7 +2,7 @@ import { createLogger } from "@citeladder/core";
 import { createClient } from "@citeladder/db";
 import { createTestDatabase, type TestDatabase } from "@citeladder/db/testing";
 import { demoData } from "@citeladder/mocks-server/airbyte";
-import { createFixtureIngestor } from "./ingest/fixture.ts";
+import { createFixtureIngestor } from "@citeladder/ingest";
 import { runJob, type JobDeps, type JobName } from "./jobs.ts";
 import { chainedJobId } from "./queues.ts";
 

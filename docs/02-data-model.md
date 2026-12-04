@@ -51,6 +51,10 @@ Views used by the UI: `v_home_kpis(period)`, `v_channel_summary(period)`, `v_rev
 
 As built (PR-05): clean tables are Drizzle definitions in `packages/db/src/clean-schema.ts`, generated as `c_template` DDL into `packages/db/clean/migrations` and applied per client by `applyCleanSchema` (ledger `core.clean_migrations`), from `createClient` and `pnpm db:migrate`. Period views are SQL functions taking client-local dates with an exclusive end and the time zone, e.g. `select * from c_demo_home_textiles.v_revenue_truth('2026-11-01', '2026-12-01', 'Asia/Kolkata')`; `v_creative_health(p_to, p_weeks)` returns weekly CTRs; `product_returns_90d` and `v_segment_summary` are plain views. Rules are in `docs/decisions.md`.
 
+As built (PR-06): `packages/ingest` writes `raw_<client>.<source>_raw__stream_<stream>` tables with Airbyte's raw columns (record in `_airbyte_data`), through one `Ingestor` (`ingest({ clientId, target: 'shopify' | 'ads' })`) chosen by `INGEST_MODE` (`fixture` | `airbyte`). Streams and rules are in `docs/decisions.md`.
+
+As built (PR-06b): `services/worker` runs the schedules below per client (queues `ingest` and `pipeline`, `GET /health` on `HEALTH_PORT`); `refresh` fills the clean tables from the raw streams, `match_orders` writes `order_attribution` with the rules below, `pull_engines` loads demo engine data until the adapters land. `ad_daily` has a nullable `reach` (Meta). Details in `docs/decisions.md`.
+
 ## Ingestion schedules (worker, Asia/Kolkata)
 
 | Job | Schedule | Lookback | Notes |

@@ -1,22 +1,13 @@
 import { randomBytes } from "node:crypto";
 import postgres from "postgres";
-import { z } from "zod";
 import { connect, runMigrations, type Connection } from "./connection.ts";
+
+export { pgErrorCode } from "./errors.ts";
 
 export type TestDatabase = Connection & {
   readonly url: string;
   readonly prefix: string;
 };
-
-const pgErrorSchema = z.union([
-  z.object({ code: z.string() }),
-  z.object({ cause: z.object({ code: z.string() }) }).transform((error) => error.cause),
-]);
-
-export function pgErrorCode(error: unknown): string {
-  const parsed = pgErrorSchema.safeParse(error);
-  return parsed.success ? parsed.data.code : "unknown";
-}
 
 export function testDatabaseUrl(env: NodeJS.ProcessEnv = process.env): string | undefined {
   return [env["TEST_DATABASE_URL"], env["DATABASE_URL"]].find((url) => url !== undefined && url !== "");

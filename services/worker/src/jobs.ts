@@ -1,10 +1,10 @@
 import { clientSlugSchema, type Logger } from "@citeladder/core";
 import { cleanTablesFor, schema, type Database } from "@citeladder/db";
+import type { Ingestor, IngestTarget, RawRead } from "@citeladder/ingest";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { contactKeyer } from "./contact-key.ts";
 import { pullEngineFixtures, type EngineFixtureSource } from "./engines.ts";
-import type { Ingestor, IngestTarget } from "./ingest/ingestor.ts";
 import { campaignFingerprint, matchOrders } from "./match/job.ts";
 import { refreshAds } from "./refresh/ads.ts";
 import { refreshContacts, refreshOrders, refreshProducts, type RefreshScope } from "./refresh/shopify.ts";
@@ -66,6 +66,10 @@ async function ingest(deps: JobDeps, run: ClientRun & { readonly target: IngestT
   }
 }
 
+function rowsOf(read: RawRead): number | string {
+  return read.kind === "missing" ? "missing" : read.rows;
+}
+
 async function refresh(deps: JobDeps, run: ClientRun): Promise<JobCounts> {
   const tables = cleanTablesFor(run.clientId);
   const scope: RefreshScope = {
@@ -81,7 +85,14 @@ async function refresh(deps: JobDeps, run: ClientRun): Promise<JobCounts> {
   const ads = await refreshAds(scope);
   const rematchAll = before !== (await campaignFingerprint(deps.db, tables));
   await deps.enqueue("match_orders", { clientId: run.clientId, after: run.id, rematchAll });
-  return { products, orders, contacts, metaAdDays: ads.meta, googleAdDays: ads.google, rematchAll: String(rematchAll) };
+  return {
+    products: rowsOf(products),
+    orders: rowsOf(orders),
+    contacts: rowsOf(contacts),
+    metaAdDays: rowsOf(ads.meta),
+    googleAdDays: rowsOf(ads.google),
+    rematchAll: String(rematchAll),
+  };
 }
 
 async function pullEngines(deps: JobDeps, run: ClientRun): Promise<JobCounts> {

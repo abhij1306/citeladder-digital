@@ -128,7 +128,7 @@ describe.skipIf(adminUrl === undefined || redisUrl === undefined)("worker jobs o
 
       const novemberMatched = `select count(*) from c_x.order_attribution a join c_x.period_orders('2026-11-01', '2026-12-01') p using (order_id) where a.method <> 'none'`;
       const before = { orders: await count("select count(*) from c_x.orders"), matched: await count(novemberMatched) };
-      expect(before).toEqual({ orders: 3_465, matched: 214 });
+      expect(before).toEqual({ orders: 3_468, matched: 214 });
 
       await run("ingest_shopify", "again");
       await expect(chainAfter("ingest_shopify", "again")).resolves.toMatchObject({ excluded: expect.any(Number) });

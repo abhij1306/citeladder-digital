@@ -4,11 +4,11 @@ exports[`demo_home_textiles generator > is deterministic and matches the committ
 {
   "customers": 18420,
   "firstOrder": "2025-11-01T10:39:00+05:30",
-  "ga4Rows": 3198,
+  "ga4Rows": 3201,
   "googleAdDaily": 1580,
   "lastOrder": "2026-11-30T23:54:00+05:30",
   "metaInsights": 1975,
-  "orders": 3465,
-  "sha256": "b0bf808c291be09b805e2c2faf3adc085b57a1d1863193a895ea251f8b635cf8",
+  "orders": 3468,
+  "sha256": "09a80f5b96c51f403f17f4cf5096b9edda1d8e861ffb844ab0b591615fe98e17",
 }
 `;

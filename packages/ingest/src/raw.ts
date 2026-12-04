@@ -8,17 +8,19 @@ export const RAW_BATCH = 1_000;
 export type RawStreamName = { readonly source: string; readonly stream: string };
 export type RawRecord = { readonly key: string; readonly data: Readonly<Record<string, unknown>> };
 export type RawRow = { readonly id: string; readonly data: unknown };
+export type RawRead = { readonly kind: "missing" } | { readonly kind: "read"; readonly rows: number };
 
 type Executor = Pick<Database, "execute">;
 
 const STREAM_PART = /^[a-z0-9_]{1,40}$/;
 const rawRowSchema = z.object({ id: z.string(), data: z.unknown() });
 const countSchema = z.object({ count: z.coerce.number().int() });
+const existsSchema = z.object({ present: z.boolean() });
 
 export function rawTableName(name: RawStreamName): string {
   const parts = [name.source, name.stream];
   if (!parts.every((part) => STREAM_PART.test(part))) throw new RangeError(`bad raw stream ${parts.join("/")}`);
-  return `${name.source}__${name.stream}`;
+  return `${name.source}_raw__stream_${name.stream}`;
 }
 
 function table(slug: string, name: RawStreamName) {
@@ -32,8 +34,16 @@ function rawId(name: RawStreamName, key: string): string {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-5${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
 }
 
-export async function ensureRawTable(db: Executor, slug: string, name: RawStreamName): Promise<void> {
-  await db.execute(sql`
+async function rawTableExists(db: Executor, slug: string, name: RawStreamName): Promise<boolean> {
+  const qualified = `${clientObjects(slug).rawSchema}.${rawTableName(name)}`;
+  const [row] = await db.execute(sql`select to_regclass(${qualified}) is not null as present`);
+  return existsSchema.parse(row).present;
+}
+
+async function createRawTable(tx: Executor, slug: string, name: RawStreamName): Promise<void> {
+  const lockKey = ["raw", slug, rawTableName(name)].join(":");
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${lockKey}))`);
+  await tx.execute(sql`
     create table if not exists ${table(slug, name)} (
       _airbyte_raw_id text primary key,
       _airbyte_extracted_at timestamptz not null,
@@ -46,7 +56,7 @@ export async function ensureRawTable(db: Executor, slug: string, name: RawStream
 }
 
 export async function replaceRawStream(
-  db: Database,
+  tx: Executor,
   target: { readonly slug: string; readonly name: RawStreamName; readonly extractedAt: Date },
   records: readonly RawRecord[],
 ): Promise<number> {
@@ -54,41 +64,39 @@ export async function replaceRawStream(
   const batches = Array.from({ length: Math.ceil(records.length / RAW_BATCH) }, (_, index) =>
     records.slice(index * RAW_BATCH, (index + 1) * RAW_BATCH),
   );
-  await db.transaction(async (tx) => {
-    await ensureRawTable(tx, slug, name);
-    await tx.execute(sql`delete from ${table(slug, name)}`);
-    await batches.reduce<Promise<unknown>>(
-      (previous, batch) =>
-        previous.then(() =>
-          tx.execute(sql`
-            insert into ${table(slug, name)} (_airbyte_raw_id, _airbyte_extracted_at, _airbyte_loaded_at, _airbyte_data, _airbyte_generation_id)
-            values ${sql.join(
-              batch.map(
-                (record) =>
-                  sql`(${rawId(name, record.key)}, ${extractedAt.toISOString()}::timestamptz, now(), ${JSON.stringify(record.data)}::jsonb, 0)`,
-              ),
-              sql`, `,
-            )}
-          `),
-        ),
-      Promise.resolve(),
-    );
-  });
+  await createRawTable(tx, slug, name);
+  await tx.execute(sql`delete from ${table(slug, name)}`);
+  await batches.reduce<Promise<unknown>>(
+    (previous, batch) =>
+      previous.then(() =>
+        tx.execute(sql`
+          insert into ${table(slug, name)} (_airbyte_raw_id, _airbyte_extracted_at, _airbyte_loaded_at, _airbyte_data, _airbyte_generation_id)
+          values ${sql.join(
+            batch.map(
+              (record) =>
+                sql`(${rawId(name, record.key)}, ${extractedAt.toISOString()}::timestamptz, now(), ${JSON.stringify(record.data)}::jsonb, 0)`,
+            ),
+            sql`, `,
+          )}
+        `),
+      ),
+    Promise.resolve(),
+  );
   return records.length;
 }
 
-export async function countRaw(db: Executor, slug: string, name: RawStreamName): Promise<number> {
-  await ensureRawTable(db, slug, name);
+export async function countRaw(db: Executor, slug: string, name: RawStreamName): Promise<RawRead> {
+  if (!(await rawTableExists(db, slug, name))) return { kind: "missing" };
   const [row] = await db.execute(sql`select count(*) as count from ${table(slug, name)}`);
-  return countSchema.parse(row).count;
+  return { kind: "read", rows: countSchema.parse(row).count };
 }
 
 export async function eachRawBatch(
   db: Executor,
   input: { readonly slug: string; readonly name: RawStreamName },
   visit: (rows: readonly RawRow[]) => Promise<void>,
-): Promise<number> {
-  await ensureRawTable(db, input.slug, input.name);
+): Promise<RawRead> {
+  if (!(await rawTableExists(db, input.slug, input.name))) return { kind: "missing" };
   const step = async (after: string, seen: number): Promise<number> => {
     const rows = await db.execute(sql`
       select _airbyte_raw_id as id, _airbyte_data as data from ${table(input.slug, input.name)}
@@ -102,5 +110,5 @@ export async function eachRawBatch(
     await visit(parsed);
     return parsed.length < RAW_BATCH ? seen + parsed.length : step(last.id, seen + parsed.length);
   };
-  return step("", 0);
+  return { kind: "read", rows: await step("", 0) };
 }

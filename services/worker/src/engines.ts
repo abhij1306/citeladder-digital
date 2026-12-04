@@ -1,14 +1,20 @@
 import { AD_PLATFORMS, type Platform } from "@citeladder/core";
 import type { CleanTables, Database } from "@citeladder/db";
 import type { DemoData } from "@citeladder/mocks-server/airbyte";
-import { RAW_BATCH } from "./raw.ts";
+import { RAW_BATCH } from "@citeladder/ingest";
 import { excludedSet } from "./refresh/values.ts";
 
-export type EngineFixture = Pick<DemoData, "campaigns" | "segments" | "messaging">;
+export type EngineFixture = Pick<DemoData, "campaigns" | "segments" | "messaging" | "socialPosts">;
 export type EngineFixtureSource = (clientId: string) => EngineFixture | null;
 
 export type EnginePullResult =
-  | { readonly kind: "loaded"; readonly campaigns: number; readonly segments: number; readonly messagingDays: number }
+  | {
+      readonly kind: "loaded";
+      readonly campaigns: number;
+      readonly segments: number;
+      readonly messagingDays: number;
+      readonly socialPosts: number;
+    }
   | { readonly kind: "skipped"; readonly reason: string };
 
 const AD_PLATFORM_SET = new Set<Platform>(AD_PLATFORMS);
@@ -67,11 +73,31 @@ export async function pullEngineFixtures(
         ),
       Promise.resolve(),
     );
+    await chunks(fixture.socialPosts).reduce<Promise<unknown>>(
+      (previous, batch) =>
+        previous.then(() =>
+          tx
+            .insert(tables.socialPosts)
+            .values(
+              batch.map((post) => ({
+                ...post,
+                scheduledAt: new Date(post.scheduledAt),
+                publishedAt: new Date(post.publishedAt),
+              })),
+            )
+            .onConflictDoUpdate({
+              target: tables.socialPosts.postId,
+              set: excludedSet(tables.socialPosts, ["postId"]),
+            }),
+        ),
+      Promise.resolve(),
+    );
   });
   return {
     kind: "loaded",
     campaigns: campaigns.length,
     segments: fixture.segments.length,
     messagingDays: fixture.messaging.length,
+    socialPosts: fixture.socialPosts.length,
   };
 }

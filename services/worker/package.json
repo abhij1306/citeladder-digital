@@ -11,6 +11,7 @@
   "dependencies": {
     "@citeladder/core": "workspace:*",
     "@citeladder/db": "workspace:*",
+    "@citeladder/ingest": "workspace:*",
     "@citeladder/mocks-server": "workspace:*",
     "bullmq": "6.7.8",
     "drizzle-orm": "0.45.4",
