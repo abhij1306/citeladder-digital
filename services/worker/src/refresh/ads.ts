@@ -1,11 +1,15 @@
 import type { AdPlatform } from "@citeladder/core";
 import { z } from "zod";
-import { eachRawBatch, type RawRead, type RawRow } from "@citeladder/ingest";
+import { eachRawBatch, type RawRead, type RawRow, type RawStreamName } from "@citeladder/ingest";
 import type { RefreshScope } from "./shopify.ts";
 import { excludedSet, isBoundedId, isoDay, lastByKey, providerId, rupeesToPaise } from "./values.ts";
 
 const META = "facebook_marketing";
 const GOOGLE = "google_ads";
+export const AD_DAY_STREAMS: Readonly<Record<AdPlatform, RawStreamName>> = {
+  meta: { source: META, stream: "ads_insights" },
+  google: { source: GOOGLE, stream: "ad_group_ad" },
+};
 const PAISE_PER_RUPEE = 100;
 const MICROS_PER_PAISE = 10_000;
 const PURCHASE_ACTIONS = ["purchase", "omni_purchase", "offsite_conversion.fb_pixel_purchase"] as const;
@@ -166,7 +170,7 @@ async function refreshMeta(scope: RefreshScope): Promise<RawRead> {
       utmCampaign: utmOf.get(campaign.id) ?? null,
     })),
   );
-  return eachRawBatch(scope.db, { slug: scope.clientId, name: { source: META, stream: "ads_insights" } }, (rows) =>
+  return eachRawBatch(scope.db, { slug: scope.clientId, name: AD_DAY_STREAMS.meta }, (rows) =>
     upsertAdDaily(
       scope,
       parseAll(rows, metaInsightSchema).map((row) => ({
@@ -213,7 +217,7 @@ async function refreshGoogle(scope: RefreshScope): Promise<RawRead> {
       };
     }),
   );
-  return eachRawBatch(scope.db, { slug: scope.clientId, name: { source: GOOGLE, stream: "ad_group_ad" } }, (rows) =>
+  return eachRawBatch(scope.db, { slug: scope.clientId, name: AD_DAY_STREAMS.google }, (rows) =>
     upsertAdDaily(
       scope,
       parseAll(rows, googleAdSchema).map((row) => ({

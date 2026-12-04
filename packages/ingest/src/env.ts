@@ -1,9 +1,6 @@
-import type { Database } from "@citeladder/db";
 import { z } from "zod";
-import { airbyteConnectionsSchema, airbyteSettings, createAirbyteClient, createAirbyteIngestor } from "./airbyte.ts";
+import { airbyteConnectionsSchema, airbyteSettings, createAirbyteClient } from "./airbyte.ts";
 import { createAirbyteSyncs, type AirbyteSyncs } from "./airbyte-sync.ts";
-import { createFixtureIngestor, type FixtureSource } from "./fixture.ts";
-import type { Ingestor } from "./ingestor.ts";
 
 const jsonText = z.string().transform((text, context) => {
   try {
@@ -54,23 +51,6 @@ export function syncTrackingFromEnv(env: NodeJS.ProcessEnv): SyncTracking {
       return { kind: "fixture" };
     case "airbyte":
       return { kind: "airbyte", syncs: createAirbyteSyncs(clientFromEnv(parsed), parsed.AIRBYTE_CONNECTIONS) };
-    default: {
-      const unreachable: never = parsed;
-      return unreachable;
-    }
-  }
-}
-
-export function ingestorFromEnv(
-  env: NodeJS.ProcessEnv,
-  deps: { readonly db: Database; readonly fixtureFor: FixtureSource },
-): Ingestor {
-  const parsed = parseIngestEnv(env);
-  switch (parsed.INGEST_MODE) {
-    case "fixture":
-      return createFixtureIngestor(deps.db, deps.fixtureFor);
-    case "airbyte":
-      return createAirbyteIngestor(clientFromEnv(parsed), parsed.AIRBYTE_CONNECTIONS);
     default: {
       const unreachable: never = parsed;
       return unreachable;

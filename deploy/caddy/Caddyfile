@@ -37,6 +37,16 @@ http://bi.{$BASE_DOMAIN} {
 	import upstream metabase:3000
 }
 
+http://mcp.{$BASE_DOMAIN} {
+	handle_path /actions/* {
+		import upstream actions-mcp:8080
+	}
+	handle_path /warehouse/* {
+		import upstream warehouse-mcp:8080
+	}
+	respond "not found" 404
+}
+
 http://status.{$BASE_DOMAIN} {
 	import upstream uptime-kuma:3001
 }

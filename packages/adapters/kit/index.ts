@@ -4,6 +4,16 @@ import { z } from "zod";
 
 export { HttpError, type Fetch, type RetryPolicy };
 
+export class EngineHttpError extends HttpError {
+  readonly body: string;
+
+  constructor(status: number, input: { readonly url: string; readonly body: string }) {
+    super(status, input.url);
+    this.name = "EngineHttpError";
+    this.body = input.body;
+  }
+}
+
 export type HealthResult =
   { readonly kind: "ok"; readonly detail: string } | { readonly kind: "down"; readonly reason: string };
 
@@ -72,6 +82,22 @@ function requestHeaders(http: EngineHttp, request: EngineRequest<unknown>): Reco
   };
 }
 
+async function boundedText(response: Response, maxBytes: number): Promise<string> {
+  const reader = response.body?.getReader();
+  if (reader === undefined) return "";
+  const chunks: Uint8Array[] = [];
+  const readUpTo = async (size: number): Promise<number> => {
+    if (size >= maxBytes) return size;
+    const { done, value } = await reader.read();
+    if (done) return size;
+    chunks.push(value);
+    return readUpTo(size + value.byteLength);
+  };
+  await readUpTo(0);
+  await reader.cancel();
+  return new TextDecoder().decode(Buffer.concat(chunks).subarray(0, maxBytes));
+}
+
 export async function requestJson<T>(http: EngineHttp, request: EngineRequest<T>): Promise<T> {
   const search = new URLSearchParams(
     request.query?.map(([key, value]): [string, string] => [key, value]) ?? [],
@@ -91,8 +117,8 @@ export async function requestJson<T>(http: EngineHttp, request: EngineRequest<T>
   const fields = { engine: http.engine, method: request.method, path: request.path, status: response.status };
   http.logger.info("engine request", { ...fields, ms: Date.now() - started });
   if (!response.ok) {
-    await response.body?.cancel();
-    throw new HttpError(response.status, `${http.baseUrl}${request.path}`);
+    const body = await boundedText(response, LIMITS.externalTextBytes);
+    throw new EngineHttpError(response.status, { url: `${http.baseUrl}${request.path}`, body });
   }
   return request.schema.parse(await response.json());
 }

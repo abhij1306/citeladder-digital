@@ -135,6 +135,7 @@ export const agentRuns = core.table(
     actionsRaised: integer("actions_raised").notNull().default(0),
     error: text("error"),
     transcriptRef: text("transcript_ref"),
+    summary: text("summary"),
   },
   (t) => [
     unique("agent_runs_client_id").on(t.clientId, t.id),
@@ -146,6 +147,7 @@ export const agentRuns = core.table(
     index("agent_runs_client_check_started").on(t.clientId, t.checkKey, t.startedAt.desc()),
     check("agent_runs_status", oneOf(t.status, RUN_STATUSES)),
     check("agent_runs_finished_when_done", sql.raw(`("status" = 'running') = ("finished_at" is null)`)),
+    check("agent_runs_summary_length", sql.raw(`char_length("summary") <= ${LIMITS.runSummaryChars}`)),
     check(
       "agent_runs_counts",
       sql.raw(`"tokens_in" >= 0 and "tokens_out" >= 0 and "cost_usd_micros" >= 0 and "actions_raised" >= 0`),

@@ -102,7 +102,7 @@ describe.skipIf(adminUrl === undefined)("demo numbers reconcile with the mockups
 
   beforeAll(async () => {
     demo = await createDemoClient(adminUrl ?? "");
-    await runInline(demo, ["pull_engines", "ingest_shopify", "ingest_ads"]);
+    await runInline(demo, { names: ["pull_engines", "ingest_shopify", "ingest_ads"] });
   }, 180_000);
 
   afterAll(async () => {
