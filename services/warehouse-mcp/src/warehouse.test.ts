@@ -139,6 +139,22 @@ describe.skipIf(adminUrl === undefined)("warehouse-mcp", () => {
     expect(new Set(rows.map((row) => row.customer_key))).toEqual(new Set(["[hashed]"]));
   });
 
+  it("masks hashes inside arrays, JSON, changed case and error messages", async () => {
+    const result = await call(runFor(a), "sql.query", {
+      sql: "select array_agg(customer_key) as keys, upper(min(customer_key)) as upper_key, json_agg(o) as orders from (select * from orders limit 2) o",
+    });
+    expect(JSON.stringify(result.structuredContent)).not.toMatch(/[0-9a-f]{64}/i);
+    expect(result.structuredContent?.["masked_hashes"]).toBe(3);
+    const failed = await call(runFor(a), "sql.query", { sql: "select customer_key::int from orders limit 1" });
+    expect(failed.isError).toBe(true);
+    expect(JSON.stringify(failed.structuredContent)).not.toMatch(/[0-9a-f]{64}/i);
+  });
+
+  it("asks for aliases when columns repeat", async () => {
+    const result = await call(runFor(a), "sql.query", { sql: "select 1 as n, 2 as n" });
+    expect(result.structuredContent).toMatchObject({ code: "duplicate_columns" });
+  });
+
   it("lists only the client's own tables, views and functions with descriptions", async () => {
     const result = await call(runFor(a), "sql.schema");
     const listing = result.structuredContent as {

@@ -25,6 +25,11 @@ describe("unsourcedMentions", () => {
     ).toEqual([]);
   });
 
+  it("keeps rounded lakh, crore and thousand amounts within 5 %", () => {
+    expect(unsourcedMentions("₹1 crore", evidenceNumbers([{ paise: 600_000_000 }]))).toEqual(["₹1 crore"]);
+    expect(unsourcedMentions("₹1 crore", evidenceNumbers([{ paise: 1_020_000_000 }]))).toEqual([]);
+  });
+
   it("names every number the evidence does not hold", () => {
     expect(unsourcedMentions("61 claimed; spend ₹16,000; 40% lost", sourced)).toEqual(["61", "₹16,000", "40%"]);
   });
@@ -36,6 +41,10 @@ describe("evidenceMoved", () => {
   it("is true when a shared number moved by at least 20 %", () => {
     expect(evidenceMoved(before, [{ snapshot: [{ claimed: 70, matched: 41 }] }])).toBe(true);
     expect(evidenceMoved([{ value: 0 }], [{ value: 3 }])).toBe(true);
+  });
+
+  it("compares numbers that Postgres returned as strings", () => {
+    expect(evidenceMoved([{ spend_paise: "500000" }], [{ spend_paise: "1500000" }])).toBe(true);
   });
 
   it("is false for small moves or numbers with no counterpart", () => {

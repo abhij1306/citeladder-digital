@@ -1,7 +1,7 @@
 import type { Logger } from "@citeladder/core";
 import { serve, type ServerType } from "@hono/node-server";
 import { createMcpHandler, type McpServer } from "@modelcontextprotocol/server";
-import { verifyRunToken, type RunContext } from "./run-token.ts";
+import { runContextSchema, verifyRunToken, type RunContext } from "./run-token.ts";
 
 export const MCP_PATH = "/mcp";
 export const HEALTH_PATH = "/healthz";
@@ -30,9 +30,9 @@ function bearerToken(request: Request): string | undefined {
 export function createMcpFetch(options: McpFetchOptions): (request: Request) => Promise<Response> {
   const handler = createMcpHandler(
     (ctx) => {
-      const run = ctx.authInfo === undefined ? undefined : verifyRunToken(ctx.authInfo.token, options.secret);
-      if (run === undefined) throw new Error("request reached the MCP handler without a verified run token");
-      return options.factory(run);
+      const run = runContextSchema.safeParse(ctx.authInfo?.extra?.["run"]);
+      if (!run.success) throw new Error("request reached the MCP handler without a verified run token");
+      return options.factory(run.data);
     },
     { onerror: (error: Error) => options.logger.error("mcp handler error", { error: error.message }) },
   );
@@ -51,6 +51,7 @@ export function createMcpFetch(options: McpFetchOptions): (request: Request) => 
         clientId: run.clientId,
         scopes: [],
         expiresAt: run.expiresAt,
+        extra: { run },
       },
     });
   };

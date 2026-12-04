@@ -18,6 +18,8 @@ const MULTIPLIERS: Readonly<Record<string, number>> = {
 };
 
 const MOVED_RATIO = 0.2;
+const ROUNDED_SUFFIX_RATIO = 0.05;
+const PLAIN_NUMBER = /^-?\d+(?:\.\d+)?$/;
 
 function suffixOf(raw: string | undefined): string {
   return (raw ?? "").trim().toLowerCase();
@@ -30,7 +32,8 @@ export function mentionsIn(text: string): readonly Mention[] {
     const multiplier = MULTIPLIERS[suffix] ?? 1;
     const decimals = digits.split(".")[1]?.length ?? 0;
     const value = Number(digits) * multiplier;
-    const tolerance = (multiplier * 10 ** -decimals) / 2;
+    const halfUnit = (multiplier * 10 ** -decimals) / 2;
+    const tolerance = multiplier > 1 ? Math.min(halfUnit, value * ROUNDED_SUFFIX_RATIO) : halfUnit;
     const rupees = match[1] !== undefined || multiplier >= LAKH;
     const candidates = [
       { value, tolerance },
@@ -68,10 +71,22 @@ export function unsourcedMentions(text: string, sourced: readonly number[]): rea
     .map((mention) => mention.text);
 }
 
-function numericLeaves(evidence: unknown): ReadonlyMap<string, number> {
+function numberOf(value: unknown): number | undefined {
+  if (typeof value === "number") return value;
+  return typeof value === "string" && PLAIN_NUMBER.test(value) ? Number(value) : undefined;
+}
+
+function numericLeaves(value: unknown): ReadonlyMap<string, number> {
   return new Map(
-    leaves(evidence, "").flatMap(([path, value]) => (typeof value === "number" ? [[path, value] as const] : [])),
+    leaves(value, "").flatMap(([path, leaf]) => {
+      const number = numberOf(leaf);
+      return number === undefined ? [] : [[path, number] as const];
+    }),
   );
+}
+
+export function numericValues(value: unknown): readonly number[] {
+  return [...numericLeaves(value).values()].map(Math.abs);
 }
 
 export function evidenceMoved(previous: unknown, next: unknown): boolean {

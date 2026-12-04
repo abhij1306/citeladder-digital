@@ -6,9 +6,9 @@ import {
   type CheckKey,
   type RunStatus,
 } from "@citeladder/core";
-import { pgErrorCode, schema, type Database } from "@citeladder/db";
+import { pgErrorCode, pgErrorConstraint, schema, type Database } from "@citeladder/db";
 import { and, count, desc, eq, gte, inArray, sql } from "drizzle-orm";
-import { evidenceMoved, evidenceNumbers, unsourcedMentions } from "./numbers.ts";
+import { evidenceMoved, evidenceNumbers, numericValues, unsourcedMentions } from "./numbers.ts";
 import type { RunContext } from "@citeladder/mcp-host";
 
 export const DECLINE_WINDOW_DAYS = 14;
@@ -81,14 +81,11 @@ function schemaRejections(issues: readonly { path: readonly PropertyKey[]; messa
   }));
 }
 
-function proposedNumbers(action: ActionInput): readonly number[] {
-  return evidenceNumbers(action.proposal);
-}
-
 function numberRejections(action: ActionInput): readonly Rejection[] {
-  const sourced = [...evidenceNumbers(action.evidence), ...proposedNumbers(action)];
+  const evidence = evidenceNumbers(action.evidence);
+  const sources = { title: [...evidence, ...numericValues(action.proposal)], finding: evidence };
   return (["title", "finding"] as const).flatMap((field) =>
-    unsourcedMentions(action[field], sourced).map((mention) => ({
+    unsourcedMentions(action[field], sources[field]).map((mention) => ({
       rule: "evidence_numbers" as const,
       reason: `${field} says "${mention}" but no evidence item contains that number. Add the query row or platform result that shows it to evidence, or remove the number from ${field}.`,
     })),
@@ -244,12 +241,13 @@ function ownerRejections(action: ActionInput, clientId: string, checkKey: CheckK
 }
 
 const UNIQUE_VIOLATION = "23505";
+const OPEN_FINGERPRINT_INDEX = "actions_open_fingerprint";
 
 export async function createAction(db: Database, request: CreateRequest): Promise<CreateOutcome> {
   try {
     return await db.transaction((tx) => createInRun(tx, request));
   } catch (error) {
-    if (pgErrorCode(error) !== UNIQUE_VIOLATION) throw error;
+    if (pgErrorCode(error) !== UNIQUE_VIOLATION || pgErrorConstraint(error) !== OPEN_FINGERPRINT_INDEX) throw error;
     return rejected({
       rule: "duplicate_open",
       reason: "Another run opened an Action with this fingerprint a moment ago. Do not raise it again.",

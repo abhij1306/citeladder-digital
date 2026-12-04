@@ -182,6 +182,9 @@ describe.skipIf(adminUrl === undefined)("actions-mcp rules", () => {
     expect(rules(result)).toEqual(["evidence_numbers", "evidence_numbers"]);
     expect(reasons(result)).toContain('title says \\"22%\\"');
     expect(reasons(result)).toContain('finding says \\"61\\"');
+
+    const fromProposal = await create(run, action({ finding: "Moving ₹15,000 recovers the lost share." }));
+    expect(rules(fromProposal)).toEqual(["evidence_numbers"]);
   });
 
   it("rule 3: allows at most 5 Actions per run", async () => {

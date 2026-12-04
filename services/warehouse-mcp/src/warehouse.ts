@@ -8,7 +8,7 @@ import { CONVENTIONS, DESCRIPTIONS } from "./descriptions.ts";
 export const DEFAULT_TIMEOUT_MS = 30_000;
 export const DEFAULT_ROW_CAP = 5_000;
 
-const HASH = /^[0-9a-f]{64}$/;
+const HASH_RUN = /[0-9a-f]{64}/gi;
 const HASH_MASK = "[hashed]";
 const TRAILING_SEMICOLONS = /[\s;]+$/;
 
@@ -80,16 +80,25 @@ function hint(code: string, timeoutMs: number, schemaName: string): string {
   }
 }
 
-function cellOf(value: unknown): Cell {
-  if (value === null || typeof value === "number" || typeof value === "boolean") return value;
-  if (typeof value === "string") return HASH.test(value) ? HASH_MASK : value;
+function rawCell(value: unknown): Cell {
+  if (value === null || typeof value === "number" || typeof value === "boolean" || typeof value === "string") {
+    return value;
+  }
   if (typeof value === "bigint") return value.toString();
   if (value instanceof Date) return value.toISOString();
   return JSON.stringify(value);
 }
 
+function maskHashes(text: string): string {
+  return text.replace(HASH_RUN, HASH_MASK);
+}
+
+function maskCell(cell: Cell): Cell {
+  return typeof cell === "string" ? maskHashes(cell) : cell;
+}
+
 function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
+  return maskHashes(error instanceof Error ? error.message : String(error));
 }
 
 export function createWarehouse(options: WarehouseOptions): Warehouse {
@@ -123,12 +132,17 @@ export function createWarehouse(options: WarehouseOptions): Warehouse {
         tx.unsafe(`select * from (\n${body}\n) as agent_query limit $1`, [rowCap + 1]),
       );
       const columns = result.columns.map((column) => column.name);
-      const kept = result.slice(0, rowCap);
-      const rows = kept.map((row) => Object.fromEntries(columns.map((name) => [name, cellOf(row[name])])));
-      const maskedHashes = rows.reduce(
-        (total, row) => total + Object.values(row).filter((cell) => cell === HASH_MASK).length,
-        0,
-      );
+      if (new Set(columns).size !== columns.length) {
+        options.logger.warn("sql.query", { ...log, status: "error", code: "duplicate_columns" });
+        return {
+          ok: false,
+          code: "duplicate_columns",
+          error: `The result has repeated column names (${columns.join(", ")}). Give every column a distinct alias.`,
+        };
+      }
+      const raw = result.slice(0, rowCap).map((row) => columns.map((name) => rawCell(row[name])));
+      const maskedHashes = raw.flat().filter((cell) => maskCell(cell) !== cell).length;
+      const rows = raw.map((cells) => Object.fromEntries(cells.map((cell, index) => [columns[index], maskCell(cell)])));
       const truncated = result.length > rowCap;
       options.logger.info("sql.query", {
         ...log,
