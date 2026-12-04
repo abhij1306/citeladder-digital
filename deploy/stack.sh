@@ -37,7 +37,13 @@ done
 
 command -v docker >/dev/null || { printf 'docker is not installed\n' >&2; exit 1; }
 
-compose=(docker compose --project-name "${STACK_PROJECT:-citeladder-dev}" --env-file "$root/deploy/versions.env")
+project="${STACK_PROJECT:-}"
+if [[ -z "$project" && -f "$root/.env" ]]; then
+  project="$(sed -n 's/^STACK_PROJECT=//p' "$root/.env" | tail -n 1)"
+fi
+project="${project:-citeladder-dev}"
+
+compose=(docker compose --project-name "$project" --env-file "$root/deploy/versions.env")
 if [[ -f "$root/.env" ]]; then compose+=(--env-file "$root/.env"); fi
 compose+=(-f "$root/deploy/compose.dev.yaml")
 

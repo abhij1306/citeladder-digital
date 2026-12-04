@@ -10,7 +10,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
       POSTGRES_DB: ${POSTGRES_DB:-citeladder}
     ports:
-      - "${DEV_POSTGRES_PORT:-5432}:5432"
+      - "127.0.0.1:${DEV_POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgres-data:/var/lib/postgresql/data
     healthcheck:
@@ -25,7 +25,7 @@ services:
     restart: unless-stopped
     command: ["redis-server", "--appendonly", "yes"]
     ports:
-      - "${DEV_REDIS_PORT:-6379}:6379"
+      - "127.0.0.1:${DEV_REDIS_PORT:-6379}:6379"
     volumes:
       - redis-data:/data
     healthcheck:
@@ -46,7 +46,7 @@ services:
       MOCKS_PORT: "4010"
       MOCKS_HOST: 0.0.0.0
     ports:
-      - "${DEV_MOCKS_PORT:-4010}:4010"
+      - "127.0.0.1:${DEV_MOCKS_PORT:-4010}:4010"
     volumes:
       - ..:/app:ro
     healthcheck:

@@ -15,7 +15,7 @@ function splitRow(line: string): string[] {
     .replace(/^\|/, "")
     .replace(/\|$/, "")
     .split(/(?<!\\)\|/)
-    .map((cell) => cell.trim().replaceAll("\\|", "|"));
+    .map((cell) => cell.trim().replaceAll(String.raw`\|`, "|"));
 }
 
 export function parsePlanGates(markdown: string): ReadonlyMap<string, string> {
@@ -38,10 +38,10 @@ export function resolveGate(
   taskId: string,
   sources: { readonly plan: ReadonlyMap<string, string>; readonly overrides: ReadonlyMap<string, string> },
 ): Gate {
-  const override = sources.overrides.get(taskId);
-  if (override !== undefined) return { kind: "command", taskId, command: override };
   const text = sources.plan.get(taskId);
   if (text === undefined) return { kind: "unknown", taskId };
+  const override = sources.overrides.get(taskId);
+  if (override !== undefined) return { kind: "command", taskId, command: override };
   const single = SINGLE_COMMAND.exec(text);
   if (single?.[1] !== undefined) return { kind: "command", taskId, command: single[1] };
   return { kind: "descriptive", taskId, text };

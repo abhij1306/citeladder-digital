@@ -47,6 +47,13 @@ function lineOf(text, pos) {
   return text.slice(0, pos).split("\n").length;
 }
 
+function hookNameOf(node) {
+  if (ts.isIdentifier(node)) return node.text;
+  if (ts.isElementAccessExpression(node) && ts.isStringLiteralLike(node.argumentExpression))
+    return node.argumentExpression.text;
+  return undefined;
+}
+
 function scriptKindOf(file) {
   if (file.endsWith("x")) return ts.ScriptKind.TSX;
   if (file.endsWith(".ts")) return ts.ScriptKind.TS;
@@ -72,11 +79,10 @@ function codeFindings(file, rel, text) {
   const visit = (node) => {
     checkComments(ts.getLeadingCommentRanges(text, node.pos));
     checkComments(ts.getTrailingCommentRanges(text, node.end));
-    if (ts.isIdentifier(node)) {
-      if (node.text === "useEffect") report(node.getStart(source), "useEffect is not allowed");
-      if (node.text === "useLayoutEffect" && rel !== LAYOUT_EFFECT_HOME)
-        report(node.getStart(source), `useLayoutEffect only in ${LAYOUT_EFFECT_HOME}`);
-    }
+    const name = hookNameOf(node);
+    if (name === "useEffect") report(node.getStart(source), "useEffect is not allowed");
+    if (name === "useLayoutEffect" && rel !== LAYOUT_EFFECT_HOME)
+      report(node.getStart(source), `useLayoutEffect only in ${LAYOUT_EFFECT_HOME}`);
     for (const child of node.getChildren(source)) visit(child);
   };
   visit(source);
@@ -104,6 +110,7 @@ if (findings.length > 0) {
   process.stderr.write(
     `${findings.join("\n")}\n\ncheck:policy failed: ${findings.length} finding(s). See docs/engineering-guidelines.md.\n`,
   );
-  process.exit(1);
+  process.exitCode = 1;
+} else {
+  process.stdout.write(`check:policy ok (${files.length} files)\n`);
 }
-process.stdout.write(`check:policy ok (${files.length} files)\n`);

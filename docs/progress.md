@@ -7,7 +7,7 @@ Each builder updates its PR's row inside its own PR before merging. A new sessio
 
 | PR | Tasks | Status | PR URL | Merged | Date | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| PR-01 | T001, T002 | merged | https://github.com/abhij1306/citeladder-digital/pulls?q=head%3Apr%2F01-foundation | yes | 2026-12-04 | pnpm + Turborepo scaffold, ESLint/Prettier/Vitest/Playwright, `pnpm gate`, dev stack `core` (postgres, redis, mocks) and Hono mock server skeleton. `eval`/`test:e2e` are green placeholders until their PRs. Branch protection set by owner. |
+| PR-01 | T001, T002 | merged | https://github.com/abhij1306/citeladder-digital/pull/3 | yes | 2026-12-04 | pnpm + Turborepo scaffold, ESLint/Prettier/Vitest/Playwright, `pnpm gate`, dev stack `core` (postgres, redis, mocks) and Hono mock server skeleton. `eval`/`test:e2e` are green placeholders until their PRs. Branch protection set by owner. |
 
 Statuses: `todo`, `open` (PR exists), `merged`, `blocked`. Add rows as PRs open; the PR plan is in `docs/10-plan.md`.
 

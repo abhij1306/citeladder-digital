@@ -55,6 +55,14 @@ describe("gate resolution", () => {
     });
   });
 
+  it("ignores an override for a task that is not in the plan", () => {
+    const overrides = parseOverrides('{ "T998": "pnpm test" }');
+    expect(resolveGate("T998", { plan: parsePlanGates(plan), overrides })).toEqual({
+      kind: "unknown",
+      taskId: "T998",
+    });
+  });
+
   it("refuses overrides keyed by something other than a task id", () => {
     expect(() => parseOverrides('{ "PR-01": "pnpm test" }')).toThrow();
   });
