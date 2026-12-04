@@ -1,3 +1,4 @@
+import { generateDemo } from "../../fixtures/generate.ts";
 import { emptyDataset, loadSeedDataset, type MockDataset } from "./dataset.ts";
 
 export type WriteRecord = {
@@ -60,6 +61,7 @@ function builtInScenarios(): ReadonlyMap<string, Scenario> {
     ["default", { dataset: "seed", faults: [] }],
     ["empty", { dataset: "empty", faults: [] }],
     ["throttled", { dataset: "seed", faults: PLATFORM_PREFIXES.map((prefix) => ({ prefix, status: 429, times: 1 })) }],
+    ["demo", { dataset: "demo", faults: [] }],
   ]);
 }
 
@@ -69,9 +71,15 @@ function builtInDatasets(): ReadonlyMap<string, DatasetSource> {
     seed ??= loadSeedDataset();
     return seed;
   };
+  let demo: MockDataset | undefined;
+  const loadDemo = () => {
+    demo ??= generateDemo().dataset;
+    return demo;
+  };
   return new Map<string, DatasetSource>([
     ["seed", loadSeed],
     ["empty", () => emptyDataset(loadSeed())],
+    ["demo", loadDemo],
   ]);
 }
 

@@ -3,6 +3,7 @@
   "T004": "pnpm --filter @citeladder/core test:coverage",
   "T005": "pnpm --filter ui test && pnpm exec playwright test e2e/ui-kit.spec.ts",
   "T010": "vitest run mocks/server",
+  "T011": "vitest run mocks/fixtures mocks/server/src/app.test.ts",
   "T012": "test -n \"${TEST_DATABASE_URL:-$DATABASE_URL}\" && pnpm vitest run packages/db/src/clean.test.ts",
   "T030": "test -n \"${TEST_DATABASE_URL:-$DATABASE_URL}\" && pnpm vitest run apps/console packages/db && pnpm exec playwright test e2e/shell-admin.spec.ts",
   "T040": "pnpm exec vitest run scripts/compose-dev.test.ts && bash deploy/engines/check.sh --non-interactive",
