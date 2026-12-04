@@ -66,6 +66,6 @@ Views used by the UI: `v_home_kpis(period)`, `v_channel_summary(period)`, `v_rev
 1. A discount code mapped to a campaign (`campaigns.coupon_code`) wins.
 2. Else landing `utm_campaign` (case-insensitive) maps to `campaigns.utm_campaign`.
 3. Else `method = none`, `landing_source` from UTM medium / referrer: AI assistant domains list in `packages/core/ai-domains.ts` (chatgpt.com, perplexity.ai, gemini.google.com, copilot.microsoft.com, claude.ai).
-4. Platform claims are aggregates: compare per campaign per day `ad_daily.platform_orders` with matched orders. Double-claimed orders are an **estimate**: sum of all platform claims minus matched orders for the same days; label it "estimated" in the UI.
+4. Platform claims are aggregates: compare per campaign per day `ad_daily.platform_orders` with matched orders. Double-claimed orders are an **estimate**: sum of all platform claims minus the Shopify orders that landed from any paid platform (matched by coupon/UTM or landing on a paid UTM medium) for the same days, floored at 0; label it "estimated" in the UI.
 
 Unit tests must cover each rule, refunds/cancellations (excluded), and multi-code orders (first mapped code wins).

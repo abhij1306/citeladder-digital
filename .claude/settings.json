@@ -17,7 +17,15 @@
       "Read(./.env.*)",
       "Bash(rm -rf /*)",
       "Bash(git push --force*)",
-      "Bash(git push origin main*)"
+      "Bash(git push origin main*)",
+      "Bash(git push *:main*)",
+      "Bash(git push *HEAD:main*)",
+      "Bash(git push * main)",
+      "Bash(cat .env*)",
+      "Bash(cat ./.env*)",
+      "Bash(less .env*)",
+      "Bash(head .env*)",
+      "Bash(tail .env*)"
     ]
   },
   "env": {

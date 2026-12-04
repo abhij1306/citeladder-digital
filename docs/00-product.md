@@ -39,7 +39,7 @@ No client logins. No public access: everything sits behind Cloudflare Access.
 ## Success criteria for handover
 
 - `deploy/install.sh` on a clean Ubuntu 24.04 VM brings the stack up; the Console opens behind Cloudflare Access.
-- The seeded demo client (`demo-home-textiles`, mock data) shows every screen populated, consistent across screens.
+- The seeded demo client (`demo_home_textiles`, mock data) shows every screen populated, consistent across screens.
 - All 9 checks run on schedule against mock data and raise valid Actions; approve → execute (mock Meta) → measure works end to end.
 - Every adapter's read and write paths pass contract tests against the real engine container or its recorded fixtures.
 - CI green; `docs/HANDOVER.md` written.

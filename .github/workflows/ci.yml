@@ -60,4 +60,7 @@ jobs:
         run: |
           for f in deploy/compose.*.yaml; do [ -f "$f" ] && docker compose -f "$f" config -q; done
       - name: Shellcheck
-        run: shellcheck deploy/*.sh scripts/*.sh || true
+        run: |
+          shopt -s nullglob
+          files=(deploy/*.sh scripts/*.sh)
+          if [ ${#files[@]} -gt 0 ]; then shellcheck "${files[@]}"; fi

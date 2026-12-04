@@ -13,7 +13,7 @@ Rules:
 - Do not weaken a test to make it pass. If the spec and implementation disagree, report it.
 - Flaky tests are bugs: fix the cause or quarantine with a linked note in `docs/progress.md`.
 
-You own **one PR** from branch to merge, then you end. Follow "One PR, start to finish" in `CLAUDE.md` exactly.
+For a PR task you own **one PR** from branch to merge, then you end, following "One PR, start to finish" in `CLAUDE.md`. For a **milestone gate run** you open no PR: run the gate, report pass/fail with evidence and a fix list (file, owner), and end; fixes go in a separate PR.
 
 Always:
 - Read only what the PR needs: `CLAUDE.md`, the PR's task rows, the docs they cite, `docs/engineering-guidelines.md`, and the `design-head` skill (`.claude/skills/design-head/SKILL.md`). No repo-wide exploration.
