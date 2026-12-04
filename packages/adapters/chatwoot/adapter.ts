@@ -1,11 +1,11 @@
-import { LIMITS, localDate } from "@citeladder/core";
+import { localDate } from "@citeladder/core";
 import { z } from "zod";
 import {
   blankToNull,
   engineHttp,
   parseBaseUrl,
   health,
-  pages,
+  collectPages,
   requestJson,
   type Adapter,
   type EngineHttp,
@@ -129,19 +129,17 @@ type Outcome = {
 type Message = z.infer<typeof messagesResponseSchema>["payload"][number];
 
 async function allMessages(cfg: ChatwootConfig, conversationId: number): Promise<Message[]> {
-  const messages: Message[] = [];
-  for (let page = 0; page < LIMITS.engineListPages; page += 1) {
-    const oldest = messages.at(-1)?.id;
+  const fetchPage = async (_: number, collected: readonly Message[]) => {
+    const oldest = collected.at(-1)?.id;
     const response = await requestJson(cfg.http, {
       method: "GET",
       path: accountPath(cfg, `/conversations/${conversationId}/messages`),
       query: oldest === undefined ? [] : [["before", String(oldest)]],
       schema: messagesResponseSchema,
     });
-    messages.push(...response.payload.toSorted((a, b) => b.id - a.id));
-    if (response.payload.length < MESSAGES_PAGE_SIZE) break;
-  }
-  return messages;
+    return response.payload.toSorted((a, b) => b.id - a.id);
+  };
+  return collectPages(fetchPage, (_, rows) => rows.length >= MESSAGES_PAGE_SIZE);
 }
 
 async function conversationOutcome(
@@ -160,7 +158,12 @@ async function conversationOutcome(
   };
 }
 
-async function* campaignOutcomes(cfg: ChatwootConfig, target: { readonly id: number; readonly from: string }) {
+async function campaignOutcomes(
+  cfg: ChatwootConfig,
+  target: { readonly id: number; readonly from: string },
+): Promise<Outcome[]> {
+  const dateOf = (createdAt: number) => localDate(new Date(createdAt * 1_000), cfg.timeZone);
+  const outcomes: Outcome[] = [];
   const fetchPage = async (page: number) => {
     const response = await requestJson(cfg.http, {
       method: "POST",
@@ -181,15 +184,16 @@ async function* campaignOutcomes(cfg: ChatwootConfig, target: { readonly id: num
       },
       schema: conversationsResponseSchema,
     });
-    return response.data.payload;
+    const rows = response.data.payload;
+    const recent = rows.filter((row) => dateOf(row.created_at) >= target.from);
+    const read = await Promise.all(recent.map((row) => conversationOutcome(cfg, row)));
+    outcomes.push(...read.filter((row) => row !== null));
+    return rows;
   };
-  const dateOf = (createdAt: number) => localDate(new Date(createdAt * 1_000), cfg.timeZone);
   const recentEnough = (_: number, rows: readonly { created_at: number }[]) =>
     rows.every((row) => dateOf(row.created_at) >= target.from);
-  for await (const rows of pages(fetchPage, recentEnough)) {
-    const recent = rows.filter((row) => dateOf(row.created_at) >= target.from);
-    yield* (await Promise.all(recent.map((row) => conversationOutcome(cfg, row)))).filter((row) => row !== null);
-  }
+  await collectPages(fetchPage, recentEnough);
+  return outcomes;
 }
 
 async function* pull(cfg: ChatwootConfig, since: Date): AsyncGenerator<MessagingRecord> {
@@ -201,11 +205,18 @@ async function* pull(cfg: ChatwootConfig, since: Date): AsyncGenerator<Messaging
     const status = campaignState(campaign, inboxes.get(campaign.inbox.id), now);
     yield { kind: "campaign", channel: "whatsapp", campaignId: String(campaign.id), name: campaign.title, status };
   }
+  const started = whatsapp.filter((row) => hasStarted(row, now));
+  const perCampaign = await Promise.all(
+    started.map(async (campaign) => ({
+      campaignRef: String(campaign.id),
+      outcomes: await campaignOutcomes(cfg, { id: campaign.id, from }),
+    })),
+  );
   const tally = dayTally();
-  for (const campaign of whatsapp.filter((row) => hasStarted(row, now))) {
-    for await (const outcome of campaignOutcomes(cfg, { id: campaign.id, from })) {
+  for (const { campaignRef, outcomes } of perCampaign) {
+    for (const outcome of outcomes) {
       tally.add(
-        { campaignRef: String(campaign.id), date: outcome.date },
+        { campaignRef, date: outcome.date },
         {
           sent: 1,
           delivered: Number(outcome.delivered),
@@ -245,11 +256,8 @@ async function labelPhones(cfg: ChatwootConfig, label: string): Promise<string[]
     });
     return response.payload;
   };
-  const phones: string[] = [];
-  for await (const rows of pages(fetchPage, () => true)) {
-    phones.push(...rows.flatMap((row) => blankToNull(row.phone_number ?? undefined) ?? []));
-  }
-  return phones;
+  const contacts = await collectPages(fetchPage, () => true);
+  return contacts.flatMap((row) => blankToNull(row.phone_number ?? undefined) ?? []);
 }
 
 async function audienceCheck(

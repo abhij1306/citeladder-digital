@@ -1,3 +1,4 @@
+import { collect } from "@citeladder/adapters/kit";
 import type { MessagingCampaign, MessagingDay, MessagingRecord, SegmentReach } from "@citeladder/adapters/messaging";
 import { AD_PLATFORMS, type MessagingChannel, type Platform } from "@citeladder/core";
 import type { CleanTables, Database } from "@citeladder/db";
@@ -133,8 +134,9 @@ function addReach(reach: Map<string, SegmentReach>, record: SegmentReach): void 
 
 async function drain(sources: readonly MessagingSource[], since: Date): Promise<Pulled> {
   const pulled: Pulled = { campaigns: new Map(), days: new Map(), reach: new Map() };
-  for (const source of sources) {
-    for await (const record of source.pull(since)) {
+  const batches = await Promise.all(sources.map((source) => collect(source.pull(since))));
+  for (const records of batches) {
+    for (const record of records) {
       switch (record.kind) {
         case "campaign":
           pulled.campaigns.set(`${record.channel}\u0000${record.campaignId}`, record);
@@ -170,7 +172,7 @@ function reachUpdate(reach: SegmentReach): { emailReachable: number } | { waReac
 
 const PLATFORM_OF: Readonly<Record<MessagingChannel, Platform>> = { email: "email", whatsapp: "whatsapp" };
 
-async function writeMessaging(db: Database, tables: CleanTables, pulled: Pulled): Promise<number> {
+function writeMessaging(db: Database, tables: CleanTables, pulled: Pulled): Promise<number> {
   return db.transaction(async (tx) => {
     await chunks([...pulled.campaigns.values()]).reduce<Promise<unknown>>(
       (previous, batch) =>

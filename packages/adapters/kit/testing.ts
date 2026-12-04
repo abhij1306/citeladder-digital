@@ -3,6 +3,8 @@ import { createLogger } from "@citeladder/core";
 import { z } from "zod";
 import { engineHttp, type EngineHttp, type Fetch } from "./index.ts";
 
+export { collect } from "./index.ts";
+
 export const exchangeSchema = z.object({
   method: z.enum(["GET", "POST", "PUT", "PATCH"]),
   path: z.string().startsWith("/"),
@@ -76,10 +78,4 @@ export function replayHttp(
     retry: NO_WAIT,
   });
   return { http, replay: recorded };
-}
-
-export async function collect<T>(iterable: AsyncIterable<T>): Promise<T[]> {
-  const rows: T[] = [];
-  for await (const row of iterable) rows.push(row);
-  return rows;
 }
