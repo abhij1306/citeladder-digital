@@ -1,8 +1,10 @@
+import { createRuntime, mcpServerUrls, runtimeEnvSchema } from "@citeladder/agent-runtime";
+import { catalogFakeScripts, loadCatalog } from "@citeladder/agents";
 import { createLogger, DEMO_CLIENT_SLUG } from "@citeladder/core";
 import { connect, schema } from "@citeladder/db";
-import { ingestorFromEnv } from "@citeladder/ingest";
+import { createFixtureIngestor, syncTrackingFromEnv } from "@citeladder/ingest";
 import { demoData } from "@citeladder/mocks-server/airbyte";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { configFromEnv } from "./config.ts";
 import { crmSocialSourcesFromEnv, messagingSourcesFromEnv } from "./engine-sources.ts";
 import { listenHealth } from "./health.ts";
@@ -10,11 +12,18 @@ import { closeAll, createQueues, createWorkers } from "./queues.ts";
 import { syncSchedules } from "./schedules.ts";
 
 const SCHEDULE_SYNC_MS = 5 * 60_000;
+const STALE_RUN_MARGIN_MS = 5 * 60_000;
 
 const logger = createLogger("worker");
 const config = configFromEnv(process.env);
 const connection = connect(config.databaseUrl);
 const demoOnly = (clientId: string) => (clientId === DEMO_CLIENT_SLUG ? demoData() : null);
+const catalog = await loadCatalog();
+const runtime = createRuntime({
+  env: process.env,
+  logger,
+  fakeScripts: catalogFakeScripts(catalog, (clientId) => clientId === DEMO_CLIENT_SLUG),
+});
 
 const settings = {
   connection: { url: config.redisUrl, maxRetriesPerRequest: null },
@@ -27,7 +36,14 @@ const workers = createWorkers(
   settings,
   {
     db: connection.db,
-    ingestor: ingestorFromEnv(process.env, { db: connection.db, fixtureFor: demoOnly }),
+    ingestor: createFixtureIngestor(connection.db, demoOnly),
+    tracking: syncTrackingFromEnv(process.env),
+    agents: {
+      runtime,
+      catalog,
+      toolUrls: mcpServerUrls(process.env),
+      staleAfterMs: runtimeEnvSchema.parse(process.env).AGENT_MAX_RUN_SECONDS * 1_000 + STALE_RUN_MARGIN_MS,
+    },
     engineFixtures: config.ingestMode === "fixture" ? demoOnly : () => null,
     messagingSources: messagingSourcesFromEnv(process.env, { fetch, logger, now: () => new Date() }),
     crmSocialSources: crmSocialSourcesFromEnv(process.env, {
@@ -51,14 +67,32 @@ async function syncActiveSchedules(): Promise<void> {
     .select({ id: schema.clients.id, timezone: schema.clients.timezone })
     .from(schema.clients)
     .where(eq(schema.clients.active, true));
-  const scheduled = await syncSchedules(queues, active);
+  const enabled = await connection.db
+    .select({
+      clientId: schema.checks.clientId,
+      checkKey: schema.checks.checkKey,
+      scheduleCron: schema.checks.scheduleCron,
+    })
+    .from(schema.checks)
+    .innerJoin(schema.clients, eq(schema.clients.id, schema.checks.clientId))
+    .where(and(eq(schema.clients.active, true), eq(schema.checks.enabled, true)));
+  const scheduled = await syncSchedules(
+    queues,
+    active.map((client) => ({
+      ...client,
+      checks: enabled.filter((check) => check.clientId === client.id && catalog.has(check.checkKey)),
+    })),
+  );
   const fixtureOnly = active.filter((client) => client.id !== DEMO_CLIENT_SLUG);
   if (config.ingestMode === "fixture" && fixtureOnly.length > 0) {
     logger.warn("INGEST_MODE=fixture loads demo data only; these clients get no ingestion", {
       clients: fixtureOnly.map((client) => client.id).join(","),
     });
   }
-  logger.info("schedules synced", { clients: active.length, schedules: scheduled });
+  if (scheduled.rejected.length > 0) {
+    logger.error("schedules rejected", { schedules: scheduled.rejected.join(", ") });
+  }
+  logger.info("schedules synced", { clients: active.length, schedules: scheduled.scheduled });
 }
 
 await syncActiveSchedules();
@@ -69,7 +103,12 @@ const health = await listenHealth(config.healthPort, async () => {
   await connection.db.execute(sql`select 1`);
   return workers.every((worker) => worker.isRunning());
 });
-logger.info("worker started", { ingest: config.ingestMode, healthPort: config.healthPort });
+logger.info("worker started", {
+  ingest: config.ingestMode,
+  runtime: runtime.kind,
+  checks: catalog.size,
+  healthPort: config.healthPort,
+});
 
 async function shutdown(signal: string): Promise<void> {
   logger.info("worker stopping", { signal });

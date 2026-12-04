@@ -29,6 +29,8 @@ Every adapter: typed request/response (zod), retries with backoff on 429/5xx, id
 | `citeladder` | Project per client | Topic visibility → `visibility_weekly`; objections for `customer_voice_copy` | none | CiteLadder project URL | Mock server |
 | `whatsappCloud` | WABA per client | Template approval status | none (sends go through Chatwoot) | — | Mock server |
 
+As built (PR-11): `@citeladder/adapters/meta-ads` writes with a state re-check first (`drifted` / `unchanged` / `refused` / `applied`), Ads Manager links in `links.ts`, contract tests against the in-process mock and its `/_admin/log`. Details in `docs/decisions.md`.
+
 ## Deep links
 
 `packages/adapters/<name>/links.ts` builds URLs to the engine's own screen for a given record, on the engine's subdomain (Cloudflare Access already logged the user in). Open in a new tab with an "Opens Listmonk" label.

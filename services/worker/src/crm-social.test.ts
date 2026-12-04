@@ -250,6 +250,7 @@ describe.skipIf(adminUrl === undefined)("pull_engines from Twenty and Postiz", (
         flows: null,
       }),
       enqueue: () => Promise.resolve(),
+      followUp: () => Promise.resolve(),
     };
     await expect(
       runJob(deps, { name: "pull_engines", id: "pull-crm", payload: { clientId: demo.clientId }, retried: false }),
