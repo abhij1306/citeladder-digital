@@ -582,3 +582,51 @@ export const SEGMENTS: readonly DemoSegment[] = [
     flows: [],
   },
 ];
+
+export type MessagingSpec = {
+  readonly channel: "whatsapp" | "email";
+  readonly campaignRef: string;
+  readonly sent: number;
+  readonly delivered: number;
+  readonly opened: number;
+  readonly clicked: number;
+  readonly orders: number;
+  readonly rupees: number;
+  readonly costRupees: number;
+};
+
+export const NOVEMBER_MESSAGING: readonly MessagingSpec[] = [
+  {
+    channel: "whatsapp",
+    campaignRef: "wa_abandoned_checkout",
+    sent: 5_200,
+    delivered: 5_060,
+    opened: 4_150,
+    clicked: 1_900,
+    orders: 31,
+    rupees: 71_000,
+    costRupees: 6_400,
+  },
+  {
+    channel: "email",
+    campaignRef: "email_welcome_series",
+    sent: 6_400,
+    delivered: 6_270,
+    opened: 2_880,
+    clicked: 600,
+    orders: 15,
+    rupees: 31_000,
+    costRupees: 0,
+  },
+  {
+    channel: "email",
+    campaignRef: "email_weekend_sale",
+    sent: 12_000,
+    delivered: 11_760,
+    opened: 4_320,
+    clicked: 450,
+    orders: 9,
+    rupees: 21_000,
+    costRupees: 0,
+  },
+];

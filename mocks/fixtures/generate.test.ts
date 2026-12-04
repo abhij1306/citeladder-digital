@@ -122,6 +122,35 @@ describe("demo_home_textiles generator", () => {
     expect(Math.round(growth * 100)).toBe(18);
   });
 
+  it("has the November WhatsApp and email engine stats", () => {
+    const november = demo.messaging.filter((row) => inNovember(row.date));
+    const totals = (channel: string) => {
+      const rows = november.filter((row) => row.channel === channel);
+      return {
+        sent: sum(rows, (row) => row.sent),
+        clicked: sum(rows, (row) => row.clicked),
+        orders: sum(rows, (row) => row.orders),
+        revenuePaise: sum(rows, (row) => row.revenuePaise),
+        costPaise: sum(rows, (row) => row.costPaise),
+      };
+    };
+    expect(totals("whatsapp")).toEqual({
+      sent: 5_200,
+      clicked: 1_900,
+      orders: 31,
+      revenuePaise: 7_100_000,
+      costPaise: 640_000,
+    });
+    expect(totals("email")).toEqual({
+      sent: 18_400,
+      clicked: 1_050,
+      orders: 24,
+      revenuePaise: 5_200_000,
+      costPaise: 0,
+    });
+    expect(new Set(demo.messaging.map((row) => row.date.slice(0, 7))).size).toBe(13);
+  });
+
   it("covers 13 months of orders and ad history", () => {
     const months = new Set(dataset.shopify.orders.map((order) => order.createdAt.slice(0, 7)));
     expect([...months].toSorted()).toHaveLength(13);

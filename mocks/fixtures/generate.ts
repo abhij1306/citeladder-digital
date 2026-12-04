@@ -14,6 +14,7 @@ import {
   META_REACH_NOVEMBER,
   MONTH_FACTORS,
   NOVEMBER_BUCKETS,
+  NOVEMBER_MESSAGING,
   PRODUCTS,
   RETURNS_WINDOW,
   SEARCH_TERMS,
@@ -24,6 +25,7 @@ import {
   type CreativeCurve,
   type DemoCampaign,
   type DemoSegment,
+  type MessagingSpec,
 } from "./demo-spec.ts";
 import { createRng, shuffle, splitInt, type Rng } from "./rng.ts";
 
@@ -32,6 +34,20 @@ export type DemoData = {
   readonly campaigns: readonly DemoCampaign[];
   readonly costSheet: readonly { readonly sku: string; readonly costPaise: number }[];
   readonly segments: readonly DemoSegment[];
+  readonly messaging: readonly DemoMessagingDay[];
+};
+
+export type DemoMessagingDay = {
+  readonly channel: MessagingSpec["channel"];
+  readonly campaignRef: string;
+  readonly date: string;
+  readonly sent: number;
+  readonly delivered: number;
+  readonly opened: number;
+  readonly clicked: number;
+  readonly orders: number;
+  readonly revenuePaise: number;
+  readonly costPaise: number;
 };
 
 type Dataset = MockDataset;
@@ -641,5 +657,35 @@ export function generateDemo(seed: number = DEMO_SEED): DemoData {
     ],
     costSheet: PRODUCTS.map((product, index) => ({ sku: skuOf(index), costPaise: product.cost * PAISE })),
     segments: SEGMENTS,
+    messaging: messagingDays(),
   };
+}
+
+function messagingDays(): DemoMessagingDay[] {
+  return DEMO_MONTHS.flatMap((month, index) => {
+    const days = daysOf(month);
+    const even = days.map(() => 1);
+    return NOVEMBER_MESSAGING.flatMap((spec) => {
+      const split = (value: number) => splitInt(scaled(value, index), even);
+      const sent = split(spec.sent);
+      const delivered = split(spec.delivered);
+      const opened = split(spec.opened);
+      const clicked = split(spec.clicked);
+      const orders = split(spec.orders);
+      const revenue = split(spec.rupees);
+      const cost = split(spec.costRupees);
+      return days.map((date, day) => ({
+        channel: spec.channel,
+        campaignRef: spec.campaignRef,
+        date,
+        sent: at(sent, day),
+        delivered: at(delivered, day),
+        opened: at(opened, day),
+        clicked: at(clicked, day),
+        orders: at(orders, day),
+        revenuePaise: at(revenue, day) * PAISE,
+        costPaise: at(cost, day) * PAISE,
+      }));
+    });
+  });
 }

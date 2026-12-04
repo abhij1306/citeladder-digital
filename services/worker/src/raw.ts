@@ -1,0 +1,106 @@
+import { createHash } from "node:crypto";
+import { clientObjects, type Database } from "@citeladder/db";
+import { sql } from "drizzle-orm";
+import { z } from "zod";
+
+export const RAW_BATCH = 1_000;
+
+export type RawStreamName = { readonly source: string; readonly stream: string };
+export type RawRecord = { readonly key: string; readonly data: Readonly<Record<string, unknown>> };
+export type RawRow = { readonly id: string; readonly data: unknown };
+
+type Executor = Pick<Database, "execute">;
+
+const STREAM_PART = /^[a-z0-9_]{1,40}$/;
+const rawRowSchema = z.object({ id: z.string(), data: z.unknown() });
+const countSchema = z.object({ count: z.coerce.number().int() });
+
+export function rawTableName(name: RawStreamName): string {
+  const parts = [name.source, name.stream];
+  if (!parts.every((part) => STREAM_PART.test(part))) throw new RangeError(`bad raw stream ${parts.join("/")}`);
+  return `${name.source}__${name.stream}`;
+}
+
+function table(slug: string, name: RawStreamName) {
+  return sql`${sql.identifier(clientObjects(slug).rawSchema)}.${sql.identifier(rawTableName(name))}`;
+}
+
+function rawId(name: RawStreamName, key: string): string {
+  const hex = createHash("sha256")
+    .update(`${rawTableName(name)}|${key}`)
+    .digest("hex");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-5${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+}
+
+export async function ensureRawTable(db: Executor, slug: string, name: RawStreamName): Promise<void> {
+  await db.execute(sql`
+    create table if not exists ${table(slug, name)} (
+      _airbyte_raw_id text primary key,
+      _airbyte_extracted_at timestamptz not null,
+      _airbyte_loaded_at timestamptz,
+      _airbyte_data jsonb not null,
+      _airbyte_meta jsonb not null default '{}'::jsonb,
+      _airbyte_generation_id bigint
+    )
+  `);
+}
+
+export async function replaceRawStream(
+  db: Database,
+  target: { readonly slug: string; readonly name: RawStreamName; readonly extractedAt: Date },
+  records: readonly RawRecord[],
+): Promise<number> {
+  const { slug, name, extractedAt } = target;
+  const batches = Array.from({ length: Math.ceil(records.length / RAW_BATCH) }, (_, index) =>
+    records.slice(index * RAW_BATCH, (index + 1) * RAW_BATCH),
+  );
+  await db.transaction(async (tx) => {
+    await ensureRawTable(tx, slug, name);
+    await tx.execute(sql`delete from ${table(slug, name)}`);
+    await batches.reduce<Promise<unknown>>(
+      (previous, batch) =>
+        previous.then(() =>
+          tx.execute(sql`
+            insert into ${table(slug, name)} (_airbyte_raw_id, _airbyte_extracted_at, _airbyte_loaded_at, _airbyte_data, _airbyte_generation_id)
+            values ${sql.join(
+              batch.map(
+                (record) =>
+                  sql`(${rawId(name, record.key)}, ${extractedAt.toISOString()}::timestamptz, now(), ${JSON.stringify(record.data)}::jsonb, 0)`,
+              ),
+              sql`, `,
+            )}
+          `),
+        ),
+      Promise.resolve(),
+    );
+  });
+  return records.length;
+}
+
+export async function countRaw(db: Executor, slug: string, name: RawStreamName): Promise<number> {
+  await ensureRawTable(db, slug, name);
+  const [row] = await db.execute(sql`select count(*) as count from ${table(slug, name)}`);
+  return countSchema.parse(row).count;
+}
+
+export async function eachRawBatch(
+  db: Executor,
+  input: { readonly slug: string; readonly name: RawStreamName },
+  visit: (rows: readonly RawRow[]) => Promise<void>,
+): Promise<number> {
+  await ensureRawTable(db, input.slug, input.name);
+  const step = async (after: string, seen: number): Promise<number> => {
+    const rows = await db.execute(sql`
+      select _airbyte_raw_id as id, _airbyte_data as data from ${table(input.slug, input.name)}
+      where _airbyte_raw_id > ${after}
+      order by _airbyte_raw_id
+      limit ${RAW_BATCH}
+    `);
+    const parsed = rows.map((row) => rawRowSchema.parse(row));
+    const last = parsed.at(-1);
+    if (last === undefined) return seen;
+    await visit(parsed);
+    return parsed.length < RAW_BATCH ? seen + parsed.length : step(last.id, seen + parsed.length);
+  };
+  return step("", 0);
+}
