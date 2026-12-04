@@ -1,17 +1,43 @@
 import { Hono } from "hono";
+import { guard, type Platform } from "./platform.ts";
+import { adminRoutes, type AdminOptions } from "./routes/admin.ts";
+import { citeladderPlatform, citeladderRoutes } from "./routes/citeladder.ts";
+import { ga4Platform, ga4Routes } from "./routes/ga4.ts";
+import { googleAdsPlatform, googleAdsRoutes } from "./routes/google-ads.ts";
+import { metaPlatform, metaRoutes } from "./routes/meta.ts";
+import { shopifyPlatform, shopifyRoutes } from "./routes/shopify.ts";
+import { whatsappPlatform, whatsappRoutes } from "./routes/whatsapp.ts";
 import { createStore, type MockStore } from "./store.ts";
 
-export function createApp(store: MockStore = createStore()) {
+export type AppOptions = Partial<AdminOptions>;
+
+const DEFAULT_WEBHOOK_SECRET = "mock-shopify-webhook-secret";
+
+export function createApp(store: MockStore = createStore(), options: AppOptions = {}) {
   const app = new Hono();
 
   app.get("/health", (c) => c.json({ status: "ok" }));
 
-  app.post("/_admin/reset", (c) => {
-    store.reset();
-    return c.json({ status: "reset" });
-  });
+  app.route(
+    "/_admin",
+    adminRoutes(store, {
+      deliver: options.deliver ?? ((request) => fetch(request)),
+      shopifyWebhookSecret: options.shopifyWebhookSecret ?? DEFAULT_WEBHOOK_SECRET,
+    }),
+  );
 
-  app.get("/_admin/log", (c) => c.json({ writes: store.writes() }));
+  const platforms: readonly [Platform, Hono][] = [
+    [shopifyPlatform, shopifyRoutes(store)],
+    [googleAdsPlatform, googleAdsRoutes(store)],
+    [metaPlatform, metaRoutes(store)],
+    [whatsappPlatform, whatsappRoutes(store)],
+    [ga4Platform, ga4Routes(store)],
+    [citeladderPlatform, citeladderRoutes(store)],
+  ];
+  for (const [platform, routes] of platforms) {
+    app.use(`${platform.prefix}/*`, guard(platform, store));
+    app.route(platform.prefix, routes);
+  }
 
   app.notFound((c) => c.json({ error: "not_found", path: c.req.path }, 404));
 

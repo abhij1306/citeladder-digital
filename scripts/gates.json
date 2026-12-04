@@ -1,1 +1,3 @@
-{}
+{
+  "T010": "vitest run mocks/server"
+}
