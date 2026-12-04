@@ -14,6 +14,7 @@ describe("token import lines", () => {
       'LISTMONK_API_TOKEN="tok"',
       "LISTMONK_BASE_URL=http://127.0.0.1:9000",
       "TWENTY_API_KEY_DEMO=abc=def",
+      "LISTMONK_API_TOKEN=later",
       "TWENTY_APP_SECRET=engine-signing-key",
       "CHATWOOT_SECRET_KEY_BASE=engine-signing-key",
       "META_ACCESS_TOKEN_DEMO=",
@@ -23,7 +24,7 @@ describe("token import lines", () => {
     ].join("\n");
     expect(importLines(env)).toEqual([
       ["LISTMONK_API_USER", "citeladder-api"],
-      ["LISTMONK_API_TOKEN", "tok"],
+      ["LISTMONK_API_TOKEN", "later"],
       ["TWENTY_API_KEY_DEMO", "abc=def"],
     ]);
   });
@@ -37,7 +38,8 @@ describe.skipIf(adminUrl === undefined)("stored secrets in the worker environmen
   beforeAll(async () => {
     database = await createTestDatabase(adminUrl ?? "");
     const box = secretBox(KEY);
-    const put = (name: string, value: string) => putSecret(database.db, { box, name, value, actor: "test" });
+    const put = (name: string, value: string) =>
+      putSecret(database.db, { box, name, value, actor: "test", overwrite: "any" });
     await put("META_ACCESS_TOKEN_DEMO", "stored-token");
     await put("DATABASE_URL_OVERRIDE", "postgres://attacker");
     await put("LISTMONK_API_TOKEN", "stored-listmonk");

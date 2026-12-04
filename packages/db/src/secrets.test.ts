@@ -1,4 +1,4 @@
-import { desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { installAdminEmail } from "./install-admin.ts";
 import { auditLog, secrets, users } from "./schema.ts";
@@ -49,7 +49,7 @@ describe.skipIf(adminUrl === undefined)("stored secrets and the install admin", 
   });
 
   it("stores tokens sealed, audits each write without the value and loads them back", async () => {
-    const write = { box, actor: "cli", name: "LISTMONK_API_TOKEN" };
+    const write = { box, actor: "cli", name: "LISTMONK_API_TOKEN", overwrite: "any" } as const;
     expect(await putSecret(database.db, { ...write, value: "first" })).toBe("created");
     expect(await putSecret(database.db, { ...write, value: "second" })).toBe("rotated");
     expect(await putSecret(database.db, { ...write, value: "second" })).toBe("unchanged");
@@ -65,17 +65,35 @@ describe.skipIf(adminUrl === undefined)("stored secrets and the install admin", 
   });
 
   it("reports a secret sealed under another key as unreadable instead of failing", async () => {
-    await putSecret(database.db, { box: secretBox(`${KEY}-old`), actor: "cli", name: "OLD_TOKEN", value: "x" });
+    await putSecret(database.db, {
+      box: secretBox(`${KEY}-old`),
+      actor: "cli",
+      name: "OLD_TOKEN",
+      value: "x",
+      overwrite: "any",
+    });
     const loaded = await loadSecrets(database.db, box);
     expect(loaded.unreadable).toEqual(["OLD_TOKEN"]);
     expect(loaded.values).not.toHaveProperty("OLD_TOKEN");
   });
 
   it("refuses names that are not environment variable names and plain-text rows", async () => {
-    await expect(putSecret(database.db, { box, actor: "cli", name: "bad name", value: "x" })).rejects.toThrow();
     await expect(
-      database.db.execute(sql`insert into core.secrets (name, sealed) values ('PLAIN', 'token')`),
+      putSecret(database.db, { box, actor: "cli", name: "bad name", value: "x", overwrite: "any" }),
     ).rejects.toThrow();
+    await expect(
+      database.db.execute(sql`insert into core.secrets (name, sealed, set_by) values ('PLAIN', 'token', 'cli')`),
+    ).rejects.toThrow();
+  });
+
+  it("never lets an install import replace a token set by hand", async () => {
+    const imported = { box, actor: INSTALL_ACTOR, name: "N8N_API_KEY", overwrite: "imported_only" } as const;
+    expect(await putSecret(database.db, { ...imported, value: "from-env" })).toBe("created");
+    expect(await putSecret(database.db, { ...imported, value: "from-env-2" })).toBe("rotated");
+    const byHand = { box, actor: "cli", name: "N8N_API_KEY", value: "by-hand", overwrite: "any" } as const;
+    expect(await putSecret(database.db, byHand)).toBe("rotated");
+    expect(await putSecret(database.db, { ...imported, value: "from-env-2" })).toBe("kept");
+    expect((await loadSecrets(database.db, box)).values["N8N_API_KEY"]).toBe("by-hand");
   });
 
   it("flags secrets older than the rotation period", async () => {
@@ -96,7 +114,10 @@ describe.skipIf(adminUrl === undefined)("stored secrets and the install admin", 
     expect(await ensureInstallAdmin(database.db, email ?? "")).toBe("exists");
     const [user] = await database.db.select().from(users).where(eq(users.email, "owner@cube27.local"));
     expect(user).toMatchObject({ role: "marketer", name: "owner" });
-    const created = await database.db.select().from(auditLog).where(eq(auditLog.actor, INSTALL_ACTOR));
+    const created = await database.db
+      .select()
+      .from(auditLog)
+      .where(and(eq(auditLog.actor, INSTALL_ACTOR), eq(auditLog.verb, "user.create")));
     expect(created).toHaveLength(1);
     expect(installAdminEmail({})).toBeNull();
     expect(() => installAdminEmail({ CONSOLE_ADMIN_EMAIL: "not-an-email" })).toThrow();

@@ -158,6 +158,8 @@ write_settings() {
   domain="$(env_get "$env_file" BASE_DOMAIN)"
   [[ "$domain" =~ ^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$ ]] || die "invalid base domain: $domain"
   ask ADMIN_EMAIL "Admin email" required
+  [[ "$(env_get "$env_file" ADMIN_EMAIL)" =~ ^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$ ]] ||
+    die "invalid admin email: $(env_get "$env_file" ADMIN_EMAIL)"
   ask CLOUDFLARE_TUNNEL_TOKEN "Cloudflare Tunnel token (empty: no tunnel)" secret
   ask CF_ACCESS_TEAM_DOMAIN "Cloudflare Access team domain, e.g. cube27.cloudflareaccess.com" optional
   ask CF_ACCESS_AUD "Cloudflare Access application AUD tag" optional

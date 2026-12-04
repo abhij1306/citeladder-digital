@@ -16,6 +16,7 @@ async function installAdmin(): Promise<void> {
     if (admin !== null) log.info("install admin", { outcome: await ensureInstallAdmin(db, admin) });
   } catch (error) {
     log.error("install admin not created; check ADMIN_EMAIL", { error: message(error) });
+    process.exitCode = 1;
   }
 }
 

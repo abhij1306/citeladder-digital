@@ -42,11 +42,12 @@ function unquoted(value: string): string {
 }
 
 export function importLines(input: string): [string, string][] {
-  return input.split("\n").flatMap((line): [string, string][] => {
+  const lines = input.split("\n").flatMap((line): [string, string][] => {
     const separator = line.indexOf("=");
     if (separator < 1) return [];
     const name = line.slice(0, separator).trim();
     const value = unquoted(line.slice(separator + 1).trim());
     return STORED_SECRET_PATTERN.test(name) && value !== "" ? [[name, value]] : [];
   });
+  return [...new Map(lines)];
 }

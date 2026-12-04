@@ -1,5 +1,5 @@
 import { createLogger } from "@citeladder/core";
-import { connect, putSecret, secretAges, type Database, type SecretBox } from "@citeladder/db";
+import { connect, INSTALL_ACTOR, putSecret, secretAges, type Database, type SecretBox } from "@citeladder/db";
 import { text } from "node:stream/consumers";
 import { z } from "zod";
 import { configFromEnv } from "../config.ts";
@@ -14,9 +14,9 @@ type Command =
 
 function parseCommand(args: readonly string[]): Command {
   const [verb, name] = args;
-  if (verb === "put" && name !== undefined) return { kind: "put", name: nameSchema.parse(name) };
-  if (verb === "import" && name === undefined) return { kind: "import" };
-  if (verb === "list" && name === undefined) return { kind: "list" };
+  if (verb === "put" && name !== undefined && args.length === 2) return { kind: "put", name: nameSchema.parse(name) };
+  if (verb === "import" && args.length === 1) return { kind: "import" };
+  if (verb === "list" && args.length === 1) return { kind: "list" };
   throw new Error(usage);
 }
 
@@ -25,13 +25,15 @@ async function run(db: Database, input: { readonly command: Command; readonly bo
   switch (command.kind) {
     case "put": {
       const value = (await text(process.stdin)).replace(/\r?\n$/, "");
-      const outcome = await putSecret(db, { box, name: command.name, value, actor: ACTOR });
+      const outcome = await putSecret(db, { box, name: command.name, value, actor: ACTOR, overwrite: "any" });
       return [`${command.name} ${outcome}`];
     }
     case "import": {
       const lines = importLines(await text(process.stdin));
       const outcomes = await Promise.all(
-        lines.map(([name, value]) => putSecret(db, { box, name, value, actor: ACTOR })),
+        lines.map(([name, value]) =>
+          putSecret(db, { box, name, value, actor: INSTALL_ACTOR, overwrite: "imported_only" }),
+        ),
       );
       return lines.map(([name], index) => `${name} ${outcomes[index] ?? "skipped"}`);
     }

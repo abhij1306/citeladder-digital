@@ -265,6 +265,7 @@ export const secrets = core.table(
   {
     name: text("name").primaryKey(),
     sealed: text("sealed").notNull(),
+    setBy: text("set_by").notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
     createdAt: createdAt(),
   },

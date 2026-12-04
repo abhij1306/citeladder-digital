@@ -59,4 +59,5 @@ export const LIMITS = {
   secretNameChars: 120,
   secretValueBytes: 8_192,
   secretRotationDays: 90,
+  consentKeysPerQuery: 10_000,
 } as const;

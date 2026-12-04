@@ -1,5 +1,5 @@
 {
-  "id": "d5312cf3-126a-41a4-b6f4-78ce64b8f440",
+  "id": "457042a0-3346-458d-b524-41179cf7724d",
   "prevId": "a98db285-d79d-4cca-b156-d98ba10928ed",
   "version": "7",
   "dialect": "postgresql",
@@ -964,6 +964,12 @@
         },
         "sealed": {
           "name": "sealed",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "set_by": {
+          "name": "set_by",
           "type": "text",
           "primaryKey": false,
           "notNull": true

@@ -361,6 +361,17 @@ describe.skipIf(adminUrl === undefined)("Action execution and measurement on the
       type: "execution_failed",
       payload: { outcome: "refused", note: "Listmonk is not configured" },
     });
+
+    const lateId = await approved(
+      "lifecycle_gaps",
+      { ...send, fingerprint: "lifecycle_gaps:segment_campaign:baby_buyers:late" },
+      { execution: { engine: "listmonk", campaign_id: 7, send_at: "2026-11-06T03:00:00Z" } },
+    );
+    await sweep();
+    expect((await state(lateId)).events.find((event) => event.type === "execution_failed")?.payload).toMatchObject({
+      outcome: "refused",
+      note: "the approved send time 2026-11-06T03:00:00Z has passed",
+    });
   });
 
   it("keeps the applied first step in the failure note when the second write keeps throwing", async () => {

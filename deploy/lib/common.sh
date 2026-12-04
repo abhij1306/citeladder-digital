@@ -67,11 +67,11 @@ store_platform_tokens() {
   [[ ",$(env_get "$env_file" COMPOSE_PROFILES)," == *,worker,* ]] || return 0
   log "sealing engine and platform tokens into the encrypted store"
   sealed="$({ grep -E "^(${CITELADDER_TOKEN_PREFIXES})_" "$env_file" || true; } |
-    bash "$root/deploy/apps.sh" exec worker node src/bin/secrets.ts import)"
+    bash "$root/deploy/apps.sh" exec worker node src/bin/secrets.ts import)" || return 1
   changed="$(grep -cE ' (created|rotated)$' <<<"$sealed" || true)"
   if ((changed > 0)); then
     log "restarting the worker to load $changed new or rotated tokens"
-    bash "$root/deploy/apps.sh" restart worker
+    bash "$root/deploy/apps.sh" restart worker || return 1
   fi
 }
 

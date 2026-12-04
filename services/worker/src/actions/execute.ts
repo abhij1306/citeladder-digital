@@ -153,6 +153,9 @@ async function flow(run: Run, plan: Extract<Plan, { kind: "n8n_flow" }>): Promis
 async function messaging(deps: ActionDeps, run: Run, plan: Extract<Ready, { kind: "messaging" }>) {
   const { clientId } = run.action;
   const { input } = plan;
+  if (Date.parse(input.send_at) <= deps.now().getTime()) {
+    return refused(`the approved send time ${input.send_at} has passed`);
+  }
   const consent = consentGate({
     db: deps.db,
     tables: cleanTablesFor(clientId),

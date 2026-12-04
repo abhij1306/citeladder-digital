@@ -106,7 +106,7 @@ export async function updateUser(
 
 export const INSTALL_ACTOR = "install";
 
-export async function ensureInstallAdmin(db: Database, email: string): Promise<"created" | "exists"> {
+export function ensureInstallAdmin(db: Database, email: string): Promise<"created" | "exists"> {
   const user = newUserSchema.parse({ email, name: email.split("@")[0] ?? email, role: "admin" });
   return db.transaction(async (tx) => {
     const [inserted] = await tx
