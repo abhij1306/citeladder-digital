@@ -39,24 +39,27 @@ export type StepTotal = z.output<typeof stepSchema>;
 
 export type FlowBoard = { readonly flows: readonly FlowRow[]; readonly steps: readonly StepTotal[] };
 
-export async function flowBoard(
-  db: Database,
-  query: { readonly clientId: string; readonly range: PeriodRange },
-): Promise<FlowBoard> {
+export type StepQuery = { readonly clientId: string; readonly range: PeriodRange; readonly flowRef?: string };
+
+export async function stepTotals(db: Database, query: StepQuery): Promise<StepTotal[]> {
+  const schema = sql.identifier(cleanSchemaName(query.clientId));
+  const onlyFlow = query.flowRef === undefined ? sql`` : sql`and flow_ref = ${query.flowRef}`;
+  const rows = await db.execute(sql`select flow_ref, step_ref, sum(entered) as entered, sum(completed) as completed
+    from ${schema}.flow_steps_daily
+    where date >= ${query.range.from}::date and date < ${addDays(query.range.to, 1)}::date ${onlyFlow}
+    group by flow_ref, step_ref
+    order by flow_ref, step_ref
+    limit ${LIMITS.flowStepRows}`);
+  return rows.map((row) => stepSchema.parse(row));
+}
+
+export async function flowBoard(db: Database, query: StepQuery): Promise<FlowBoard> {
   const schema = sql.identifier(cleanSchemaName(query.clientId));
   const [flows, steps] = await Promise.all([
     db.execute(sql`select * from ${schema}.flows order by name, flow_ref limit ${LIMITS.flowRows}`),
-    db.execute(sql`select flow_ref, step_ref, sum(entered) as entered, sum(completed) as completed
-      from ${schema}.flow_steps_daily
-      where date >= ${query.range.from}::date and date < ${addDays(query.range.to, 1)}::date
-      group by flow_ref, step_ref
-      order by flow_ref, step_ref
-      limit ${LIMITS.flowStepRows}`),
+    stepTotals(db, query),
   ]);
-  return {
-    flows: flows.map((row) => flowSchema.parse(row)),
-    steps: steps.map((row) => stepSchema.parse(row)),
-  };
+  return { flows: flows.map((row) => flowSchema.parse(row)), steps };
 }
 
 export async function flowByRef(

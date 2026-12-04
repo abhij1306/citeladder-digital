@@ -4,7 +4,7 @@ import type { ContactRecord, CrmRecord, SegmentRecord } from "@citeladder/adapte
 import type { Logger } from "@citeladder/core";
 import type { CleanTables, Database } from "@citeladder/db";
 import { RAW_BATCH } from "@citeladder/ingest";
-import { sql } from "drizzle-orm";
+import { notInArray, sql } from "drizzle-orm";
 import { newestConsentSet } from "./consent.ts";
 import { excludedSet, isBoundedId, lastByKey } from "./refresh/values.ts";
 
@@ -188,6 +188,12 @@ async function writeFlows(db: Database, tables: CleanTables, listed: readonly Fl
       })),
     )
     .onConflictDoUpdate({ target: tables.flows.flowRef, set: excludedSet(tables.flows, ["flowRef"]) });
+  await db.delete(tables.flows).where(
+    notInArray(
+      tables.flows.flowRef,
+      rows.map((flow) => flow.flowRef),
+    ),
+  );
 }
 
 async function syncFlowSteps(

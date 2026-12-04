@@ -26,8 +26,19 @@ async function expectNoSidewaysScroll(page: Page) {
 
 test.describe.configure({ mode: "serial" });
 
+const SEED_ATTEMPTS = 3;
+
+function seedDemo(attempt = 1): void {
+  try {
+    execFileSync("pnpm", ["--filter", "@citeladder/worker", "db:seed"], { stdio: "ignore", timeout: 180_000 });
+  } catch (error) {
+    if (attempt >= SEED_ATTEMPTS) throw error;
+    seedDemo(attempt + 1);
+  }
+}
+
 test.beforeAll(() => {
-  execFileSync("pnpm", ["--filter", "@citeladder/worker", "db:seed"], { stdio: "ignore", timeout: 180_000 });
+  seedDemo();
 });
 
 test.describe("flows on the demo client", () => {

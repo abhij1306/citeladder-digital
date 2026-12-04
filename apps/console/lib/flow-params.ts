@@ -56,9 +56,9 @@ export function inputValue(spec: ParamSpec, value: unknown): string {
 export function paramError(spec: ParamSpec): string {
   switch (spec.kind) {
     case "wait":
-      return `Enter a wait above 0 ${spec.unit}, up to 365 days.`;
+      return `Enter a wait above 0 ${spec.unit}, up to ${LIMITS.flowWaitSecondsMax / UNIT_SECONDS.days} days.`;
     case "code":
-      return "Use up to 32 capital letters, digits, dashes or underscores.";
+      return `Use up to ${LIMITS.flowOfferCodeChars} capital letters, digits, dashes or underscores.`;
     case "percent":
       return `Enter a whole percent from 1 to ${LIMITS.flowDiscountPercentMax}.`;
     default: {

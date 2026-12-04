@@ -1,7 +1,7 @@
 import type { FlowRow, StepTotal } from "@citeladder/db";
 import { describe, expect, it } from "vitest";
 import { flowChangeSchema, inputValue, paramSchema, waitParam, CODE_PARAM, PERCENT_PARAM } from "./flow-params";
-import { duration, entered, flowPath, flowSteps } from "./flows";
+import { duration, entered, flowPath, flowRefFromSegment, flowSteps } from "./flows";
 
 const FLOW: FlowRow = {
   flowRef: "abandoned_checkout:checkout_no_order_7d",
@@ -78,6 +78,8 @@ describe("flow steps", () => {
 
   it("links to the flow with its ref encoded", () => {
     expect(flowPath("demo", FLOW.flowRef)).toBe("/c/demo/flows/abandoned_checkout%3Acheckout_no_order_7d");
+    expect(flowRefFromSegment("abandoned_checkout%3Acheckout_no_order_7d")).toBe(FLOW.flowRef);
+    expect(flowRefFromSegment("promo%zz")).toBe("promo%zz");
   });
 });
 

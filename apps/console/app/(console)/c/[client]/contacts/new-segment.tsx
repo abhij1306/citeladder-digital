@@ -21,7 +21,7 @@ type Errors = Readonly<Record<"name" | "city", string | undefined>>;
 
 function SegmentForm({ url, done }: Readonly<{ url: string; done: () => void }>) {
   const router = useRouter();
-  const [key] = useState(() => crypto.randomUUID());
+  const [key, setKey] = useState(() => crypto.randomUUID());
   const [who, setWho] = useState<string>("email");
   const [errors, setErrors] = useState<Errors>({ name: undefined, city: undefined });
   const [notice, setNotice] = useState<string | undefined>();
@@ -53,6 +53,7 @@ function SegmentForm({ url, done }: Readonly<{ url: string; done: () => void }>)
     setBusy(true);
     const sent = await sendWrite({ url, method: "POST", body: parsed.data });
     setBusy(false);
+    setKey(crypto.randomUUID());
     switch (sent.kind) {
       case "invalid":
         show(form, sent.fields);

@@ -99,7 +99,7 @@ export default async function ContactsPage({ params }: Readonly<PageProps<"/c/[c
                   <TableBody>
                     {board.segments.map((segment) => (
                       <TableRow key={segment.segmentId}>
-                        <TableCell identity className="truncate font-medium" title={segment.name}>
+                        <TableCell identity className="truncate" title={segment.name}>
                           {segment.name}
                         </TableCell>
                         <TableCell numeric>
@@ -156,7 +156,7 @@ export default async function ContactsPage({ params }: Readonly<PageProps<"/c/[c
                   <TableBody>
                     {board.contacts.map((contact) => (
                       <TableRow key={contact.contactKey}>
-                        <TableCell identity className="truncate font-medium">
+                        <TableCell identity className="truncate">
                           {contactLabel(contact.contactKey)}
                         </TableCell>
                         <TableCell className="whitespace-nowrap text-muted-foreground">

@@ -35,7 +35,6 @@ export type FlowScreenProps = {
     readonly name: string;
     readonly active: boolean;
     readonly params: Readonly<Record<string, unknown>>;
-    readonly path: string;
     readonly canvas: string | null;
   };
   readonly steps: readonly StepView[];
@@ -62,13 +61,13 @@ function StepList({
     <ol aria-label="Steps" className="m-0 flex list-none flex-col p-0">
       {steps.map((view, index) => (
         <li key={view.id} className="flex flex-col items-stretch">
-          {index > 0 ? <span aria-hidden className="ml-[52px] block h-4 w-px bg-border" /> : null}
+          {index > 0 ? <span aria-hidden className="ml-6 block h-4 w-px bg-border" /> : null}
           <button
             type="button"
             aria-pressed={view.id === selected}
             onClick={() => onSelect(view.id)}
             className={cn(
-              "flex min-h-10 w-full min-w-0 items-center gap-3 rounded-md border px-3 py-2 text-left",
+              "flex min-h-10 w-full min-w-0 items-center gap-3 border px-3 py-2 text-left",
               view.id === selected ? "bg-muted" : "bg-card hover:bg-muted/60",
             )}
           >

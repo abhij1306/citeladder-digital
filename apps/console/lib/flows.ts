@@ -234,3 +234,11 @@ export function entered(steps: readonly StepView[]): number | null {
 export function flowPath(clientId: string, flowRef: string): string {
   return `/c/${clientId}/flows/${encodeURIComponent(flowRef)}`;
 }
+
+export function flowRefFromSegment(segment: string): string {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return segment;
+  }
+}

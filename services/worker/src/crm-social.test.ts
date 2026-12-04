@@ -302,7 +302,7 @@ describe.skipIf(adminUrl === undefined)("pull_engines from Twenty and Postiz", (
     ]);
   });
 
-  it("stores the flows n8n lists for the client with their on/off state and params", async () => {
+  it("stores the flows n8n lists for the client with their on/off state and params, dropping deleted ones", async () => {
     const tables = cleanTablesFor(demo.clientId);
     const { db } = demo.database;
     const listed = (active: boolean, offerCode: string): FlowRecord => ({
@@ -323,6 +323,10 @@ describe.skipIf(adminUrl === undefined)("pull_engines from Twenty and Postiz", (
       },
     });
     await pullCrmSocial(db, tables, { source: source(listed(true, "CART5")), since: SINCE, logger });
+    await pullCrmSocial(db, tables, { source: source(listed(false, "CART7")), since: SINCE, logger });
+    await db
+      .insert(tables.flows)
+      .values({ flowRef: "win_back:lapsed", workflowId: "wf-gone", name: "Old", active: true });
     await pullCrmSocial(db, tables, { source: source(listed(false, "CART7")), since: SINCE, logger });
     expect(await db.select().from(tables.flows)).toMatchObject([
       {
