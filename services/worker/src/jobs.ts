@@ -31,7 +31,12 @@ export type JobDeps = {
 };
 
 export type JobCounts = Readonly<Record<string, number | string>>;
-export type JobRun = { readonly name: JobName; readonly id: string; readonly payload: unknown };
+export type JobRun = {
+  readonly name: JobName;
+  readonly id: string;
+  readonly payload: unknown;
+  readonly retried: boolean;
+};
 
 const INGEST_TARGETS: Readonly<Record<"ingest_shopify" | "ingest_ads", IngestTarget>> = {
   ingest_shopify: "shopify",
@@ -83,7 +88,7 @@ async function refresh(deps: JobDeps, run: ClientRun): Promise<JobCounts> {
   const orders = await refreshOrders(scope);
   const contacts = await refreshContacts(scope);
   const ads = await refreshAds(scope);
-  const rematchAll = before !== (await campaignFingerprint(deps.db, tables));
+  const rematchAll = run.retried || before !== (await campaignFingerprint(deps.db, tables));
   await deps.enqueue("match_orders", { clientId: run.clientId, after: run.id, rematchAll });
   return {
     products: rowsOf(products),
@@ -100,7 +105,7 @@ async function pullEngines(deps: JobDeps, run: ClientRun): Promise<JobCounts> {
   const before = await campaignFingerprint(deps.db, tables);
   const result = await pullEngineFixtures(deps.db, tables, deps.engineFixtures(run.clientId));
   if (result.kind === "skipped") return { skipped: result.reason };
-  if (before !== (await campaignFingerprint(deps.db, tables))) {
+  if (run.retried || before !== (await campaignFingerprint(deps.db, tables))) {
     await deps.enqueue("match_orders", { clientId: run.clientId, after: run.id, rematchAll: true });
   }
   const { kind, ...counts } = result;

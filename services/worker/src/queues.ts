@@ -76,7 +76,7 @@ export function createWorkers(
         queue,
         async (job) => {
           if (!isJobName(job.name)) throw new Error(`unknown job ${job.name}`);
-          return runJob(full, { name: job.name, id: job.id ?? job.name, payload: job.data });
+          return runJob(full, { name: job.name, id: job.id ?? job.name, payload: job.data, retried: job.attemptsMade > 0 });
         },
         { connection: settings.connection, prefix: settings.prefix, concurrency: 1 },
       ),

@@ -1,11 +1,11 @@
 import { createLogger } from "@citeladder/core";
-import { cleanSchemaName } from "@citeladder/db";
+import { cleanSchemaName, clientObjects } from "@citeladder/db";
 import { testDatabaseUrl } from "@citeladder/db/testing";
 import { QueueEvents, type Queue, type Worker } from "bullmq";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
-import type { JobName } from "./jobs.ts";
+import { runJob, type ChainInput, type JobName } from "./jobs.ts";
 import {
   chainedJobId,
   closeAll,
@@ -149,4 +149,34 @@ describe.skipIf(adminUrl === undefined || redisUrl === undefined)("worker jobs o
     },
     WAIT_MS * 2,
   );
+
+  it("re-matches every order when a refresh is retried, since a failed attempt may already have stored new campaigns", async () => {
+    const chained: ChainInput[] = [];
+    const deps = {
+      ...demoDeps(demo),
+      enqueue: (_: JobName, input: ChainInput) => {
+        chained.push(input);
+        return Promise.resolve();
+      },
+    };
+    const payload = { clientId: demo.clientId };
+    await runJob(deps, { name: "refresh", id: "refresh-first-attempt", payload, retried: false });
+    await runJob(deps, { name: "refresh", id: "refresh-retried", payload, retried: true });
+    expect(chained.map((input) => input.rematchAll)).toEqual([false, true]);
+  });
+
+  it("refreshes when a raw batch holds two versions of the same order", async () => {
+    const raw = `"${clientObjects(demo.clientId).rawSchema}".shopify_raw__stream_orders`;
+    await demo.database.db.execute(
+      sql.raw(`insert into ${raw} (_airbyte_raw_id, _airbyte_extracted_at, _airbyte_loaded_at, _airbyte_data, _airbyte_generation_id)
+        select _airbyte_raw_id || '0', now(), now(), _airbyte_data || '{"financial_status": "refunded"}'::jsonb, 1
+        from ${raw} order by _airbyte_raw_id limit 1`),
+    );
+    const orders = await count("select count(*) from c_x.orders");
+    const deps = { ...demoDeps(demo), enqueue: () => Promise.resolve() };
+    await expect(
+      runJob(deps, { name: "refresh", id: "refresh-duplicate", payload: { clientId: demo.clientId }, retried: false }),
+    ).resolves.toMatchObject({ orders: 3_469 });
+    expect(await count("select count(*) from c_x.orders")).toBe(orders);
+  });
 });

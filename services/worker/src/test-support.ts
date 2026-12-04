@@ -38,12 +38,13 @@ export async function runInline(demo: DemoClient, names: readonly JobName[]): Pr
         name,
         id: chainedJobId(name, input),
         payload: { clientId: input.clientId, rematchAll: input.rematchAll },
+        retried: false,
       });
     },
   };
   await names.reduce<Promise<unknown>>(
     (previous, name) =>
-      previous.then(() => runJob(deps, { name, id: `${name}-inline`, payload: { clientId: demo.clientId } })),
+      previous.then(() => runJob(deps, { name, id: `${name}-inline`, payload: { clientId: demo.clientId }, retried: false })),
     Promise.resolve(),
   );
 }

@@ -40,7 +40,7 @@ export type CampaignIndex = {
   readonly byUtm: ReadonlyMap<string, MatchCampaign>;
 };
 
-const EXCLUDED_STATUSES = new Set(["refunded", "voided"]);
+export const EXCLUDED_STATUSES: ReadonlySet<string> = new Set(["refunded", "voided"]);
 const PAID_MEDIUMS = new Set(["cpc", "ppc", "paid", "paid_social", "paidsocial", "cpm", "display"]);
 const SOCIAL_MEDIUMS = new Set(["social", "organic_social", "social_organic"]);
 const SEARCH_DOMAINS = ["google.", "bing.com", "duckduckgo.com", "yahoo.", "yandex.", "ecosia.org"];

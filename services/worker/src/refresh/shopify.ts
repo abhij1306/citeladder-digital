@@ -147,7 +147,10 @@ function lineRows(order: Order) {
 export async function refreshOrders(scope: RefreshScope): Promise<RawRead> {
   const { db, tables } = scope;
   return eachRawBatch(db, { slug: scope.clientId, name: { source: SHOPIFY, stream: "orders" } }, async (rows) => {
-    const orders = parseAll(rows, orderSchema).filter((order) => isBoundedId(order.id));
+    const orders = lastByKey(
+      parseAll(rows, orderSchema).filter((order) => isBoundedId(order.id)),
+      (order) => order.id,
+    );
     if (orders.length === 0) return;
     const lines = orders.flatMap(lineRows);
     await db.transaction(async (tx) => {
@@ -185,7 +188,10 @@ export async function refreshProducts(scope: RefreshScope): Promise<RawRead> {
   const { db, tables } = scope;
   const costs = await inventoryCosts(scope);
   return eachRawBatch(db, { slug: scope.clientId, name: { source: SHOPIFY, stream: "products" } }, async (rows) => {
-    const products = parseAll(rows, productSchema).filter((product) => isBoundedId(product.id));
+    const products = lastByKey(
+      parseAll(rows, productSchema).filter((product) => isBoundedId(product.id)),
+      (product) => product.id,
+    );
     if (products.length === 0) return;
     await db
       .insert(tables.products)

@@ -111,7 +111,10 @@ async function collect<T>(scope: RefreshScope, stream: { source: string; stream:
 }
 
 async function upsertCampaigns(scope: RefreshScope, rows: readonly CampaignRow[]): Promise<void> {
-  const valid = rows.filter((row) => isBoundedId(row.campaignId));
+  const valid = lastByKey(
+    rows.filter((row) => isBoundedId(row.campaignId)),
+    (row) => `${row.platform}|${row.campaignId}`,
+  );
   if (valid.length === 0) return;
   const { campaigns } = scope.tables;
   await scope.db
@@ -124,7 +127,10 @@ async function upsertCampaigns(scope: RefreshScope, rows: readonly CampaignRow[]
 }
 
 async function upsertAdDaily(scope: RefreshScope, rows: readonly (typeof scope.tables.adDaily.$inferInsert)[]) {
-  const valid = rows.filter((row) => isBoundedId(row.campaignId) && isBoundedId(row.adId));
+  const valid = lastByKey(
+    rows.filter((row) => isBoundedId(row.campaignId) && isBoundedId(row.adId)),
+    (row) => `${row.platform}|${row.campaignId}|${row.adId}|${row.date}`,
+  );
   if (valid.length === 0) return;
   const { adDaily } = scope.tables;
   await scope.db

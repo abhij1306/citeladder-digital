@@ -35,6 +35,13 @@ describe("worker health endpoint", () => {
     expect(await status()).toBe(503);
   });
 
+  it("answers 503 when the probe hangs past its timeout", async () => {
+    const server = await listenHealth(0, () => new Promise<boolean>(() => undefined), 50);
+    closers.push(() => server.close());
+    const { port } = z.object({ port: z.number() }).parse(server.address());
+    expect((await fetch(`http://127.0.0.1:${port}/health`)).status).toBe(503);
+  });
+
   it("answers 404 off the health path", async () => {
     const base = await serve(() => Promise.resolve(true));
     expect((await fetch(`${base}/metrics`)).status).toBe(404);

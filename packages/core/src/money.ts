@@ -43,9 +43,8 @@ function largeUnit(value: number): CompactUnit | undefined {
 }
 
 function scaledText(scaled: number): string {
-  const rounded = Number(belowTwo.format(scaled));
-  if (rounded < 2) return belowTwo.format(scaled);
-  return rounded < 10 ? belowTen.format(scaled) : tensUp.format(scaled);
+  if (Number(belowTwo.format(scaled)) < 2) return belowTwo.format(scaled);
+  return Number(belowTen.format(scaled)) < 10 ? belowTen.format(scaled) : tensUp.format(scaled);
 }
 
 export function formatCompact(value: number): string {
