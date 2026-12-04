@@ -36,6 +36,7 @@ Each builder updates its PR's row inside its own PR before merging. A new sessio
 | PR-24 | T050, T051 | merged | https://github.com/abhij1306/citeladder-digital/pull/11 | yes | 2026-12-04 | `deploy/compose.apps.yaml` (Postgres, Redis, migrate, console/worker/MCP behind package-detected profiles, Caddy, cloudflared, six engine profiles; healthchecks and `unless-stopped` everywhere), generic `deploy/docker/node-app.Dockerfile`, `deploy/apps.sh`, `install.sh` / `upgrade.sh` / `uninstall.sh` (interactive + `--non-interactive`), Access policies in `deploy/cloudflared/README.md`. Gate T050 builds console + migrate; gate T051 installs twice, upgrades and purges in a fresh Ubuntu container with engine `mail` (all six left to T055). Worker/MCP images build once PR-06/PR-07 land. |
 | PR-25 | T052, T053 | merged | https://github.com/abhij1306/citeladder-digital/pull/18 | yes | 2026-12-04 | Airbyte: `deploy/airbyte/install-airbyte.sh` (abctl pinned + sha256, low-resource mode, API credentials to `.env`, least-privilege `airbyte_loader`, `--dry-run`, `--warehouse-only`), JSON connection templates (raw-tables-only Postgres destination into `raw_<client>`), `airbyte:connect` CLI and `createAirbyteSyncs` / `syncTrackingFromEnv` (trigger + status) in `packages/ingest` for PR-06b/PR-11 to wire, optional `postgres-link.yaml`. Backups: `deploy/backup/` (pg_dumpall as superuser, row-count manifest, engine volume tars, rclone to S3 or a directory, 30-day pruning, restore test into a scratch container, systemd timers), Slack alerts. Monitoring: Uptime Kuma core service at `status.`, provisioned over its Socket.IO API. Gate T052 green (fake Airbyte API); gate T053 green (S3 mock + filesystem target, corrupt-set alert, Kuma twice, timers). Airbyte itself never started (dry run only); T051 install gate not re-run (shared VM had about 5 GB free disk). |
 | PR-28b | docs | merged | https://github.com/abhij1306/citeladder-digital/pull/15 | yes | 2026-12-04 | Docs only: `docs/11-additions.md` (owner spec: skills, competitor ads, ad creation); milestone M5b with T070–T075 and PR-29 to PR-34 in `docs/10-plan.md`; PR-27/PR-28 also depend on PR-34; decisions recorded. |
+| PR-G34 | M3+M4 gates | merged | PRURL | yes | 2026-12-04 | M3+M4 gates: passed. Gaps fixed: Flows list had no dark-theme axe check or screenshots (added `flows-light`/`flows-dark`); no e2e proved every sidebar link reaches a built screen (added, with Admin); catch-all `/c/<client>/<unknown>` now `notFound()` with a plain "Page not found" (noindex). Screenshot folders stay upper-case `M3`/`M4` (plan updated, decision). Screenshots refreshed from this run. |
 | PR-29 | T070 | todo | | | | |
 | PR-30 | T071 | todo | | | | |
 | PR-31 | T072 | todo | | | | |
@@ -56,8 +57,8 @@ None.
 | M0 | passed | 2026-12-04 | lint/typecheck/test green; main CI green after PR-01..PR-04b |
 | M1 | passed | 2026-12-04 | lint/typecheck/check:policy/test green (33 files, 380+ tests) with Postgres and Redis; gates T011-T015 green; PR-06b CI green |
 | M2 | todo | | |
-| M3 | todo | | |
-| M4 | todo | | |
+| M3 | passed | 2026-12-04 | lint, typecheck, check:policy green; `pnpm test` 73 files / 726 tests passed (2 skipped: `@live`, n8n flow e2e run separately); `pnpm test:e2e` 56 passed, 0 flaky, axe light and dark on every M3 screen; screenshots `docs/screens/M3/` |
+| M4 | passed | 2026-12-04 | contract tests for all six adapters (listmonk 9, chatwoot 8, twenty 16, postiz 10, n8n, meta-ads 8; 71 passed) plus the n8n abandoned checkout flow e2e on real n8n and mocks (gate T044 script, passed); e2e for every sidebar screen with axe light and dark, every sidebar link opens its built screen; screenshots `docs/screens/M4/` (flows list added) |
 | M5 | todo | | |
 | M5b | todo | | |
 | M6 | todo | | |

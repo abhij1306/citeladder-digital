@@ -36,6 +36,7 @@ test.describe("flows on the demo client", () => {
     await expect(row).toContainText(/Live\s*412/);
     await expect(page.getByRole("row").filter({ hasText: "Welcome series" })).toContainText("1,300");
     await expectNoAxeViolations(page);
+    await page.screenshot({ path: `${shots}/flows-light.png`, fullPage: true });
     await row.getByRole("link", { name: "Abandoned checkout" }).click();
 
     await expect(page.getByRole("heading", { level: 1, name: "Abandoned checkout" })).toBeVisible();
@@ -99,6 +100,10 @@ test.describe("flows on the demo client", () => {
   test("renders in dark mode and at phone width without sideways scroll", async ({ page }) => {
     await page.emulateMedia({ colorScheme: "dark" });
     await signIn(page);
+    await page.goto(`/c/${demo}/flows`);
+    await expect(page.getByRole("heading", { level: 1, name: "Flows" })).toBeVisible();
+    await expectNoAxeViolations(page);
+    await page.screenshot({ path: `${shots}/flows-dark.png`, fullPage: true });
     await page.goto(flow);
     await expect(page.getByRole("heading", { level: 1, name: "Abandoned checkout" })).toBeVisible();
     await expectNoAxeViolations(page);

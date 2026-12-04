@@ -141,6 +141,51 @@ test("a theme chosen in the user menu sticks across reloads", async ({ page }) =
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
 });
 
+test("every sidebar link opens its built screen and an unknown address is not found", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page);
+  await page.goto(`/c/${demo.id}`);
+  const nav = page.getByRole("navigation", { name: "Main navigation" });
+  const sections = await nav
+    .getByRole("link")
+    .evaluateAll((links) =>
+      links
+        .map((link) => ({ href: link.getAttribute("href") ?? "", label: link.textContent ?? "" }))
+        .filter((link) => link.href.startsWith("/")),
+    );
+  expect(sections.map((section) => section.href)).toEqual([
+    `/c/${demo.id}`,
+    `/c/${demo.id}/actions`,
+    `/c/${demo.id}/revenue`,
+    `/c/${demo.id}/products`,
+    `/c/${demo.id}/creatives`,
+    `/c/${demo.id}/campaigns`,
+    `/c/${demo.id}/flows`,
+    `/c/${demo.id}/contacts`,
+    `/c/${demo.id}/settings`,
+    "/admin",
+  ]);
+  for (const section of sections) {
+    const response = await page.goto(section.href);
+    expect(response?.status()).toBe(200);
+    const heading = page.getByRole("heading", { level: 1 });
+    await expect.poll(async () => section.label.startsWith(await heading.innerText())).toBe(true);
+  }
+
+  await page.goto(`/c/${demo.id}/reports`);
+  await expect(page.getByRole("heading", { level: 1, name: "Page not found" })).toBeVisible();
+  await expect(page.locator('meta[name="robots"][content*="noindex"]').first()).toBeAttached();
+  await expect(page.getByText("There is no page at this address")).toBeVisible();
+  await expect(page.getByText(/arrive in the next releases/)).toHaveCount(0);
+  await expectNoAxeViolations(page);
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1, name: "Page not found" })).toBeVisible();
+  await expectNoAxeViolations(page);
+  await page.getByRole("link", { name: "Back to Home" }).click();
+  await expect(page).toHaveURL(new RegExp(`/c/${demo.id}$`));
+});
+
 for (const width of [390, 320]) {
   test(`admin never scrolls the window sideways at ${width} px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
