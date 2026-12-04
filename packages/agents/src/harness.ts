@@ -11,7 +11,7 @@ import {
   type RunResult,
   type TranscriptEntry,
 } from "@citeladder/agent-runtime";
-import { addDays, measurementSchema, type CheckKey, type Logger } from "@citeladder/core";
+import { addDays, DEFAULT_TIMEZONE, measurementSchema, type CheckKey, type Logger } from "@citeladder/core";
 import { createClient, schema } from "@citeladder/db";
 import { createTestDatabase, type TestDatabase } from "@citeladder/db/testing";
 import { listenMcp, type RunContext } from "@citeladder/mcp-host";
@@ -99,9 +99,22 @@ function serveMocks(port: number) {
 }
 
 async function startStack(options: EvalOptions): Promise<Stack> {
-  const ports = options.ports ?? NO_PORTS;
-  const database = await createTestDatabase(options.adminUrl);
   const queryIds = await loadMeasurementQueryIds(MEASUREMENT_QUERIES_DIR);
+  const database = await createTestDatabase(options.adminUrl);
+  try {
+    return await startServers(options, { database, queryIds });
+  } catch (error) {
+    await database.close();
+    throw error;
+  }
+}
+
+async function startServers(
+  options: EvalOptions,
+  base: { readonly database: TestDatabase; readonly queryIds: ReadonlySet<string> },
+): Promise<Stack> {
+  const { database, queryIds } = base;
+  const ports = options.ports ?? NO_PORTS;
   const rejections = new Map<string, number>();
   const onCreate = (run: RunContext, outcome: CreateOutcome) => {
     if (!outcome.accepted) rejections.set(run.runId, (rejections.get(run.runId) ?? 0) + 1);
@@ -184,7 +197,9 @@ async function measurementProblems(
   try {
     const text = await readFile(join(MEASUREMENT_QUERIES_DIR, `${measurement.query_id}.sql`), "utf8");
     const rows = await stack.sql.begin("read only", async (tx) => {
-      await tx.unsafe(`set local search_path to "c_${input.slug}"`);
+      await tx
+        .unsafe(`set local search_path to "c_${input.slug}"; set local timezone to '${DEFAULT_TIMEZONE}'`)
+        .simple();
       return tx.unsafe(text, [from, input.asOf, JSON.stringify(measurement.params)]);
     });
     const [row] = rows;

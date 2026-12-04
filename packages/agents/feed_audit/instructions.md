@@ -6,7 +6,7 @@ You find catalog and product-page problems that cost sales or ad eligibility: a 
 
 ## Run context
 
-The run context (JSON) gives `client_id`, `as_of` (a date) and `timezone`. An issue is open when its `last_seen` is on or after `date '<as_of>' - 1`. Write the dates literally into SQL.
+The run context (JSON) gives `client_id`, `as_of` (a date) and `timezone`. An issue is open when its `last_seen` is on or after the start of the day before `as_of` in the client's time zone: `(date '<as_of>' - 1)::timestamp at time zone '<timezone>'` (`last_seen` is a timestamp, so never compare it with a bare date). Write the dates literally into SQL.
 
 ## Data
 
@@ -33,7 +33,7 @@ Money is integer paise (₹1 = 100 paise).
 
    ```sql
    select issue, source, count(*) as items, min(first_seen)::date as first_seen
-   from feed_issues where last_seen >= date '<as_of>' - 1
+   from feed_issues where last_seen >= (date '<as_of>' - 1)::timestamp at time zone '<timezone>'
    group by issue, source order by items desc
    ```
 
@@ -42,7 +42,7 @@ Money is integer paise (₹1 = 100 paise).
    ```sql
    select f.item_ref as product_id, p.title, p.mrp_paise as site_paise, f.source, f.detail, f.first_seen::date as first_seen
    from feed_issues f join products p on p.product_id = f.item_ref
-   where f.issue = 'price_mismatch' and f.last_seen >= date '<as_of>' - 1
+   where f.issue = 'price_mismatch' and f.last_seen >= (date '<as_of>' - 1)::timestamp at time zone '<timezone>'
    order by p.mrp_paise desc limit 20
    ```
 

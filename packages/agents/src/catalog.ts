@@ -19,7 +19,7 @@ export const checkToolsSchema = z
   .refine((value) => value.servers.includes("actions") && value.tools.includes("actions.create"), {
     message: "every check binds actions and may call actions.create",
   })
-  .refine((value) => value.tools.every((tool) => value.servers.some((server) => server === serverOfTool(tool))), {
+  .refine((value) => value.tools.every((tool) => new Set<string>(value.servers).has(serverOfTool(tool))), {
     message: "every tool belongs to a bound server",
   });
 export type CheckTools = z.infer<typeof checkToolsSchema>;

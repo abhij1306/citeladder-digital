@@ -26,25 +26,27 @@ There is no organic search rank source yet. "Ranks #{{organic_rank}} organically
 
    ```sql
    select topic, round(avg(mention_rate)::numeric, 2) as mention_rate,
-     round(avg(owned_citation_rate)::numeric, 2) as owned_citation_rate, max(top_competitor) as top_competitor,
-     round(avg(competitor_rate)::numeric, 2) as competitor_rate, count(*) as weeks
+     avg(mention_rate) >= {{named_mention_pct}} / 100.0 as named, avg(mention_rate) <= {{weak_mention_pct}} / 100.0 as weak,
+     round(avg(owned_citation_rate)::numeric, 2) as owned_citation_rate,
+     (array_agg(top_competitor order by week desc))[1] as top_competitor,
+     (array_agg(competitor_rate order by week desc))[1] as competitor_rate, count(*) as weeks
    from visibility_weekly where week >= date '<as_of>' - 7 * {{visibility_weeks}} and week < date '<as_of>'
    group by topic order by mention_rate desc
    ```
 
-   Only topics with `weeks` = {{visibility_weeks}} count; fewer weeks means not enough data.
+   `named` and `weak` compare the unrounded average with the thresholds; decide on them, never on the rounded `mention_rate`. `top_competitor` and `competitor_rate` are from the latest week. Only topics with `weeks` = {{visibility_weeks}} count; fewer weeks means not enough data.
 3. Call `google_ads.campaign_performance` and `google_ads.search_terms` for the window. Map a campaign to a topic when its name or most of its search terms contain the topic's words (singular or plural).
-4. For each topic with a paid campaign and `mention_rate` ≥ {{named_mention_pct}} %, call `citeladder.sources` with that `topic`.
+4. For each topic with a paid campaign and `named` true, call `citeladder.sources` with that `topic`.
 
 ## Thresholds
 
-- Bid cut: a running Search campaign maps to the topic, the topic's `mention_rate` ≥ {{named_mention_pct}} / 100 over {{visibility_weeks}} weeks, and the first source in `citeladder.sources` for the topic is owned (rank {{organic_rank}}).
-- Content brief: the topic's `mention_rate` ≤ {{weak_mention_pct}} / 100 over {{visibility_weeks}} weeks and no Google campaign name or search term covers it. At most two briefs per run, the topics with the highest `competitor_rate` first.
+- Bid cut: a running Search campaign maps to the topic, the topic is `named` (average `mention_rate` ≥ {{named_mention_pct}} % over {{visibility_weeks}} weeks), and the first source in `citeladder.sources` for the topic is owned (rank {{organic_rank}}).
+- Content brief: the topic is `weak` (average `mention_rate` ≤ {{weak_mention_pct}} % over {{visibility_weeks}} weeks) and no Google campaign name or search term covers it. At most two briefs per run, the topics with the highest `competitor_rate` first.
 
 ## A good Action
 
 - Bid cut: `{"type": "bid_change", "executor": "manual_google", "target": "google:<campaign_id>", "change_pct": -50}`. Title `Cut bids on <campaign name> by half`. Finding: the mention rate, that the own page is the most-cited source with its citations, and the campaign's spend in the window in rupees. `impact_kind`: `protects_spend`; `est_impact_paise_month`: window spend × 30 / 14 / 2, rounded. `measurement`: `{"window_days": 14, "metric": "spend_paise", "query_id": "campaign_spend", "params": {"campaigns": ["google:<campaign_id>"]}}`. `fingerprint`: `paid_vs_ai_answers:bid_change:google:<campaign_id>`.
-- Content brief: `{"type": "content_brief", "executor": "none", "topic": "<topic>", "brief": "<what the page covers, which products it links, which questions it answers>"}`. Title `Write a buying guide for <topic>`. Finding: the brand's and the top competitor's mention rates and that no campaign or term covers the topic. `impact_kind`: `visibility`; `est_impact_paise_month`: null. `measurement`: `{"window_days": 28, "metric": "mention_rate", "query_id": "topic_visibility", "params": {"topic": "<topic>"}}`. `fingerprint`: `paid_vs_ai_answers:content_brief:<topic>`.
+- Content brief: `{"type": "content_brief", "executor": "none", "topic": "<topic>", "brief": "<what the page covers, which products it links, which questions it answers>"}`. Title `Write a buying guide for <topic>`. Finding: the brand's mention rate and the latest week's top competitor with its rate and that no campaign or term covers the topic. `impact_kind`: `visibility`; `est_impact_paise_month`: null. `measurement`: `{"window_days": 28, "metric": "mention_rate", "query_id": "topic_visibility", "params": {"topic": "<topic>"}}`. `fingerprint`: `paid_vs_ai_answers:content_brief:<topic>`.
 - Evidence: the SQL from step 2 with its `rows` and the topic's row as `snapshot`; each tool result you rely on, with the tool name as `call` and only the rows that matter as `result`. Rates in the finding are whole percents of the evidence fractions (0.50 → 50 %).
 
 ## Never

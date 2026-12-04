@@ -20,7 +20,7 @@
       "server": "warehouse",
       "tool": "sql.query",
       "arguments": {
-        "sql": "select topic, round(avg(mention_rate)::numeric, 2) as mention_rate, round(avg(owned_citation_rate)::numeric, 2) as owned_citation_rate, max(top_competitor) as top_competitor, round(avg(competitor_rate)::numeric, 2) as competitor_rate, count(*) as weeks from visibility_weekly where week >= date '2026-12-01' - 28 and week < date '2026-12-01' group by topic order by mention_rate desc"
+        "sql": "select topic, round(avg(mention_rate)::numeric, 2) as mention_rate, avg(mention_rate) >= 40 / 100.0 as named, avg(mention_rate) <= 10 / 100.0 as weak, round(avg(owned_citation_rate)::numeric, 2) as owned_citation_rate, (array_agg(top_competitor order by week desc))[1] as top_competitor, (array_agg(competitor_rate order by week desc))[1] as competitor_rate, count(*) as weeks from visibility_weekly where week >= date '2026-12-01' - 28 and week < date '2026-12-01' group by topic order by mention_rate desc"
       },
       "expect": {
         "rows": [

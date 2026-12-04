@@ -51,11 +51,13 @@ describe("unsupportedEvidence", () => {
       { source: "sql", query, rows: 1, snapshot: [{ campaign: "meta:1", matched_orders: "58" }] },
       { source: "sql", query, rows: 2, snapshot: [] },
       { source: "meta_ads", call: "meta_ads.campaign_insights", result: {} },
+      { source: "sql", query, rows: 1, snapshot: [] },
     ]);
     expect(unsupportedEvidence(invented, calls)).toEqual([
       "evidence[0] (sql) does not match any tool result in the run",
       "evidence[1] (sql) does not match any tool result in the run",
       "evidence[2] (meta_ads) does not match any tool result in the run",
+      "evidence[3] (sql) does not match any tool result in the run",
     ]);
   });
 

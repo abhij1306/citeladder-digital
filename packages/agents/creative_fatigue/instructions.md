@@ -25,10 +25,10 @@ CTR = clicks / impressions; compute it from sums, never average daily CTRs. A cr
    ```sql
    with w as (
      select c.channel, c.platform, c.creative_id, c.name, sum(d.spend_paise) as spend_paise,
-       sum(d.clicks) filter (where d.date < date '<as_of>' - 7)::numeric
-         / nullif(sum(d.impressions) filter (where d.date < date '<as_of>' - 7), 0) as ctr_first,
-       sum(d.clicks) filter (where d.date >= date '<as_of>' - 7)::numeric
-         / nullif(sum(d.impressions) filter (where d.date >= date '<as_of>' - 7), 0) as ctr_last
+       sum(d.clicks) filter (where d.date < date '<as_of>' - {{ctr_window_days}} / 2)::numeric
+         / nullif(sum(d.impressions) filter (where d.date < date '<as_of>' - {{ctr_window_days}} / 2), 0) as ctr_first,
+       sum(d.clicks) filter (where d.date >= date '<as_of>' - {{ctr_window_days}} / 2)::numeric
+         / nullif(sum(d.impressions) filter (where d.date >= date '<as_of>' - {{ctr_window_days}} / 2), 0) as ctr_last
      from creatives c join creative_daily d on d.platform = c.platform and d.creative_id = c.creative_id
      where d.date >= date '<as_of>' - {{ctr_window_days}} and d.date < date '<as_of>'
      group by c.channel, c.platform, c.creative_id, c.name
@@ -40,7 +40,7 @@ CTR = clicks / impressions; compute it from sums, never average daily CTRs. A cr
    from w order by channel, spend_paise desc
    ```
 
-   (7 is half of {{ctr_window_days}}.) A null CTR means no impressions in that half: not measured, never 0.
+   A null CTR means no impressions in that half: not measured, never 0.
 3. Use `meta_ads.creative_insights` for the window only to confirm a Meta creative is still delivering before proposing to retire it.
 
 ## Thresholds
@@ -50,7 +50,7 @@ CTR = clicks / impressions; compute it from sums, never average daily CTRs. A cr
 
 ## A good Action
 
-- Retire: `{"type": "retire_creative", "executor": "meta_mcp", "creative_id": "meta:<creative_id>"}` (`manual_other` for non-Meta creatives). Title `Retire "<name>" on <platform>`. Finding: the CTR drop in percent over {{ctr_window_days}} days, both CTRs as percents with one decimal (0.0220 → 2.2 %), and the spend share. `impact_kind`: `protects_spend`; `est_impact_paise_month`: the creative's window spend × 30 / {{ctr_window_days}}, rounded. `measurement`: `{"window_days": 14, "metric": "ctr", "query_id": "channel_ctr", "params": {"channel": "<channel>"}}`. `fingerprint`: `creative_fatigue:retire_creative:<platform>:<creative_id>`.
+- Retire: `{"type": "retire_creative", "executor": "meta_mcp", "creative_id": "meta:<creative_id>"}` (`manual_other` for non-Meta creatives). Title `Retire "<name>" on <platform>`. Finding: the CTR drop in percent over {{ctr_window_days}} days, both CTRs as percents with one decimal (0.0220 → 2.2 %), and the spend share. `impact_kind`: `protects_spend`; `est_impact_paise_month`: the creative's window spend × 30 / {{ctr_window_days}}, rounded. `measurement`: `{"window_days": {{ctr_window_days}}, "metric": "ctr", "query_id": "channel_ctr", "params": {"channel": "<channel>"}}`. `fingerprint`: `creative_fatigue:retire_creative:<platform>:<creative_id>`.
 - Brief: `{"type": "creative_brief", "executor": "none", "brief": "<how many creatives, formats, angle, same offer and landing page>"}`. Title `Brief new <theme> creatives: one carries <share> % of <platform> spend`. `impact_kind`: `visibility`; `est_impact_paise_month`: null. `measurement`: `{"window_days": 28, "metric": "ctr", "query_id": "channel_ctr", "params": {"channel": "<channel>"}}`. `fingerprint`: `creative_fatigue:creative_brief:<channel>`.
 - Evidence: the SQL from step 2 with its `rows` and the creative's row as `snapshot`, cells copied as returned.
 

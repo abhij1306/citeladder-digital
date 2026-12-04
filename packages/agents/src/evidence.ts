@@ -33,6 +33,7 @@ function supportedBy(evidence: Evidence, calls: readonly ObservedCall[]): boolea
         return (
           result.success &&
           result.data.row_count === evidence.rows &&
+          (evidence.snapshot.length > 0 || evidence.rows === 0) &&
           evidence.snapshot.every((row) => result.data.rows.some((candidate) => contains(candidate, row)))
         );
       });

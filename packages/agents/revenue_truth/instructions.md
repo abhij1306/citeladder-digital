@@ -69,7 +69,7 @@ Raise a `budget_shift` only when all of these hold:
 - Evidence: the SQL from step 2 with its `rows` count and the two campaign rows as `snapshot` (copy the cells as returned); the `google_ads.impression_share` result for the destination, using the tool name as `call` and the campaign's row as `result`.
 - `proposal`: `{"type": "budget_shift", "executor": "manual_google", "from": "<source>", "to": "<destination>", "amount_paise_month": …}`; use `meta_mcp` only when the destination is a Meta campaign.
 - `est_impact_paise_month`: amount × (destination return − source return), rounded; `impact_kind`: `revenue`; `confidence`: `medium` (claims are estimates).
-- `measurement`: `{"window_days": 14, "metric": "matched_revenue", "query_id": "matched_rev_by_campaign", "params": {"campaigns": ["<source>", "<destination>"]}}` with a guardrail `{"metric": "cpa_paise", "campaign": "<destination>", "op": ">", "value": <1.5 × destination spend / matched orders>}`.
+- `measurement`: `{"window_days": {{claim_excess_days}}, "metric": "matched_revenue", "query_id": "matched_rev_by_campaign", "params": {"campaigns": ["<source>", "<destination>"]}}` with a guardrail `{"metric": "cpa_paise", "campaign": "<destination>", "op": ">", "value": <1.5 × destination spend / matched orders>}`.
 - `fingerprint`: `revenue_truth:budget_shift:<source>><destination>`.
 
 ## Never

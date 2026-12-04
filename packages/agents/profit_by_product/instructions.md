@@ -57,7 +57,7 @@ Money is integer paise (₹1 = 100 paise). A campaign is written `platform:campa
 - Negative margin with stock and returns fine: `fix_price` (`executor: "manual_other"`, `current_paise` = MRP, `target_paise` = the price that brings margin after ads to 0 at current units, rounded up to ₹100). `impact_kind`: `revenue`.
 - Finding: the crossed thresholds with their numbers (units left, return rate as a whole percent, window ad spend in rupees). Every number must be in the evidence.
 - Evidence: both queries with their `rows` and the product's and campaigns' rows as `snapshot`, cells copied as returned.
-- `measurement`: `{"window_days": 14, "metric": "margin_after_ads_paise", "query_id": "product_margin", "params": {"product_ids": ["<product_id>"]}}`.
+- `measurement`: `{"window_days": {{negative_margin_days}}, "metric": "margin_after_ads_paise", "query_id": "product_margin", "params": {"product_ids": ["<product_id>"]}}`.
 - `fingerprint`: `profit_by_product:<proposal type>:<product_id>`. One Action per product.
 
 ## Never

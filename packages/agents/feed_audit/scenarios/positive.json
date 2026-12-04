@@ -24,14 +24,14 @@
       "server": "warehouse",
       "tool": "sql.query",
       "arguments": {
-        "sql": "select issue, source, count(*) as items, min(first_seen)::date as first_seen from feed_issues where last_seen >= date '2026-12-01' - 1 group by issue, source order by items desc"
+        "sql": "select issue, source, count(*) as items, min(first_seen)::date as first_seen from feed_issues where last_seen >= (date '2026-12-01' - 1)::timestamp at time zone 'Asia/Kolkata' group by issue, source order by items desc"
       }
     },
     {
       "server": "warehouse",
       "tool": "sql.query",
       "arguments": {
-        "sql": "select f.item_ref as product_id, p.title, p.mrp_paise as site_paise, f.source, f.detail, f.first_seen::date as first_seen from feed_issues f join products p on p.product_id = f.item_ref where f.issue = 'price_mismatch' and f.last_seen >= date '2026-12-01' - 1 order by p.mrp_paise desc limit 20"
+        "sql": "select f.item_ref as product_id, p.title, p.mrp_paise as site_paise, f.source, f.detail, f.first_seen::date as first_seen from feed_issues f join products p on p.product_id = f.item_ref where f.issue = 'price_mismatch' and f.last_seen >= (date '2026-12-01' - 1)::timestamp at time zone 'Asia/Kolkata' order by p.mrp_paise desc limit 20"
       }
     },
     {
@@ -60,7 +60,7 @@
       "evidence": [
         {
           "source": "sql",
-          "query": "select f.item_ref as product_id, p.title, p.mrp_paise as site_paise, f.source, f.detail, f.first_seen::date as first_seen from feed_issues f join products p on p.product_id = f.item_ref where f.issue = 'price_mismatch' and f.last_seen >= date '2026-12-01' - 1 order by p.mrp_paise desc limit 20",
+          "query": "select f.item_ref as product_id, p.title, p.mrp_paise as site_paise, f.source, f.detail, f.first_seen::date as first_seen from feed_issues f join products p on p.product_id = f.item_ref where f.issue = 'price_mismatch' and f.last_seen >= (date '2026-12-01' - 1)::timestamp at time zone 'Asia/Kolkata' order by p.mrp_paise desc limit 20",
           "rows": 1,
           "snapshot": [
             {
@@ -106,7 +106,7 @@
       "evidence": [
         {
           "source": "sql",
-          "query": "select issue, source, count(*) as items, min(first_seen)::date as first_seen from feed_issues where last_seen >= date '2026-12-01' - 1 group by issue, source order by items desc",
+          "query": "select issue, source, count(*) as items, min(first_seen)::date as first_seen from feed_issues where last_seen >= (date '2026-12-01' - 1)::timestamp at time zone 'Asia/Kolkata' group by issue, source order by items desc",
           "rows": 2,
           "snapshot": [
             {

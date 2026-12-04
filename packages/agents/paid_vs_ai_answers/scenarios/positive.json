@@ -20,7 +20,7 @@
       "server": "warehouse",
       "tool": "sql.query",
       "arguments": {
-        "sql": "select topic, round(avg(mention_rate)::numeric, 2) as mention_rate, round(avg(owned_citation_rate)::numeric, 2) as owned_citation_rate, max(top_competitor) as top_competitor, round(avg(competitor_rate)::numeric, 2) as competitor_rate, count(*) as weeks from visibility_weekly where week >= date '2026-12-01' - 28 and week < date '2026-12-01' group by topic order by mention_rate desc"
+        "sql": "select topic, round(avg(mention_rate)::numeric, 2) as mention_rate, avg(mention_rate) >= 40 / 100.0 as named, avg(mention_rate) <= 10 / 100.0 as weak, round(avg(owned_citation_rate)::numeric, 2) as owned_citation_rate, (array_agg(top_competitor order by week desc))[1] as top_competitor, (array_agg(competitor_rate order by week desc))[1] as competitor_rate, count(*) as weeks from visibility_weekly where week >= date '2026-12-01' - 28 and week < date '2026-12-01' group by topic order by mention_rate desc"
       }
     },
     {
@@ -51,10 +51,10 @@
     {
       "title": "Cut bids on Search: brand and bed covers by half",
       "priority": "medium",
-      "est_impact_paise_month": 103045,
+      "est_impact_paise_month": 103927,
       "impact_kind": "protects_spend",
       "confidence": "medium",
-      "finding": "AI answers name the brand in 50 % of bed cover set answers over the last 4 weekly runs and its own page is the most-cited source (5 citations), yet Search: brand and bed covers spent ₹962 from 17 to 30 Nov on bed cover terms.",
+      "finding": "AI answers name the brand in 50 % of bed cover set answers over the last 4 weekly runs and its own page is the most-cited source (5 citations), yet Search: brand and bed covers spent ₹970 from 17 to 30 Nov on bed cover terms.",
       "reasoning": [
         "Shoppers asking about bed cover sets already find the brand without paying for the click.",
         "Halving bids keeps the brand present on these terms while cutting spend that mostly buys clicks the brand would get anyway.",
@@ -63,12 +63,13 @@
       "evidence": [
         {
           "source": "sql",
-          "query": "select topic, round(avg(mention_rate)::numeric, 2) as mention_rate, round(avg(owned_citation_rate)::numeric, 2) as owned_citation_rate, max(top_competitor) as top_competitor, round(avg(competitor_rate)::numeric, 2) as competitor_rate, count(*) as weeks from visibility_weekly where week >= date '2026-12-01' - 28 and week < date '2026-12-01' group by topic order by mention_rate desc",
+          "query": "select topic, round(avg(mention_rate)::numeric, 2) as mention_rate, avg(mention_rate) >= 40 / 100.0 as named, avg(mention_rate) <= 10 / 100.0 as weak, round(avg(owned_citation_rate)::numeric, 2) as owned_citation_rate, (array_agg(top_competitor order by week desc))[1] as top_competitor, (array_agg(competitor_rate order by week desc))[1] as competitor_rate, count(*) as weeks from visibility_weekly where week >= date '2026-12-01' - 28 and week < date '2026-12-01' group by topic order by mention_rate desc",
           "rows": 3,
           "snapshot": [
             {
               "topic": "bed cover sets",
               "mention_rate": "0.50",
+              "named": true,
               "owned_citation_rate": "0.30",
               "weeks": "4"
             }
@@ -101,7 +102,7 @@
                 "campaign_id": "5000001002",
                 "name": "Search: brand and bed covers",
                 "status": "ENABLED",
-                "spend_paise": 96175
+                "spend_paise": 96999
               }
             ]
           }
@@ -161,14 +162,15 @@
       "evidence": [
         {
           "source": "sql",
-          "query": "select topic, round(avg(mention_rate)::numeric, 2) as mention_rate, round(avg(owned_citation_rate)::numeric, 2) as owned_citation_rate, max(top_competitor) as top_competitor, round(avg(competitor_rate)::numeric, 2) as competitor_rate, count(*) as weeks from visibility_weekly where week >= date '2026-12-01' - 28 and week < date '2026-12-01' group by topic order by mention_rate desc",
+          "query": "select topic, round(avg(mention_rate)::numeric, 2) as mention_rate, avg(mention_rate) >= 40 / 100.0 as named, avg(mention_rate) <= 10 / 100.0 as weak, round(avg(owned_citation_rate)::numeric, 2) as owned_citation_rate, (array_agg(top_competitor order by week desc))[1] as top_competitor, (array_agg(competitor_rate order by week desc))[1] as competitor_rate, count(*) as weeks from visibility_weekly where week >= date '2026-12-01' - 28 and week < date '2026-12-01' group by topic order by mention_rate desc",
           "rows": 3,
           "snapshot": [
             {
               "topic": "blankets",
               "mention_rate": "0.10",
+              "weak": true,
               "top_competitor": "Cosy Weave",
-              "competitor_rate": "0.45",
+              "competitor_rate": 0.45,
               "weeks": "4"
             }
           ]

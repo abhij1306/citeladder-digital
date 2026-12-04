@@ -1,5 +1,4 @@
 import { randomBytes } from "node:crypto";
-import { writeFile } from "node:fs/promises";
 import { parseArgs } from "node:util";
 import { createRuntime, mcpServerUrls } from "@citeladder/agent-runtime";
 import { createLogger, type CheckKey } from "@citeladder/core";
@@ -13,7 +12,6 @@ const { values } = parseArgs({
   options: {
     live: { type: "boolean", default: false },
     check: { type: "string", multiple: true, default: [] },
-    report: { type: "string" },
   },
 });
 
@@ -37,11 +35,6 @@ const out = (text: string) => process.stdout.write(`${text}\n`);
 const logger = createLogger("eval", (line) => {
   if (line.includes('"level":"error"')) process.stderr.write(`${line}\n`);
 });
-
-async function emit(text: string): Promise<void> {
-  out(text);
-  if (values.report !== undefined) await writeFile(values.report, `${text}\n`);
-}
 
 const live = values.live || env.AGENT_RUNTIME === "managed";
 const secret = env.MCP_RUN_TOKEN_SECRET ?? randomBytes(32).toString("hex");
@@ -76,7 +69,8 @@ function liveOptions(apiKey: string): Partial<EvalOptions> {
 
 async function chosenChecks(): Promise<readonly CheckKey[] | string> {
   const installed = await installedChecks();
-  const unknown = values.check.filter((key) => !installed.some((check) => check === key));
+  const known = new Set<string>(installed);
+  const unknown = values.check.filter((key) => !known.has(key));
   if (unknown.length > 0) return `not installed: ${unknown.join(", ")}; installed: ${installed.join(", ")}`;
   return installed.filter((key) => values.check.length === 0 || values.check.includes(key));
 }
@@ -89,7 +83,7 @@ if (typeof keys === "string") {
   out(keys);
   process.exitCode = 1;
 } else if (skipped !== undefined) {
-  await emit(`Runtime: managed\nLive eval ${skipped}.`);
+  out(`Runtime: managed\nLive eval ${skipped}.`);
 } else if (adminUrl === undefined) {
   out("Set DATABASE_URL or TEST_DATABASE_URL to a Postgres the eval can create a database in.");
   process.exitCode = 1;
@@ -105,6 +99,6 @@ if (typeof keys === "string") {
   };
   const outcomes = await runEval(options);
   const summary = summarize(options.runtime, outcomes);
-  await emit(formatReport(summary, outcomes));
+  out(formatReport(summary, outcomes));
   process.exitCode = meetsBar(summary) ? 0 : 1;
 }
