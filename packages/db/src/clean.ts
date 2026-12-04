@@ -63,8 +63,26 @@ async function appliedTags(tx: Executor, slug: string): Promise<ReadonlySet<stri
   return new Set(rows.map((row) => tagRowSchema.parse(row).tag));
 }
 
+const derivedSchema = z.object({ statement: z.string() });
+
+async function dropDerivedObjects(tx: Executor, schemaName: string): Promise<void> {
+  const rows = await tx.execute(sql`
+    select format('drop view if exists %I.%I cascade', schemaname, viewname) as statement
+    from pg_views where schemaname = ${schemaName}
+    union all
+    select format('drop function if exists %s cascade', p.oid::regprocedure)
+    from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = ${schemaName}
+  `);
+  await runInOrder(
+    tx,
+    rows.map((row) => derivedSchema.parse(row).statement),
+  );
+}
+
 export async function applyCleanSchema(tx: Executor, slug: string): Promise<readonly string[]> {
   const schemaName = cleanSchemaName(slug);
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`clean:${slug}`}))`);
   const done = await appliedTags(tx, slug);
   const pending = cleanMigrationList().filter((migration) => !done.has(migration.tag));
   await runInOrder(
@@ -79,21 +97,12 @@ export async function applyCleanSchema(tx: Executor, slug: string): Promise<read
       )}`,
     );
   }
-  const views = cleanViewList();
+  await dropDerivedObjects(tx, schemaName);
+  await runInOrder(
+    tx,
+    cleanViewList().map(({ statement }) => forSchema(statement, schemaName)),
+  );
   const schema = sql.identifier(schemaName);
-  await runInOrder(
-    tx,
-    views
-      .toReversed()
-      .flatMap(({ name }) => [
-        `drop view if exists "${schemaName}"."${name}" cascade`,
-        `drop function if exists "${schemaName}"."${name}" cascade`,
-      ]),
-  );
-  await runInOrder(
-    tx,
-    views.map(({ statement }) => forSchema(statement, schemaName)),
-  );
   await tx.execute(sql`grant select on all tables in schema ${schema} to ${sql.identifier(`agent_ro_${slug}`)}`);
   return pending.map((migration) => migration.tag);
 }

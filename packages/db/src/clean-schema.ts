@@ -164,6 +164,7 @@ export function cleanTables(schemaName: string) {
       ),
       rate("ad_daily", t.impressionShareLostBudget),
       idBound("ad_daily", t.adId),
+      idBound("ad_daily", t.campaignId),
       index("ad_daily_date").on(t.date),
     ],
   );
@@ -342,6 +343,7 @@ export function cleanTables(schemaName: string) {
     },
     (t) => [
       primaryKey({ name: "feed_issues_pk", columns: [t.source, t.itemRef, t.issue] }),
+      idBound("feed_issues", t.source),
       idBound("feed_issues", t.itemRef),
       idBound("feed_issues", t.issue),
     ],

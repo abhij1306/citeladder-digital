@@ -14,7 +14,7 @@ returns table (
 language sql stable
 as $$
   with period as (
-    select p.order_id, p.total_paise, a.method, a.platform, coalesce(a.landing_source, 'direct') as landing_source
+    select p.order_id, p.total_paise, a.method, a.platform, coalesce(a.landing_source, 'unattributed') as landing_source
     from c_template.period_orders(p_from, p_to, p_tz) p
     left join c_template.order_attribution a on a.order_id = p.order_id
   ),

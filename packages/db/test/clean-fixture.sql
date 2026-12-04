@@ -8,27 +8,29 @@ insert into c_template.campaigns (platform, campaign_id, name, status, utm_campa
   ('google', 'g1', 'Shopping: bed cover sets', 'ENABLED', 'shopping', null),
   ('whatsapp', 'wa1', 'Abandoned checkout', 'ACTIVE', null, 'COMEBACK10');
 
-insert into c_template.orders (order_id, created_at, total_paise, financial_status, cancelled_at) values
-  ('o1', '2026-11-02T06:00:00Z', 1200000, 'paid', null),
-  ('o2', '2026-11-03T06:00:00Z', 180000, 'paid', null),
-  ('o3', '2026-11-04T06:00:00Z', 150000, 'paid', null),
-  ('o4', '2026-11-05T06:00:00Z', 200000, 'paid', null),
-  ('o5', '2026-11-06T06:00:00Z', 100000, 'paid', null),
-  ('o6', '2026-11-07T06:00:00Z', 999900, 'voided', '2026-11-07T08:00:00Z'),
-  ('o7', '2026-10-31T20:00:00Z', 50000, 'paid', null),
-  ('o8', '2026-11-30T19:00:00Z', 70000, 'paid', null),
-  ('o9', '2026-11-10T06:00:00Z', 240000, 'refunded', null);
+insert into c_template.orders (order_id, created_at, total_paise, discount_paise, financial_status, cancelled_at) values
+  ('o1', '2026-11-02T06:00:00Z', 1200000, 0, 'paid', null),
+  ('o2', '2026-11-03T06:00:00Z', 180000, 0, 'paid', null),
+  ('o3', '2026-11-04T06:00:00Z', 150000, 10000, 'paid', null),
+  ('o4', '2026-11-05T06:00:00Z', 200000, 0, 'paid', null),
+  ('o5', '2026-11-06T06:00:00Z', 100000, 0, 'paid', null),
+  ('o6', '2026-11-07T06:00:00Z', 999900, 0, 'voided', '2026-11-07T08:00:00Z'),
+  ('o7', '2026-10-31T20:00:00Z', 50000, 0, 'paid', null),
+  ('o8', '2026-11-30T19:00:00Z', 70000, 0, 'paid', null),
+  ('o9', '2026-11-10T06:00:00Z', 240000, 0, 'refunded', null),
+  ('o10', '2026-08-15T06:00:00Z', 90000, 0, 'paid', null);
 
 insert into c_template.order_lines (order_id, line_no, product_id, qty, price_paise, refunded_qty) values
   ('o1', 1, 'p1', 1, 1200000, 0),
   ('o2', 1, 'p2', 1, 180000, 0),
-  ('o3', 1, 'p2', 1, 150000, 0),
+  ('o3', 1, 'p2', 1, 160000, 0),
   ('o4', 1, 'p3', 1, 200000, 0),
   ('o5', 1, 'p2', 1, 100000, 0),
   ('o6', 1, 'p1', 1, 999900, 0),
   ('o7', 1, 'p2', 1, 50000, 0),
   ('o8', 1, 'p2', 1, 70000, 0),
-  ('o9', 1, 'p3', 1, 240000, 1);
+  ('o9', 1, 'p3', 1, 240000, 1),
+  ('o10', 1, 'p1', 1, 90000, 0);
 
 insert into c_template.order_attribution (order_id, channel, platform, campaign_id, method, landing_source) values
   ('o1', 'meta_ads', 'meta', 'm1', 'utm', 'social'),

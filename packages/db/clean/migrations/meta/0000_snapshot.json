@@ -1,5 +1,5 @@
 {
-  "id": "4afcabe4-686a-4298-86f0-20b95974ad28",
+  "id": "6846ce48-ac97-49ba-9468-dde0c5228845",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -116,6 +116,10 @@
         "ad_daily_ad_id_bytes": {
           "name": "ad_daily_ad_id_bytes",
           "value": "octet_length(\"ad_id\") <= 128"
+        },
+        "ad_daily_campaign_id_bytes": {
+          "name": "ad_daily_campaign_id_bytes",
+          "value": "octet_length(\"campaign_id\") <= 128"
         }
       },
       "isRLSEnabled": false
@@ -602,6 +606,10 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
+        "feed_issues_source_bytes": {
+          "name": "feed_issues_source_bytes",
+          "value": "octet_length(\"source\") <= 128"
+        },
         "feed_issues_item_ref_bytes": {
           "name": "feed_issues_item_ref_bytes",
           "value": "octet_length(\"item_ref\") <= 128"

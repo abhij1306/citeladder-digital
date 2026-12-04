@@ -13,7 +13,8 @@ CREATE TABLE "c_template"."ad_daily" (
 	CONSTRAINT "ad_daily_platform" CHECK ("platform" in ('meta', 'google')),
 	CONSTRAINT "ad_daily_metrics" CHECK ("spend_paise" >= 0 and "impressions" >= 0 and "clicks" >= 0 and "platform_orders" >= 0 and "platform_revenue_paise" >= 0),
 	CONSTRAINT "ad_daily_impression_share_lost_budget_rate" CHECK ("impression_share_lost_budget" between 0 and 1),
-	CONSTRAINT "ad_daily_ad_id_bytes" CHECK (octet_length("ad_id") <= 128)
+	CONSTRAINT "ad_daily_ad_id_bytes" CHECK (octet_length("ad_id") <= 128),
+	CONSTRAINT "ad_daily_campaign_id_bytes" CHECK (octet_length("campaign_id") <= 128)
 );
 --> statement-breakpoint
 CREATE TABLE "c_template"."ai_referrals_daily" (
@@ -92,6 +93,7 @@ CREATE TABLE "c_template"."feed_issues" (
 	"first_seen" timestamp with time zone NOT NULL,
 	"last_seen" timestamp with time zone NOT NULL,
 	CONSTRAINT "feed_issues_pk" PRIMARY KEY("source","item_ref","issue"),
+	CONSTRAINT "feed_issues_source_bytes" CHECK (octet_length("source") <= 128),
 	CONSTRAINT "feed_issues_item_ref_bytes" CHECK (octet_length("item_ref") <= 128),
 	CONSTRAINT "feed_issues_issue_bytes" CHECK (octet_length("issue") <= 128)
 );

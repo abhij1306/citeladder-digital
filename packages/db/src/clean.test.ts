@@ -72,8 +72,10 @@ describe.skipIf(adminUrl === undefined)("clean schema and views", () => {
     );
   });
 
-  it("records applied clean migrations and is idempotent", async () => {
+  it("records applied clean migrations, is idempotent and drops retired views", async () => {
+    await probe.unsafe(`create view "c_${a}".v_retired as select 1 as one`);
     await runMigrations(database.db);
+    expect(await failureOf(`select * from "c_${a}".v_retired`)).toBe("42P01");
     const ledger = await database.db.execute(
       sql`select tag from core.clean_migrations where client_id = ${a} order by tag`,
     );
@@ -114,6 +116,14 @@ describe.skipIf(adminUrl === undefined)("clean schema and views", () => {
         },
       },
     ]);
+  });
+
+  it("reports orders without an attribution row as unattributed, not direct", async () => {
+    expect(
+      await rowsOf(
+        `select shopify_orders, unmatched_by_source from "c_${a}".v_revenue_truth('2026-08-01', '2026-09-01')`,
+      ),
+    ).toEqual([{ shopify_orders: 1, unmatched_by_source: { unattributed: { orders: 1, revenue_paise: 90_000 } } }]);
   });
 
   it("summarises every channel and leaves unmeasured values null", async () => {
@@ -181,6 +191,18 @@ describe.skipIf(adminUrl === undefined)("clean schema and views", () => {
         return_rate: 0,
       },
       { product_id: "p3", units: 1, revenue_paise: 200_000, ad_spend_paise: 0, margin_paise: null, return_rate: 0.5 },
+    ]);
+  });
+
+  it("leaves ad spend and margin unknown in a period without ad data", async () => {
+    expect(
+      await rowsOf(
+        `select product_id, units, ad_spend_paise, margin_paise from "c_${a}".v_product_margin('2026-08-01', '2026-09-01')`,
+      ),
+    ).toEqual([
+      { product_id: "p1", units: 1, ad_spend_paise: null, margin_paise: null },
+      { product_id: "p2", units: 0, ad_spend_paise: null, margin_paise: null },
+      { product_id: "p3", units: 0, ad_spend_paise: null, margin_paise: null },
     ]);
   });
 
