@@ -24,7 +24,7 @@ Writes to mocks (budget changes, pauses, sends) are recorded and queryable at `/
 `mocks/fixtures/generate.ts` builds deterministic data (seeded RNG) for client **`demo_home_textiles`**: an Indian D2C home-textiles brand (bed cover sets, cushion covers, AC blankets, baby gift sets). Use the numbers in `docs/design/mockups/` as the November 2026 targets so every screen matches the mockup:
 
 - Shopify: 402 orders / ₹9.6L in Nov 2026; 214 matched (₹4.8L); 13 months of history for trends.
-- Meta: claims 168 orders (₹2.9L), 96 matched; Google: claims 82 (₹2.0L), 61 matched; 38 double-claimed (estimate: 250 claims minus 212 orders that landed from paid platforms, per the rule in `02`).
+- Meta: claims 168 orders (₹2.9L), 96 matched; Google: claims 82 (₹2.0L), 61 matched; 38 over-claimed (estimate: 250 claims minus 212 orders that landed from paid platforms, per the rule in `02`).
 - Products: the 9 products and MRPs in `Products.dc.html`, with costs giving the margins shown; ZOLA set stock 3, returns 18 %.
 - Creatives: the 6 in `Creatives.dc.html` with the CTR curves shown.
 - Contacts: 18,420; email opt-in 12,900; WhatsApp 6,100; segments as in `Contacts.dc.html`.
