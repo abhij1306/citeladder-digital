@@ -1,4 +1,5 @@
 import { createLogger } from "@citeladder/core";
+import type { FlowStepDay } from "@citeladder/adapters/n8n";
 import type { SocialPostRecord } from "@citeladder/adapters/postiz";
 import type { CrmRecord } from "@citeladder/adapters/twenty";
 import { cleanTablesFor } from "@citeladder/db";
@@ -7,7 +8,7 @@ import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { consentGate, newestConsentSet } from "./consent.ts";
 import { contactKeyer } from "./contact-key.ts";
-import { pullCrmSocial, type CrmSocialSource } from "./crm-social.ts";
+import { NO_CRM_SOCIAL, pullCrmSocial, type CrmSocialSource } from "./crm-social.ts";
 import { crmSocialSourcesFromEnv } from "./engine-sources.ts";
 import { runJob } from "./jobs.ts";
 import { createDemoClient, demoDeps, TEST_CONTACT_SECRET, type DemoClient } from "./test-support.ts";
@@ -114,13 +115,14 @@ describe.skipIf(adminUrl === undefined)("pull_engines from Twenty and Postiz", (
         size: 2,
       },
     ];
-    const source = { contacts: crm(records), social: null };
+    const source = { contacts: crm(records), social: null, flows: null };
 
     await expect(pullCrmSocial(db, tables, { source, since: SINCE, logger })).resolves.toEqual({
       kind: "synced",
       contacts: 3,
       segments: 1,
       socialPosts: "not_configured",
+      flowSteps: "not_configured",
     });
 
     const contacts = new Map((await db.select().from(tables.contacts)).map((row) => [row.contactKey, row]));
@@ -178,10 +180,15 @@ describe.skipIf(adminUrl === undefined)("pull_engines from Twenty and Postiz", (
     const tables = cleanTablesFor(demo.clientId);
     const { db } = demo.database;
     const seen: Date[] = [];
-    const first = { contacts: null, social: social([post("cm-p1", { kind: "measured", reach: 1_840, clicks: 75 })]) };
+    const first = {
+      contacts: null,
+      flows: null,
+      social: social([post("cm-p1", { kind: "measured", reach: 1_840, clicks: 75 })]),
+    };
     await pullCrmSocial(db, tables, { source: first, since: SINCE, logger });
     const later = {
       contacts: null,
+      flows: null,
       social: social(
         [post("cm-p1", { kind: "not_fetched" }), post("cm-p2", { kind: "measured", reach: null, clicks: 3 })],
         seen,
@@ -205,7 +212,13 @@ describe.skipIf(adminUrl === undefined)("pull_engines from Twenty and Postiz", (
     const source = sources({ clientId: demo.clientId, timeZone: "Asia/Kolkata" });
     await expect(
       pullCrmSocial(demo.database.db, cleanTablesFor(demo.clientId), { source, since: SINCE, logger }),
-    ).resolves.toEqual({ kind: "synced", contacts: "failed", segments: "failed", socialPosts: "not_configured" });
+    ).resolves.toEqual({
+      kind: "synced",
+      contacts: "failed",
+      segments: "failed",
+      socialPosts: "not_configured",
+      flowSteps: "not_configured",
+    });
   });
 
   it("records a failed engine and still syncs the other one", async () => {
@@ -216,12 +229,14 @@ describe.skipIf(adminUrl === undefined)("pull_engines from Twenty and Postiz", (
         throw new Error("twenty is down");
       },
       social: social([post("cm-p9", { kind: "not_fetched" })]),
+      flows: null,
     };
     await expect(pullCrmSocial(demo.database.db, tables, { source: broken, since: SINCE, logger })).resolves.toEqual({
       kind: "synced",
       contacts: "failed",
       segments: "failed",
       socialPosts: 1,
+      flowSteps: "not_configured",
     });
   });
 
@@ -229,16 +244,62 @@ describe.skipIf(adminUrl === undefined)("pull_engines from Twenty and Postiz", (
     const deps = {
       ...demoDeps(demo),
       engineFixtures: () => null,
-      crmSocialSources: () => ({ contacts: null, social: social([post("cm-p3", { kind: "not_fetched" })]) }),
+      crmSocialSources: () => ({
+        contacts: null,
+        social: social([post("cm-p3", { kind: "not_fetched" })]),
+        flows: null,
+      }),
       enqueue: () => Promise.resolve(),
       followUp: () => Promise.resolve(),
     };
     await expect(
       runJob(deps, { name: "pull_engines", id: "pull-crm", payload: { clientId: demo.clientId }, retried: false }),
-    ).resolves.toEqual({ contacts: "not_configured", segments: "not_configured", socialPosts: 1, result: "synced" });
-    const none = { ...deps, crmSocialSources: () => ({ contacts: null, social: null }) };
+    ).resolves.toEqual({
+      contacts: "not_configured",
+      segments: "not_configured",
+      socialPosts: 1,
+      flowSteps: "not_configured",
+      result: "synced",
+    });
+    const none = { ...deps, crmSocialSources: () => NO_CRM_SOCIAL };
     await expect(
       runJob(none, { name: "pull_engines", id: "pull-none", payload: { clientId: demo.clientId }, retried: false }),
     ).resolves.toEqual({ skipped: "no messaging engine is configured for this client" });
+  });
+
+  it("stores n8n flow step days and replaces their counts on the next pull, keeping attributed orders", async () => {
+    const tables = cleanTablesFor(demo.clientId);
+    const { db } = demo.database;
+    const day = (entered: number, completed: number): FlowStepDay => ({
+      kind: "step_day",
+      flowRef: "abandoned_checkout:cart_abandoners",
+      stepRef: "WhatsApp reminder",
+      date: "2026-11-28",
+      entered,
+      completed,
+    });
+    const flows = (rows: readonly FlowStepDay[]): CrmSocialSource["flows"] =>
+      async function* () {
+        yield* rows;
+      };
+    const long = { ...day(1, 1), stepRef: "x".repeat(200) };
+    const first = { contacts: null, social: null, flows: flows([day(3, 2), long]) };
+    await expect(pullCrmSocial(db, tables, { source: first, since: SINCE, logger })).resolves.toMatchObject({
+      flowSteps: 1,
+    });
+    await db.update(tables.flowStepsDaily).set({ orders: 2, revenuePaise: 150_000 });
+    const later = { contacts: null, social: null, flows: flows([day(5, 4)]) };
+    await pullCrmSocial(db, tables, { source: later, since: SINCE, logger });
+    expect(await db.select().from(tables.flowStepsDaily)).toEqual([
+      {
+        flowRef: "abandoned_checkout:cart_abandoners",
+        stepRef: "WhatsApp reminder",
+        date: "2026-11-28",
+        entered: 5,
+        completed: 4,
+        orders: 2,
+        revenuePaise: 150_000,
+      },
+    ]);
   });
 });

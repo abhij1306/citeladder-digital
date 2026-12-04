@@ -26,10 +26,13 @@ export type ShopifyWebhook = {
 
 export type SentMessage = { readonly id: string; readonly to: string; readonly template: string };
 
+export type EngineContact = { readonly id: string; readonly name: string; readonly phoneNumber: string };
+
 export type MockState = {
   readonly data: MockDataset;
   readonly webhooks: readonly ShopifyWebhook[];
   readonly messages: readonly SentMessage[];
+  readonly engineContacts: readonly EngineContact[];
 };
 
 export type StoreOptions = {
@@ -105,7 +108,7 @@ export function createStore(options: StoreOptions = {}): MockStore {
     faults = scenario.faults;
     writes = [];
     counter = FIRST_ID;
-    state = { data: source(), webhooks: [], messages: [] };
+    state = { data: source(), webhooks: [], messages: [], engineContacts: [] };
     return state;
   };
 

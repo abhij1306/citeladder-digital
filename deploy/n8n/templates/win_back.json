@@ -1,0 +1,415 @@
+{
+  "name": "Win back",
+  "nodes": [
+    {
+      "id": "c22c6a7d-8872-5adf-b20a-cf98e51ab6a5",
+      "name": "Order placed",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "win_back",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "webhookId": "3928d2be-4f08-5075-973d-9fca7a0ee6de",
+      "notes": "Shopify webhook orders/create"
+    },
+    {
+      "id": "a68ac9b2-f9ea-5828-83cf-17fe1f7c8073",
+      "name": "Load flow settings",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        300
+      ],
+      "parameters": {
+        "jsCode": "const flow = $getWorkflowStaticData('global');\nconst body = $input.first().json.body ?? {};\nconst customerId = body.customer?.id;\nif (customerId === undefined || customerId === null) return [];\nreturn [{ json: { params: flow.params, settings: flow.settings, customer_id: String(customerId), order_id: String(body.id), link: `https://${flow.settings.shop_domain}/` } }];"
+      }
+    },
+    {
+      "id": "e17d79a2-a4f4-556b-9ee2-5ace7eece37b",
+      "name": "Customer at purchase",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        720,
+        300
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Load flow settings').first().json.settings.shopify_url }}/admin/api/{{ $('Load flow settings').first().json.settings.shopify_api_version }}/customers.json",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "ids",
+              "value": "={{ $('Load flow settings').first().json.customer_id }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "shopify",
+          "name": "shopify"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "4b025991-b34f-500a-9afe-cabf878d51f9",
+      "name": "Remember order count",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        300
+      ],
+      "parameters": {
+        "jsCode": "const start = $('Load flow settings').first().json;\nconst customer = ($input.first().json.customers ?? [])[0];\nif (!customer) return [];\nreturn [{ json: { ...start, orders_count: Number(customer.orders_count ?? 0) } }];"
+      }
+    },
+    {
+      "id": "7eef3b8c-206f-5ced-8873-fcd359fbf373",
+      "name": "Wait for lapse",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1200,
+        300
+      ],
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": "={{ $('Load flow settings').first().json.params.lapse_after_seconds }}",
+        "unit": "seconds"
+      }
+    },
+    {
+      "id": "466f0520-0738-5717-824f-8088516002d8",
+      "name": "Customer after lapse",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1440,
+        300
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Load flow settings').first().json.settings.shopify_url }}/admin/api/{{ $('Load flow settings').first().json.settings.shopify_api_version }}/customers.json",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "ids",
+              "value": "={{ $('Load flow settings').first().json.customer_id }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "shopify",
+          "name": "shopify"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "48cc7a2d-a0ab-5d0b-bb9d-ede8be5793fc",
+      "name": "Lapsed?",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1680,
+        300
+      ],
+      "parameters": {
+        "jsCode": "const start = $('Remember order count').first().json;\nconst customer = ($input.first().json.customers ?? [])[0];\nif (!customer) return [];\nif (Number(customer.orders_count ?? 0) > start.orders_count) return [];\nconst email = typeof customer.email === 'string' ? customer.email.trim().toLowerCase() : '';\nconst phone = typeof customer.phone === 'string' ? customer.phone.replace(/[\\s().-]/g, '') : '';\nconst contact = {\n  first_name: customer.first_name ?? '',\n  email,\n  phone,\n  email_ok: email !== '' && customer.email_marketing_consent?.state === 'subscribed',\n  whatsapp_ok: /^\\+\\d{8,15}$/.test(phone) && customer.sms_marketing_consent?.state === 'subscribed',\n};\nreturn [{ json: { ...start, contact } }];"
+      }
+    },
+    {
+      "id": "b0cc5aab-4689-5881-93b0-fa6216c0bc0b",
+      "name": "Email opted in?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1920,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "8170e379-ebe0-5924-a5ac-dddfe484b335",
+              "leftValue": "={{ $('Lapsed?').first().json.contact.email_ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "daedcb49-e626-559d-9f47-6dc48f784a9c",
+      "name": "Win-back email",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2160,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Load flow settings').first().json.settings.listmonk_url }}/api/tx",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ subscriber_email: $('Lapsed?').first().json.contact.email, template_id: Number($('Load flow settings').first().json.settings.listmonk_template_id), content_type: 'html', data: { step: 'win_back', first_name: $('Lapsed?').first().json.contact.first_name, code: $('Load flow settings').first().json.params.offer_code, discount_percent: $('Load flow settings').first().json.params.discount_percent, link: $('Load flow settings').first().json.link } }) }}",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "listmonk",
+          "name": "listmonk"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "9f469e35-5d11-51bd-b747-fb65f6374091",
+      "name": "Add to win-back audience",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2400,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Load flow settings').first().json.settings.meta_url }}/{{ $('Load flow settings').first().json.settings.meta_audience_id }}/users",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ payload: { schema: 'EMAIL_SHA256', data: [$('Lapsed?').first().json.contact.email.hash('sha256')] } }) }}",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "meta",
+          "name": "meta"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "d3fef862-e3aa-51e7-9188-1a643e37cb59",
+      "name": "Wait before exit",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        2640,
+        300
+      ],
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": "={{ $('Load flow settings').first().json.params.exit_after_seconds }}",
+        "unit": "seconds"
+      }
+    },
+    {
+      "id": "a4ddbedf-f177-50cd-9f04-dea3319ed368",
+      "name": "Exit",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        2880,
+        300
+      ],
+      "parameters": {}
+    }
+  ],
+  "connections": {
+    "Order placed": {
+      "main": [
+        [
+          {
+            "node": "Load flow settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load flow settings": {
+      "main": [
+        [
+          {
+            "node": "Customer at purchase",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Customer at purchase": {
+      "main": [
+        [
+          {
+            "node": "Remember order count",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Remember order count": {
+      "main": [
+        [
+          {
+            "node": "Wait for lapse",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait for lapse": {
+      "main": [
+        [
+          {
+            "node": "Customer after lapse",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Customer after lapse": {
+      "main": [
+        [
+          {
+            "node": "Lapsed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lapsed?": {
+      "main": [
+        [
+          {
+            "node": "Email opted in?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email opted in?": {
+      "main": [
+        [
+          {
+            "node": "Win-back email",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait before exit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Win-back email": {
+      "main": [
+        [
+          {
+            "node": "Add to win-back audience",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add to win-back audience": {
+      "main": [
+        [
+          {
+            "node": "Wait before exit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait before exit": {
+      "main": [
+        [
+          {
+            "node": "Exit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "all",
+    "saveDataErrorExecution": "all",
+    "saveExecutionProgress": true
+  },
+  "staticData": {
+    "global": {
+      "template": "win_back",
+      "params": {
+        "lapse_after_seconds": 7776000,
+        "exit_after_seconds": 1209600,
+        "offer_code": "COMEBACK15",
+        "discount_percent": 15
+      },
+      "settings": {}
+    }
+  },
+  "meta": {
+    "description": "When a customer has not ordered for a while: email offer and Meta win-back audience, exit after 14 days"
+  }
+}

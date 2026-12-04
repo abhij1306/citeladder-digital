@@ -24,5 +24,6 @@
   "T050": "pnpm exec vitest run scripts/compose-apps.test.ts && bash deploy/test/build-images.sh --non-interactive",
   "T051": "shellcheck deploy/*.sh deploy/*/*.sh scripts/*.sh && bash deploy/test/install-in-container.sh --non-interactive",
   "T052": "pnpm exec vitest run packages/ingest/src/airbyte.test.ts packages/ingest/src/airbyte-sync.test.ts packages/ingest/src/airbyte-setup.test.ts packages/ingest/src/env.test.ts scripts/deploy-ops.test.ts && shellcheck deploy/airbyte/install-airbyte.sh deploy/lib/common.sh",
-  "T053": "shellcheck deploy/*.sh deploy/*/*.sh scripts/*.sh && bash deploy/test/backup-in-container.sh --non-interactive"
+  "T053": "shellcheck deploy/*.sh deploy/*/*.sh scripts/*.sh && bash deploy/test/backup-in-container.sh --non-interactive",
+  "T044": "pnpm exec vitest run packages/adapters/n8n mocks/server/src/routes/engines.test.ts && bash deploy/n8n/flow-e2e.sh --non-interactive"
 }
