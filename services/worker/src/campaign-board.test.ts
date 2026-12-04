@@ -31,7 +31,7 @@ describe.skipIf(adminUrl === undefined)("campaign board on the demo client", () 
 
   beforeAll(async () => {
     demo = await createDemoClient(adminUrl ?? "");
-    await runInline(demo, ["ingest_shopify", "ingest_ads", "pull_engines", "refresh", "match_orders"]);
+    await runInline(demo, { names: ["ingest_shopify", "ingest_ads", "pull_engines", "refresh", "match_orders"] });
   }, 180_000);
 
   afterAll(async () => {

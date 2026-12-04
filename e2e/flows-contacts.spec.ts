@@ -1,4 +1,3 @@
-import { execFileSync } from "node:child_process";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
@@ -25,21 +24,6 @@ async function expectNoSidewaysScroll(page: Page) {
 }
 
 test.describe.configure({ mode: "serial" });
-
-const SEED_ATTEMPTS = 3;
-
-function seedDemo(attempt = 1): void {
-  try {
-    execFileSync("pnpm", ["--filter", "@citeladder/worker", "db:seed"], { stdio: "ignore", timeout: 180_000 });
-  } catch (error) {
-    if (attempt >= SEED_ATTEMPTS) throw error;
-    seedDemo(attempt + 1);
-  }
-}
-
-test.beforeAll(() => {
-  seedDemo();
-});
 
 test.describe("flows on the demo client", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
