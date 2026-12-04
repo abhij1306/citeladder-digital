@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Flow: abandoned checkout</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cal+Sans&amp;family=Geist:wght@400;500&amp;family=Geist+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#f4f4f4}
+*{box-sizing:border-box}
+a{color:#111;text-decoration:none}a:hover{text-decoration:underline}
+.nav{display:flex;align-items:center;gap:8px;height:30px;padding:0 8px;border-radius:4px;font-size:13px;color:#525252}
+.th{font:500 12px Geist,sans-serif;color:#6b6b6b;text-align:left;padding:0 12px;height:36px;background:#ececec}
+.td{font-size:13px;color:#111;padding:0 12px;height:40px;border-top:1px solid #e5e5e5;white-space:nowrap}
+.card{background:#fff;border-radius:8px;box-shadow:0 0 0 1px rgba(17,17,17,.06),0 1px 2px rgba(17,17,17,.04),0 6px 16px -4px rgba(17,17,17,.06);padding:16px}
+.eyebrow{font:500 11px 'Geist Mono',monospace;color:#6b6b6b;text-transform:uppercase;letter-spacing:.04em}
+.stat{font:500 28px/36px Geist,sans-serif;color:#111}
+.mono{font:13px 'Geist Mono',monospace}
+.tag{font-size:12px;padding:2px 6px;border-radius:2px;background:#ececec;color:#525252}
+.live{font-size:12px;padding:2px 6px;border-radius:2px;background:#d6f2ef;color:#0b6e69}
+.tab{height:40px;display:flex;align-items:center;font-size:14px;color:#525252;border-bottom:2px solid transparent}
+.btn2{height:32px;padding:0 12px;border-radius:6px;border:0;background:#fff;box-shadow:0 0 0 1px rgba(17,17,17,.08),0 1px 2px rgba(17,17,17,.06);font:500 13px Geist,sans-serif;color:#111}
+.hi{font-size:12px;padding:2px 6px;border-radius:2px;background:#ffe2e6;color:#c4122f}.md{font-size:12px;padding:2px 6px;border-radius:2px;background:#fff0d1;color:#8a5000}.lo{font-size:12px;padding:2px 6px;border-radius:2px;background:#ececec;color:#525252}
+.ai{font:500 11px 'Geist Mono',monospace;padding:2px 6px;border-radius:2px;background:#ffe6da;color:#111;text-transform:uppercase}
+.btn1{height:32px;padding:0 12px;border-radius:6px;border:0;background:#111;color:#fff;font:500 13px Geist,sans-serif}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 100vh; font-family: Geist, system-ui, sans-serif; color: #111111">
+  <nav aria-label="Main navigation" style="flex: 0 0 232px; background: #f4f4f4; border-right: 1px solid #e5e5e5; padding: 0 12px 16px; display: flex; flex-direction: column; gap: 1px">
+    <div style="height: 56px; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid #e5e5e5; margin: 0 -12px 8px; padding: 0 12px">
+      <span style="width: 24px; height: 24px; border-radius: 2px; background: #111111; color: #ffffff; font-size: 12px; font-weight: 500; display: flex; align-items: center; justify-content: center">P</span>
+      <span style="font-size: 14px; font-weight: 500">Pluchi</span>
+      <span style="margin-left: auto; font-size: 12px; color: #6b6b6b">8 clients</span>
+    </div>
+    <a class="nav" href="Main.dc.html">Home</a>
+    <a class="nav" href="Actions.dc.html">Actions<span style="margin-left: auto; font-size: 12px; color: #6b6b6b">12</span></a>
+    <div class="eyebrow" style="padding: 12px 8px 4px">Insights</div>
+    <a class="nav" href="Revenue.dc.html">Revenue truth</a>
+    <a class="nav" href="Products.dc.html">Products</a>
+    <a class="nav" href="Creatives.dc.html">Creatives</a>
+    <span class="nav">AI visibility<span style="margin-left: auto; font-size: 11px; color: #6b6b6b">CiteLadder</span></span>
+    <div class="eyebrow" style="padding: 12px 8px 4px">Run</div>
+    <a class="nav" href="Campaigns.dc.html">Campaigns</a>
+    <a class="nav" href="Flow.dc.html" style="background: #ffffff; color: #111111; box-shadow: 0 0 0 1px rgba(17,17,17,.08)"><span style="width: 3px; height: 14px; background: #e8501a; border-radius: 2px"></span>Flows</a>
+    <a class="nav" href="Contacts.dc.html">Contacts and segments</a>
+    <div class="eyebrow" style="padding: 12px 8px 4px">Settings</div>
+    <a class="nav" href="Connections.dc.html">Connections and agents</a>
+  </nav>
+  <main style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column">
+    <header style="height: 56px; border-bottom: 1px solid #e5e5e5; display: flex; align-items: center; gap: 12px; padding: 0 24px; flex-wrap: wrap">
+      <span style="font-size: 13px; color: #6b6b6b">Pluchi / Flows /</span>
+      <h1 style="margin: 0; font: 400 24px/32px 'Cal Sans', Geist, sans-serif">Abandoned checkout</h1>
+      <span class="live">Live</span>
+      <button type="button" class="btn2" style="margin-left: auto">Pause</button>
+      <button type="button" class="btn1">Save changes</button>
+    </header>
+    <div style="padding: 16px 24px 32px; display: flex; flex-wrap: wrap; gap: 12px; max-width: 1440px; align-items: flex-start">
+      <section class="card" style="flex: 999 1 520px; min-width: 0; background: #ffffff; display: flex; flex-direction: column; align-items: center; padding: 24px 16px">
+        <sc-for list="{{steps}}" as="s" hint-placeholder-count="7">
+          <sc-if value="{{s.line}}" hint-placeholder-val="{{ true }}"><span style="width: 1px; height: 20px; background: #d4d4d4"></span></sc-if>
+          <div style="width: 100%; max-width: 440px; border: 1px solid #e5e5e5; border-radius: 8px; padding: 10px 12px; display: flex; align-items: center; gap: 12px; background: {{s.bg}}">
+            <span style="font: 500 10px 'Geist Mono', monospace; color: #6b6b6b; text-transform: uppercase; width: 76px; flex: none">{{s.kind}}</span>
+            <span style="flex: 1; min-width: 0">
+              <span style="display: block; font-size: 13px; font-weight: 500">{{s.title}}</span>
+              <span style="display: block; font-size: 12px; color: #525252">{{s.sub}}</span>
+            </span>
+            <span class="mono" style="font-size: 12px; color: #525252; flex: none">{{s.n}}</span>
+          </div>
+        </sc-for>
+      </section>
+
+      <aside style="flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 12px">
+        <section class="card">
+          <div class="eyebrow">Last 30 days · sample</div>
+          <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 10px">
+            <div><div style="font: 500 22px/28px Geist, sans-serif">412</div><div style="font-size: 12px; color: #525252">Entered</div></div>
+            <div><div style="font: 500 22px/28px Geist, sans-serif">58</div><div style="font-size: 12px; color: #525252">Ordered (14%)</div></div>
+            <div><div style="font: 500 22px/28px Geist, sans-serif">₹1.9L</div><div style="font-size: 12px; color: #525252">Revenue</div></div>
+          </div>
+        </section>
+        <section class="card">
+          <h2 style="margin: 0 0 8px; font-size: 16px; line-height: 24px; font-weight: 500">Step: WhatsApp reminder</h2>
+          <div style="display: flex; flex-direction: column; gap: 8px; font-size: 13px">
+            <div style="display: flex; justify-content: space-between"><span style="color: #525252">Template</span><span class="mono">cart_reminder_v2</span></div>
+            <div style="display: flex; justify-content: space-between"><span style="color: #525252">Meta approval</span><span class="live">Approved</span></div>
+            <div style="display: flex; justify-content: space-between"><span style="color: #525252">Send window</span><span>10:00–20:00 IST</span></div>
+            <div style="display: flex; justify-content: space-between"><span style="color: #525252">Only if</span><span>WhatsApp opted in</span></div>
+          </div>
+          <div style="margin-top: 12px; background: #f4f4f4; border-radius: 6px; padding: 10px; font-size: 13px; line-height: 20px">Hi {{firstName}}, your {{product}} is still in your cart. Tap to finish your order. Free shipping above ₹1,000.</div>
+        </section>
+        <section class="card">
+          <h2 style="margin: 0 0 6px; font-size: 16px; line-height: 24px; font-weight: 500">Results by step</h2>
+          <sc-for list="{{results}}" as="r" hint-placeholder-count="3">
+            <div style="display: flex; justify-content: space-between; height: 34px; align-items: center; border-top: 1px solid #e5e5e5; font-size: 13px"><span>{{r.t}}</span><span class="mono" style="color: #525252">{{r.v}}</span></div>
+          </sc-for>
+        </section>
+      </aside>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const st = (kind, title, sub, n, line, sel) => ({ kind, title, sub, n, line, bg: sel ? '#f4f4f4' : '#ffffff' });
+    return {
+      firstName: '{first_name}',
+      product: '{product_name}',
+      steps: [
+        st('Trigger', 'Shopify: checkout started', 'No order within 1 hour', '412', false),
+        st('Wait', '1 hour', 'Skip if an order arrives', '', true),
+        st('WhatsApp', 'Cart reminder template', 'Opted-in contacts only', '388 sent', true, true),
+        st('Branch', 'Ordered?', 'Yes: exit flow with revenue tagged', '41 yes', true),
+        st('Wait', '24 hours', '', '', true),
+        st('Email', 'Still thinking? 5% off', 'Code CART5, valid 48 hours', '301 sent', true),
+        st('Ads', 'Add to Meta retargeting audience', 'Removed after an order', '284 added', true),
+        st('Exit', 'After 7 days', '', '', true)
+      ],
+      results: [
+        { t: 'WhatsApp reminder', v: '41 orders · ₹1.3L' },
+        { t: 'Email with CART5', v: '12 orders · ₹41,000' },
+        { t: 'Meta retargeting', v: '5 orders · ₹19,000' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

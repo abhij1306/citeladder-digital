@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Revenue truth</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cal+Sans&amp;family=Geist:wght@400;500&amp;family=Geist+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#f4f4f4}
+*{box-sizing:border-box}
+a{color:#111;text-decoration:none}a:hover{text-decoration:underline}
+.nav{display:flex;align-items:center;gap:8px;height:30px;padding:0 8px;border-radius:4px;font-size:13px;color:#525252}
+.th{font:500 12px Geist,sans-serif;color:#6b6b6b;text-align:left;padding:0 12px;height:36px;background:#ececec}
+.td{font-size:13px;color:#111;padding:0 12px;height:40px;border-top:1px solid #e5e5e5;white-space:nowrap}
+.card{background:#fff;border-radius:8px;box-shadow:0 0 0 1px rgba(17,17,17,.06),0 1px 2px rgba(17,17,17,.04),0 6px 16px -4px rgba(17,17,17,.06);padding:16px}
+.eyebrow{font:500 11px 'Geist Mono',monospace;color:#6b6b6b;text-transform:uppercase;letter-spacing:.04em}
+.stat{font:500 28px/36px Geist,sans-serif;color:#111}
+.mono{font:13px 'Geist Mono',monospace}
+.tag{font-size:12px;padding:2px 6px;border-radius:2px;background:#ececec;color:#525252}
+.live{font-size:12px;padding:2px 6px;border-radius:2px;background:#d6f2ef;color:#0b6e69}
+.tab{height:40px;display:flex;align-items:center;font-size:14px;color:#525252;border-bottom:2px solid transparent}
+.btn2{height:32px;padding:0 12px;border-radius:6px;border:0;background:#fff;box-shadow:0 0 0 1px rgba(17,17,17,.08),0 1px 2px rgba(17,17,17,.06);font:500 13px Geist,sans-serif;color:#111}
+.hi{font-size:12px;padding:2px 6px;border-radius:2px;background:#ffe2e6;color:#c4122f}.md{font-size:12px;padding:2px 6px;border-radius:2px;background:#fff0d1;color:#8a5000}.lo{font-size:12px;padding:2px 6px;border-radius:2px;background:#ececec;color:#525252}
+.ai{font:500 11px 'Geist Mono',monospace;padding:2px 6px;border-radius:2px;background:#ffe6da;color:#111;text-transform:uppercase}
+.btn1{height:32px;padding:0 12px;border-radius:6px;border:0;background:#111;color:#fff;font:500 13px Geist,sans-serif}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 100vh; font-family: Geist, system-ui, sans-serif; color: #111111">
+  <nav aria-label="Main navigation" style="flex: 0 0 232px; background: #f4f4f4; border-right: 1px solid #e5e5e5; padding: 0 12px 16px; display: flex; flex-direction: column; gap: 1px">
+    <div style="height: 56px; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid #e5e5e5; margin: 0 -12px 8px; padding: 0 12px">
+      <span style="width: 24px; height: 24px; border-radius: 2px; background: #111111; color: #ffffff; font-size: 12px; font-weight: 500; display: flex; align-items: center; justify-content: center">P</span>
+      <span style="font-size: 14px; font-weight: 500">Pluchi</span>
+      <span style="margin-left: auto; font-size: 12px; color: #6b6b6b">8 clients</span>
+    </div>
+    <a class="nav" href="Main.dc.html">Home</a>
+    <a class="nav" href="Actions.dc.html">Actions<span style="margin-left: auto; font-size: 12px; color: #6b6b6b">12</span></a>
+    <div class="eyebrow" style="padding: 12px 8px 4px">Insights</div>
+    <a class="nav" href="Revenue.dc.html" style="background: #ffffff; color: #111111; box-shadow: 0 0 0 1px rgba(17,17,17,.08)"><span style="width: 3px; height: 14px; background: #e8501a; border-radius: 2px"></span>Revenue truth</a>
+    <a class="nav" href="Products.dc.html">Products</a>
+    <a class="nav" href="Creatives.dc.html">Creatives</a>
+    <span class="nav">AI visibility<span style="margin-left: auto; font-size: 11px; color: #6b6b6b">CiteLadder</span></span>
+    <div class="eyebrow" style="padding: 12px 8px 4px">Run</div>
+    <a class="nav" href="Campaigns.dc.html">Campaigns</a>
+    <a class="nav" href="Flow.dc.html">Flows</a>
+    <a class="nav" href="Contacts.dc.html">Contacts and segments</a>
+    <div class="eyebrow" style="padding: 12px 8px 4px">Settings</div>
+    <a class="nav" href="Connections.dc.html">Connections and agents</a>
+  </nav>
+  <main style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column">
+    <header style="height: 56px; border-bottom: 1px solid #e5e5e5; display: flex; align-items: center; gap: 12px; padding: 0 24px; flex-wrap: wrap">
+      <span style="font-size: 13px; color: #6b6b6b">Pluchi / Insights /</span>
+      <h1 style="margin: 0; font: 400 24px/32px 'Cal Sans', Geist, sans-serif">Revenue truth</h1>
+      <span style="margin-left: auto; font: 12px 'Geist Mono', monospace; color: #6b6b6b">1–30 Nov 2026 · 7-day click window</span>
+    </header>
+    <div style="padding: 16px 24px 32px; display: flex; flex-direction: column; gap: 12px; max-width: 1440px">
+      <div style="background: #ffe6da; border-radius: 8px; padding: 10px 14px; font-size: 13px; line-height: 20px; display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap"><span class="ai">AI summary</span><span>Meta and Google claimed ₹4.9L in November; ₹3.5L of it matches real Shopify orders. Meta and Google both claim the same 38 orders. 1 Action raised.</span><a href="ActionDetail.dc.html" style="font-weight: 500">Review Action</a></div>
+
+      <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px">
+        <div class="card"><div class="eyebrow">Shopify revenue</div><div class="stat" style="margin-top: 6px">₹9.6L</div><div style="font-size: 12px; color: #525252">402 orders · source of truth</div></div>
+        <div class="card"><div class="eyebrow">Matched to a campaign</div><div class="stat" style="margin-top: 6px">₹4.8L</div><div style="font-size: 12px; color: #525252">214 orders by UTM or coupon</div></div>
+        <div class="card"><div class="eyebrow">Claimed by platforms</div><div class="stat" style="margin-top: 6px">₹6.1L</div><div style="font-size: 12px; color: #525252">Sum of every channel's report</div></div>
+        <div class="card"><div class="eyebrow">Double-claimed</div><div class="stat" style="margin-top: 6px">38 orders</div><div style="font-size: 12px; color: #525252">Claimed by Meta and Google</div></div>
+      </div>
+
+      <section class="card">
+        <div style="display: flex; align-items: center; gap: 16px; margin-bottom: 12px; flex-wrap: wrap">
+          <h2 style="margin: 0; font-size: 16px; line-height: 24px; font-weight: 500">Claimed vs matched revenue by channel</h2>
+          <span style="margin-left: auto; display: flex; gap: 14px; font-size: 12px; color: #525252"><span style="display: flex; gap: 6px; align-items: center"><span style="width: 10px; height: 10px; background: #c2c2c2; border-radius: 2px"></span>Platform claim</span><span style="display: flex; gap: 6px; align-items: center"><span style="width: 10px; height: 10px; background: #111111; border-radius: 2px"></span>Matched to Shopify</span></span>
+        </div>
+        <sc-for list="{{bars}}" as="b" hint-placeholder-count="5">
+          <div style="display: grid; grid-template-columns: 140px minmax(0, 1fr) 150px; gap: 12px; align-items: center; padding: 6px 0; border-top: 1px solid #e5e5e5">
+            <span style="font-size: 13px; font-weight: 500">{{b.name}}</span>
+            <span style="display: flex; flex-direction: column; gap: 4px">
+              <span style="height: 10px; border-radius: 2px; background: #c2c2c2; width: {{b.cw}}"></span>
+              <span style="height: 10px; border-radius: 2px; background: #111111; width: {{b.mw}}"></span>
+            </span>
+            <span class="mono" style="font-size: 12px; color: #525252; text-align: right">{{b.label}}</span>
+          </div>
+        </sc-for>
+      </section>
+
+      <div style="display: flex; flex-wrap: wrap; gap: 12px">
+        <section class="card" style="flex: 2 1 520px; min-width: 0; padding: 0; overflow: hidden">
+          <div style="padding: 12px 16px"><h2 style="margin: 0; font-size: 16px; line-height: 24px; font-weight: 500">By channel</h2></div>
+          <div style="overflow-x: auto">
+          <table style="width: 100%; border-collapse: collapse">
+            <thead><tr><th class="th">Channel</th><th class="th">Claimed orders</th><th class="th">Matched orders</th><th class="th">Also claimed elsewhere</th><th class="th">Over-claim</th></tr></thead>
+            <tbody>
+              <tr><td class="td" style="font-weight: 500">Meta ads</td><td class="td mono">168</td><td class="td mono">96</td><td class="td mono">38</td><td class="td"><span class="hi">+38%</span></td></tr>
+              <tr><td class="td" style="font-weight: 500">Google Ads</td><td class="td mono">82</td><td class="td mono">61</td><td class="td mono">38</td><td class="td"><span class="hi">+43%</span></td></tr>
+              <tr><td class="td" style="font-weight: 500">WhatsApp</td><td class="td mono">31</td><td class="td mono">31</td><td class="td mono">0</td><td class="td"><span class="lo">0%</span></td></tr>
+              <tr><td class="td" style="font-weight: 500">Email</td><td class="td mono">24</td><td class="td mono">22</td><td class="td mono">2</td><td class="td"><span class="lo">+8%</span></td></tr>
+              <tr><td class="td" style="font-weight: 500">Social, organic</td><td class="td mono">—</td><td class="td mono">4</td><td class="td mono">0</td><td class="td"><span class="lo">—</span></td></tr>
+            </tbody>
+          </table>
+          </div>
+        </section>
+        <section class="card" style="flex: 1 1 320px; min-width: 0">
+          <h2 style="margin: 0 0 4px; font-size: 16px; line-height: 24px; font-weight: 500">Orders with no campaign</h2>
+          <div style="font-size: 12px; color: #6b6b6b; margin-bottom: 8px">188 orders · ₹4.8L, by landing source</div>
+          <sc-for list="{{unmatched}}" as="u" hint-placeholder-count="4">
+            <div style="display: flex; justify-content: space-between; height: 38px; align-items: center; border-top: 1px solid #e5e5e5; font-size: 13px"><span>{{u.s}}</span><span class="mono" style="color: #525252">{{u.v}}</span></div>
+          </sc-for>
+        </section>
+      </div>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const max = 2.9;
+    const b = (name, c, m, label) => ({ name, label, cw: (c / max * 100) + '%', mw: (m / max * 100) + '%' });
+    return {
+      bars: [
+        b('Meta ads', 2.9, 2.1, '₹2.9L → ₹2.1L'),
+        b('Google Ads', 2.0, 1.4, '₹2.0L → ₹1.4L'),
+        b('WhatsApp', 0.71, 0.71, '₹71K → ₹71K'),
+        b('Email', 0.52, 0.48, '₹52K → ₹48K'),
+        b('Social, organic', 0.09, 0.09, '— → ₹9K')
+      ],
+      unmatched: [
+        { s: 'Direct and brand search', v: '96 · ₹2.3L' },
+        { s: 'Organic search', v: '52 · ₹1.3L' },
+        { s: 'Other referrals', v: '31 · ₹96K' },
+        { s: 'AI assistants (ChatGPT, Perplexity)', v: '9 · ₹24K' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

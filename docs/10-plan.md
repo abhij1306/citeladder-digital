@@ -1,0 +1,104 @@
+# 10 — Build plan
+
+Tasks run in ID order when their dependencies are `done`. Each row names the subagent, the docs it must read, what it delivers and the gate the orchestrator runs (`pnpm gate T0xx` wraps these). Status lives in `docs/progress.md`, not here.
+
+Agents: `infra`, `data`, `backend`, `ai`, `frontend`, `qa` (all in `.claude/agents/`), reviewed by `reviewer`.
+
+## M0 — Foundation
+
+| ID | Title | Agent | Depends | Read | Delivers | Gate |
+| --- | --- | --- | --- | --- | --- | --- |
+| T001 | Monorepo scaffold | infra | — | 01 | pnpm + Turborepo workspace per `01` layout; strict tsconfig; ESLint, Prettier; Vitest; Playwright config; `pnpm gate` script reading this table; `.env.example`; `.gitignore`; CI workflow running lint/typecheck/test | `pnpm i && pnpm lint && pnpm typecheck && pnpm test` |
+| T002 | Dev stack and mock server skeleton | infra | T001 | 06, 07 | `deploy/compose.dev.yaml` with profile `core` (postgres 16, redis, mocks); `mocks/server` Hono app with `/health`, `/_admin/reset`; `pnpm stack:up/down` | `pnpm stack:up && curl -fs localhost:4010/health` |
+| T003 | Database core | data | T001, T002 | 02 | `packages/db`: Drizzle schema for `core`, migrations, `createClient()` creating schemas + `agent_ro_<client>` role + default checks; seed admin user | migration test: create/archive client, role can't read other schema |
+| T004 | Core domain package | backend | T001 | 02, 03 | `packages/core`: types, money (paise) and INR formatting (₹, lakh), time (client tz), Action zod schema + JSON Schema export, AI domains list | unit tests ≥ 95 % lines in money/time/action |
+| T005 | UI package and theme | frontend | T001 | 04, design/tokens.json | `packages/ui`: shadcn on Radix init, theme.css mapping tokens (light/dark), fonts, base components (Button, Card, Table, Tabs, Badge, Stat, KpiRow, Sidebar, PageHeader, EmptyState, Skeleton, AiSummary, ChartCard) | `pnpm --filter ui test` + a `/ui` demo route renders in Playwright with axe clean |
+
+**M0 gate**: `pnpm lint && pnpm typecheck && pnpm test`; CI green.
+
+## M1 — Data
+
+| ID | Title | Agent | Depends | Read | Delivers | Gate |
+| --- | --- | --- | --- | --- | --- | --- |
+| T010 | Mock platform APIs | data | T002 | 06 | Shopify, Google Ads, Meta, WhatsApp Cloud, GA4, CiteLadder endpoints with real field names; write log; scenarios | mock contract tests per prefix |
+| T011 | Demo data generator | data | T003, T010 | 06, mockups | Deterministic `demo_home_textiles` data (13 months), loaded into mocks | generator snapshot test; Nov 2026 totals equal the targets in `06` |
+| T012 | Clean schema and views | data | T003 | 02 | `c_<client>` tables, views `v_*` in `packages/db/views/*.sql`, applied per client | view tests on a fixture DB |
+| T013 | Ingestion | data | T011, T012 | 02, 07 | Fixture loader (raw tables in Airbyte shape) and Airbyte client (trigger sync, poll status) behind one `Ingestor` interface; env selects | ingest demo → raw row counts as expected |
+| T014 | Worker, refresh and matching | backend | T004, T012, T013 | 01, 02 | `services/worker` with BullMQ queues + schedules from `02`; `refresh`, `match_orders`, `pull_engines` stub | matching unit tests (all rules) + job integration test |
+| T015 | Numbers reconcile with mockups | qa | T014 | 06, mockups | Test asserting Home, Revenue truth, Products figures for Nov 2026 equal the mockup numbers | that test passes |
+
+**M1 gate**: all tests; `pnpm db:seed` then `v_home_kpis` returns ₹4.8L attributed, 214 orders.
+
+## M2 — AI layer
+
+| ID | Title | Agent | Depends | Read | Delivers | Gate |
+| --- | --- | --- | --- | --- | --- | --- |
+| T020 | actions-mcp | ai | T003, T004 | 03 | MCP server with `actions.create`, `actions.list_open`; all 6 enforcement rules with agent-readable rejection reasons | rule-by-rule tests |
+| T021 | warehouse-mcp | ai | T012 | 03, 08 | `sql.query`, `sql.schema`; per-client role; timeouts; row cap; query log | isolation test (cross-client read fails), timeout test |
+| T022 | Mock MCP servers | ai | T010 | 03, 06 | `/mcp/google-ads`, `/mcp/meta-ads`, `/mcp/ga4`, `/mcp/citeladder` read tools on fixtures | MCP client test lists and calls each tool |
+| T023 | Agent runtime | ai | T020, T021, T022 | 03 | `AgentRuntime`, `FakeRuntime`, `ManagedAgentsRuntime` (read current Claude docs; fall back to `AgentSdkRuntime` per `03`) | fake runtime tests; `@live` smoke test when key present |
+| T024 | Nine checks | ai | T023 | 03, 06 | `packages/agents/<check>/` × 9 with instructions, tools, defaults, scenarios (positive + negative); measurement queries | `pnpm eval` with FakeRuntime = 100 % |
+| T025 | Agent runs in worker | backend | T014, T023 | 03 | `agent_run` job, schedules per check, budgets, run records, screen summaries, decline-reason context | integration: refresh → runs → 12 demo Actions in `to_review` |
+| T026 | Meta Ads adapter (writes) | backend | T010 | 05 | `metaAds.applyBudget/pauseAd/retireCreative/syncCustomAudience` against mock | contract tests; writes appear in mock log |
+| T027 | Execution and measurement | backend | T025, T026 | 03 | `execute_action` (all executors), drift re-check, manual detection, `measure_action`, guardrail alerts | e2e job test: approve → executed → measured (time-travel clock) |
+| T028 | Live eval | ai | T024, T025 | 03 | Run `pnpm eval` with `AGENT_RUNTIME=managed` if `ANTHROPIC_API_KEY` set; tune instructions to the quality bar; write `docs/eval-report.md` | report meets bar, or records why skipped |
+
+**M2 gate**: all tests; eval 100 % fake; demo client has the 12 Actions from `Actions.dc.html`.
+
+## M3 — Console core
+
+| ID | Title | Agent | Depends | Read | Delivers | Gate |
+| --- | --- | --- | --- | --- | --- | --- |
+| T030 | Shell, auth, admin | frontend | T005, T003 | 04, 08 | App shell, sidebar, client switcher, CF Access JWT auth + dev mode, `/admin` clients/users, audit log | e2e: login (dev), switch client, admin creates client |
+| T031 | Home | frontend | T030, T015, T025 | 04, Main mockup | Route + API per `04` | e2e + visual compare with `Main.dc.html` |
+| T032 | Actions and Action detail | frontend | T030, T027 | 04, mockups | List tabs/counts, detail, approve/edit/decline/done, event timeline | e2e approve → status changes; decline requires reason |
+| T033 | Revenue truth | frontend | T030, T015 | 04 | Screen + API | e2e + visual |
+| T034 | Products and cost upload | frontend | T030, T015 | 04 | Screen + CSV upload with validation | e2e + visual |
+| T035 | Creatives | frontend | T030, T025 | 04 | Screen + "Draft a creative brief" (raises a `creative_brief` Action via runtime) | e2e + visual |
+| T036 | Connections and agents | frontend | T030, T025 | 04 | Connections list/wizard, agents table with on/off, run now, cost | e2e |
+
+**M3 gate**: e2e for all M3 screens, axe clean, screenshots saved to `docs/screens/m3/`.
+
+## M4 — Engines, adapters, run screens
+
+| ID | Title | Agent | Depends | Read | Delivers | Gate |
+| --- | --- | --- | --- | --- | --- | --- |
+| T040 | Engine profiles and bootstrap | infra | T002 | 05, 06, 07 | Compose profiles `mail`, `flows`, `crm`, `wa`, `social`, `bi`; bootstrap scripts (API keys, per-client containers); pinned `versions.env` | each profile starts and passes health (or recorded as fixture-only with reason) |
+| T041 | Listmonk adapter | backend | T040, T014 | 05 | Pull + writes + links | contract tests |
+| T042 | Chatwoot adapter | backend | T040, T014 | 05 | Pull + WhatsApp campaign + links | contract tests |
+| T043 | Twenty adapter and consent | backend | T040, T014 | 05, 08 | Contacts hashing sync, segments, consent updates | contract + consent tests |
+| T044 | n8n adapter and flow templates | backend | T040, T014 | 05 | Adapter + 4 templates; abandoned checkout runs against mocks (Shopify webhook → Chatwoot → Listmonk → Meta audience) | flow e2e on mocks |
+| T045 | Postiz adapter | backend | T040, T014 | 05 | Pull + schedule/pause + links | contract tests (fixtures allowed) |
+| T046 | Campaigns screen | frontend | T041, T042, T045 | 04 | Screen + writes + deep links | e2e + visual |
+| T047 | Flows screen | frontend | T044 | 04 | Flow detail + param edits + on/off | e2e + visual |
+| T048 | Contacts and segments screen | frontend | T043 | 04 | Screen + create segment + audience sync | e2e + visual |
+
+**M4 gate**: all adapters' contract tests; e2e for every screen; screenshots `docs/screens/m4/`.
+
+## M5 — Production and install
+
+| ID | Title | Agent | Depends | Read | Delivers | Gate |
+| --- | --- | --- | --- | --- | --- | --- |
+| T050 | Production compose | infra | T040 | 07 | `compose.apps.yaml`, Dockerfiles for console/worker/MCP servers, Caddy, cloudflared, healthchecks | `docker compose config` + images build |
+| T051 | install / upgrade / uninstall | infra | T050 | 07 | Scripts per `07`, interactive + `--non-interactive` | shellcheck; install in fresh Ubuntu container (non-interactive, mock domain) brings stack healthy |
+| T052 | Airbyte production path | data | T013, T050 | 07 | `install-airbyte.sh`, connection templates, worker trigger + status | unit tests against a mocked Airbyte API |
+| T053 | Backups and monitoring | infra | T050 | 07 | Backup timer, restore test, Uptime Kuma provisioning, Slack alerts | restore test script passes in container |
+| T054 | Security hardening | backend | T043, T027 | 08 | Token encryption, gitleaks + audit in CI, consent enforcement, execution drift checks | security tests |
+| T055 | Nightly install CI | infra | T051 | 07 | Nightly workflow building images + install smoke test | workflow valid (act or dry run) |
+
+**M5 gate**: install smoke test passes; CI green.
+
+## M6 — Finish
+
+| ID | Title | Agent | Depends | Read | Delivers | Gate |
+| --- | --- | --- | --- | --- | --- | --- |
+| T060 | Full regression and visual pass | qa | all | 09 | Full e2e, axe, visual compare all 10 screens vs mockups; fix list resolved | all green; screenshots `docs/screens/final/` |
+| T061 | Operator docs | backend | all | all | `docs/HANDOVER.md`, `docs/operator-guide.md` (add client, connect Shopify/Google/Meta/WhatsApp/CiteLadder for real, rotate tokens, restore backup), `docs/known-limits.md` | reviewer approves docs |
+
+## Final acceptance (all must pass)
+
+1. `pnpm lint && pnpm typecheck && pnpm test && pnpm test:e2e && pnpm eval` green; CI green on `main`.
+2. Fresh Ubuntu 24.04 container: `deploy/install.sh --non-interactive --env-file deploy/ci.install.env` → all services healthy → Console reachable (dev auth in CI) → demo client screens render.
+3. Demo client: 12 Actions raised by the 9 checks; approving the revenue-truth Action changes the mock Meta budget; measurement completes with the time-travel clock.
+4. Every screen matches its mockup in layout, columns, labels and demo numbers.
+5. `docs/HANDOVER.md`, `docs/operator-guide.md`, `docs/known-limits.md`, `docs/eval-report.md`, `docs/decisions.md` complete.

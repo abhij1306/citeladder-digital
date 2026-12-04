@@ -1,0 +1,82 @@
+# 01 — Architecture
+
+## Shape
+
+```
+                    Cube27 marketers           Shopify / WhatsApp webhooks
+                           │                              │
+                 ┌─────────▼──────────────────────────────▼─────────┐
+                 │  Cloudflare Tunnel + Access (login, no open ports)│
+                 └─────────┬────────────────────────────────────────┘
+   Apps host               │
+   ┌───────────────────────▼──────────────────────────────────────────────┐
+   │ Caddy ── console.  ── apps/console (Next.js)                         │
+   │       ── crm.      ── Twenty          ── mail. ── Listmonk           │
+   │       ── wa.       ── Chatwoot        ── social. ── Postiz           │
+   │       ── flows.    ── n8n (customer flows only)                      │
+   │       ── bi.       ── Metabase (internal ad-hoc only)                │
+   │ services/worker (BullMQ): ingestion pulls, refresh, matching,        │
+   │                           agent runs, execution, measurement         │
+   │ services/actions-mcp: MCP server, only write path for agents         │
+   │ services/warehouse-mcp: read-only SQL per client for agents          │
+   │ Postgres 16 (warehouse + each engine's DB) · Redis                   │
+   └──────────────────────────────────────────────────────────────────────┘
+   Data host: Airbyte (production ingestion of Shopify, Google Ads, Meta)
+   External: Claude Managed Agents · Google Ads / Meta Ads / GA4 / CiteLadder MCP servers
+```
+
+## Repository layout
+
+```
+apps/
+  console/                Next.js App Router, shadcn/ui (Radix), Tailwind
+services/
+  worker/                 BullMQ queues + schedules; job handlers
+  actions-mcp/            MCP server (TypeScript SDK): actions.create/update/list
+  warehouse-mcp/          MCP server: sql.query (read-only, per-client role)
+packages/
+  db/                     Drizzle schema, migrations, SQL views, seeds
+  core/                   Domain types, money/time utils, Action JSON Schema (zod)
+  adapters/               One folder per engine/platform; common Adapter interface
+  agents/                 Check definitions: instructions.md, tools.json, schedule, thresholds
+  agent-runtime/          AgentRuntime interface: managed (Claude), fake (CI)
+  ui/                     Shared shadcn components themed with CiteLadder tokens
+mocks/
+  server/                 One Hono app serving fake Shopify, Google Ads, Meta, WhatsApp Cloud API, CiteLadder, GA4
+  fixtures/               JSON fixtures; demo client data generator
+deploy/
+  compose.apps.yaml       Production apps host
+  compose.data.yaml       Airbyte notes + abctl wrapper
+  compose.dev.yaml        Dev/test stack with profiles
+  install.sh              One-command install
+  caddy/, cloudflared/, backup/
+docs/
+.claude/                  Subagents, commands, settings
+```
+
+## Services and responsibilities
+
+| Service | Owns | Talks to |
+| --- | --- | --- |
+| console | UI, API routes (`/api/*`), auth from Cloudflare Access header, approvals | Postgres (read), adapters (write), worker (enqueue) |
+| worker | All scheduled and queued jobs | Postgres, adapters, AgentRuntime, mocks/real APIs |
+| actions-mcp | Validating and storing Actions; rejecting bad ones with reasons | Postgres `core` |
+| warehouse-mcp | Read-only SQL for agents, one client schema per session | Postgres via role `agent_ro_<client>` |
+| Engines | Sending, flows, contacts, social publishing | Their own DBs; called via adapters |
+
+## Key flows
+
+1. **Ingest** (worker, schedules in `docs/02-data-model.md`): Shopify/Ads → `raw_<client>` (Airbyte in prod, fixture loader in dev) → `refresh` job rebuilds `c_<client>` views → `match_orders` job writes `order_attribution`.
+2. **Engine pulls** (worker, hourly): adapters read campaign/flow/post/contact stats from engines → `c_<client>` tables.
+3. **Checks** (worker): after refresh, enqueue `agent_run(client, check)` → AgentRuntime runs the check with its tools → Actions via actions-mcp → Console shows **To review**.
+4. **Approve** (console): marketer approves/edits/declines → `action_events` → worker `execute_action` (adapter or manual task).
+5. **Measure** (worker): after `window_days`, `measure_action` runs the stored metric query → Verified / No effect.
+
+## Environments
+
+| Env | Where | External platforms | Engines |
+| --- | --- | --- | --- |
+| dev / test | Claude Code cloud session, CI | `mocks/server` | Real containers via compose profiles, or recorded fixtures when memory is short |
+| production | Apps host + data host | Real APIs (configured after handover) | Real containers |
+
+Switching is configuration only: every external base URL comes from env (`SHOPIFY_API_BASE`, `META_GRAPH_BASE`, …), defaulting to the mock server in dev.

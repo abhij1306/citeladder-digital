@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Contacts and segments</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cal+Sans&amp;family=Geist:wght@400;500&amp;family=Geist+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#f4f4f4}
+*{box-sizing:border-box}
+a{color:#111;text-decoration:none}a:hover{text-decoration:underline}
+.nav{display:flex;align-items:center;gap:8px;height:30px;padding:0 8px;border-radius:4px;font-size:13px;color:#525252}
+.th{font:500 12px Geist,sans-serif;color:#6b6b6b;text-align:left;padding:0 12px;height:36px;background:#ececec}
+.td{font-size:13px;color:#111;padding:0 12px;height:40px;border-top:1px solid #e5e5e5;white-space:nowrap}
+.card{background:#fff;border-radius:8px;box-shadow:0 0 0 1px rgba(17,17,17,.06),0 1px 2px rgba(17,17,17,.04),0 6px 16px -4px rgba(17,17,17,.06);padding:16px}
+.eyebrow{font:500 11px 'Geist Mono',monospace;color:#6b6b6b;text-transform:uppercase;letter-spacing:.04em}
+.stat{font:500 28px/36px Geist,sans-serif;color:#111}
+.mono{font:13px 'Geist Mono',monospace}
+.tag{font-size:12px;padding:2px 6px;border-radius:2px;background:#ececec;color:#525252}
+.live{font-size:12px;padding:2px 6px;border-radius:2px;background:#d6f2ef;color:#0b6e69}
+.tab{height:40px;display:flex;align-items:center;font-size:14px;color:#525252;border-bottom:2px solid transparent}
+.btn2{height:32px;padding:0 12px;border-radius:6px;border:0;background:#fff;box-shadow:0 0 0 1px rgba(17,17,17,.08),0 1px 2px rgba(17,17,17,.06);font:500 13px Geist,sans-serif;color:#111}
+.hi{font-size:12px;padding:2px 6px;border-radius:2px;background:#ffe2e6;color:#c4122f}.md{font-size:12px;padding:2px 6px;border-radius:2px;background:#fff0d1;color:#8a5000}.lo{font-size:12px;padding:2px 6px;border-radius:2px;background:#ececec;color:#525252}
+.ai{font:500 11px 'Geist Mono',monospace;padding:2px 6px;border-radius:2px;background:#ffe6da;color:#111;text-transform:uppercase}
+.btn1{height:32px;padding:0 12px;border-radius:6px;border:0;background:#111;color:#fff;font:500 13px Geist,sans-serif}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 100vh; font-family: Geist, system-ui, sans-serif; color: #111111">
+  <nav aria-label="Main navigation" style="flex: 0 0 232px; background: #f4f4f4; border-right: 1px solid #e5e5e5; padding: 0 12px 16px; display: flex; flex-direction: column; gap: 1px">
+    <div style="height: 56px; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid #e5e5e5; margin: 0 -12px 8px; padding: 0 12px">
+      <span style="width: 24px; height: 24px; border-radius: 2px; background: #111111; color: #ffffff; font-size: 12px; font-weight: 500; display: flex; align-items: center; justify-content: center">P</span>
+      <span style="font-size: 14px; font-weight: 500">Pluchi</span>
+      <span style="margin-left: auto; font-size: 12px; color: #6b6b6b">8 clients</span>
+    </div>
+    <a class="nav" href="Main.dc.html">Home</a>
+    <a class="nav" href="Actions.dc.html">Actions<span style="margin-left: auto; font-size: 12px; color: #6b6b6b">12</span></a>
+    <div class="eyebrow" style="padding: 12px 8px 4px">Insights</div>
+    <a class="nav" href="Revenue.dc.html">Revenue truth</a>
+    <a class="nav" href="Products.dc.html">Products</a>
+    <a class="nav" href="Creatives.dc.html">Creatives</a>
+    <span class="nav">AI visibility<span style="margin-left: auto; font-size: 11px; color: #6b6b6b">CiteLadder</span></span>
+    <div class="eyebrow" style="padding: 12px 8px 4px">Run</div>
+    <a class="nav" href="Campaigns.dc.html">Campaigns</a>
+    <a class="nav" href="Flow.dc.html">Flows</a>
+    <a class="nav" href="Contacts.dc.html" style="background: #ffffff; color: #111111; box-shadow: 0 0 0 1px rgba(17,17,17,.08)"><span style="width: 3px; height: 14px; background: #e8501a; border-radius: 2px"></span>Contacts and segments</a>
+    <div class="eyebrow" style="padding: 12px 8px 4px">Settings</div>
+    <a class="nav" href="Connections.dc.html">Connections and agents</a>
+  </nav>
+  <main style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column">
+    <header style="height: 56px; border-bottom: 1px solid #e5e5e5; display: flex; align-items: center; gap: 12px; padding: 0 24px; flex-wrap: wrap">
+      <span style="font-size: 13px; color: #6b6b6b">Pluchi / Run /</span>
+      <h1 style="margin: 0; font: 400 24px/32px 'Cal Sans', Geist, sans-serif">Contacts and segments</h1>
+      <span style="margin-left: auto; font: 12px 'Geist Mono', monospace; color: #6b6b6b">Synced from Shopify every hour</span>
+      <button type="button" class="btn1">New segment</button>
+    </header>
+    <div style="padding: 16px 24px 32px; display: flex; flex-direction: column; gap: 12px; max-width: 1440px">
+      <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px">
+        <div class="card"><div class="eyebrow">Contacts</div><div class="stat" style="margin-top: 6px">18,420</div><div style="font-size: 12px; color: #525252">Buyers and subscribers</div></div>
+        <div class="card"><div class="eyebrow">Email opted in</div><div class="stat" style="margin-top: 6px">12,900</div><div style="font-size: 12px; color: #525252">70% of contacts</div></div>
+        <div class="card"><div class="eyebrow">WhatsApp opted in</div><div class="stat" style="margin-top: 6px">6,100</div><div style="font-size: 12px; color: #525252">33% of contacts</div></div>
+        <div class="card"><div class="eyebrow">Repeat buyers</div><div class="stat" style="margin-top: 6px">1,380</div><div style="font-size: 12px; color: #525252">2 or more orders</div></div>
+      </div>
+
+      <section class="card" style="padding: 0; overflow: hidden">
+        <div style="display: flex; align-items: center; padding: 12px 16px; gap: 8px; flex-wrap: wrap">
+          <h2 style="margin: 0; font-size: 16px; line-height: 24px; font-weight: 500">Segments</h2>
+          <span style="margin-left: auto; font-size: 12px; color: #6b6b6b">Rules run in Twenty; audiences sync to Meta and Google</span>
+        </div>
+        <div style="overflow-x: auto">
+        <table style="width: 100%; border-collapse: collapse">
+          <thead><tr><th class="th">Segment</th><th class="th">Contacts</th><th class="th">Email</th><th class="th">WhatsApp</th><th class="th">Ad audience</th><th class="th">Flows using it</th><th class="th">AI note</th></tr></thead>
+          <tbody>
+            <sc-for list="{{segs}}" as="s" hint-placeholder-count="7">
+              <tr>
+                <td class="td" style="font-weight: 500">{{s.n}}</td>
+                <td class="td mono">{{s.c}}</td>
+                <td class="td mono">{{s.e}}</td>
+                <td class="td mono">{{s.w}}</td>
+                <td class="td" style="color: #525252">{{s.a}}</td>
+                <td class="td" style="color: #525252">{{s.f}}</td>
+                <td class="td" style="max-width: 280px; overflow: hidden; text-overflow: ellipsis">{{s.note}}</td>
+              </tr>
+            </sc-for>
+          </tbody>
+        </table>
+        </div>
+      </section>
+
+      <section class="card" style="padding: 0; overflow: hidden">
+        <div style="display: flex; align-items: center; padding: 12px 16px">
+          <h2 style="margin: 0; font-size: 16px; line-height: 24px; font-weight: 500">Contacts</h2>
+          <label for="search" style="margin-left: auto; font-size: 12px; color: #525252; margin-right: 8px">Search</label>
+          <input id="search" type="search" placeholder="Name, phone or email" style="height: 32px; width: 240px; border: 1px solid #e5e5e5; border-radius: 6px; padding: 0 10px; font: 13px Geist, sans-serif; box-shadow: 0 1px 2px rgba(17,17,17,.05)">
+        </div>
+        <div style="overflow-x: auto">
+        <table style="width: 100%; border-collapse: collapse">
+          <thead><tr><th class="th">Contact</th><th class="th">City</th><th class="th">Orders</th><th class="th">Spent</th><th class="th">Last order</th><th class="th">Opted in</th><th class="th">Segments</th></tr></thead>
+          <tbody>
+            <sc-for list="{{people}}" as="p" hint-placeholder-count="5">
+              <tr>
+                <td class="td" style="font-weight: 500">{{p.n}}</td>
+                <td class="td" style="color: #525252">{{p.city}}</td>
+                <td class="td mono">{{p.o}}</td>
+                <td class="td mono">{{p.s}}</td>
+                <td class="td mono">{{p.l}}</td>
+                <td class="td" style="color: #525252">{{p.opt}}</td>
+                <td class="td" style="color: #525252">{{p.seg}}</td>
+              </tr>
+            </sc-for>
+          </tbody>
+        </table>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      segs: [
+        { n: 'Checkout started, no order (7 days)', c: '412', e: '301', w: '388', a: 'Meta retargeting', f: 'Abandoned checkout', note: 'Converting at 14%. Healthy.' },
+        { n: 'Baby product buyers', c: '2,960', e: '2,240', w: '1,180', a: '—', f: 'None', note: 'No flow after first order. Action raised.' },
+        { n: 'Repeat buyers', c: '1,380', e: '1,120', w: '890', a: 'Meta lookalike seed', f: 'Winter throws campaign', note: 'Best lookalike seed: 2.1× match rate.' },
+        { n: 'Bought a bed cover set, 6–12 months ago', c: '640', e: '520', w: '310', a: '—', f: 'None', note: 'Due for cushion covers. Draft cross-sell flow.' },
+        { n: 'High return rate (2+ returns)', c: '96', e: '80', w: '41', a: 'Excluded from ads', f: '—', note: 'Keep excluded from discounts.' },
+        { n: 'New subscribers, no order', c: '3,400', e: '3,400', w: '0', a: '—', f: 'Welcome series', note: 'Add a WhatsApp opt-in to the welcome email.' },
+        { n: 'Lapsed, 12+ months', c: '4,100', e: '2,900', w: '700', a: '—', f: 'None', note: 'Win-back test on 10% before full send.' }
+      ],
+      people: [
+        { n: 'Customer 10482', city: 'Pune', o: '4', s: '₹31,400', l: '28 Nov', opt: 'Email, WhatsApp', seg: 'Repeat buyers' },
+        { n: 'Customer 10377', city: 'Bengaluru', o: '1', s: '₹2,499', l: '21 Nov', opt: 'Email', seg: 'Baby product buyers' },
+        { n: 'Customer 10351', city: 'Delhi', o: '2', s: '₹14,998', l: '18 Nov', opt: 'WhatsApp', seg: 'Repeat buyers' },
+        { n: 'Customer 10299', city: 'Mumbai', o: '0', s: '—', l: '—', opt: 'Email', seg: 'New subscribers' },
+        { n: 'Customer 10214', city: 'Hyderabad', o: '1', s: '₹12,999', l: '9 May', opt: 'Email, WhatsApp', seg: 'Bed cover set, 6–12 months' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>
