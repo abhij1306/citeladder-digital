@@ -1,3 +1,5 @@
+import { emptyDataset, loadSeedDataset, type MockDataset } from "./dataset.ts";
+
 export type WriteRecord = {
   readonly at: string;
   readonly method: string;
@@ -7,23 +9,129 @@ export type WriteRecord = {
 
 export type WriteInput = Omit<WriteRecord, "at">;
 
+export type Fault = { readonly prefix: string; readonly status: 429 | 500 | 503; readonly times: number };
+
+export type Scenario = { readonly dataset: string; readonly faults: readonly Fault[] };
+
+export type DatasetSource = () => MockDataset;
+
+export type ShopifyWebhook = {
+  readonly id: string;
+  readonly topic: string;
+  readonly address: string;
+  readonly createdAt: string;
+};
+
+export type SentMessage = { readonly id: string; readonly to: string; readonly template: string };
+
+export type MockState = {
+  readonly data: MockDataset;
+  readonly webhooks: readonly ShopifyWebhook[];
+  readonly messages: readonly SentMessage[];
+};
+
+export type StoreOptions = {
+  readonly clock?: () => Date;
+  readonly datasets?: ReadonlyMap<string, DatasetSource>;
+  readonly scenarios?: ReadonlyMap<string, Scenario>;
+  readonly scenario?: string;
+};
+
 export type MockStore = {
+  readonly now: () => Date;
   readonly record: (input: WriteInput) => WriteRecord;
   readonly writes: () => readonly WriteRecord[];
+  readonly state: () => MockState;
+  readonly update: (change: (state: MockState) => MockState) => void;
+  readonly nextId: () => string;
+  readonly takeFault: (path: string) => Fault | undefined;
+  readonly scenario: () => string;
+  readonly loadScenario: (name: string) => boolean;
   readonly reset: () => void;
 };
 
-export function createStore(clock: () => Date = () => new Date()): MockStore {
+export const PLATFORM_PREFIXES = ["/shopify", "/ga4", "/citeladder"] as const;
+
+const FIRST_ID = 900_000_001;
+
+function builtInScenarios(): ReadonlyMap<string, Scenario> {
+  return new Map<string, Scenario>([
+    ["default", { dataset: "seed", faults: [] }],
+    ["empty", { dataset: "empty", faults: [] }],
+    ["throttled", { dataset: "seed", faults: PLATFORM_PREFIXES.map((prefix) => ({ prefix, status: 429, times: 1 })) }],
+  ]);
+}
+
+function builtInDatasets(): ReadonlyMap<string, DatasetSource> {
+  let seed: MockDataset | undefined;
+  const loadSeed = () => {
+    seed ??= loadSeedDataset();
+    return seed;
+  };
+  return new Map<string, DatasetSource>([
+    ["seed", loadSeed],
+    ["empty", () => emptyDataset(loadSeed())],
+  ]);
+}
+
+export function createStore(options: StoreOptions = {}): MockStore {
+  const clock = options.clock ?? (() => new Date());
+  const datasets = new Map([...builtInDatasets(), ...(options.datasets ?? [])]);
+  const scenarios = new Map([...builtInScenarios(), ...(options.scenarios ?? [])]);
+  const initialScenario = options.scenario ?? "default";
+
   let writes: readonly WriteRecord[] = [];
+  let counter = FIRST_ID;
+  let current = initialScenario;
+  let faults: readonly Fault[] = [];
+  let state: MockState | undefined;
+
+  const load = (name: string): MockState | undefined => {
+    const scenario = scenarios.get(name);
+    const source = scenario === undefined ? undefined : datasets.get(scenario.dataset);
+    if (scenario === undefined || source === undefined) return undefined;
+    current = name;
+    faults = scenario.faults;
+    writes = [];
+    counter = FIRST_ID;
+    state = { data: source(), webhooks: [], messages: [] };
+    return state;
+  };
+
+  const currentState = (): MockState => {
+    const loaded = state ?? load(current);
+    if (loaded === undefined) throw new Error(`unknown scenario ${current}`);
+    return loaded;
+  };
+
   return {
+    now: clock,
     record: (input) => {
       const entry = { ...input, at: clock().toISOString() };
       writes = [...writes, entry];
       return entry;
     },
     writes: () => writes,
+    state: currentState,
+    update: (change) => {
+      state = change(currentState());
+    },
+    nextId: () => {
+      counter += 1;
+      return String(counter);
+    },
+    takeFault: (path) => {
+      currentState();
+      const index = faults.findIndex((fault) => fault.times > 0 && path.startsWith(fault.prefix));
+      const fault = faults[index];
+      if (fault === undefined) return undefined;
+      faults = faults.map((entry, at) => (at === index ? { ...entry, times: entry.times - 1 } : entry));
+      return fault;
+    },
+    scenario: () => current,
+    loadScenario: (name) => load(name) !== undefined,
     reset: () => {
-      writes = [];
+      load(initialScenario);
     },
   };
 }
