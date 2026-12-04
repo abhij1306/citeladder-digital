@@ -130,6 +130,29 @@ function metaBudget(meta: MetaAdsConfig, run: Run, plan: Extract<Plan, { kind: "
   ]);
 }
 
+function metaSource(meta: MetaAdsConfig, run: Run, plan: Extract<Plan, { kind: "meta_source" }>): Promise<Outcome> {
+  const from = run.baseline[plan.from] ?? null;
+  const fromId = metaId(plan.from);
+  if (from === null || fromId === null) {
+    return Promise.resolve(refused(`the last sync has no daily budget for ${plan.from}`));
+  }
+  if (from - plan.dailyPaise <= 0) {
+    return Promise.resolve(refused(`${plan.from} has ${from} paise a day, less than the ${plan.dailyPaise} to move`));
+  }
+  return applyInOrderStopOnDrift(run.log, [
+    [
+      `applyBudget ${plan.from}`,
+      () =>
+        applyBudget(meta, {
+          campaignId: fromId,
+          dailyBudgetPaise: from - plan.dailyPaise,
+          expectedPaise: from,
+          idempotencyKey: run.key("from"),
+        }),
+    ],
+  ]);
+}
+
 async function flow(run: Run, plan: Extract<Plan, { kind: "n8n_flow" }>): Promise<Outcome> {
   const target = run.targets.n8n;
   if (target === null) return refused("n8n flows are not configured for this client");
@@ -237,6 +260,8 @@ async function automatic(deps: ActionDeps, run: Run, plan: Ready): Promise<Outco
   switch (plan.kind) {
     case "meta_budget":
       return meta === null ? refused("Meta Ads is not connected for this client") : metaBudget(meta, run, plan);
+    case "meta_source":
+      return meta === null ? refused("Meta Ads is not connected for this client") : metaSource(meta, run, plan);
     case "meta_pause":
       return meta === null
         ? refused("Meta Ads is not connected for this client")
@@ -288,6 +313,10 @@ function describeError(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+function byHand(plan: Ready): { readonly by_hand?: string } {
+  return plan.kind === "meta_source" ? { by_hand: `raise ${plan.to} by ${plan.dailyPaise} paise a day` } : {};
+}
+
 export const ERROR_NOTE = "execution_error";
 const errorNoteSchema = z.object({
   kind: z.literal(ERROR_NOTE),
@@ -304,7 +333,7 @@ async function finish(
     from: ["executing"],
     to: done ? "measuring" : "failed",
     event: done
-      ? { type: "executed", payload: { by: "executor", plan: plan.kind, steps: outcome.steps } }
+      ? { type: "executed", payload: { by: "executor", plan: plan.kind, steps: outcome.steps, ...byHand(plan) } }
       : {
           type: "execution_failed",
           payload: { outcome: outcome.outcome, note: outcome.note, plan: plan.kind, steps: outcome.steps },

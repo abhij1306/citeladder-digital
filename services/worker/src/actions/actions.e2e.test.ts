@@ -218,14 +218,40 @@ describe.skipIf(adminUrl === undefined)("Action execution and measurement on the
     expect(await metaBudget("120000001002")).toBe(toBefore + 50_000);
   });
 
+  it("lowers the Meta source of the demo shift to Google Shopping, then measures it after the window", async () => {
+    clock = new Date("2026-11-07T07:30:00Z");
+    await mocks.request("/_admin/scenario/demo", { method: "POST" });
+    const raw = await scenarioAction("revenue_truth", "revenue_truth:budget_shift:meta:120000001001>google:5000001001");
+    const before = await metaBudget("120000001001");
+    const actionId = await approved("revenue_truth", raw);
+    await sweep();
+    const executed = await state(actionId);
+    expect(executed.status).toBe("measuring");
+    expect(executed.events.at(-1)).toMatchObject({
+      type: "executed",
+      payload: { plan: "meta_source", by_hand: "raise google:5000001001 by 50000 paise a day" },
+    });
+    expect(await metaBudget("120000001001")).toBe(before - 50_000);
+
+    clock = new Date("2026-11-22T06:30:00Z");
+    await sweep();
+    const measured = await state(actionId);
+    expect(["verified", "no_effect"]).toContain(measured.status);
+    expect(measured.events.at(-1)?.type).toBe("measured");
+  });
+
   it("detects a manual Google change from the next sync, then raises a revert when the guardrail breaks", async () => {
     clock = new Date("2026-11-08T06:30:00Z");
     const raw = await scenarioAction("revenue_truth", "revenue_truth:budget_shift:meta:120000001001>google:5000001001");
-    const measurement = z.object({ measurement: z.record(z.string(), z.unknown()) }).parse(raw).measurement;
+    const parsed = z
+      .object({ measurement: z.record(z.string(), z.unknown()), proposal: z.record(z.string(), z.unknown()) })
+      .parse(raw);
     const actionId = await approved("revenue_truth", {
       ...raw,
+      fingerprint: "revenue_truth:budget_shift:google:5000001002>google:5000001001",
+      proposal: { ...parsed.proposal, from: "google:5000001002" },
       measurement: {
-        ...measurement,
+        ...parsed.measurement,
         guardrail: { metric: "cpa_paise", campaign: "google:5000001001", op: ">", value: 1 },
       },
     });
@@ -260,7 +286,7 @@ describe.skipIf(adminUrl === undefined)("Action execution and measurement on the
     expect(revert).toEqual([
       {
         status: "to_review",
-        proposal: expect.objectContaining({ from: "google:5000001001", to: "meta:120000001001" }),
+        proposal: expect.objectContaining({ from: "google:5000001001", to: "google:5000001002" }),
       },
     ]);
     const notes = (await state(actionId)).events.filter((event) => event.type === "note");

@@ -59,6 +59,7 @@ describe.skipIf(adminUrl === undefined)("campaign board on the demo client", () 
       ["email", "Weekend sale reminder", "live", "Email opted in", null, 450, 8, "₹19,000"],
       ["social", "Cushion cover styling reels", "live", "Instagram, Pinterest", null, 840, 4, "₹9,000"],
       ["google", "YouTube: gifting", "live", null, "₹10,800", 400, 0, "₹0"],
+      ["meta", "ZOLA king set, retargeting", "live", null, null, null, null, null],
       ["email", "Baby gift sets launch", "scheduled", "Baby product buyers", null, null, null, null],
       ["whatsapp", "Winter throws, repeat buyers", "scheduled", "Repeat buyers, opted in", null, null, null, null],
       ["meta", "Diwali gifting", "paused", null, "₹40,000", 2_800, 55, "₹1,14,000"],

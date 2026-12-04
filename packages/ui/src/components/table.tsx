@@ -5,7 +5,10 @@ type TableProps = ComponentPropsWithoutRef<"table"> & { minWidth?: number };
 
 export function Table({ className, minWidth, style, ...props }: Readonly<TableProps>) {
   return (
-    <div className="min-w-0 overflow-x-auto">
+    <div
+      className="min-w-0 overflow-x-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+      tabIndex={minWidth === undefined ? undefined : 0}
+    >
       <table
         className={cn("w-full border-collapse text-left text-sm leading-5", className)}
         style={minWidth === undefined ? style : { minWidth, ...style }}

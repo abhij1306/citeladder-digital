@@ -1,0 +1,195 @@
+import {
+  evidenceSchema,
+  measurementSchema,
+  proposalSchema,
+  type ActionStatus,
+  type CheckKey,
+  type Confidence,
+  type ImpactKind,
+  type Priority,
+} from "@citeladder/core";
+import { and, count, desc, eq, gte, inArray, max, sql } from "drizzle-orm";
+import { z } from "zod";
+import { cleanTablesFor } from "./clean.ts";
+import type { Database } from "./connection.ts";
+import { actionEvents, actions, agentRuns, checks, users } from "./schema.ts";
+
+export const MONEY_QUERIES: readonly string[] = ["channel_revenue", "matched_rev_by_campaign", "product_margin"];
+const BOARD_ROWS = 500;
+const DECISION_DAYS = 30;
+
+export type ActionListRow = {
+  readonly id: string;
+  readonly title: string;
+  readonly checkKey: CheckKey;
+  readonly priority: Priority;
+  readonly status: ActionStatus;
+  readonly impactPaise: number | null;
+  readonly impactKind: ImpactKind;
+  readonly finding: string;
+};
+
+export type ActionBoard = {
+  readonly rows: readonly ActionListRow[];
+  readonly decided: { readonly approved: number; readonly declined: number };
+  readonly verified: { readonly count: number; readonly gainPaise: number };
+  readonly lastRunAt: Date | null;
+  readonly checks: number;
+};
+
+const measuredSchema = z.object({ outcome: z.string(), query_id: z.string(), change: z.number().nullable() });
+
+export async function actionBoard(db: Database, input: { clientId: string; now: Date }): Promise<ActionBoard> {
+  const since = new Date(input.now.getTime() - DECISION_DAYS * 86_400_000);
+  const recent = and(eq(actionEvents.clientId, input.clientId), gte(actionEvents.at, since));
+  const [rows, decisions, measured, runs, enabled] = await Promise.all([
+    db
+      .select({
+        id: actions.id,
+        title: actions.title,
+        checkKey: actions.checkKey,
+        priority: actions.priority,
+        status: actions.status,
+        impactPaise: actions.estImpactPaiseMonth,
+        impactKind: actions.impactKind,
+        finding: actions.finding,
+      })
+      .from(actions)
+      .where(eq(actions.clientId, input.clientId))
+      .orderBy(sql`${actions.estImpactPaiseMonth} desc nulls last`, desc(actions.updatedAt))
+      .limit(BOARD_ROWS),
+    db
+      .select({ type: actionEvents.type, total: count() })
+      .from(actionEvents)
+      .where(and(recent, inArray(actionEvents.type, ["approved", "declined"])))
+      .groupBy(actionEvents.type),
+    db
+      .select({ payload: actionEvents.payload })
+      .from(actionEvents)
+      .where(and(recent, eq(actionEvents.type, "measured"))),
+    db
+      .select({ at: max(agentRuns.finishedAt) })
+      .from(agentRuns)
+      .where(eq(agentRuns.clientId, input.clientId)),
+    db
+      .select({ total: count() })
+      .from(checks)
+      .where(and(eq(checks.clientId, input.clientId), eq(checks.enabled, true))),
+  ]);
+  const decided = (type: "approved" | "declined") => decisions.find((row) => row.type === type)?.total ?? 0;
+  const gains = measured
+    .map((row) => measuredSchema.safeParse(row.payload))
+    .flatMap((parsed) => (parsed.success && parsed.data.outcome === "improved" ? [parsed.data] : []))
+    .filter((row) => MONEY_QUERIES.includes(row.query_id) && row.change !== null);
+  return {
+    rows,
+    decided: { approved: decided("approved"), declined: decided("declined") },
+    verified: { count: gains.length, gainPaise: gains.reduce((sum, row) => sum + Math.round(row.change ?? 0), 0) },
+    lastRunAt: runs[0]?.at ?? null,
+    checks: enabled[0]?.total ?? 0,
+  };
+}
+
+const detailSchema = z.object({
+  evidence: z.array(evidenceSchema),
+  reasoning: z.array(z.string()),
+  proposal: proposalSchema,
+  measurement: measurementSchema,
+});
+
+export type ActionTimelineEvent = {
+  readonly id: string;
+  readonly type: (typeof actionEvents.$inferSelect)["type"];
+  readonly actorName: string | null;
+  readonly payload: unknown;
+  readonly at: Date;
+};
+
+export type CampaignInfo = { readonly name: string; readonly dailyBudgetPaise: number | null };
+
+export type ActionDetail = z.output<typeof detailSchema> & {
+  readonly id: string;
+  readonly checkKey: CheckKey;
+  readonly title: string;
+  readonly priority: Priority;
+  readonly status: ActionStatus;
+  readonly impactPaise: number | null;
+  readonly impactKind: ImpactKind;
+  readonly confidence: Confidence;
+  readonly finding: string;
+  readonly createdAt: Date;
+  readonly events: readonly ActionTimelineEvent[];
+  readonly campaigns: ReadonlyMap<string, CampaignInfo>;
+};
+
+function campaignRefs(proposal: z.output<typeof proposalSchema>): string[] {
+  switch (proposal.type) {
+    case "budget_shift":
+      return [proposal.from, proposal.to];
+    case "pause_ads":
+    case "resume_ads":
+      return [...proposal.targets];
+    case "bid_change":
+      return [proposal.target];
+    default:
+      return [];
+  }
+}
+
+async function campaignInfo(db: Database, input: { clientId: string; refs: readonly string[] }) {
+  if (input.refs.length === 0) return new Map<string, CampaignInfo>();
+  const { campaigns } = cleanTablesFor(input.clientId);
+  const ref = sql<string>`${campaigns.platform} || ':' || ${campaigns.campaignId}`;
+  const rows = await db
+    .select({ ref, name: campaigns.name, dailyBudgetPaise: campaigns.dailyBudgetPaise })
+    .from(campaigns)
+    .where(inArray(ref, [...input.refs]));
+  return new Map(rows.map((row) => [row.ref, { name: row.name, dailyBudgetPaise: row.dailyBudgetPaise }]));
+}
+
+export async function actionDetail(
+  db: Database,
+  input: { clientId: string; actionId: string },
+): Promise<ActionDetail | null> {
+  const [row] = await db
+    .select()
+    .from(actions)
+    .where(and(eq(actions.clientId, input.clientId), eq(actions.id, input.actionId)));
+  if (row === undefined) return null;
+  const parsed = detailSchema.parse(row);
+  const [events, campaigns] = await Promise.all([
+    db
+      .select({
+        id: actionEvents.id,
+        type: actionEvents.type,
+        actorName: users.name,
+        payload: actionEvents.payload,
+        at: actionEvents.at,
+      })
+      .from(actionEvents)
+      .leftJoin(users, sql`${users.id}::text = ${actionEvents.actor}`)
+      .where(and(eq(actionEvents.clientId, input.clientId), eq(actionEvents.actionId, input.actionId)))
+      .orderBy(desc(actionEvents.at)),
+    campaignInfo(db, { clientId: input.clientId, refs: campaignRefs(parsed.proposal) }),
+  ]);
+  return {
+    ...parsed,
+    id: row.id,
+    checkKey: row.checkKey,
+    title: row.title,
+    priority: row.priority,
+    status: row.status,
+    impactPaise: row.estImpactPaiseMonth,
+    impactKind: row.impactKind,
+    confidence: row.confidence,
+    finding: row.finding,
+    createdAt: row.createdAt,
+    events,
+    campaigns,
+  };
+}
+
+export async function actionClient(db: Database, actionId: string): Promise<string | null> {
+  const [row] = await db.select({ clientId: actions.clientId }).from(actions).where(eq(actions.id, actionId));
+  return row?.clientId ?? null;
+}

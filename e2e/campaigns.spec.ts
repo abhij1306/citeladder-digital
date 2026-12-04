@@ -32,7 +32,7 @@ test.describe("campaigns on the demo client", () => {
     await expect(page.getByRole("heading", { level: 1, name: "Campaigns" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Campaigns" })).toHaveAttribute("aria-current", "page");
     const tabs = page.getByRole("tablist", { name: "Channels" });
-    await expect(tabs.getByRole("tab")).toHaveText(["All (11)", "Ads (5)", "Email (3)", "WhatsApp (2)", "Social (1)"]);
+    await expect(tabs.getByRole("tab")).toHaveText(["All (12)", "Ads (6)", "Email (3)", "WhatsApp (2)", "Social (1)"]);
 
     const week = page.getByRole("region", { name: "This week" });
     await expect(week).toContainText("30 Nov – 6 Dec 2026");
@@ -59,6 +59,7 @@ test.describe("campaigns on the demo client", () => {
       "",
     ]);
     await expect(row(page, "Shopping: knitted bed cover sets")).toContainText("₹1.1L");
+    await expect(row(page, "ZOLA king set, retargeting")).toContainText(/Meta ads\s*Live/);
     await expect(row(page, "Diwali gifting")).toContainText(/Paused.*₹40,000\s*2,800\s*55\s*₹1.14L/);
     await expect(row(page, "Cushion cover styling reels")).toContainText(/Instagram, Pinterest.*840\s*4\s*₹9,000/);
     await expect(row(page, "Welcome series")).toContainText(/600\s*14\s*₹29,000/);
@@ -71,7 +72,7 @@ test.describe("campaigns on the demo client", () => {
     await signIn(page);
     await page.goto(board);
     await expect(async () => {
-      await page.getByRole("tab", { name: "All (11)" }).focus();
+      await page.getByRole("tab", { name: "All (12)" }).focus();
       await page.keyboard.press("ArrowRight");
       await page.keyboard.press("ArrowRight");
       await expect(page.getByRole("tab", { name: "Email (3)" })).toHaveAttribute("aria-selected", "true", {

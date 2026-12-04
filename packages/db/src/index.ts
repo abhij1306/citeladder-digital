@@ -11,3 +11,5 @@ export * from "./campaign-board.ts";
 export * from "./insights.ts";
 export * from "./contact-board.ts";
 export * from "./flow-board.ts";
+export * from "./action-board.ts";
+export * from "./action-decisions.ts";

@@ -1,0 +1,163 @@
+import { proposalSchema, measurementSchema } from "@citeladder/core";
+import type { ActionBoard, ActionDetail, ActionListRow } from "@citeladder/db";
+import { describe, expect, it } from "vitest";
+import { approveSchema, declineSchema } from "./action-decision-schema";
+import { boardView, evidenceTables, formatWhen, measureRows, proposedRows, tabFrom, timeline } from "./actions";
+
+const TZ = "Asia/Kolkata";
+
+function row(overrides: Partial<ActionListRow>): ActionListRow {
+  return {
+    id: crypto.randomUUID(),
+    title: "Move ₹15,000 from Meta to Shopping",
+    checkKey: "revenue_truth",
+    priority: "high",
+    status: "to_review",
+    impactPaise: null,
+    impactKind: "revenue",
+    finding: "Meta claims 58 orders; 41 match Shopify.",
+    ...overrides,
+  };
+}
+
+const board: ActionBoard = {
+  rows: [
+    row({ impactPaise: 4_065_000 }),
+    row({ priority: "medium", impactPaise: 2_000_000 }),
+    row({ priority: "low", impactKind: "protects_spend" }),
+    row({ status: "measuring" }),
+    row({ status: "declined" }),
+  ],
+  decided: { approved: 3, declined: 1 },
+  verified: { count: 0, gainPaise: 0 },
+  lastRunAt: new Date("2026-12-04T00:30:00Z"),
+  checks: 9,
+};
+
+describe("Actions board view", () => {
+  it("counts tabs, totals the open estimate and keeps unknown figures absent", () => {
+    const view = boardView(board, TZ);
+    expect(view.meta).toBe("Last run 4 Dec, 06:00 IST · 9 checks");
+    expect(view.tabs.map((tab) => [tab.label, tab.rows.length])).toEqual([
+      ["To review", 3],
+      ["Approved, measuring", 1],
+      ["Verified", 0],
+      ["Declined", 1],
+    ]);
+    expect(view.kpis.map((kpi) => kpi.value)).toEqual([
+      { kind: "shown", text: "3" },
+      { kind: "shown", text: "+₹60,650" },
+      { kind: "shown", text: "75%" },
+      { kind: "absent", reason: "not_measured" },
+    ]);
+    expect(view.kpis[0]?.hint).toBe("1 high, 1 medium, 1 low.");
+    expect(view.tabs[0]?.rows[2]?.impact).toEqual({ kind: "shown", text: "Protects spend" });
+    expect(boardView({ ...board, decided: { approved: 0, declined: 0 } }, TZ).kpis[2]?.value.kind).toBe("absent");
+    expect(tabFrom("declined")).toBe("declined");
+    expect(tabFrom("nope")).toBe("review");
+  });
+
+  it("formats times in the client's time zone", () => {
+    expect(formatWhen(new Date("2026-12-04T04:42:00Z"), TZ)).toBe("4 Dec, 10:12 IST");
+  });
+});
+
+describe("Action detail view", () => {
+  const detail: ActionDetail = {
+    id: crypto.randomUUID(),
+    checkKey: "revenue_truth",
+    title: "Move ₹15,000",
+    priority: "high",
+    status: "to_review",
+    impactPaise: 4_065_000,
+    impactKind: "revenue",
+    confidence: "medium",
+    finding: "Meta over-claims.",
+    createdAt: new Date("2026-12-04T00:30:00Z"),
+    evidence: [
+      {
+        source: "sql",
+        query: "select 1",
+        rows: 2,
+        snapshot: [{ campaign: "meta:1", spend_paise: "3800000", orders: 41 }],
+      },
+      { source: "meta_ads", call: "get_insights", result: { orders: 58, nested: { skip: true } } },
+    ],
+    reasoning: ["17 orders have no match."],
+    proposal: proposalSchema.parse({
+      type: "budget_shift",
+      executor: "manual_google",
+      from: "meta:120000001001",
+      to: "google:5000001001",
+      amount_paise_month: 1_500_000,
+    }),
+    measurement: measurementSchema.parse({
+      window_days: 14,
+      metric: "matched_revenue",
+      query_id: "matched_rev_by_campaign",
+      params: {},
+      guardrail: { metric: "cpa_paise", campaign: "google:5000001001", op: ">", value: 70_000 },
+    }),
+    events: [
+      {
+        id: "e2",
+        type: "edited",
+        actorName: "Asha Rao",
+        payload: { before: { amount_paise_month: 1_500_000 }, after: { amount_paise_month: 1_000_000 } },
+        at: new Date("2026-12-04T04:42:00Z"),
+      },
+      { id: "e1", type: "created", actorName: null, payload: {}, at: new Date("2026-12-04T00:30:00Z") },
+    ],
+    campaigns: new Map([["meta:120000001001", { name: "AC blankets, summer prospecting", dailyBudgetPaise: 126_600 }]]),
+  };
+
+  it("lists the proposed change with daily budgets and the measurement plan", () => {
+    expect(proposedRows(detail).map((entry) => [entry.label, entry.value])).toEqual([
+      ["Moves", { kind: "shown", text: "₹15,000 a month" }],
+      ["AC blankets, summer prospecting", { kind: "shown", text: "₹1,266 → ₹766 a day" }],
+      ["google:5000001001", { kind: "shown", text: "+₹500 a day" }],
+      ["Estimated gain", { kind: "shown", text: "+₹40,650 a month" }],
+      ["Confidence", { kind: "shown", text: "Medium" }],
+    ]);
+    expect(measureRows(detail.measurement).map((entry) => entry.value)).toEqual([
+      { kind: "shown", text: "14 days after the change" },
+      { kind: "shown", text: "Matched revenue" },
+      { kind: "shown", text: "Revert if CPA on google:5000001001 > ₹700" },
+    ]);
+  });
+
+  it("renders evidence as tables with sources and the timeline newest first", () => {
+    const [sql, meta] = evidenceTables(detail.evidence);
+    expect(sql?.columns).toEqual(["Campaign", "Spend", "Orders"]);
+    expect(sql?.rows).toEqual([
+      [
+        { kind: "shown", text: "meta:1" },
+        { kind: "shown", text: "₹38,000" },
+        { kind: "shown", text: "41" },
+      ],
+    ]);
+    expect(sql?.source).toBe("Warehouse query (2 rows)");
+    expect(meta?.columns).toEqual(["Orders"]);
+    expect(timeline(detail, TZ)).toEqual([
+      {
+        id: "e2",
+        title: "Amounts edited",
+        detail: "Monthly amount: ₹15,000 → ₹10,000",
+        by: "Asha Rao",
+        when: "4 Dec, 10:12 IST",
+      },
+      { id: "e1", title: "Raised by the Revenue truth check", by: "CiteLadder", when: "4 Dec, 06:00 IST" },
+    ]);
+  });
+});
+
+describe("decision request schemas", () => {
+  it("requires a listed reason, and a note for Other", () => {
+    expect(declineSchema.safeParse({}).success).toBe(false);
+    expect(declineSchema.safeParse({ reason: "Other" }).success).toBe(false);
+    expect(declineSchema.safeParse({ reason: "Other", note: "Client paused it" }).success).toBe(true);
+    expect(declineSchema.safeParse({ reason: "Too risky", note: "" }).data).toEqual({ reason: "Too risky" });
+    expect(approveSchema.safeParse({ edits: { amount_paise_month: 1.5 } }).success).toBe(false);
+    expect(approveSchema.safeParse({ extra: true }).success).toBe(false);
+  });
+});

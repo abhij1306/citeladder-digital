@@ -10,6 +10,7 @@ export type Detect =
 
 export type Plan =
   | { readonly kind: "meta_budget"; readonly from: string; readonly to: string; readonly dailyPaise: number }
+  | { readonly kind: "meta_source"; readonly from: string; readonly to: string; readonly dailyPaise: number }
   | { readonly kind: "meta_pause"; readonly adIds: readonly string[] }
   | { readonly kind: "meta_retire"; readonly creativeId: string }
   | { readonly kind: "n8n_flow"; readonly template: FlowTemplate; readonly segmentId: string }
@@ -36,14 +37,17 @@ function isFlowTemplate(value: string): value is FlowTemplate {
 }
 
 function budgetPlan(proposal: Extract<Proposal, { type: "budget_shift" }>): Plan {
+  const dailyPaise = Math.round(proposal.amount_paise_month / LIMITS.budgetShiftDaysPerMonth);
+  const shift = { from: proposal.from, to: proposal.to, dailyPaise };
+  const metaSource = metaId(proposal.from) !== null && metaId(proposal.to) === null;
+  if (proposal.executor === "manual_google" && metaSource && dailyPaise >= 1) return { kind: "meta_source", ...shift };
   if (proposal.executor !== "meta_mcp") {
     return { kind: "manual", detect: { kind: "budget", from: proposal.from, to: proposal.to } };
   }
   const ids = metaIds([proposal.from, proposal.to]);
   if (ids === null) return { kind: "refused", note: "a Meta budget shift needs two Meta campaigns (meta:<id>)" };
-  const dailyPaise = Math.round(proposal.amount_paise_month / LIMITS.budgetShiftDaysPerMonth);
   if (dailyPaise < 1) return { kind: "refused", note: "the monthly amount is less than one paisa a day" };
-  return { kind: "meta_budget", from: proposal.from, to: proposal.to, dailyPaise };
+  return { kind: "meta_budget", ...shift };
 }
 
 function pausePlan(proposal: Extract<Proposal, { type: "pause_ads" }>): Plan {
@@ -102,7 +106,7 @@ export function planFor(action: StoredAction): Plan {
 }
 
 export function budgetRefs(plan: Plan): readonly string[] {
-  if (plan.kind === "meta_budget") return [plan.from, plan.to];
+  if (plan.kind === "meta_budget" || plan.kind === "meta_source") return [plan.from, plan.to];
   if (plan.kind === "manual" && plan.detect.kind === "budget") return [plan.detect.from, plan.detect.to];
   return [];
 }
