@@ -8,6 +8,13 @@
       "when": 1796376556988,
       "tag": "0000_core",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796381610691,
+      "tag": "0001_clean_migrations",
+      "breakpoints": true
     }
   ]
 }

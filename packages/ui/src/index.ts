@@ -13,6 +13,7 @@ export {
   SidebarGroup,
   SidebarItem,
   SidebarNav,
+  SidebarUser,
   type SidebarClientProps,
   type SidebarItemProps,
 } from "./components/sidebar";
@@ -22,3 +23,18 @@ export { CopyButton } from "./components/copy-button";
 export { Skeleton, SkeletonRows } from "./components/skeleton";
 export { AiSummary, type AiSummaryProps } from "./components/ai-summary";
 export { ChartCard, type ChartCardProps, type ChartSeries, type LegendItem } from "./components/chart-card";
+export { AppShell, PageFrame, type PageFrameProps } from "./components/shell";
+export { Dialog, DialogClose, DialogContent, DialogTrigger, type DialogContentProps } from "./components/dialog";
+export {
+  Menu,
+  MenuContent,
+  MenuGroup,
+  MenuItem,
+  MenuLabel,
+  MenuRadioGroup,
+  MenuRadioItem,
+  MenuSeparator,
+  MenuTrigger,
+} from "./components/menu";
+export { Choice, Field, type ChoiceProps, type FieldProps } from "./components/field";
+export { Absence } from "./components/absence";

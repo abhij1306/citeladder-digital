@@ -1,4 +1,4 @@
-import type { ComponentPropsWithoutRef, ReactNode } from "react";
+import type { ComponentPropsWithoutRef, ElementType, ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { ChevronsUpDown } from "lucide-react";
 import { cn } from "../lib/cn";
@@ -21,7 +21,18 @@ export function Sidebar({ className, children }: Readonly<{ className?: string; 
 
 export type SidebarClientProps = ComponentPropsWithoutRef<"button"> & { name: string; meta: string };
 
-export function SidebarClient({ name, meta, className, ...props }: Readonly<SidebarClientProps>) {
+const marks = {
+  client: "rounded-xs bg-accent text-on-accent",
+  user: "rounded-full bg-muted text-foreground",
+} as const;
+
+function SidebarButton({
+  name,
+  meta,
+  mark,
+  className,
+  ...props
+}: Readonly<SidebarClientProps & { mark: keyof typeof marks }>) {
   return (
     <button
       type="button"
@@ -34,7 +45,10 @@ export function SidebarClient({ name, meta, className, ...props }: Readonly<Side
     >
       <span
         aria-hidden
-        className="inline-flex size-6 shrink-0 items-center justify-center rounded-xs bg-accent text-xs leading-4 font-semibold text-on-accent"
+        className={cn(
+          "inline-flex size-6 shrink-0 items-center justify-center text-xs leading-4 font-semibold",
+          marks[mark],
+        )}
       >
         {Array.from(name)[0]}
       </span>
@@ -48,6 +62,14 @@ export function SidebarClient({ name, meta, className, ...props }: Readonly<Side
       />
     </button>
   );
+}
+
+export function SidebarClient(props: Readonly<SidebarClientProps>) {
+  return <SidebarButton mark="client" {...props} />;
+}
+
+export function SidebarUser(props: Readonly<SidebarClientProps>) {
+  return <SidebarButton mark="user" {...props} />;
 }
 
 export function SidebarNav({ label, children }: Readonly<{ label: string; children: ReactNode }>) {
@@ -72,6 +94,7 @@ export function SidebarGroup({ label, children }: Readonly<{ label?: string; chi
 }
 
 export type SidebarItemProps = ComponentPropsWithoutRef<"a"> & {
+  as?: ElementType;
   icon: LucideIcon;
   label: string;
   current?: boolean;
@@ -80,6 +103,7 @@ export type SidebarItemProps = ComponentPropsWithoutRef<"a"> & {
 };
 
 export function SidebarItem({
+  as: Link = "a",
   icon: Icon,
   label,
   current = false,
@@ -90,7 +114,7 @@ export function SidebarItem({
 }: Readonly<SidebarItemProps>) {
   return (
     <li>
-      <a
+      <Link
         aria-current={current ? "page" : undefined}
         className={cn(
           "flex h-8 min-w-0 items-center gap-2 rounded-md px-2 text-sm leading-5 font-medium text-muted-foreground no-underline transition-colors duration-150 hover:bg-muted hover:text-foreground",
@@ -115,7 +139,7 @@ export function SidebarItem({
           </span>
         )}
         {trailing ? <span className={cn("shrink-0 text-xs leading-4", hideWhenCollapsed)}>{trailing}</span> : null}
-      </a>
+      </Link>
     </li>
   );
 }
