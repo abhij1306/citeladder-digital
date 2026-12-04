@@ -45,11 +45,17 @@ describe("execution plans for approved Actions", () => {
     expect(planFor(action({ ...shift("meta_mcp"), amount_paise_month: 10 })).kind).toBe("refused");
   });
 
-  it("refuses a Meta budget shift that touches a Google campaign, and waits for a manual one", () => {
+  it("refuses a Meta budget shift that touches a Google campaign, and lowers the Meta source of a manual one", () => {
     expect(planFor(action(shift("meta_mcp", "google:5000001001"))).kind).toBe("refused");
     expect(planFor(action(shift("manual_google", "google:5000001001")))).toEqual({
+      kind: "meta_source",
+      from: "meta:120000001001",
+      to: "google:5000001001",
+      dailyPaise: 50_000,
+    });
+    expect(planFor(action({ ...shift("manual_google", "google:5000001001"), from: "google:5000001002" }))).toEqual({
       kind: "manual",
-      detect: { kind: "budget", from: "meta:120000001001", to: "google:5000001001" },
+      detect: { kind: "budget", from: "google:5000001002", to: "google:5000001001" },
     });
   });
 

@@ -104,7 +104,7 @@ function metaStreams(data: DemoData): AirbyteStream[] {
   const account = data.dataset.accounts.metaAdAccountId;
   const utm = utmOf(data, "meta");
   const adOf = new Map(meta.ads.map((ad) => [ad.id, ad]));
-  const campaignOfCreative = new Map(meta.ads.map((ad) => [ad.creativeId, ad.campaignId]));
+  const campaignOfCreative = new Map(meta.ads.toReversed().map((ad) => [ad.creativeId, ad.campaignId]));
   const stream = (name: string, records: AirbyteRecord[]): AirbyteStream => ({
     source: "facebook_marketing",
     stream: name,
