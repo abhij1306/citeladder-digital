@@ -31,4 +31,9 @@ export const LIMITS = {
   consentSourceChars: 80,
   socialAnalyticsPerPull: 10,
   socialHorizonDays: 30,
+  flowWaitSecondsMax: 31_536_000,
+  flowDiscountPercentMax: 90,
+  flowOfferCodeChars: 32,
+  flowExecutionsPerPage: 100,
+  flowExecutionLookbackDays: 14,
 } as const;

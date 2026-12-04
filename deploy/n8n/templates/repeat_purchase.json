@@ -1,0 +1,575 @@
+{
+  "name": "Repeat purchase",
+  "nodes": [
+    {
+      "id": "4c8aff47-25dd-56c1-87c5-c94778881541",
+      "name": "Order placed",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "repeat_purchase",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "webhookId": "91ff783b-0ca0-5ab2-8911-b0b2a80142d0",
+      "notes": "Shopify webhook orders/create"
+    },
+    {
+      "id": "a656f388-f59e-54a8-8df7-010571cff9ca",
+      "name": "Load flow settings",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        300
+      ],
+      "parameters": {
+        "jsCode": "const flow = $getWorkflowStaticData('global');\nconst body = $input.first().json.body ?? {};\nconst customerId = body.customer?.id;\nif (customerId === undefined || customerId === null) return [];\nreturn [{ json: { params: flow.params, settings: flow.settings, customer_id: String(customerId), order_id: String(body.id), link: `https://${flow.settings.shop_domain}/` } }];"
+      }
+    },
+    {
+      "id": "0062fe98-87c3-51e7-a686-582360c6de7f",
+      "name": "Customer at purchase",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        720,
+        300
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Load flow settings').first().json.settings.shopify_url }}/admin/api/{{ $('Load flow settings').first().json.settings.shopify_api_version }}/customers.json",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "ids",
+              "value": "={{ $('Load flow settings').first().json.customer_id }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "shopify",
+          "name": "shopify"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "396b96ef-cae0-536d-b9ee-b9c4855b094f",
+      "name": "Remember order count",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        300
+      ],
+      "parameters": {
+        "jsCode": "const start = $('Load flow settings').first().json;\nconst customer = ($input.first().json.customers ?? [])[0];\nif (!customer) return [];\nreturn [{ json: { ...start, orders_count: Number(customer.orders_count ?? 0) } }];"
+      }
+    },
+    {
+      "id": "eedf501b-369f-5ded-a931-c98c026be2dd",
+      "name": "Wait before nudge",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1200,
+        300
+      ],
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": "={{ $('Load flow settings').first().json.params.nudge_after_seconds }}",
+        "unit": "seconds"
+      }
+    },
+    {
+      "id": "1b6a8cd9-547f-5c6a-800f-64bd221b02d7",
+      "name": "Customer before nudge",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1440,
+        300
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Load flow settings').first().json.settings.shopify_url }}/admin/api/{{ $('Load flow settings').first().json.settings.shopify_api_version }}/customers.json",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "ids",
+              "value": "={{ $('Load flow settings').first().json.customer_id }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "shopify",
+          "name": "shopify"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "649cf307-81bb-5d52-bae0-cfced9156ad6",
+      "name": "No new order?",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1680,
+        300
+      ],
+      "parameters": {
+        "jsCode": "const start = $('Remember order count').first().json;\nconst customer = ($input.first().json.customers ?? [])[0];\nif (!customer) return [];\nif (Number(customer.orders_count ?? 0) > start.orders_count) return [];\nconst email = typeof customer.email === 'string' ? customer.email.trim().toLowerCase() : '';\nconst phone = typeof customer.phone === 'string' ? customer.phone.trim() : '';\nconst contact = {\n  first_name: customer.first_name ?? '',\n  email,\n  phone,\n  email_ok: email !== '' && customer.email_marketing_consent?.state === 'subscribed',\n  whatsapp_ok: phone !== '' && customer.sms_marketing_consent?.state === 'subscribed',\n};\nreturn [{ json: { ...start, contact } }];"
+      }
+    },
+    {
+      "id": "ea4bda86-9404-582d-ba9b-ffcfaff93761",
+      "name": "WhatsApp opted in?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1920,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "1f717308-1c2c-51eb-8f78-8e0affaadb70",
+              "leftValue": "={{ $('No new order?').first().json.contact.whatsapp_ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "b1854be6-f5e8-59c5-866a-1ae9e0ad2057",
+      "name": "Find WhatsApp contact",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2160,
+        300
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Load flow settings').first().json.settings.chatwoot_url }}/api/v1/accounts/{{ $('Load flow settings').first().json.settings.chatwoot_account_id }}/contacts/search",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "q",
+              "value": "={{ $('No new order?').first().json.contact.phone }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "chatwoot",
+          "name": "chatwoot"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "7bdcfa8e-cacf-50f2-9911-71ebb938b4c1",
+      "name": "WhatsApp contact found?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        2400,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "38f1c700-74b4-5470-9172-94e025f036a7",
+              "leftValue": "={{ ($json.payload ?? []).length }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "92c6bf87-5acb-54d1-9495-55535c5627e4",
+      "name": "Create WhatsApp contact",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2640,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Load flow settings').first().json.settings.chatwoot_url }}/api/v1/accounts/{{ $('Load flow settings').first().json.settings.chatwoot_account_id }}/contacts",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ inbox_id: Number($('Load flow settings').first().json.settings.chatwoot_inbox_id), name: $('No new order?').first().json.contact.first_name, phone_number: $('No new order?').first().json.contact.phone }) }}",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "chatwoot",
+          "name": "chatwoot"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "28cfd8fa-d818-559e-a858-7c58c3f17046",
+      "name": "WhatsApp nudge",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2880,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Load flow settings').first().json.settings.chatwoot_url }}/api/v1/accounts/{{ $('Load flow settings').first().json.settings.chatwoot_account_id }}/conversations",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ inbox_id: Number($('Load flow settings').first().json.settings.chatwoot_inbox_id), contact_id: Array.isArray($json.payload) ? $json.payload[0].id : $json.payload.contact.id, message: { content: $('Load flow settings').first().json.settings.whatsapp_template, template_params: { name: $('Load flow settings').first().json.settings.whatsapp_template, category: 'MARKETING', language: $('Load flow settings').first().json.settings.whatsapp_language, processed_params: { '1': $('No new order?').first().json.contact.first_name || 'there', '2': $('Load flow settings').first().json.link } } } }) }}",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "chatwoot",
+          "name": "chatwoot"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "0fddf2a9-5b38-5566-adc3-1faa03ae88bd",
+      "name": "Email opted in?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        3120,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "34d23b2a-dbbe-5118-9826-334dfa77db80",
+              "leftValue": "={{ $('No new order?').first().json.contact.email_ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "2d00da90-b329-5432-83ff-fc14d2cb1610",
+      "name": "Repeat purchase email",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3360,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Load flow settings').first().json.settings.listmonk_url }}/api/tx",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ subscriber_email: $('No new order?').first().json.contact.email, template_id: Number($('Load flow settings').first().json.settings.listmonk_template_id), content_type: 'html', data: { step: 'repeat_purchase', first_name: $('No new order?').first().json.contact.first_name, code: $('Load flow settings').first().json.params.offer_code, discount_percent: $('Load flow settings').first().json.params.discount_percent, link: $('Load flow settings').first().json.link } }) }}",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "listmonk",
+          "name": "listmonk"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "ed64d984-f41a-5578-9adf-c00a50867764",
+      "name": "Exit",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        3600,
+        300
+      ],
+      "parameters": {}
+    }
+  ],
+  "connections": {
+    "Find WhatsApp contact": {
+      "main": [
+        [
+          {
+            "node": "WhatsApp contact found?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "WhatsApp contact found?": {
+      "main": [
+        [
+          {
+            "node": "WhatsApp nudge",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Create WhatsApp contact",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create WhatsApp contact": {
+      "main": [
+        [
+          {
+            "node": "WhatsApp nudge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Order placed": {
+      "main": [
+        [
+          {
+            "node": "Load flow settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load flow settings": {
+      "main": [
+        [
+          {
+            "node": "Customer at purchase",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Customer at purchase": {
+      "main": [
+        [
+          {
+            "node": "Remember order count",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Remember order count": {
+      "main": [
+        [
+          {
+            "node": "Wait before nudge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait before nudge": {
+      "main": [
+        [
+          {
+            "node": "Customer before nudge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Customer before nudge": {
+      "main": [
+        [
+          {
+            "node": "No new order?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "No new order?": {
+      "main": [
+        [
+          {
+            "node": "WhatsApp opted in?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "WhatsApp opted in?": {
+      "main": [
+        [
+          {
+            "node": "Find WhatsApp contact",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Email opted in?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "WhatsApp nudge": {
+      "main": [
+        [
+          {
+            "node": "Email opted in?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email opted in?": {
+      "main": [
+        [
+          {
+            "node": "Repeat purchase email",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Exit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Repeat purchase email": {
+      "main": [
+        [
+          {
+            "node": "Exit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "all",
+    "saveDataErrorExecution": "all",
+    "saveExecutionProgress": true
+  },
+  "staticData": {
+    "global": {
+      "template": "repeat_purchase",
+      "params": {
+        "nudge_after_seconds": 2592000,
+        "offer_code": "AGAIN10",
+        "discount_percent": 10
+      },
+      "settings": {}
+    }
+  },
+  "meta": {
+    "description": "After an order, nudge on WhatsApp and email with an offer when the customer has not ordered again"
+  }
+}

@@ -1,0 +1,669 @@
+{
+  "name": "Abandoned checkout",
+  "nodes": [
+    {
+      "id": "867ba07b-9fcf-57d8-9691-4795fcf04bff",
+      "name": "Checkout started",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "abandoned_checkout",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "webhookId": "a6455700-4e4b-510e-82a7-76bdd58e4745",
+      "notes": "Shopify webhook checkouts/create"
+    },
+    {
+      "id": "5d2d3aae-b346-5914-8d7a-b0c665d2c679",
+      "name": "Load flow settings",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        300
+      ],
+      "parameters": {
+        "jsCode": "const flow = $getWorkflowStaticData('global');\nconst body = $input.first().json.body ?? {};\nconst customerId = body.customer?.id;\nif (customerId === undefined || customerId === null) return [];\nconst shop = `https://${flow.settings.shop_domain}/`;\nconst url = typeof body.abandoned_checkout_url === 'string' && body.abandoned_checkout_url.startsWith(shop) ? body.abandoned_checkout_url : `${shop}cart`;\nreturn [{ json: { params: flow.params, settings: flow.settings, customer_id: String(customerId), orders_count: Number(body.customer?.orders_count ?? 0), link: url } }];"
+      }
+    },
+    {
+      "id": "6181c2ff-60b0-5dac-b2de-3cb4d306a985",
+      "name": "Wait before reminder",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        720,
+        300
+      ],
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": "={{ $('Load flow settings').first().json.params.remind_after_seconds }}",
+        "unit": "seconds"
+      }
+    },
+    {
+      "id": "bad7755b-5157-56c7-a43f-ab6a143dbd86",
+      "name": "Customer before reminder",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        960,
+        300
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Load flow settings').first().json.settings.shopify_url }}/admin/api/{{ $('Load flow settings').first().json.settings.shopify_api_version }}/customers.json",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "ids",
+              "value": "={{ $('Load flow settings').first().json.customer_id }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "shopify",
+          "name": "shopify"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "d50a3705-89f9-59cd-bbb4-fa5ddaf8ccc4",
+      "name": "Still abandoned?",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        300
+      ],
+      "parameters": {
+        "jsCode": "const start = $('Load flow settings').first().json;\nconst customer = ($input.first().json.customers ?? [])[0];\nif (!customer) return [];\nif (Number(customer.orders_count ?? 0) > start.orders_count) return [];\nconst email = typeof customer.email === 'string' ? customer.email.trim().toLowerCase() : '';\nconst phone = typeof customer.phone === 'string' ? customer.phone.trim() : '';\nconst contact = {\n  first_name: customer.first_name ?? '',\n  email,\n  phone,\n  email_ok: email !== '' && customer.email_marketing_consent?.state === 'subscribed',\n  whatsapp_ok: phone !== '' && customer.sms_marketing_consent?.state === 'subscribed',\n};\nreturn [{ json: { ...start, contact } }];"
+      }
+    },
+    {
+      "id": "892d8172-ef15-582d-87e9-542647724d04",
+      "name": "WhatsApp opted in?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1440,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "e4a25b2d-828e-523d-b359-486cdb84aa24",
+              "leftValue": "={{ $('Still abandoned?').first().json.contact.whatsapp_ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "a4628ba9-2cdf-57d8-8029-a744ab8ce92b",
+      "name": "Find WhatsApp contact",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1680,
+        300
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Load flow settings').first().json.settings.chatwoot_url }}/api/v1/accounts/{{ $('Load flow settings').first().json.settings.chatwoot_account_id }}/contacts/search",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "q",
+              "value": "={{ $('Still abandoned?').first().json.contact.phone }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "chatwoot",
+          "name": "chatwoot"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "f7f69a0f-412c-5a7a-9bad-b4822a7ce00e",
+      "name": "WhatsApp contact found?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1920,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "3c32f7ca-639a-5ced-a2a0-2f78550e060a",
+              "leftValue": "={{ ($json.payload ?? []).length }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "3aa1c73e-e21e-59fd-8f27-8cc6042b272e",
+      "name": "Create WhatsApp contact",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2160,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Load flow settings').first().json.settings.chatwoot_url }}/api/v1/accounts/{{ $('Load flow settings').first().json.settings.chatwoot_account_id }}/contacts",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ inbox_id: Number($('Load flow settings').first().json.settings.chatwoot_inbox_id), name: $('Still abandoned?').first().json.contact.first_name, phone_number: $('Still abandoned?').first().json.contact.phone }) }}",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "chatwoot",
+          "name": "chatwoot"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "c07b2ee6-e87c-5c52-8b51-7925ead67cf8",
+      "name": "WhatsApp reminder",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2400,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Load flow settings').first().json.settings.chatwoot_url }}/api/v1/accounts/{{ $('Load flow settings').first().json.settings.chatwoot_account_id }}/conversations",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ inbox_id: Number($('Load flow settings').first().json.settings.chatwoot_inbox_id), contact_id: Array.isArray($json.payload) ? $json.payload[0].id : $json.payload.contact.id, message: { content: $('Load flow settings').first().json.settings.whatsapp_template, template_params: { name: $('Load flow settings').first().json.settings.whatsapp_template, category: 'MARKETING', language: $('Load flow settings').first().json.settings.whatsapp_language, processed_params: { '1': $('Still abandoned?').first().json.contact.first_name || 'there', '2': $('Load flow settings').first().json.link } } } }) }}",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "chatwoot",
+          "name": "chatwoot"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "7c465cf4-98f6-50cf-96a2-fc1ec039b50e",
+      "name": "Wait before offer",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        2640,
+        300
+      ],
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": "={{ $('Load flow settings').first().json.params.offer_after_seconds }}",
+        "unit": "seconds"
+      }
+    },
+    {
+      "id": "a7efa2f2-da07-5097-817a-059a726b61de",
+      "name": "Customer before offer",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2880,
+        300
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Load flow settings').first().json.settings.shopify_url }}/admin/api/{{ $('Load flow settings').first().json.settings.shopify_api_version }}/customers.json",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "ids",
+              "value": "={{ $('Load flow settings').first().json.customer_id }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "shopify",
+          "name": "shopify"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "164beda7-12c6-55bb-97dc-192a58bc4bbd",
+      "name": "Still abandoned after reminder?",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3120,
+        300
+      ],
+      "parameters": {
+        "jsCode": "const start = $('Load flow settings').first().json;\nconst customer = ($input.first().json.customers ?? [])[0];\nif (!customer) return [];\nif (Number(customer.orders_count ?? 0) > start.orders_count) return [];\nconst email = typeof customer.email === 'string' ? customer.email.trim().toLowerCase() : '';\nconst phone = typeof customer.phone === 'string' ? customer.phone.trim() : '';\nconst contact = {\n  first_name: customer.first_name ?? '',\n  email,\n  phone,\n  email_ok: email !== '' && customer.email_marketing_consent?.state === 'subscribed',\n  whatsapp_ok: phone !== '' && customer.sms_marketing_consent?.state === 'subscribed',\n};\nreturn [{ json: { ...start, contact } }];"
+      }
+    },
+    {
+      "id": "f22c892e-113f-5ece-a531-7860e5b66c76",
+      "name": "Email opted in?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        3360,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "29659c64-4d6a-58b1-9ba4-b1fa26cccb57",
+              "leftValue": "={{ $('Still abandoned after reminder?').first().json.contact.email_ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "73981917-b273-5f86-96a3-917a961c7a65",
+      "name": "Email offer",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3600,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Load flow settings').first().json.settings.listmonk_url }}/api/tx",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ subscriber_email: $('Still abandoned after reminder?').first().json.contact.email, template_id: Number($('Load flow settings').first().json.settings.listmonk_template_id), content_type: 'html', data: { step: 'offer', first_name: $('Still abandoned after reminder?').first().json.contact.first_name, code: $('Load flow settings').first().json.params.offer_code, discount_percent: $('Load flow settings').first().json.params.discount_percent, link: $('Load flow settings').first().json.link } }) }}",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "listmonk",
+          "name": "listmonk"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "32eba2c4-6948-555b-90df-2ca2bb83d25e",
+      "name": "Add to retargeting audience",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3840,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Load flow settings').first().json.settings.meta_url }}/{{ $('Load flow settings').first().json.settings.meta_audience_id }}/users",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ payload: { schema: 'EMAIL_SHA256', data: [$('Still abandoned after reminder?').first().json.contact.email.hash('sha256')] } }) }}",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "meta",
+          "name": "meta"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "ff361144-93a9-5727-9534-846e464624dc",
+      "name": "Wait before exit",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        4080,
+        300
+      ],
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": "={{ $('Load flow settings').first().json.params.exit_after_seconds }}",
+        "unit": "seconds"
+      }
+    },
+    {
+      "id": "98ff582e-9a1f-51dd-bfec-ab0ca547f629",
+      "name": "Exit",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        4320,
+        300
+      ],
+      "parameters": {}
+    }
+  ],
+  "connections": {
+    "Find WhatsApp contact": {
+      "main": [
+        [
+          {
+            "node": "WhatsApp contact found?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "WhatsApp contact found?": {
+      "main": [
+        [
+          {
+            "node": "WhatsApp reminder",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Create WhatsApp contact",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create WhatsApp contact": {
+      "main": [
+        [
+          {
+            "node": "WhatsApp reminder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Checkout started": {
+      "main": [
+        [
+          {
+            "node": "Load flow settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load flow settings": {
+      "main": [
+        [
+          {
+            "node": "Wait before reminder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait before reminder": {
+      "main": [
+        [
+          {
+            "node": "Customer before reminder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Customer before reminder": {
+      "main": [
+        [
+          {
+            "node": "Still abandoned?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Still abandoned?": {
+      "main": [
+        [
+          {
+            "node": "WhatsApp opted in?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "WhatsApp opted in?": {
+      "main": [
+        [
+          {
+            "node": "Find WhatsApp contact",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait before offer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "WhatsApp reminder": {
+      "main": [
+        [
+          {
+            "node": "Wait before offer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait before offer": {
+      "main": [
+        [
+          {
+            "node": "Customer before offer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Customer before offer": {
+      "main": [
+        [
+          {
+            "node": "Still abandoned after reminder?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Still abandoned after reminder?": {
+      "main": [
+        [
+          {
+            "node": "Email opted in?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email opted in?": {
+      "main": [
+        [
+          {
+            "node": "Email offer",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait before exit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email offer": {
+      "main": [
+        [
+          {
+            "node": "Add to retargeting audience",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add to retargeting audience": {
+      "main": [
+        [
+          {
+            "node": "Wait before exit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait before exit": {
+      "main": [
+        [
+          {
+            "node": "Exit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "all",
+    "saveDataErrorExecution": "all",
+    "saveExecutionProgress": true
+  },
+  "staticData": {
+    "global": {
+      "template": "abandoned_checkout",
+      "params": {
+        "remind_after_seconds": 3600,
+        "offer_after_seconds": 86400,
+        "exit_after_seconds": 604800,
+        "offer_code": "CART5",
+        "discount_percent": 5
+      },
+      "settings": {}
+    }
+  },
+  "meta": {
+    "description": "Shopify checkout started, WhatsApp reminder after a wait, email offer and Meta retargeting if still no order, exit after 7 days"
+  }
+}
