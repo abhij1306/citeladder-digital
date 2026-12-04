@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { guard, type Platform } from "./platform.ts";
 import { adminRoutes, type AdminOptions } from "./routes/admin.ts";
 import { citeladderPlatform, citeladderRoutes } from "./routes/citeladder.ts";
+import { chatwootPlatform, chatwootRoutes, listmonkPlatform, listmonkRoutes } from "./routes/engines.ts";
 import { ga4Platform, ga4Routes } from "./routes/ga4.ts";
 import { MOCK_MCP_PREFIX, mockMcpRoutes } from "./mcp/routes.ts";
 import { googleAdsPlatform, googleAdsRoutes } from "./routes/google-ads.ts";
@@ -35,6 +36,8 @@ export function createApp(store: MockStore = createStore(), options: AppOptions 
     [whatsappPlatform, whatsappRoutes(store)],
     [ga4Platform, ga4Routes(store)],
     [citeladderPlatform, citeladderRoutes(store)],
+    [chatwootPlatform, chatwootRoutes(store)],
+    [listmonkPlatform, listmonkRoutes(store)],
   ];
   for (const [platform, routes] of platforms) {
     app.use(`${platform.prefix}/*`, guard(platform, store));
