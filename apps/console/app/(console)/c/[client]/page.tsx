@@ -39,6 +39,21 @@ function single(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
 }
 
+const REVIEW_HEADS = ["Priority", "Action", "Check", "Estimated impact a month"];
+const RUNNING_HEADS = ["Channel", "Campaign", "Revenue"];
+
+function HiddenHead({ heads }: Readonly<{ heads: readonly string[] }>) {
+  return (
+    <TableHeader className="sr-only">
+      <TableRow>
+        {heads.map((head) => (
+          <TableHead key={head}>{head}</TableHead>
+        ))}
+      </TableRow>
+    </TableHeader>
+  );
+}
+
 function ReviewCard({ clientId, review }: Readonly<{ clientId: string; review: HomeView["review"] }>) {
   return (
     <Card aria-labelledby="home-review" className="xl:col-span-2">
@@ -61,6 +76,7 @@ function ReviewCard({ clientId, review }: Readonly<{ clientId: string; review: H
       ) : (
         <CardFlush>
           <Table>
+            <HiddenHead heads={REVIEW_HEADS} />
             <TableBody>
               {review.top.map((action) => (
                 <TableRow key={action.id}>
@@ -95,6 +111,7 @@ function RunningCard({ view, monthName }: Readonly<{ view: HomeView; monthName: 
       ) : (
         <CardFlush>
           <Table>
+            <HiddenHead heads={RUNNING_HEADS} />
             <TableBody>
               {view.running.map((row) => (
                 <TableRow key={row.key}>

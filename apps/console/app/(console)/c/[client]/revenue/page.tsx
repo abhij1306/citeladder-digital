@@ -108,14 +108,19 @@ function ClaimsTable({ rows }: Readonly<{ rows: RevenueView["table"] }>) {
   );
 }
 
+function SummaryBanner({ summary }: Readonly<{ summary: NonNullable<RevenueView["summary"]> }>) {
+  const link = summary.action === undefined ? {} : { action: summary.action };
+  return (
+    <AiSummary meta={summary.meta} {...link}>
+      {summary.text}
+    </AiSummary>
+  );
+}
+
 function RevenueTruth({ view }: Readonly<{ view: RevenueView }>) {
   return (
     <>
-      {view.summary === null ? null : (
-        <AiSummary meta={view.summary.meta} {...(view.summary.action ? { action: view.summary.action } : {})}>
-          {view.summary.text}
-        </AiSummary>
-      )}
+      {view.summary === null ? null : <SummaryBanner summary={view.summary} />}
       <KpiRow>
         {view.kpis.map((kpi) => (
           <Stat key={kpi.label} label={kpi.label} value={<Value value={kpi.value} />} hint={kpi.hint} />

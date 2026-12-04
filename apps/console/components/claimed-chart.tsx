@@ -36,6 +36,8 @@ export function claimTicks(rows: readonly ChannelClaim[]): number[] {
   return Array.from({ length: Math.ceil(top / step) + 1 }, (_, index) => index * step);
 }
 
+const shortChannel = (channel: string) => channel.split(/[ ,]/)[0] ?? channel;
+
 const tooltipValue = (value: unknown) => (typeof value === "number" ? tick(value) : "not reported");
 
 export function ClaimedChart({ rows }: Readonly<{ rows: readonly ChannelClaim[] }>) {
@@ -44,7 +46,7 @@ export function ClaimedChart({ rows }: Readonly<{ rows: readonly ChannelClaim[] 
     <ChartFrame>
       <BarChart data={[...rows]} barGap={2} barCategoryGap="28%" margin={{ top: 4, right: 0, bottom: 0, left: 0 }}>
         <CartesianGrid vertical={false} {...gridProps} />
-        <XAxis dataKey="channel" {...axisProps} tickMargin={8} interval={0} />
+        <XAxis dataKey="channel" {...axisProps} tickMargin={8} interval={0} tickFormatter={shortChannel} />
         <YAxis
           {...axisProps}
           width={48}

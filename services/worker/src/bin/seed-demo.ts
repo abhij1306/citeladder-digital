@@ -59,20 +59,15 @@ async function listenMocks(closers: Closers): Promise<string> {
 async function localAgents(closers: Closers): Promise<AgentDeps> {
   const warehouse = createWarehouse({ url: databaseUrl, logger });
   closers.push(() => warehouse.close());
-  const [queryIds, catalog, mocksOrigin] = await Promise.all([
-    loadMeasurementQueryIds(MEASUREMENT_QUERIES_DIR),
-    loadCatalog(),
-    listenMocks(closers),
-  ]);
+  const [queryIds, catalog] = await Promise.all([loadMeasurementQueryIds(MEASUREMENT_QUERIES_DIR), loadCatalog()]);
+  const mocksOrigin = await listenMocks(closers);
   const listen = async (factory: Parameters<typeof listenMcp>[0]["factory"]) => {
     const server = await listenMcp({ secret: runSecret, logger, port: 0, host: HOST, factory });
     closers.push(() => stop(server));
     return `${origin(server)}/mcp`;
   };
-  const [actions, warehouseUrl] = await Promise.all([
-    listen((run) => createActionsServer({ db, queryIds }, run)),
-    listen((run) => createWarehouseServer(warehouse, run)),
-  ]);
+  const actions = await listen((run) => createActionsServer({ db, queryIds }, run));
+  const warehouseUrl = await listen((run) => createWarehouseServer(warehouse, run));
   return {
     runtime: createFakeRuntime({
       secret: runSecret,

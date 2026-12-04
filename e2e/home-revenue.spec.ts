@@ -48,14 +48,14 @@ test.describe("Home and Revenue truth on the demo client", () => {
     ]);
     const review = page.getByRole("region", { name: "AI found this week" });
     await expect(review).toContainText("12 to review, est. +₹68,689 a month from 4 with an estimate");
-    await expect(review.getByRole("row")).toHaveCount(3);
-    await expect(review.getByRole("row").first()).toContainText(
+    await expect(review.locator("tbody").getByRole("row")).toHaveCount(3);
+    await expect(review.locator("tbody").getByRole("row").first()).toContainText(
       /High.*Move ₹15,000 from AC blankets, summer prospecting to Shopping: knitted bed cover sets.*Revenue truth.*\+₹40,650/,
     );
     await expect(review.getByRole("link", { name: "Review all" })).toHaveAttribute("href", `/c/${demo}/actions`);
 
     const running = page.getByRole("region", { name: "Running now" });
-    await expect(running.getByRole("row")).toHaveText([
+    await expect(running.locator("tbody").getByRole("row")).toHaveText([
       "Google AdsShopping: knitted bed cover sets₹1.1L",
       "Meta adsAC blankets, summer prospecting₹96,000",
       "WhatsAppAbandoned checkout: WhatsApp₹71,000",

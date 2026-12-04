@@ -166,31 +166,34 @@ const priorityRank = sql`array_position(array[${sql.join(
 )}]::text[], ${actions.priority})`;
 
 async function reviewQueue(db: Database, clientId: string): Promise<ReviewQueue> {
-  const toReview = and(eq(actions.clientId, clientId), eq(actions.status, "to_review"));
-  const [totals, top] = await Promise.all([
-    db
-      .select({
-        open: sql<number>`count(*)`,
-        estimated: sql<number>`count(${actions.estImpactPaiseMonth})`,
-        impact_paise: sql<number | null>`sum(${actions.estImpactPaiseMonth})`,
-      })
-      .from(actions)
-      .where(toReview),
-    db
-      .select({
-        id: actions.id,
-        title: actions.title,
-        priority: actions.priority,
-        checkKey: actions.checkKey,
-        impactPaise: actions.estImpactPaiseMonth,
-      })
-      .from(actions)
-      .where(toReview)
-      .orderBy(sql`${actions.estImpactPaiseMonth} desc nulls last`, priorityRank, desc(actions.createdAt))
-      .limit(LIMITS.homeActionRows),
-  ]);
-  const counted = first(totals, reviewTotalsSchema);
-  return { open: counted.open, estimated: counted.estimated, impactPaise: counted.impact_paise, top };
+  const rows = await db
+    .select({
+      id: actions.id,
+      title: actions.title,
+      priority: actions.priority,
+      checkKey: actions.checkKey,
+      impactPaise: actions.estImpactPaiseMonth,
+      open: sql<number>`count(*) over ()`,
+      estimated: sql<number>`count(${actions.estImpactPaiseMonth}) over ()`,
+      impact_paise: sql<number | null>`sum(${actions.estImpactPaiseMonth}) over ()`,
+    })
+    .from(actions)
+    .where(and(eq(actions.clientId, clientId), eq(actions.status, "to_review")))
+    .orderBy(sql`${actions.estImpactPaiseMonth} desc nulls last`, priorityRank, desc(actions.createdAt))
+    .limit(LIMITS.homeActionRows);
+  const counted = rows.length === 0 ? { open: 0, estimated: 0, impact_paise: null } : first(rows, reviewTotalsSchema);
+  return {
+    open: counted.open,
+    estimated: counted.estimated,
+    impactPaise: counted.impact_paise,
+    top: rows.map((row) => ({
+      id: row.id,
+      title: row.title,
+      priority: row.priority,
+      checkKey: row.checkKey,
+      impactPaise: row.impactPaise,
+    })),
+  };
 }
 
 export async function homeData(

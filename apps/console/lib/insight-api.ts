@@ -22,7 +22,9 @@ export async function insightResponse<T>(
   if (auth.kind === "denied") return auth.response;
   const client = clientSlugSchema.safeParse(slug);
   if (!client.success) return problem("not_found");
-  const query = periodQuerySchema.safeParse(Object.fromEntries(new URL(request.url).searchParams));
+  const query = periodQuerySchema.safeParse({
+    period: new URL(request.url).searchParams.get("period") ?? undefined,
+  });
   if (!query.success) return problem("invalid", ["period"]);
   const db = database();
   const row = await activeClientById(db, client.data);

@@ -18,7 +18,7 @@ export function CopyButton({ value, label, variant = "ghost", copied = "Copied" 
   const statusText: Record<CopyStatus, string> = {
     idle: "",
     copied,
-    failed: "Copy failed. Select the text to copy it.",
+    failed: "Copy failed. The browser blocked the clipboard.",
   };
   const copy = () => {
     const request = latest.current + 1;
