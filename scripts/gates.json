@@ -3,5 +3,7 @@
   "T004": "pnpm --filter @citeladder/core test:coverage",
   "T005": "pnpm --filter ui test && pnpm exec playwright test e2e/ui-kit.spec.ts",
   "T010": "vitest run mocks/server",
-  "T040": "pnpm exec vitest run scripts/compose-dev.test.ts && bash deploy/engines/check.sh --non-interactive"
+  "T040": "pnpm exec vitest run scripts/compose-dev.test.ts && bash deploy/engines/check.sh --non-interactive",
+  "T050": "pnpm exec vitest run scripts/compose-apps.test.ts && bash deploy/test/build-images.sh --non-interactive",
+  "T051": "shellcheck deploy/*.sh deploy/*/*.sh scripts/*.sh && bash deploy/test/install-in-container.sh --non-interactive"
 }

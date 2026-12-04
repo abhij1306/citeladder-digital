@@ -1,0 +1,43 @@
+# Cloudflare Tunnel and Access
+
+The apps host has no inbound ports. `cloudflared` (compose profile `tunnel`, enabled by
+`deploy/install.sh` when `CLOUDFLARE_TUNNEL_TOKEN` is set) connects out to Cloudflare and sends
+every public hostname to Caddy, which routes by subdomain (`deploy/caddy/Caddyfile`).
+
+## Tunnel
+
+1. Zero Trust dashboard → Networks → Tunnels → Create a tunnel (type Cloudflared). Copy the token
+   into `CLOUDFLARE_TUNNEL_TOKEN` (install prompt or `install.env`).
+2. Add one public hostname per site, each with service `http://caddy:80`:
+
+| Hostname | Engine |
+| --- | --- |
+| `console.<domain>` | CiteLadder Console |
+| `crm.<domain>` | Twenty |
+| `mail.<domain>` | Listmonk |
+| `wa.<domain>` | Chatwoot |
+| `social.<domain>` | Postiz |
+| `flows.<domain>` | n8n |
+| `bi.<domain>` | Metabase |
+| `status.<domain>` | Uptime Kuma |
+
+## Access policies
+
+Create one self-hosted Access application per hostname above (or one application listing all of
+them) with an **Allow** policy for Cube27 staff: the Google Workspace identity provider limited to
+the Cube27 domain, or email one-time PIN limited to `@cube27` addresses. Session duration 24h.
+
+Copy the Console application's **AUD tag** into `CF_ACCESS_AUD` and the team domain
+(`<team>.cloudflareaccess.com`) into `CF_ACCESS_TEAM_DOMAIN`; the Console validates the Access JWT
+against them (`AUTH_MODE=access`).
+
+Only these paths bypass Access (policy action **Bypass**, include **Everyone**), each as its own
+Access application with the path set, so the specific path wins over the hostname application:
+
+| Application | Path | Why |
+| --- | --- | --- |
+| `flows.<domain>` | `/webhook/*` | Shopify and WhatsApp delivery webhooks into n8n flows |
+| `wa.<domain>` | `/webhooks/whatsapp/*` | Meta WhatsApp Cloud API webhooks into Chatwoot |
+
+Every other path on every hostname stays behind the Allow policy. Webhook senders are verified by
+the receiving engine (Shopify HMAC in the n8n flow, Meta's verify token and signature in Chatwoot).

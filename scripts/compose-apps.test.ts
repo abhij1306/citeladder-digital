@@ -1,0 +1,158 @@
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, describe, expect, it } from "vitest";
+import { z } from "zod";
+
+const root = join(import.meta.dirname, "..");
+const coreServices = ["postgres", "redis", "engine-db", "migrate", "caddy"];
+const appServices = ["console", "worker", "actions-mcp", "warehouse-mcp"];
+
+const serviceSchema = z.object({
+  image: z.string(),
+  restart: z.string().optional(),
+  profiles: z.array(z.string()).optional(),
+  healthcheck: z.object({ test: z.array(z.string()) }).optional(),
+  ports: z.array(z.object({ host_ip: z.string().optional() })).optional(),
+  build: z.object({ dockerfile: z.string(), args: z.record(z.string(), z.string()).optional() }).optional(),
+});
+const composeSchema = z.object({ services: z.record(z.string(), serviceSchema) });
+const packageSchema = z.object({ name: z.string(), scripts: z.record(z.string(), z.string()).optional() });
+
+const dockerAvailable = spawnSync("docker", ["compose", "version"]).status === 0;
+
+function run(command: string, args: readonly string[], env: Record<string, string> = {}) {
+  return spawnSync(command, args, { cwd: root, encoding: "utf8", env: { ...process.env, ...env } });
+}
+
+function appsConfig(profiles: string) {
+  const result = run(
+    "docker",
+    [
+      "compose",
+      "--env-file",
+      "deploy/versions.env",
+      "--env-file",
+      "deploy/test/apps.ci.env",
+      "-f",
+      "deploy/compose.apps.yaml",
+      "config",
+      "--format",
+      "json",
+    ],
+    { COMPOSE_PROFILES: profiles },
+  );
+  if (result.status !== 0) throw new Error(result.stderr);
+  return composeSchema.parse(JSON.parse(result.stdout)).services;
+}
+
+function pinnedImages(): Set<string> {
+  return new Set(
+    readFileSync(join(root, "deploy/versions.env"), "utf8")
+      .split("\n")
+      .filter((line) => /^[A-Z0-9_]+_IMAGE=/.test(line))
+      .map((line) => line.slice(line.indexOf("=") + 1)),
+  );
+}
+
+function bash(script: string) {
+  const result = run("bash", ["-c", `set -euo pipefail; source deploy/lib/common.sh; ${script}`]);
+  if (result.status !== 0) throw new Error(result.stderr);
+  return result.stdout;
+}
+
+describe.skipIf(!dockerAvailable)("production compose", () => {
+  const all = () => Object.entries(appsConfig("*"));
+
+  it("starts only the core services without profiles", () => {
+    expect(Object.keys(appsConfig("")).sort()).toEqual([...coreServices].sort());
+  });
+
+  it("uses pinned images or CiteLadder images tagged with the app version", () => {
+    const pinned = pinnedImages();
+    for (const [name, service] of all()) {
+      if (service.build === undefined) expect(pinned.has(service.image), name).toBe(true);
+      else expect(service.image, name).toMatch(/^citeladder\/[a-z-]+:ci$/);
+    }
+  });
+
+  it("gives every long-running service a healthcheck and restart policy", () => {
+    const longRunning = all().filter(([, service]) => service.restart !== "no");
+    expect(longRunning.length).toBeGreaterThan(15);
+    for (const [name, service] of longRunning) {
+      expect(service.restart, name).toBe("unless-stopped");
+      expect(service.healthcheck?.test.length, name).toBeGreaterThan(0);
+    }
+  });
+
+  it("publishes ports on localhost only", () => {
+    for (const [name, service] of all()) {
+      for (const port of service.ports ?? []) expect(port.host_ip, name).toBe("127.0.0.1");
+    }
+  });
+
+  it("builds every app from the shared Dockerfile with a package that matches its directory", () => {
+    const built = all().filter(([, service]) => service.build !== undefined);
+    expect(built.map(([name]) => name).sort()).toEqual([...appServices, "migrate"].sort());
+    for (const [name, service] of built) {
+      expect(service.build?.dockerfile, name).toBe("deploy/docker/node-app.Dockerfile");
+      const dir = service.build?.args?.PACKAGE_DIR ?? "";
+      const manifest = join(root, dir, "package.json");
+      if (!existsSync(manifest)) continue;
+      const pkg = packageSchema.parse(JSON.parse(readFileSync(manifest, "utf8")));
+      expect(pkg.name, name).toBe(service.build?.args?.PACKAGE);
+    }
+  });
+
+  it("gives each app profile to exactly its own service", () => {
+    for (const app of appServices) {
+      const services = Object.keys(appsConfig(app));
+      expect(services.sort()).toEqual([...coreServices, app].sort());
+    }
+  });
+});
+
+describe("deploy/lib/common.sh", () => {
+  const work = mkdtempSync(join(tmpdir(), "clpr24-"));
+  afterAll(() => rmSync(work, { recursive: true, force: true }));
+
+  it("enables an app profile only when its package exists", () => {
+    const profiles = bash(`app_profiles "${root}"`).trim().split("\n");
+    expect(profiles).toContain("console");
+    for (const profile of profiles) {
+      const dir = profile === "console" ? "apps/console" : `services/${profile}`;
+      expect(existsSync(join(root, dir, "package.json")), profile).toBe(true);
+    }
+  });
+
+  it("joins app, engine and tunnel profiles", () => {
+    expect(bash(`compose_profiles "${work}" mail,flows true`)).toBe("mail,flows,tunnel");
+    expect(bash(`compose_profiles "${work}" "" false`)).toBe("");
+  });
+
+  it("sets env values idempotently with mode 600", () => {
+    const file = join(work, "env");
+    bash(`env_set "${file}" A 1; env_set "${file}" B 'x=y'; env_set "${file}" A 2; env_set "${file}" A 2`);
+    expect(readFileSync(file, "utf8")).toBe("A=2\nB=x=y\n");
+    expect(bash(`env_get "${file}" B`).trim()).toBe("x=y");
+    expect(bash(`stat -c %a "${file}"`).trim()).toBe("600");
+  });
+
+  it("rejects unknown engine profiles", () => {
+    expect(() => bash("validate_engines mail,nope")).toThrow(/unknown engine profile: nope/);
+    expect(() => bash("validate_engines mail,bi")).not.toThrow();
+  });
+});
+
+describe("deploy scripts", () => {
+  it.each(["install.sh", "upgrade.sh", "uninstall.sh", "apps.sh"])("%s prints usage", (script) => {
+    const result = run("bash", [`deploy/${script}`, "--help"]);
+    expect(result.status).toBe(0);
+    expect(result.stdout).toMatch(/^Usage: /);
+  });
+
+  it.each(["install.sh", "upgrade.sh", "uninstall.sh"])("%s rejects unknown arguments", (script) => {
+    expect(run("bash", [`deploy/${script}`, "--nope"]).status).toBe(2);
+  });
+});

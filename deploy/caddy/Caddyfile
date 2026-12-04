@@ -1,0 +1,47 @@
+{
+	auto_https off
+	admin 127.0.0.1:2019
+}
+
+(upstream) {
+	reverse_proxy {args[0]} {
+		header_up X-Forwarded-Proto https
+	}
+}
+
+http://console.{$BASE_DOMAIN} {
+	import upstream console:3000
+}
+
+http://crm.{$BASE_DOMAIN} {
+	import upstream twenty:3000
+}
+
+http://mail.{$BASE_DOMAIN} {
+	import upstream listmonk:9000
+}
+
+http://wa.{$BASE_DOMAIN} {
+	import upstream chatwoot:3000
+}
+
+http://social.{$BASE_DOMAIN} {
+	import upstream postiz:5000
+}
+
+http://flows.{$BASE_DOMAIN} {
+	import upstream n8n:5678
+}
+
+http://bi.{$BASE_DOMAIN} {
+	import upstream metabase:3000
+}
+
+http://status.{$BASE_DOMAIN} {
+	import upstream uptime-kuma:3001
+}
+
+:80 {
+	respond /healthz "ok" 200
+	respond "unknown site" 421
+}
