@@ -1,5 +1,6 @@
 import type { AddressInfo } from "node:net";
 import { createActionsServer, loadMeasurementQueryIds } from "@citeladder/actions-mcp";
+import { assetStoreFromEnv } from "@citeladder/adapters/asset-store";
 import { createFakeRuntime } from "@citeladder/agent-runtime";
 import { catalogFakeScripts, loadCatalog, MEASUREMENT_QUERIES_DIR } from "@citeladder/agents";
 import { createLogger, DEMO_CLIENT_SLUG } from "@citeladder/core";
@@ -8,12 +9,14 @@ import { createFixtureIngestor } from "@citeladder/ingest";
 import { listenMcp } from "@citeladder/mcp-host";
 import { createApp } from "@citeladder/mocks-server";
 import { demoData } from "@citeladder/mocks-server/airbyte";
+import { demoCompetitorData } from "@citeladder/mocks-server/competitors";
 import { createWarehouse, createWarehouseServer } from "@citeladder/warehouse-mcp";
 import { serve, type ServerType } from "@hono/node-server";
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { NO_TARGETS } from "../actions/targets.ts";
 import type { AgentDeps } from "../agents/run.ts";
+import { seedDemoCompetitors } from "../competitors.ts";
 import { NO_CRM_SOCIAL } from "../crm-social.ts";
 import { MISSING_CLIENT, runJob, type JobDeps, type JobName } from "../jobs.ts";
 
@@ -148,7 +151,11 @@ try {
       target: [schema.connections.clientId, schema.connections.kind, schema.connections.externalRef],
       set: { state: "healthy", lastSyncAt: syncedAt, lastError: null },
     });
-  logger.info("demo client data and agent runs loaded", { clientId: DEMO_CLIENT_SLUG });
+  const competitors = await seedDemoCompetitors(
+    { db, assets: assetStoreFromEnv(process.env, fetch) },
+    { clientId: DEMO_CLIENT_SLUG, data: demoCompetitorData() },
+  );
+  logger.info("demo client data and agent runs loaded", { clientId: DEMO_CLIENT_SLUG, ...competitors });
 } catch (error) {
   logger.error("demo seed failed", { error: error instanceof Error ? error.message : String(error) });
   process.exitCode = 1;
