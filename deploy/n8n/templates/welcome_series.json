@@ -6,10 +6,7 @@
       "name": "Customer signed up",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
-      "position": [
-        240,
-        300
-      ],
+      "position": [240, 300],
       "parameters": {
         "httpMethod": "POST",
         "path": "welcome_series",
@@ -24,10 +21,7 @@
       "name": "Load flow settings",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [
-        480,
-        300
-      ],
+      "position": [480, 300],
       "parameters": {
         "jsCode": "const flow = $getWorkflowStaticData('global');\nconst body = $input.first().json.body ?? {};\nif (body.id === undefined || body.id === null) return [];\nreturn [{ json: { params: flow.params, settings: flow.settings, customer_id: String(body.id), orders_count: Number(body.orders_count ?? 0), link: `https://${flow.settings.shop_domain}/` } }];"
       }
@@ -37,10 +31,7 @@
       "name": "Wait before welcome",
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
-      "position": [
-        720,
-        300
-      ],
+      "position": [720, 300],
       "parameters": {
         "resume": "timeInterval",
         "amount": "={{ $('Load flow settings').first().json.params.welcome_after_seconds }}",
@@ -52,10 +43,7 @@
       "name": "Customer before welcome",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [
-        960,
-        300
-      ],
+      "position": [960, 300],
       "parameters": {
         "method": "GET",
         "url": "={{ $('Load flow settings').first().json.settings.shopify_url }}/admin/api/{{ $('Load flow settings').first().json.settings.shopify_api_version }}/customers.json",
@@ -87,10 +75,7 @@
       "name": "Still without an order?",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [
-        1200,
-        300
-      ],
+      "position": [1200, 300],
       "parameters": {
         "jsCode": "const start = $('Load flow settings').first().json;\nconst customer = ($input.first().json.customers ?? [])[0];\nif (!customer) return [];\nif (Number(customer.orders_count ?? 0) > start.orders_count) return [];\nconst email = typeof customer.email === 'string' ? customer.email.trim().toLowerCase() : '';\nconst phone = typeof customer.phone === 'string' ? customer.phone.replace(/[\\s().-]/g, '') : '';\nconst contact = {\n  first_name: customer.first_name ?? '',\n  email,\n  phone,\n  email_ok: email !== '' && customer.email_marketing_consent?.state === 'subscribed',\n  whatsapp_ok: /^\\+\\d{8,15}$/.test(phone) && customer.sms_marketing_consent?.state === 'subscribed',\n};\nreturn [{ json: { ...start, contact } }];"
       }
@@ -100,10 +85,7 @@
       "name": "Email opted in?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
-      "position": [
-        1440,
-        300
-      ],
+      "position": [1440, 300],
       "parameters": {
         "conditions": {
           "options": {
@@ -133,10 +115,7 @@
       "name": "Welcome email",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [
-        1680,
-        300
-      ],
+      "position": [1680, 300],
       "parameters": {
         "method": "POST",
         "url": "={{ $('Load flow settings').first().json.settings.listmonk_url }}/api/tx",
@@ -162,10 +141,7 @@
       "name": "Wait before offer",
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
-      "position": [
-        1920,
-        300
-      ],
+      "position": [1920, 300],
       "parameters": {
         "resume": "timeInterval",
         "amount": "={{ $('Load flow settings').first().json.params.offer_after_seconds }}",
@@ -177,10 +153,7 @@
       "name": "Customer before offer",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [
-        2160,
-        300
-      ],
+      "position": [2160, 300],
       "parameters": {
         "method": "GET",
         "url": "={{ $('Load flow settings').first().json.settings.shopify_url }}/admin/api/{{ $('Load flow settings').first().json.settings.shopify_api_version }}/customers.json",
@@ -212,10 +185,7 @@
       "name": "Still without an order after welcome?",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [
-        2400,
-        300
-      ],
+      "position": [2400, 300],
       "parameters": {
         "jsCode": "const start = $('Load flow settings').first().json;\nconst customer = ($input.first().json.customers ?? [])[0];\nif (!customer) return [];\nif (Number(customer.orders_count ?? 0) > start.orders_count) return [];\nconst email = typeof customer.email === 'string' ? customer.email.trim().toLowerCase() : '';\nconst phone = typeof customer.phone === 'string' ? customer.phone.replace(/[\\s().-]/g, '') : '';\nconst contact = {\n  first_name: customer.first_name ?? '',\n  email,\n  phone,\n  email_ok: email !== '' && customer.email_marketing_consent?.state === 'subscribed',\n  whatsapp_ok: /^\\+\\d{8,15}$/.test(phone) && customer.sms_marketing_consent?.state === 'subscribed',\n};\nreturn [{ json: { ...start, contact } }];"
       }
@@ -225,10 +195,7 @@
       "name": "Email still opted in?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
-      "position": [
-        2640,
-        300
-      ],
+      "position": [2640, 300],
       "parameters": {
         "conditions": {
           "options": {
@@ -258,10 +225,7 @@
       "name": "First order offer",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [
-        2880,
-        300
-      ],
+      "position": [2880, 300],
       "parameters": {
         "method": "POST",
         "url": "={{ $('Load flow settings').first().json.settings.listmonk_url }}/api/tx",
@@ -287,10 +251,7 @@
       "name": "Exit",
       "type": "n8n-nodes-base.noOp",
       "typeVersion": 1,
-      "position": [
-        3120,
-        300
-      ],
+      "position": [3120, 300],
       "parameters": {}
     }
   ],

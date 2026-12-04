@@ -149,6 +149,24 @@ export const measurementSchema = z.object({
 });
 export type Measurement = z.infer<typeof measurementSchema>;
 
+const sendAt = z.iso.datetime({ offset: true });
+const engineId = z.number().int().positive();
+
+export const executionInputSchema = z.discriminatedUnion("engine", [
+  z.object({ engine: z.literal("listmonk"), campaign_id: engineId, send_at: sendAt }),
+  z.object({
+    engine: z.literal("chatwoot"),
+    inbox_id: engineId,
+    label_id: engineId,
+    template: z.object({ name: ref, language: ref }),
+    body_params: z.record(z.string(), z.string().max(LIMITS.actionRefChars)).default({}),
+    send_at: sendAt,
+  }),
+]);
+export type ExecutionInput = z.infer<typeof executionInputSchema>;
+
+export const approvalPayloadSchema = z.object({ execution: executionInputSchema.optional() });
+
 export const fingerprintSchema = text(LIMITS.actionFingerprintBytes).refine(
   (value) => encoder.encode(value).byteLength <= LIMITS.actionFingerprintBytes,
   `fingerprint must be at most ${LIMITS.actionFingerprintBytes} bytes`,

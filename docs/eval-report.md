@@ -1,14 +1,18 @@
-# Eval report
+# Agent evaluation report
 
-`pnpm eval` runs every installed check's scenarios (`packages/agents/<check>/scenarios/`). Quality bar in `docs/03-ai-layer.md`.
+Date: 2026-12-04. Harness: `packages/agents/src/bin/run-scenarios.ts` (`pnpm eval`), quality bar from `docs/03-ai-layer.md`: at least 80 % of expected fingerprints found, 0 invalid Actions, every run within its check's token budget. CI runs the fake runtime and must stay at 100 %.
 
-## Live (managed runtime)
+Live eval: skipped: no key (ANTHROPIC_API_KEY is not set in the build session). Instructions were not tuned against a model; they stay as written in PR-09/PR-10.
 
-2026-12-04: skipped: no key. `ANTHROPIC_API_KEY` was not set in the build session; instructions have not been tuned against a model yet (T028).
+## Fake runtime (CI)
 
-## Fake runtime (CI), 2026-12-04, PR-10
-
-Runtime: fake. Scenarios passed: 18/18 (100 %). Expected fingerprints found: 16/16. Contract rejections: 0. Actions in negative scenarios: 0. Runs failed: 0; stopped at budget: 0.
+Runtime: fake
+Scenarios passed: 18/18 (100 %)
+Expected fingerprints found: 16/16 (100 %)
+Contract rejections: 0; Actions in negative scenarios: 0
+Runs failed: 0; stopped at budget: 0
+Cost: $0.00
+Bar met: yes
 
 | Check | Scenario | Kind | Status | Found | Rejections | Tokens / budget | Result |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -31,4 +35,10 @@ Runtime: fake. Scenarios passed: 18/18 (100 %). Expected fingerprints found: 16/
 | incrementality_plan | negative | negative | ok | 0/0 | 0 | 160 / 150000 | pass |
 | incrementality_plan | positive | positive | ok | 1/1 | 0 | 1136 / 150000 | pass |
 
-Fake tokens are estimated (characters / 4) and cost is 0. The harness prints this report to stdout; this file is assembled from it by hand.
+## Running the live eval after handover
+
+1. Set `ANTHROPIC_API_KEY` and `MCP_RUN_TOKEN_SECRET` (32+ characters).
+2. Expose three ports of the machine that runs the harness on public HTTPS URLs (for example a Cloudflare tunnel): set `ACTIONS_MCP_PORT`, `WAREHOUSE_MCP_PORT`, `MOCKS_PORT` and the matching `ACTIONS_MCP_URL`, `WAREHOUSE_MCP_URL`, `MOCKS_BASE_URL`. The managed agents call these from Anthropic's network.
+3. Point `TEST_DATABASE_URL` (or `DATABASE_URL`) at a Postgres 16 the harness may create throwaway databases in.
+4. Run `AGENT_RUNTIME=managed pnpm eval` (or `pnpm --filter @citeladder/agents run eval -- --live`). The report prints to stdout; paste it under a "Managed runtime" heading here with the date.
+5. If a check finds under 80 % of its expected fingerprints or raises an invalid Action, tune `packages/agents/<check>/instructions.md` (method steps, thresholds wording, what never to propose) and rerun only that check with `--check <check_key>`. Keep the fake run at 100 % after any instruction change.

@@ -4,6 +4,7 @@ import { createClient } from "@citeladder/db";
 import { createTestDatabase, type TestDatabase } from "@citeladder/db/testing";
 import { demoData } from "@citeladder/mocks-server/airbyte";
 import { createFixtureIngestor } from "@citeladder/ingest";
+import { NO_TARGETS } from "./actions/targets.ts";
 import type { AgentDeps } from "./agents/run.ts";
 import { NO_CRM_SOCIAL } from "./crm-social.ts";
 import { runJob, type JobDeps, type JobName } from "./jobs.ts";
@@ -50,6 +51,7 @@ export function demoDeps(demo: DemoClient, agents: AgentDeps = NO_AGENTS): Omit<
     engineFixtures: fixtureFor,
     messagingSources: () => [],
     crmSocialSources: () => NO_CRM_SOCIAL,
+    executionTargets: () => NO_TARGETS,
     contactKeySecret: TEST_CONTACT_SECRET,
     logger: createLogger("worker-test", () => undefined),
     now: () => TEST_NOW,
