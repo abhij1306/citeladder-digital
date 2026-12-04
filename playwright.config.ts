@@ -32,7 +32,7 @@ export default defineConfig({
           url: `http://localhost:${port}/ui`,
           reuseExistingServer: !ci,
           timeout: 240_000,
-          env: { NEXT_TELEMETRY_DISABLED: "1" },
+          env: { NEXT_TELEMETRY_DISABLED: "1", AUTH_MODE: process.env["AUTH_MODE"] ?? "dev" },
         },
       }),
 });

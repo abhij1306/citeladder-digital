@@ -1,23 +1,15 @@
 import {
   CHECK_DEFAULTS,
   CHECK_KEYS,
-  DEFAULT_TIMEZONE,
-  LIMITS,
   clientSlugSchema,
-  timeZoneSchema,
+  newClientSchema,
   type ClientSlug,
+  type NewClient,
 } from "@citeladder/core";
 import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "./connection.ts";
 import { auditLog, checks, clients } from "./schema.ts";
-
-export const newClientSchema = z.object({
-  slug: clientSlugSchema,
-  name: z.string().trim().min(1).max(LIMITS.clientNameChars),
-  timezone: timeZoneSchema.default(DEFAULT_TIMEZONE),
-});
-export type NewClient = z.input<typeof newClientSchema>;
 
 export type ClientObjects = {
   readonly rawSchema: string;

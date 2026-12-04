@@ -1,3 +1,4 @@
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
@@ -14,7 +15,9 @@ export type Connection = {
 
 const envSchema = z.object({ DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }) });
 
-export const MIGRATIONS_FOLDER = fileURLToPath(new URL("../migrations", import.meta.url));
+export function migrationsFolder(): string {
+  return join(dirname(fileURLToPath(import.meta.url)), "..", "migrations");
+}
 
 export function databaseUrlFromEnv(env: NodeJS.ProcessEnv = process.env): string {
   return envSchema.parse(env).DATABASE_URL;
@@ -29,5 +32,5 @@ export function connect(url: string): Connection {
 }
 
 export async function runMigrations(db: Database): Promise<void> {
-  await migrate(db, { migrationsFolder: MIGRATIONS_FOLDER });
+  await migrate(db, { migrationsFolder: migrationsFolder() });
 }

@@ -5,13 +5,15 @@ export type EmptyStateProps = {
   title: string;
   children: ReactNode;
   action?: ReactNode;
+  level?: 1 | 2;
   className?: string;
 };
 
-export function EmptyState({ title, children, action, className }: Readonly<EmptyStateProps>) {
+export function EmptyState({ title, children, action, level = 2, className }: Readonly<EmptyStateProps>) {
+  const Heading = level === 1 ? "h1" : "h2";
   return (
     <div className={cn("mx-auto flex max-w-[480px] flex-col items-center gap-2 px-4 py-12 text-center", className)}>
-      <h2 className="m-0 text-base leading-6 font-semibold text-foreground">{title}</h2>
+      <Heading className="m-0 text-base leading-6 font-semibold text-foreground">{title}</Heading>
       <div className="text-sm leading-5 text-muted-foreground">{children}</div>
       {action ? <div className="mt-2 flex items-center gap-2">{action}</div> : null}
     </div>

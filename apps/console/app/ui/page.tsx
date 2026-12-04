@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { House, Image, Megaphone, Package, Plug, Receipt, Sparkles, Users, Workflow, Zap } from "lucide-react";
 import {
+  Absence,
   AiSummary,
+  AppShell,
   Badge,
   Button,
   Card,
@@ -14,6 +16,7 @@ import {
   EmptyState,
   ErrorState,
   KpiRow,
+  PageFrame,
   PageHeader,
   Sidebar,
   SidebarClient,
@@ -52,7 +55,7 @@ const claims: ChannelClaim[] = [
 
 type OverClaim = { kind: "measured"; tone: BadgeTone; text: string } | { kind: "absent" };
 
-const byChannel: { channel: string; claimed: string; matched: string; elsewhere: string; over: OverClaim }[] = [
+const byChannel: { channel: string; claimed: string | null; matched: string; elsewhere: string; over: OverClaim }[] = [
   {
     channel: "Meta ads",
     claimed: "168",
@@ -81,7 +84,7 @@ const byChannel: { channel: string; claimed: string; matched: string; elsewhere:
     elsewhere: "2",
     over: { kind: "measured", tone: "warning", text: "+8%" },
   },
-  { channel: "Social, organic", claimed: "—", matched: "4", elsewhere: "0", over: { kind: "absent" } },
+  { channel: "Social, organic", claimed: null, matched: "4", elsewhere: "0", over: { kind: "absent" } },
 ];
 
 const unmatched = [
@@ -206,11 +209,15 @@ function RevenueTruth() {
               {byChannel.map((row) => (
                 <TableRow key={row.channel}>
                   <TableCell identity>{row.channel}</TableCell>
-                  <TableCell numeric>{row.claimed}</TableCell>
+                  <TableCell numeric>{row.claimed ?? <Absence reason="not_measured" />}</TableCell>
                   <TableCell numeric>{row.matched}</TableCell>
                   <TableCell numeric>{row.elsewhere}</TableCell>
                   <TableCell numeric>
-                    {row.over.kind === "measured" ? <Badge tone={row.over.tone}>{row.over.text}</Badge> : "—"}
+                    {row.over.kind === "measured" ? (
+                      <Badge tone={row.over.tone}>{row.over.text}</Badge>
+                    ) : (
+                      <Absence reason="not_measured" />
+                    )}
                   </TableCell>
                 </TableRow>
               ))}
@@ -351,12 +358,9 @@ function Parts() {
 
 export default function UiKitPage() {
   return (
-    <div className="grid h-dvh grid-cols-[64px_minmax(0,1fr)] overflow-hidden xl:grid-cols-[232px_minmax(0,1fr)]">
-      <div className="min-h-0 py-2 pl-2">
-        <Navigation />
-      </div>
-      <div className="flex min-h-0 min-w-0 flex-col pt-2">
-        <div className="px-4 min-[900px]:px-6">
+    <AppShell sidebar={<Navigation />}>
+      <PageFrame
+        header={
           <PageHeader
             title="Revenue truth"
             crumbs={[{ label: "Demo Home Textiles", href: base }, { label: "Insights" }]}
@@ -368,15 +372,12 @@ export default function UiKitPage() {
               </>
             }
           />
-        </div>
-        <main className="relative min-h-0 flex-1 overflow-y-auto px-4 pt-4 pb-16 [scrollbar-gutter:stable] min-[900px]:px-6">
-          <div className="flex min-w-0 flex-col gap-4">
-            <RevenueTruth />
-            <h2 className="m-0 mt-4 text-base leading-6 font-semibold text-foreground">Parts</h2>
-            <Parts />
-          </div>
-        </main>
-      </div>
-    </div>
+        }
+      >
+        <RevenueTruth />
+        <h2 className="m-0 mt-4 text-base leading-6 font-semibold text-foreground">Parts</h2>
+        <Parts />
+      </PageFrame>
+    </AppShell>
   );
 }

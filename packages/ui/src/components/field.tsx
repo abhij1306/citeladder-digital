@@ -1,0 +1,56 @@
+import type { ComponentPropsWithoutRef } from "react";
+import { cn } from "../lib/cn";
+import { Text } from "./text";
+
+export type FieldProps = Omit<ComponentPropsWithoutRef<"input">, "id"> & {
+  id: string;
+  label: string;
+  help?: string;
+  error?: string;
+};
+
+export function Field({ id, label, help, error, className, ...props }: Readonly<FieldProps>) {
+  const helpId = `${id}-help`;
+  const errorId = `${id}-error`;
+  const describedBy = [error === undefined ? undefined : errorId, help === undefined ? undefined : helpId]
+    .filter((part) => part !== undefined)
+    .join(" ");
+  return (
+    <div className="flex min-w-0 flex-col gap-1">
+      <Text as="label" variant="label" htmlFor={id}>
+        {label}
+      </Text>
+      <input
+        id={id}
+        aria-invalid={error === undefined ? undefined : true}
+        aria-describedby={describedBy === "" ? undefined : describedBy}
+        className={cn(
+          "h-8 w-full min-w-0 rounded-md border border-input bg-card px-3 text-sm leading-5 text-foreground placeholder:text-muted-foreground aria-[invalid=true]:border-negative",
+          className,
+        )}
+        {...props}
+      />
+      {error === undefined ? null : (
+        <Text as="p" id={errorId} variant="caption" className="m-0 text-negative">
+          {error}
+        </Text>
+      )}
+      {help === undefined ? null : (
+        <Text as="p" id={helpId} variant="caption" tone="secondary" className="m-0">
+          {help}
+        </Text>
+      )}
+    </div>
+  );
+}
+
+export type ChoiceProps = Omit<ComponentPropsWithoutRef<"input">, "type"> & { label: string };
+
+export function Choice({ label, className, ...props }: Readonly<ChoiceProps>) {
+  return (
+    <label className={cn("inline-flex h-8 min-w-0 items-center gap-2 text-sm leading-5 text-foreground", className)}>
+      <input type="radio" className="size-4 shrink-0 accent-primary" {...props} />
+      {label}
+    </label>
+  );
+}
