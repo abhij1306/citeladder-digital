@@ -81,6 +81,7 @@ services:
     environment:
       MOCKS_PORT: "4010"
       MOCKS_HOST: 0.0.0.0
+      MOCKS_SCENARIO: ${MOCKS_SCENARIO:-demo}
     ports:
       - "127.0.0.1:${DEV_MOCKS_PORT:-4010}:4010"
     volumes:

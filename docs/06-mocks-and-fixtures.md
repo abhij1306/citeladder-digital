@@ -33,7 +33,7 @@ Data lives in one typed dataset (`mocks/server/src/dataset.ts`, zod-parsed; mone
 | `POST /_admin/emit/whatsapp` `{ message_id, status, callback_url }` | WhatsApp status webhooks | Posts a `messages` change with `statuses[]` (`sent`, `delivered`, `read`, `failed`) for a sent message to `callback_url` |
 | `/ga4/:version/properties/:id:runReport` | GA4 Data API v1beta | Bearer; one date range (`YYYY-MM-DD`, `today`, `yesterday`, `NdaysAgo`); dimensions `date`, `sessionSource`, `sessionMedium`, `sessionSourceMedium`, `landingPage`; metrics `sessions`, `ecommercePurchases` |
 | `/citeladder/v1/projects/:projectId/{visibility,sources,objections}` | CiteLadder (no public REST; shape mirrors `visibility_weekly`) | Bearer; `week=YYYY-MM-DD` (latest run by default), `sources?topic=` |
-| `/_admin/reset`, `/_admin/log?prefix=`, `GET /_admin/scenario`, `POST /_admin/scenario/:name` | — | Scenarios: `default`, `empty`, `throttled` (each of the six platform prefixes answers 429 once, in that platform's error shape) |
+| `/_admin/reset`, `/_admin/log?prefix=`, `GET /_admin/scenario`, `POST /_admin/scenario/:name` | — | Scenarios: `default`, `empty`, `throttled` (each of the six platform prefixes answers 429 once, in that platform's error shape), `demo` (the generated `demo_home_textiles` data; the dev compose default) |
 | `POST /_admin/emit/shopify` `{ topic, order_id }` | Shopify webhooks | Posts the order or checkout payload to every registered webhook for the topic, signed with `X-Shopify-Hmac-Sha256` (`MOCKS_SHOPIFY_WEBHOOK_SECRET`) |
 
 ## Demo client and data generator

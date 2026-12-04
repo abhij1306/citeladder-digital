@@ -4,6 +4,10 @@
     "typecheck": {
       "dependsOn": ["^typecheck"]
     },
+    "@citeladder/mocks-server#typecheck": {
+      "dependsOn": ["^typecheck"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/mocks/fixtures/**/*.ts"]
+    },
     "dev": {
       "cache": false,
       "persistent": true
