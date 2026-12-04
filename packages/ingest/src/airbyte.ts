@@ -30,6 +30,7 @@ export type AirbyteSettings = {
   readonly retry: RetryPolicy;
   readonly pollMs: number;
   readonly timeoutMs: number;
+  readonly requestTimeoutMs: number;
 };
 
 export class AirbyteSyncError extends Error {
@@ -52,12 +53,22 @@ const TERMINAL = new Set<AirbyteJobStatus>(["failed", "succeeded", "cancelled"])
 const CONFLICT = 409;
 const ACTIVE_JOB_SCAN = 5;
 
+function withoutTrailingSlashes(url: string): string {
+  let end = url.length;
+  while (end > 0 && url.charAt(end - 1) === "/") end -= 1;
+  return url.slice(0, end);
+}
+
 export function createAirbyteClient(settings: AirbyteSettings): AirbyteClient {
-  const base = settings.apiBase.replace(/\/+$/, "");
+  const base = withoutTrailingSlashes(settings.apiBase);
 
   async function call(path: string, init: RequestInit, conflictOk = false): Promise<Response> {
     const url = `${base}${path}`;
-    const response = await fetchWithRetry(settings.fetch, { url, init }, settings.retry);
+    const response = await fetchWithRetry(
+      settings.fetch,
+      { url, init: { ...init, signal: AbortSignal.timeout(settings.requestTimeoutMs) } },
+      settings.retry,
+    );
     if (response.ok || (conflictOk && response.status === CONFLICT)) return response;
     await response.body?.cancel();
     throw new HttpError(response.status, url);
@@ -160,5 +171,6 @@ export function airbyteSettings(
     retry: DEFAULT_RETRY,
     pollMs: 15_000,
     timeoutMs: 3_600_000,
+    requestTimeoutMs: 60_000,
   };
 }

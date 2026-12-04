@@ -41,7 +41,8 @@ async function rawTableExists(db: Executor, slug: string, name: RawStreamName): 
 }
 
 async function createRawTable(tx: Executor, slug: string, name: RawStreamName): Promise<void> {
-  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`raw:${slug}:${rawTableName(name)}`}))`);
+  const lockKey = ["raw", slug, rawTableName(name)].join(":");
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${lockKey}))`);
   await tx.execute(sql`
     create table if not exists ${table(slug, name)} (
       _airbyte_raw_id text primary key,

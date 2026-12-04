@@ -29,6 +29,7 @@ function fakeAirbyte(script: (call: Call, calls: readonly Call[]) => Reply) {
     retry: { attempts: 4, baseDelayMs: 1, sleep: () => Promise.resolve() },
     pollMs: 0,
     timeoutMs: 60_000,
+    requestTimeoutMs: 5_000,
   };
   return { calls, client: createAirbyteClient(settings) };
 }
@@ -120,6 +121,32 @@ describe("Airbyte client", () => {
       kind: "skipped",
       reason: "no Airbyte connection for shopify",
     });
+  });
+
+  it("gives up on a request that stalls and retries it", async () => {
+    let attempts = 0;
+    const fetcher = (_url: string, init?: RequestInit): Promise<Response> => {
+      attempts += 1;
+      if (attempts > 1) return Promise.resolve(new Response(JSON.stringify({ jobId: 4, status: "running" })));
+      return new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => reject(new Error("aborted")));
+      });
+    };
+    const client = createAirbyteClient({
+      apiBase: BASE,
+      clientId: "id",
+      clientSecret: "secret",
+      fetch: (url, init) =>
+        url.endsWith("/applications/token")
+          ? Promise.resolve(new Response(JSON.stringify({ access_token: "t0k" })))
+          : fetcher(url, init),
+      retry: { attempts: 3, baseDelayMs: 1, sleep: () => Promise.resolve() },
+      pollMs: 0,
+      timeoutMs: 1_000,
+      requestTimeoutMs: 20,
+    });
+    await expect(client.getJob("4")).resolves.toMatchObject({ status: "running" });
+    expect(attempts).toBe(2);
   });
 
   it("stops on a client error", async () => {
