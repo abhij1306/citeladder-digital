@@ -20,6 +20,7 @@ export type ShopifyWebhook = {
   readonly topic: string;
   readonly address: string;
   readonly createdAt: string;
+  readonly apiVersion: string;
 };
 
 export type SentMessage = { readonly id: string; readonly to: string; readonly template: string };
@@ -79,6 +80,8 @@ export function createStore(options: StoreOptions = {}): MockStore {
   const datasets = new Map([...builtInDatasets(), ...(options.datasets ?? [])]);
   const scenarios = new Map([...builtInScenarios(), ...(options.scenarios ?? [])]);
   const initialScenario = options.scenario ?? "default";
+  const initial = scenarios.get(initialScenario);
+  if (initial === undefined || !datasets.has(initial.dataset)) throw new Error(`unknown scenario ${initialScenario}`);
 
   let writes: readonly WriteRecord[] = [];
   let counter = FIRST_ID;

@@ -55,6 +55,11 @@ function readerOf<T>(
   return read === undefined ? [] : [{ name, read }];
 }
 
+function localDay(now: Date, timeZone: string): Date {
+  const day = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" });
+  return new Date(`${day.format(now)}T00:00:00Z`);
+}
+
 function resolveDate(text: string, now: Date): string {
   if (text === "today") return isoDay(now);
   if (text === "yesterday") return isoDay(shiftDays(now, -1));
@@ -84,8 +89,9 @@ export function ga4Routes(store: MockStore) {
     const dimensions = request.dimensions.flatMap((entry) => readerOf(entry.name, DIMENSIONS));
     const metrics = request.metrics.flatMap((entry) => readerOf(entry.name, METRICS));
     const range = request.dateRanges[0] ?? { startDate: "", endDate: "" };
-    const since = resolveDate(range.startDate, store.now());
-    const until = resolveDate(range.endDate, store.now());
+    const today = localDay(store.now(), data.timeZone);
+    const since = resolveDate(range.startDate, today);
+    const until = resolveDate(range.endDate, today);
     const groups = new Map<string, { readonly keys: readonly string[]; readonly rows: Daily[] }>();
     for (const row of data.ga4.daily.filter((entry) => entry.date >= since && entry.date <= until)) {
       const keys = dimensions.map((dimension) => dimension.read(row));
@@ -102,7 +108,8 @@ export function ga4Routes(store: MockStore) {
     return c.json({
       dimensionHeaders: dimensions.map((dimension) => ({ name: dimension.name })),
       metricHeaders: metrics.map((metric) => ({ name: metric.name, type: "TYPE_INTEGER" })),
-      ...(rows.length === 0 ? {} : { rows, rowCount: ordered.length }),
+      ...(rows.length === 0 ? {} : { rows }),
+      ...(ordered.length === 0 ? {} : { rowCount: ordered.length }),
       metadata: { currencyCode: data.currency, timeZone: data.timeZone },
       kind: "analyticsData#runReport",
     });

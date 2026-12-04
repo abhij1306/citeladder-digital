@@ -71,6 +71,10 @@ describe("mock server admin", () => {
     expect(unknown.status).toBe(404);
   });
 
+  it("refuses to start on an unknown scenario", () => {
+    expect(() => mockApp({ store: { scenario: "throttle" } })).toThrow("unknown scenario throttle");
+  });
+
   it("throttles each platform once in the throttled scenario", async () => {
     const { call } = mockApp({ store: { scenario: "throttled" } });
     const first = await call("/ga4/v1beta/properties/300000001:runReport", { method: "POST", headers: AUTH.bearer });

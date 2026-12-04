@@ -6,9 +6,9 @@ const base = "/shopify/admin/api/2026-10";
 const headers = AUTH.shopify;
 
 describe("shopify admin REST mock", () => {
-  it("lists open orders with Shopify field names and money as rupee strings", async () => {
+  it("lists orders with Shopify field names and money as rupee strings", async () => {
     const { call } = mockApp();
-    const { body } = await call(`${base}/orders.json`, { headers });
+    const { body } = await call(`${base}/orders.json?status=any&limit=3`, { headers });
     expect(body).toMatchObject({
       orders: [
         {
@@ -32,12 +32,39 @@ describe("shopify admin REST mock", () => {
     });
   });
 
-  it("includes cancelled orders only for status any or cancelled", async () => {
+  it("keeps open, closed and cancelled apart, defaulting to open", async () => {
     const { call } = mockApp();
-    const any = await call(`${base}/orders/count.json?status=any`, { headers });
-    const cancelled = await call(`${base}/orders.json?status=cancelled`, { headers });
-    expect(any.body).toEqual({ count: 4 });
-    expect(cancelled.body).toMatchObject({ orders: [{ id: 6000000004, cancelled_at: "2026-11-03T15:00:00Z" }] });
+    const ids = async (query: string) =>
+      ((await call(`${base}/orders.json${query}`, { headers })).body as { orders: { id: number }[] }).orders.map(
+        (order) => order.id,
+      );
+    expect(await ids("")).toEqual([6000000002, 6000000003]);
+    expect(await ids("?status=closed")).toEqual([6000000001, 6000000004]);
+    expect(await ids("?status=cancelled")).toEqual([6000000004]);
+    expect((await call(`${base}/orders/count.json?status=any`, { headers })).body).toEqual({ count: 4 });
+  });
+
+  it("compares updated_at_min as an instant across time zones, in lists and counts", async () => {
+    const { call } = mockApp();
+    const query = `status=any&updated_at_min=${encodeURIComponent("2026-11-08T15:00:00+05:30")}`;
+    const list = await call(`${base}/orders.json?${query}`, { headers });
+    const count = await call(`${base}/orders/count.json?${query}`, { headers });
+    expect(list.body).toMatchObject({ orders: [{ id: 6000000001 }, { id: 6000000003 }] });
+    expect(count.body).toEqual({ count: 2 });
+  });
+
+  it("answers malformed bodies and bad list params with 4xx, not 500", async () => {
+    const { call } = mockApp();
+    const malformed = await call(`${base}/webhooks.json`, {
+      method: "POST",
+      headers: { ...headers, "content-type": "application/json" },
+      body: "{",
+    });
+    const badLimit = await call(`${base}/inventory_levels.json?inventory_item_ids=8200000001&limit=500`, { headers });
+    const missing = await call(`${base}/inventory_levels.json`, { headers });
+    expect(malformed.status).toBe(422);
+    expect(badLimit.status).toBe(400);
+    expect(missing.status).toBe(422);
   });
 
   it("pages with a Link header whose page_info keeps the filters", async () => {

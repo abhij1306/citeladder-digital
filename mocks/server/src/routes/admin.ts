@@ -64,7 +64,7 @@ export function adminRoutes(store: MockStore, options: AdminOptions) {
               "x-shopify-shop-domain": data.accounts.shopifyShop,
               "x-shopify-hmac-sha256": signWebhook(body, options.shopifyWebhookSecret),
               "x-shopify-webhook-id": `${hook.id}-${order.id}`,
-              "x-shopify-api-version": "2026-10",
+              "x-shopify-api-version": hook.apiVersion,
             },
           }),
         ),

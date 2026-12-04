@@ -65,6 +65,30 @@ describe("GA4 data API mock", () => {
     });
   });
 
+  it("resolves today in the property time zone, not UTC", async () => {
+    const { send } = mockApp({ store: { clock: () => new Date("2026-11-02T20:00:00Z") } });
+    const { body } = await send(
+      report,
+      request({ dateRanges: [{ startDate: "yesterday", endDate: "yesterday" }], metrics: [{ name: "sessions" }] }),
+    );
+    expect(body).toMatchObject({ rows: [{ metricValues: [{ value: "549" }] }], rowCount: 1 });
+  });
+
+  it("keeps rowCount when the offset is past the last row", async () => {
+    const { send } = mockApp();
+    const { body } = await send(
+      report,
+      request({
+        dateRanges: [{ startDate: "2026-11-01", endDate: "2026-11-30" }],
+        dimensions: [{ name: "sessionSource" }],
+        metrics: [{ name: "sessions" }],
+        offset: 10,
+      }),
+    );
+    expect(body).not.toHaveProperty("rows");
+    expect(body).toMatchObject({ rowCount: 4 });
+  });
+
   it("omits rows for an empty window and rejects unknown fields and properties", async () => {
     const { send } = mockApp();
     const empty = await send(

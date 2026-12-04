@@ -23,7 +23,7 @@ export function hasBearer(c: Context): boolean {
 
 export async function readParams(c: Context): Promise<unknown> {
   const type = c.req.header("content-type") ?? "";
-  if (type.includes("application/json")) return c.req.json<unknown>();
+  if (type.includes("application/json")) return c.req.json<unknown>().catch(() => null);
   if (type.includes("form")) return c.req.parseBody();
   return c.req.query();
 }

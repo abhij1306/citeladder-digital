@@ -56,6 +56,7 @@ const shopifySchema = z.object({
       number: z.number().int().positive(),
       createdAt: instant,
       cancelledAt: instant.nullable(),
+      closedAt: instant.nullable(),
       financialStatus: z.enum([
         "pending",
         "authorized",
