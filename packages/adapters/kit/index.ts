@@ -34,7 +34,7 @@ export type HttpSettings = Pick<EngineHttp, "fetch" | "logger"> & Partial<Pick<E
 export const DEFAULT_TIMEOUT_MS = 30_000;
 
 export type EngineRequest<T> = {
-  readonly method: "GET" | "POST" | "PUT";
+  readonly method: "GET" | "POST" | "PUT" | "PATCH";
   readonly path: string;
   readonly query?: readonly (readonly [string, string])[];
   readonly body?: unknown;

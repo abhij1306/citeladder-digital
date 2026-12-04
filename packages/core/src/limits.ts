@@ -26,4 +26,9 @@ export const LIMITS = {
   engineIdsPerRequest: 50,
   engineLookbackDays: 7,
   testSendRecipients: 5,
+  segmentNameChars: 80,
+  segmentFilters: 10,
+  consentSourceChars: 80,
+  socialAnalyticsPerPull: 10,
+  socialHorizonDays: 30,
 } as const;

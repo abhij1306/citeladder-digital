@@ -12,6 +12,7 @@ import type { Ingestor, IngestTarget, RawRead } from "@citeladder/ingest";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { contactKeyer } from "./contact-key.ts";
+import { NO_CRM_SOCIAL, pullCrmSocial, type CrmSocialResult, type CrmSocialSources } from "./crm-social.ts";
 import {
   pullEngineFixtures,
   pullMessaging,
@@ -39,6 +40,7 @@ export type JobDeps = {
   readonly ingestor: Ingestor;
   readonly engineFixtures: EngineFixtureSource;
   readonly messagingSources: MessagingSources;
+  readonly crmSocialSources: CrmSocialSources;
   readonly contactKeySecret: string;
   readonly enqueue: Enqueue;
   readonly logger: Logger;
@@ -127,26 +129,46 @@ export function engineLookbackStart(now: Date, timeZone: string): Date {
   return zonedMidnight(addDays(localDate(now, timeZone), -LIMITS.engineLookbackDays), timeZone);
 }
 
-async function loadEngines(deps: JobDeps, run: ClientRun, tables: CleanTables): Promise<EnginePullResult> {
+type Loaded = readonly [EnginePullResult, CrmSocialResult];
+
+async function loadEngines(deps: JobDeps, run: ClientRun, tables: CleanTables): Promise<Loaded> {
   const fixture = deps.engineFixtures(run.clientId);
-  if (fixture !== null) return pullEngineFixtures(deps.db, tables, fixture);
+  if (fixture !== null) {
+    const loaded = await pullEngineFixtures(deps.db, tables, fixture);
+    const none = await pullCrmSocial(deps.db, tables, {
+      source: NO_CRM_SOCIAL,
+      since: deps.now(),
+      logger: deps.logger,
+    });
+    return [loaded, none];
+  }
   const timeZone = await clientTimeZone(deps.db, run.clientId);
-  return pullMessaging(deps.db, tables, {
-    sources: deps.messagingSources({ clientId: run.clientId, timeZone }),
-    since: engineLookbackStart(deps.now(), timeZone),
+  const client = { clientId: run.clientId, timeZone };
+  const since = engineLookbackStart(deps.now(), timeZone);
+  const crmSocial = await pullCrmSocial(deps.db, tables, {
+    source: deps.crmSocialSources(client),
+    since,
+    logger: deps.logger,
   });
+  const messaging = await pullMessaging(deps.db, tables, { sources: deps.messagingSources(client), since });
+  return [messaging, crmSocial];
+}
+
+function countsOf(result: EnginePullResult | CrmSocialResult): JobCounts {
+  if (result.kind === "skipped") return {};
+  return Object.fromEntries(Object.entries(result).filter(([key]) => key !== "kind"));
 }
 
 async function pullEngines(deps: JobDeps, run: ClientRun): Promise<JobCounts> {
   const tables = cleanTablesFor(run.clientId);
   const before = await campaignFingerprint(deps.db, tables);
-  const result = await loadEngines(deps, run, tables);
-  if (result.kind === "skipped") return { skipped: result.reason };
+  const [messaging, crmSocial] = await loadEngines(deps, run, tables);
+  if (messaging.kind === "skipped" && crmSocial.kind === "skipped") return { skipped: messaging.reason };
   if (run.retried || before !== (await campaignFingerprint(deps.db, tables))) {
     await deps.enqueue("match_orders", { clientId: run.clientId, after: run.id, rematchAll: true });
   }
-  const { kind, ...counts } = result;
-  return { ...counts, result: kind };
+  const result = messaging.kind === "skipped" ? crmSocial.kind : messaging.kind;
+  return { ...countsOf(messaging), ...countsOf(crmSocial), result };
 }
 
 async function dispatch(deps: JobDeps, run: ClientRun): Promise<JobCounts> {

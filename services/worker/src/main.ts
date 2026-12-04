@@ -4,7 +4,7 @@ import { ingestorFromEnv } from "@citeladder/ingest";
 import { demoData } from "@citeladder/mocks-server/airbyte";
 import { eq, sql } from "drizzle-orm";
 import { configFromEnv } from "./config.ts";
-import { messagingSourcesFromEnv } from "./engine-sources.ts";
+import { crmSocialSourcesFromEnv, messagingSourcesFromEnv } from "./engine-sources.ts";
 import { listenHealth } from "./health.ts";
 import { closeAll, createQueues, createWorkers } from "./queues.ts";
 import { syncSchedules } from "./schedules.ts";
@@ -30,6 +30,12 @@ const workers = createWorkers(
     ingestor: ingestorFromEnv(process.env, { db: connection.db, fixtureFor: demoOnly }),
     engineFixtures: config.ingestMode === "fixture" ? demoOnly : () => null,
     messagingSources: messagingSourcesFromEnv(process.env, { fetch, logger, now: () => new Date() }),
+    crmSocialSources: crmSocialSourcesFromEnv(process.env, {
+      fetch,
+      logger,
+      now: () => new Date(),
+      contactKeySecret: config.contactKeySecret,
+    }),
     contactKeySecret: config.contactKeySecret,
     logger,
     now: () => new Date(),

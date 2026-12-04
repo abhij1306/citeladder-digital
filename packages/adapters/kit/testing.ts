@@ -6,7 +6,7 @@ import { engineHttp, type EngineHttp, type Fetch } from "./index.ts";
 export { collect } from "./index.ts";
 
 export const exchangeSchema = z.object({
-  method: z.enum(["GET", "POST", "PUT"]),
+  method: z.enum(["GET", "POST", "PUT", "PATCH"]),
   path: z.string().startsWith("/"),
   status: z.number().int().min(100).max(599),
   response: z.unknown().optional(),
