@@ -8,7 +8,8 @@ returns table (
   spend_paise bigint,
   impressions bigint,
   clicks bigint,
-  weekly_ctr double precision[]
+  weekly_impressions bigint[],
+  weekly_clicks bigint[]
 )
 language sql stable
 as $$
@@ -29,7 +30,8 @@ as $$
     sum(w.spend)::bigint,
     sum(w.impressions)::bigint,
     sum(w.clicks)::bigint,
-    array_agg(w.clicks::double precision / nullif(w.impressions, 0) order by w.week_no)
+    array_agg(coalesce(w.impressions, 0)::bigint order by w.week_no),
+    array_agg(coalesce(w.clicks, 0)::bigint order by w.week_no)
   from c_template.creatives c
   join weekly w on w.platform = c.platform and w.creative_id = c.creative_id
   group by c.platform, c.creative_id, c.name, c.format, c.channel

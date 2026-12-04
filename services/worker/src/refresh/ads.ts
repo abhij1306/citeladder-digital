@@ -1,4 +1,5 @@
 import type { AdPlatform } from "@citeladder/core";
+import { sql } from "drizzle-orm";
 import { z } from "zod";
 import { eachRawBatch, type RawRead, type RawRow, type RawStreamName } from "@citeladder/ingest";
 import type { RefreshScope } from "./shopify.ts";
@@ -41,7 +42,12 @@ const metaAdSchema = z.object({
   campaign_id: providerId,
   creative: z.object({ id: providerId }).nullable().default(null),
 });
-const metaCreativeSchema = z.object({ id: providerId, url_tags: z.string().nullable().default(null) });
+const metaCreativeSchema = z.object({
+  id: providerId,
+  name: z.string().nullable().default(null),
+  object_type: z.string().nullable().default(null),
+  url_tags: z.string().nullable().default(null),
+});
 const metaInsightSchema = z.object({
   campaign_id: providerId,
   ad_id: providerId,
@@ -67,6 +73,7 @@ const googleCampaignSchema = z.object({
 const googleAdSchema = z.object({
   "campaign.id": providerId,
   "ad_group_ad.ad.id": providerId,
+  "ad_group_ad.ad.name": z.string().nullable().default(null),
   "segments.date": isoDay,
   "metrics.cost_micros": count,
   "metrics.impressions": count,
@@ -74,6 +81,24 @@ const googleAdSchema = z.object({
   "metrics.conversions": metric,
   "metrics.conversions_value": metric,
 });
+
+const FORMAT_WORDS = new Map<string, string>([
+  ["VIDEO", "Video"],
+  ["PHOTO", "Image"],
+  ["SHARE", "Carousel"],
+  ["SHOPPING", "Shopping"],
+  ["SEARCH", "Search"],
+  ["DISPLAY", "Display"],
+  ["PERFORMANCE_MAX", "Performance Max"],
+]);
+
+type CreativeLink = {
+  readonly platform: AdPlatform;
+  readonly adId: string;
+  readonly creativeId: string;
+  readonly name: string;
+  readonly kind: string | null;
+};
 
 type CampaignRow = {
   readonly platform: AdPlatform;
@@ -92,6 +117,11 @@ function parseAll<T>(rows: readonly RawRow[], schema: z.ZodType<T>): T[] {
 function utmCampaignOf(tags: string | null): string | null {
   const value = tags === null ? null : new URLSearchParams(tags.replace(/^\?/, "")).get("utm_campaign");
   return value === null || value.includes("{") ? null : value;
+}
+
+function formatWord(kind: string | null): string {
+  if (kind === null) return "Ad";
+  return FORMAT_WORDS.get(kind.toUpperCase()) ?? kind.toLowerCase();
 }
 
 function statusWord(status: string): string {
@@ -146,6 +176,67 @@ async function upsertAdDaily(scope: RefreshScope, rows: readonly (typeof scope.t
     });
 }
 
+const CREATIVE_ROWS_PER_INSERT = 2_000;
+
+function nameOr(name: string | null | undefined, id: string): string {
+  const trimmed = name?.trim();
+  return trimmed === undefined || trimmed === "" ? id : trimmed;
+}
+
+async function refreshCreatives(scope: RefreshScope, links: readonly CreativeLink[]): Promise<void> {
+  const valid = links.filter((link) => isBoundedId(link.adId) && isBoundedId(link.creativeId));
+  if (valid.length === 0) return;
+  const { creatives, creativeDaily, adDaily } = scope.tables;
+  const rows = lastByKey(valid, (link) => `${link.platform}|${link.creativeId}`).map((link) => ({
+    platform: link.platform,
+    creativeId: link.creativeId,
+    name: link.name,
+    format: formatWord(link.kind),
+    channel: link.platform === "meta" ? ("meta_ads" as const) : ("google_ads" as const),
+  }));
+  const chunks = Array.from({ length: Math.ceil(rows.length / CREATIVE_ROWS_PER_INSERT) }, (_, index) =>
+    rows.slice(index * CREATIVE_ROWS_PER_INSERT, (index + 1) * CREATIVE_ROWS_PER_INSERT),
+  );
+  await Promise.all(
+    chunks.map((chunk) =>
+      scope.db
+        .insert(creatives)
+        .values(chunk)
+        .onConflictDoUpdate({
+          target: [creatives.platform, creatives.creativeId],
+          set: excludedSet(creatives, ["platform", "creativeId", "firstSeen", "assetUrl"]),
+        }),
+    ),
+  );
+  const pairs = JSON.stringify(
+    lastByKey(valid, (link) => `${link.platform}|${link.adId}`).map((link) => ({
+      platform: link.platform,
+      ad_id: link.adId,
+      creative_id: link.creativeId,
+    })),
+  );
+  await scope.db.execute(sql`
+    with m as (
+      select * from jsonb_to_recordset(${pairs}::jsonb) as r (platform text, ad_id text, creative_id text)
+    ),
+    kept as (
+      insert into ${creativeDaily} (platform, creative_id, date, spend_paise, impressions, clicks, ctr)
+      select d.platform, m.creative_id, d.date, sum(d.spend_paise), sum(d.impressions), sum(d.clicks),
+        least(1, sum(d.clicks)::double precision / nullif(sum(d.impressions), 0))
+      from ${adDaily} d
+      join m on m.platform = d.platform and m.ad_id = d.ad_id
+      group by d.platform, m.creative_id, d.date
+      on conflict (platform, creative_id, date) do update set spend_paise = excluded.spend_paise,
+        impressions = excluded.impressions, clicks = excluded.clicks, ctr = excluded.ctr
+      returning platform, creative_id, date
+    )
+    delete from ${creativeDaily} c
+    where c.platform in (select platform from m)
+      and not exists (
+        select 1 from kept k where k.platform = c.platform and k.creative_id = c.creative_id and k.date = c.date
+      )`);
+}
+
 async function refreshMeta(scope: RefreshScope): Promise<RawRead> {
   const [campaigns, ads, creatives] = await Promise.all([
     collect(scope, { source: META, stream: "campaigns" }, metaCampaignSchema),
@@ -170,7 +261,8 @@ async function refreshMeta(scope: RefreshScope): Promise<RawRead> {
       utmCampaign: utmOf.get(campaign.id) ?? null,
     })),
   );
-  return eachRawBatch(scope.db, { slug: scope.clientId, name: AD_DAY_STREAMS.meta }, (rows) =>
+  const creativeOf = new Map(creatives.map((creative) => [creative.id, creative]));
+  const read = await eachRawBatch(scope.db, { slug: scope.clientId, name: AD_DAY_STREAMS.meta }, (rows) =>
     upsertAdDaily(
       scope,
       parseAll(rows, metaInsightSchema).map((row) => ({
@@ -188,6 +280,23 @@ async function refreshMeta(scope: RefreshScope): Promise<RawRead> {
       })),
     ),
   );
+  await refreshCreatives(
+    scope,
+    ads.flatMap((ad) => {
+      if (ad.creative === null) return [];
+      const creative = creativeOf.get(ad.creative.id);
+      return [
+        {
+          platform: "meta" as const,
+          adId: ad.id,
+          creativeId: ad.creative.id,
+          name: nameOr(creative?.name, ad.creative.id),
+          kind: creative?.object_type ?? null,
+        },
+      ];
+    }),
+  );
+  return read;
 }
 
 async function refreshGoogle(scope: RefreshScope): Promise<RawRead> {
@@ -217,10 +326,24 @@ async function refreshGoogle(scope: RefreshScope): Promise<RawRead> {
       };
     }),
   );
-  return eachRawBatch(scope.db, { slug: scope.clientId, name: AD_DAY_STREAMS.google }, (rows) =>
-    upsertAdDaily(
+  const kindOf = new Map(latest.map((row) => [row["campaign.id"], row["campaign.advertising_channel_type"]]));
+  const links = new Map<string, CreativeLink>();
+  const read = await eachRawBatch(scope.db, { slug: scope.clientId, name: AD_DAY_STREAMS.google }, (rows) => {
+    const parsed = parseAll(rows, googleAdSchema);
+    for (const row of parsed) {
+      const adId = row["ad_group_ad.ad.id"];
+      const name = nameOr(row["ad_group_ad.ad.name"], adId);
+      links.set(adId, {
+        platform: "google",
+        adId,
+        creativeId: adId,
+        name,
+        kind: kindOf.get(row["campaign.id"]) ?? null,
+      });
+    }
+    return upsertAdDaily(
       scope,
-      parseAll(rows, googleAdSchema).map((row) => ({
+      parsed.map((row) => ({
         platform: "google",
         campaignId: row["campaign.id"],
         adId: row["ad_group_ad.ad.id"],
@@ -233,8 +356,10 @@ async function refreshGoogle(scope: RefreshScope): Promise<RawRead> {
         platformRevenuePaise: Math.round(row["metrics.conversions_value"] * PAISE_PER_RUPEE),
         impressionShareLostBudget: lostShare.get(`${row["campaign.id"]}|${row["segments.date"]}`) ?? null,
       })),
-    ),
-  );
+    );
+  });
+  await refreshCreatives(scope, [...links.values()]);
+  return read;
 }
 
 export async function refreshAds(scope: RefreshScope): Promise<{ readonly meta: RawRead; readonly google: RawRead }> {

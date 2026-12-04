@@ -176,6 +176,21 @@ describe.skipIf(adminUrl === undefined)("agent runs in the worker", () => {
     ]);
   });
 
+  it("passes a marketer's creative brief request to the creative fatigue run", async () => {
+    seen.length = 0;
+    await expect(
+      runJob(inlineDeps(demoDeps(demo, agents)), {
+        name: "agent_run",
+        id: "agent-run-brief",
+        payload: { clientId: demo.clientId, checkKey: "creative_fatigue", request: "creative_brief" },
+        retried: false,
+      }),
+    ).resolves.toMatchObject({ status: "ok" });
+    expect(seen.map((input) => [input.checkKey, input.context["request"]])).toEqual([
+      ["creative_fatigue", "creative_brief"],
+    ]);
+  });
+
   it("records a budget stop, skips disabled checks and closes runs the worker abandoned", async () => {
     const check = and(eq(schema.checks.clientId, demo.clientId), eq(schema.checks.checkKey, "creative_fatigue"));
     await demo.database.db.update(schema.checks).set({ tokenBudget: 1 }).where(check);

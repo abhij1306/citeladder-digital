@@ -1,14 +1,17 @@
 import {
   addDays,
+  CHECK_NAMES,
   display,
+  formatLocalDateTime,
   formatInrCell,
   monthSchema,
   periodRange,
   type Channel,
+  type CheckKey,
   type Display,
   type PeriodRange,
 } from "@citeladder/core";
-import type { ChannelSummary } from "@citeladder/db";
+import type { ChannelSummary, CheckSummary } from "@citeladder/db";
 import { z } from "zod";
 
 export const CHANNEL_LOOK: Readonly<Record<Channel, { readonly label: string; readonly runsOn: string }>> = {
@@ -81,4 +84,25 @@ export function money(paise: number | null, whenNull: "not_measured" | "not_appl
 
 export function hasSpendSource(row: ChannelSummary): boolean {
   return row.channel !== "email" && row.channel !== "social";
+}
+
+export type SummaryView = {
+  readonly text: string;
+  readonly meta: string;
+  readonly action?: { readonly label: string; readonly href: string };
+};
+
+export function summaryView(
+  summary: CheckSummary | null,
+  scope: { readonly clientId: string; readonly timeZone: string; readonly checkKey: CheckKey },
+): SummaryView | null {
+  if (summary === null) return null;
+  const meta = `${CHECK_NAMES[scope.checkKey]} check · ${formatLocalDateTime(summary.finishedAt, scope.timeZone)}`;
+  const [only, ...more] = summary.actionIds;
+  if (only === undefined) return { text: summary.text, meta };
+  const action =
+    more.length === 0
+      ? { label: "Review Action", href: `/c/${scope.clientId}/actions/${only}` }
+      : { label: "See Actions", href: `/c/${scope.clientId}/actions` };
+  return { text: summary.text, meta, action };
 }

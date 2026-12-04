@@ -202,12 +202,14 @@ export async function refreshProducts(scope: RefreshScope): Promise<RawRead> {
           const stocks = product.variants.flatMap((variant) =>
             variant.inventory_quantity === null ? [] : [variant.inventory_quantity],
           );
+          const costPaise = costs.get(first?.inventory_item_id ?? "") ?? null;
           return {
             productId: product.id,
             title: product.title,
             handle: product.handle,
             mrpPaise: first?.price ?? 0,
-            costPaise: costs.get(first?.inventory_item_id ?? "") ?? null,
+            costPaise,
+            costSource: costPaise === null ? null : ("shopify" as const),
             stock: stocks.length === 0 ? null : stocks.reduce((sum, stock) => sum + stock, 0),
             status: product.status,
             imageUrl: product.image?.src ?? null,
@@ -218,8 +220,13 @@ export async function refreshProducts(scope: RefreshScope): Promise<RawRead> {
       .onConflictDoUpdate({
         target: tables.products.productId,
         set: {
-          ...excludedSet(tables.products, ["productId", "costPaise"]),
-          costPaise: sql.raw(`coalesce(excluded."cost_paise", "products"."cost_paise")`),
+          ...excludedSet(tables.products, ["productId", "costPaise", "costSource"]),
+          costPaise: sql.raw(
+            `case when "products"."cost_source" = 'sheet' then "products"."cost_paise" else coalesce(excluded."cost_paise", "products"."cost_paise") end`,
+          ),
+          costSource: sql.raw(
+            `case when "products"."cost_source" = 'sheet' or excluded."cost_paise" is null then "products"."cost_source" else 'shopify' end`,
+          ),
         },
       });
   });

@@ -1,7 +1,7 @@
-import { display, formatInrCompact, formatLocalDateTime, type Display } from "@citeladder/core";
+import { display, formatInrCompact, type Display } from "@citeladder/core";
 import type { ChannelSummary, RevenueTotals, RevenueTruthData } from "@citeladder/db";
 import type { BadgeTone } from "@citeladder/ui";
-import { CHANNEL_LOOK, formatCount, type InsightWindow } from "./insights";
+import { CHANNEL_LOOK, formatCount, summaryView, type InsightWindow, type SummaryView } from "./insights";
 import type { KpiView } from "./home";
 
 export type OverClaim =
@@ -19,11 +19,7 @@ export type ClaimRowView = {
 export type ClaimBar = { readonly channel: string; readonly claimed: number | null; readonly matched: number };
 
 export type RevenueView = {
-  readonly summary: {
-    readonly text: string;
-    readonly meta: string;
-    readonly action?: { readonly label: string; readonly href: string };
-  } | null;
+  readonly summary: SummaryView | null;
   readonly kpis: readonly KpiView[];
   readonly chart: {
     readonly bars: readonly ClaimBar[];
@@ -142,27 +138,14 @@ function unmatched(totals: RevenueTotals): RevenueView["unmatched"] {
   };
 }
 
-function summary(
-  data: RevenueTruthData,
-  scope: { readonly clientId: string; readonly timeZone: string; readonly window: InsightWindow },
-): RevenueView["summary"] {
-  if (data.summary === null || !scope.window.latest) return null;
-  const meta = `Revenue truth check · ${formatLocalDateTime(data.summary.finishedAt, scope.timeZone)}`;
-  const [only, ...more] = data.summary.actionIds;
-  if (only === undefined) return { text: data.summary.text, meta };
-  const action =
-    more.length === 0
-      ? { label: "Review Action", href: `/c/${scope.clientId}/actions/${only}` }
-      : { label: "See Actions", href: `/c/${scope.clientId}/actions` };
-  return { text: data.summary.text, meta, action };
-}
-
 export function revenueView(
   data: RevenueTruthData,
   scope: { readonly clientId: string; readonly timeZone: string; readonly window: InsightWindow },
 ): RevenueView {
   return {
-    summary: summary(data, scope),
+    summary: scope.window.latest
+      ? summaryView(data.summary, { clientId: scope.clientId, timeZone: scope.timeZone, checkKey: "revenue_truth" })
+      : null,
     kpis: kpis(data.totals, scope.window),
     chart: chart(data, scope.window.monthName),
     unmatched: unmatched(data.totals),

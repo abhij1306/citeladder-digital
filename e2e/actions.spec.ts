@@ -6,7 +6,7 @@ const shots = "docs/screens/M3";
 const demo = "demo_home_textiles";
 const REVENUE_TRUTH = "revenue_truth:budget_shift:meta:120000001001>google:5000001001";
 const BRIEF = "paid_vs_ai_answers:content_brief:blankets";
-const PRICE = "feed_audit:fix_price:9000000003";
+const PRICE = "feed_audit:fix_price:8000000106";
 
 async function signIn(page: Page) {
   await page.goto("/");

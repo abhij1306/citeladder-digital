@@ -3,8 +3,8 @@
   "description": "Every feed issue was last seen ten days ago (fixed since), and every running campaign carries a UTM",
   "as_of": "2026-12-01",
   "fixture": [
-    "insert into products (product_id, title, handle, mrp_paise, cost_paise, stock, status) values ('9000000003', 'Cecilia Ivory embroidered king bed cover set (4 pcs)', 'cecilia-ivory-embroidered-king', 1199900, 741700, 19, 'active')",
-    "insert into feed_issues (source, item_ref, issue, detail, first_seen, last_seen) values ('meta_catalog', '9000000003', 'price_mismatch', 'catalog_paise=1099900', '2026-11-15T00:30:00Z', '2026-11-20T00:30:00Z')",
+    "insert into products (product_id, title, handle, mrp_paise, cost_paise, stock, status) values ('8000000106', 'Cecilia Ivory embroidered king bed cover set (4 pcs)', 'cecilia-ivory-embroidered-king', 1199900, 741700, 19, 'active')",
+    "insert into feed_issues (source, item_ref, issue, detail, first_seen, last_seen) values ('meta_catalog', '8000000106', 'price_mismatch', 'catalog_paise=1099900', '2026-11-15T00:30:00Z', '2026-11-20T00:30:00Z')",
     "insert into feed_issues (source, item_ref, issue, detail, first_seen, last_seen) select 'site', 'https://shop.example.invalid/products/item-' || g, 'offer_missing', 'Offer has no priceValidUntil', '2026-11-10T00:30:00Z', '2026-11-20T00:30:00Z' from generate_series(1, 80) g",
     "insert into campaigns (platform, campaign_id, name, status, utm_campaign) values ('meta', '120000001001', 'AC blankets, summer prospecting', 'ACTIVE', 'ac_blankets_summer_prospecting')",
     "insert into ad_daily (platform, campaign_id, ad_id, date, spend_paise, impressions, clicks, platform_orders, platform_revenue_paise) select 'meta', '120000001001', '120000003001', date '2026-11-23' + g, 250000, 9000, 120, 4, 720000 from generate_series(1, 7) g"

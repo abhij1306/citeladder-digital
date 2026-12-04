@@ -30,6 +30,8 @@
   "T027": "test -n \"${TEST_DATABASE_URL:-$DATABASE_URL}\" && pnpm vitest run services/worker/src/actions",
   "T028": "grep -q '^Bar met: yes' docs/eval-report.md && grep -Eq '^Live eval: (skipped|bar met)' docs/eval-report.md",
   "T031": "test -n \"${TEST_DATABASE_URL:-$DATABASE_URL}\" && pnpm vitest run apps/console/lib/home.test.ts services/worker/src/insights.test.ts && pnpm exec playwright test e2e/home-revenue.spec.ts e2e/shell-admin.spec.ts",
+  "T034": "test -n \"${TEST_DATABASE_URL:-$DATABASE_URL}\" && pnpm vitest run apps/console/lib/cost-sheet.test.ts services/worker/src/products-creatives.test.ts && pnpm exec playwright test e2e/products-creatives.spec.ts",
+  "T035": "test -n \"${TEST_DATABASE_URL:-$DATABASE_URL}\" && pnpm vitest run apps/console/lib/creatives.test.ts services/worker/src/products-creatives.test.ts services/worker/src/agents/run.test.ts && pnpm exec playwright test e2e/products-creatives.spec.ts",
   "T032": "test -n \"${TEST_DATABASE_URL:-$DATABASE_URL}\" && pnpm vitest run apps/console/lib/actions.test.ts packages/db/src/action-decisions.test.ts services/worker/src/actions mocks/fixtures && pnpm exec playwright test e2e/actions.spec.ts",
   "T033":"test -n \"${TEST_DATABASE_URL:-$DATABASE_URL}\" && pnpm vitest run apps/console/lib/revenue.test.ts services/worker/src/insights.test.ts && pnpm exec playwright test e2e/home-revenue.spec.ts e2e/ui-kit.spec.ts",
   "T047": "test -n \"${TEST_DATABASE_URL:-$DATABASE_URL}\" && pnpm vitest run apps/console/lib/flows.test.ts apps/console/lib/flow-writes.test.ts services/worker/src/crm-social.test.ts mocks/fixtures && pnpm exec playwright test e2e/flows-contacts.spec.ts -g flows",

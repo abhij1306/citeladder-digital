@@ -4,6 +4,7 @@ import {
   createLogger,
   manualRunJobId,
   QUEUE_PREFIX,
+  agentRunPayloadSchema,
   type CheckKey,
 } from "@citeladder/core";
 import { Queue } from "bullmq";
@@ -46,21 +47,45 @@ function within<T>(work: Promise<T>, ms: number): Promise<T | typeof TIMED_OUT> 
   });
 }
 
-export async function queueRuns(queue: RunQueue, request: RunRequest): Promise<QueueOutcome> {
-  const jobs = request.checks.map((checkKey) => ({
-    name: AGENT_RUN_JOB,
-    data: { clientId: request.clientId, checkKey },
-    opts: {
-      jobId: manualRunJobId({ clientId: request.clientId, checkKey, at: request.at }),
-      attempts: 1,
-      removeOnComplete: { age: KEEP_DONE_SECONDS },
-      removeOnFail: { age: KEEP_FAILED_SECONDS },
-    },
-  }));
+type RunJob = Parameters<RunQueue["addBulk"]>[0][number];
+
+async function addJobs(queue: RunQueue, jobs: RunJob[]): Promise<QueueOutcome> {
   try {
     return (await within(queue.addBulk(jobs), QUEUE_ANSWER_MS)) === TIMED_OUT ? "unconfirmed" : "queued";
   } catch (error) {
     logger.warn("agent runs not confirmed", { error: error instanceof Error ? error.message : String(error) });
     return "unconfirmed";
   }
+}
+
+export function queueRuns(queue: RunQueue, request: RunRequest): Promise<QueueOutcome> {
+  return addJobs(
+    queue,
+    request.checks.map((checkKey) => ({
+      name: AGENT_RUN_JOB,
+      data: { clientId: request.clientId, checkKey },
+      opts: {
+        jobId: manualRunJobId({ clientId: request.clientId, checkKey, at: request.at }),
+        attempts: 1,
+        removeOnComplete: { age: KEEP_DONE_SECONDS },
+        removeOnFail: { age: KEEP_FAILED_SECONDS },
+      },
+    })),
+  );
+}
+
+export function queueCreativeBrief(queue: RunQueue, clientId: string): Promise<QueueOutcome> {
+  const data = agentRunPayloadSchema.parse({ clientId, checkKey: "creative_fatigue", request: "creative_brief" });
+  return addJobs(queue, [
+    {
+      name: AGENT_RUN_JOB,
+      data,
+      opts: {
+        jobId: `${AGENT_RUN_JOB}--${clientId}--${data.checkKey}--${data.request}`,
+        attempts: 1,
+        removeOnComplete: true,
+        removeOnFail: true,
+      },
+    },
+  ]);
 }

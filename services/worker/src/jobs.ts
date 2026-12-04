@@ -1,5 +1,6 @@
 import {
   addDays,
+  agentRunPayloadSchema,
   clientSlugSchema,
   LIMITS,
   localDate,
@@ -24,7 +25,7 @@ import { actionJobPayloadSchema } from "./actions/store.ts";
 import { sweepActions, type ActionJob } from "./actions/sweep.ts";
 import type { ExecutionTargetSource } from "./actions/targets.ts";
 import { hasAdData } from "./agents/as-of.ts";
-import { agentRunPayloadSchema, checksNeverRun, runAgentCheck, type AgentDeps } from "./agents/run.ts";
+import { checksNeverRun, runAgentCheck, type AgentDeps } from "./agents/run.ts";
 import { activeClient, clientTimeZone } from "./clients.ts";
 import { contactKeyer } from "./contact-key.ts";
 import { fixtureCrmSocial, pullCrmSocial, type CrmSocialResult, type CrmSocialSources } from "./crm-social.ts";
