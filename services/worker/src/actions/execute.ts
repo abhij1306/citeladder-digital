@@ -261,7 +261,7 @@ async function automatic(deps: ActionDeps, run: Run, plan: Ready): Promise<Outco
     case "meta_budget":
       return meta === null ? refused("Meta Ads is not connected for this client") : metaBudget(meta, run, plan);
     case "meta_source":
-      return meta === null ? refused("Meta Ads is not connected for this client") : metaSource(meta, run, plan);
+      return meta === null ? { kind: "executed", steps: [] } : metaSource(meta, run, plan);
     case "meta_pause":
       return meta === null
         ? refused("Meta Ads is not connected for this client")
@@ -313,8 +313,35 @@ function describeError(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-function byHand(plan: Ready): { readonly by_hand?: string } {
-  return plan.kind === "meta_source" ? { by_hand: `raise ${plan.to} by ${plan.dailyPaise} paise a day` } : {};
+export const META_SOURCE_NOTE = "meta_source_lowered";
+const metaSourceNoteSchema = z.object({ kind: z.literal(META_SOURCE_NOTE), by_hand: z.boolean() });
+
+export async function metaSourceNote(db: Database, ref: ActionRef): Promise<{ readonly byHand: boolean } | null> {
+  const notes = await latestEvents(db, { ...ref, type: "note" });
+  const found = notes.map((note) => metaSourceNoteSchema.safeParse(note.payload)).find((parsed) => parsed.success);
+  return found?.data === undefined ? null : { byHand: found.data.by_hand };
+}
+
+async function awaitRaise(
+  deps: ActionDeps,
+  input: {
+    readonly ref: ActionRef;
+    readonly plan: Extract<Plan, { kind: "meta_source" }>;
+    readonly steps: readonly Step[];
+  },
+): Promise<Counts> {
+  const { plan } = input;
+  await addNote(deps.db, input.ref, {
+    payload: {
+      kind: META_SOURCE_NOTE,
+      by_hand: input.steps.length === 0,
+      raise: { ref: plan.to, daily_paise: plan.dailyPaise },
+      lower: { ref: plan.from, daily_paise: plan.dailyPaise },
+      steps: input.steps,
+    },
+    at: deps.now(),
+  });
+  return { awaiting: "budget_raised" };
 }
 
 export const ERROR_NOTE = "execution_error";
@@ -333,7 +360,7 @@ async function finish(
     from: ["executing"],
     to: done ? "measuring" : "failed",
     event: done
-      ? { type: "executed", payload: { by: "executor", plan: plan.kind, steps: outcome.steps, ...byHand(plan) } }
+      ? { type: "executed", payload: { by: "executor", plan: plan.kind, steps: outcome.steps } }
       : {
           type: "execution_failed",
           payload: { outcome: outcome.outcome, note: outcome.note, plan: plan.kind, steps: outcome.steps },
@@ -381,6 +408,9 @@ export async function executeAction(deps: ActionDeps, ref: ActionRef): Promise<C
   if (action.status !== "approved" && action.status !== "executing") return { skipped: `action is ${action.status}` };
   const plan = ready(planFor(action), await approvedInput(deps.db, ref));
   if (plan.kind === "manual" && action.status === "executing") return { skipped: "waiting for completion" };
+  if (plan.kind === "meta_source" && (await metaSourceNote(deps.db, ref)) !== null) {
+    return { skipped: "waiting for completion" };
+  }
   const baseline = await begin(deps, { action, plan });
   if (baseline === null) return { skipped: "another execution started first" };
   const log: Step[] = [];
@@ -395,6 +425,9 @@ export async function executeAction(deps: ActionDeps, ref: ActionRef): Promise<C
     };
     const outcome = await automatic(deps, run, plan);
     if (outcome === null) return { awaiting: plan.kind === "manual" ? plan.detect.kind : plan.kind };
+    if (plan.kind === "meta_source" && outcome.kind === "executed") {
+      return await awaitRaise(deps, { ref, plan, steps: outcome.steps });
+    }
     return await finish(deps, { ref, plan, outcome });
   } catch (error) {
     return failedAttempt(deps, { ref, plan, error, steps: log });

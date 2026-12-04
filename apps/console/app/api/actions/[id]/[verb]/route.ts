@@ -56,6 +56,8 @@ export async function POST(request: Request, context: RouteContext<"/api/actions
       return problem("conflict");
     case "invalid":
       return problem("invalid", ["edits"]);
+    case "unreadable":
+      return problem("conflict");
     case "not_found":
       return problem("not_found");
     default: {

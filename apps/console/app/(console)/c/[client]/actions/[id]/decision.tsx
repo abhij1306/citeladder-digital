@@ -11,9 +11,10 @@ import {
   Text,
   TextAreaField,
 } from "@citeladder/ui";
+import { LIMITS } from "@citeladder/core";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent, type ReactNode } from "react";
-import { DECLINE_REASONS } from "@/lib/actions";
+import { DECLINE_REASONS } from "@/lib/decline-reasons";
 import { failureText, sendJson, type SendResult } from "@/lib/send-json";
 
 export type EditableAmount = {
@@ -42,6 +43,18 @@ function Problem({ text }: Readonly<{ text: string | null }>) {
   );
 }
 
+const HELP: Readonly<Record<EditableAmount["field"], string>> = {
+  amount_paise_month: "Enter an amount above ₹0.",
+  target_paise: "Enter a price above ₹0.",
+  change_pct: `Enter a change from ${LIMITS.bidChangePctMin}% to ${LIMITS.bidChangePctMax}%, other than 0.`,
+};
+
+function accepted(amount: EditableAmount, value: number): boolean {
+  if (!Number.isFinite(value)) return false;
+  if (amount.field !== "change_pct") return value > 0;
+  return value !== 0 && value >= LIMITS.bidChangePctMin && value <= LIMITS.bidChangePctMax;
+}
+
 function inUnits(amount: EditableAmount): number {
   return amount.field === "change_pct" ? amount.value : amount.value / 100;
 }
@@ -60,7 +73,7 @@ function EditAmounts({
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const values = amounts.map((amount) => ({ amount, value: Number(form.get(amount.field)) }));
-    const bad = values.filter(({ value }) => !Number.isFinite(value) || value === 0).map(({ amount }) => amount.field);
+    const bad = values.filter(({ amount, value }) => !accepted(amount, value)).map(({ amount }) => amount.field);
     setInvalid(bad);
     if (bad.length > 0) {
       event.currentTarget.querySelector<HTMLInputElement>(`[name="${bad[0]}"]`)?.focus();
@@ -95,7 +108,7 @@ function EditAmounts({
               type="number"
               inputMode="decimal"
               defaultValue={inUnits(amount)}
-              error={invalid.includes(amount.field) ? "Enter a number other than 0." : undefined}
+              error={invalid.includes(amount.field) ? HELP[amount.field] : undefined}
             />
           ))}
           <Problem text={problem} />

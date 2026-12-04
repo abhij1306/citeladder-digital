@@ -11,7 +11,15 @@ import {
   type Priority,
   type Proposal,
 } from "@citeladder/core";
-import type { ActionBoard, ActionDetail, ActionListRow, ActionTimelineEvent, CampaignInfo } from "@citeladder/db";
+import {
+  canMarkDone,
+  hasExecutionInput,
+  type ActionBoard,
+  type ActionDetail,
+  type ActionListRow,
+  type ActionTimelineEvent,
+  type CampaignInfo,
+} from "@citeladder/db";
 import type { BadgeTone } from "@citeladder/ui";
 import { z } from "zod";
 import { formatCount } from "./insights";
@@ -45,14 +53,6 @@ const TABS: Readonly<Record<TabKey, { readonly label: string; readonly statuses:
   declined: { label: "Declined", statuses: ["declined"] },
   ended: { label: "No effect or failed", statuses: ["no_effect", "failed"] },
 };
-
-export const DECLINE_REASONS = [
-  "Not right for this client now",
-  "The numbers look wrong",
-  "Already done or planned",
-  "Too risky",
-  "Other",
-] as const;
 
 const IMPACT_WORDS: Readonly<Record<Exclude<ImpactKind, "revenue">, string>> = {
   protects_spend: "Protects spend",
@@ -310,7 +310,7 @@ export function measureRows(measurement: Measurement): Row[] {
 const EXECUTOR_NOTES: Readonly<Record<Proposal["executor"], string>> = {
   meta_mcp: "Approved changes apply through the Meta Ads connector within 5 minutes.",
   manual_google:
-    "Meta budgets change through the Meta Ads connector. Google Ads changes are made by hand in Google Ads; the Action stays open until the next sync shows them.",
+    "A Meta budget is lowered through the Meta Ads connector after approval. Raise the Google Ads budget by hand; the Action stays open until the next sync shows it.",
   manual_other: "Make this change by hand. The Action stays open until the next sync shows it or you mark it done.",
   none: "Nothing changes automatically. Mark the Action done when the work is finished.",
   n8n_flow: "Approving creates the flow in n8n from its template and turns it on.",
@@ -324,7 +324,7 @@ export function executorNote(proposal: Proposal): string {
 
 export type EvidenceTable = {
   readonly key: string;
-  readonly columns: readonly string[];
+  readonly columns: readonly { readonly key: string; readonly label: string }[];
   readonly rows: readonly (readonly Display[])[];
   readonly source: string;
 };
@@ -354,7 +354,7 @@ function tableOf(
   const columns = [...new Set(records.flatMap((record) => Object.keys(record)))];
   return {
     ...meta,
-    columns: columns.map(humanize),
+    columns: columns.map((column) => ({ key: column, label: humanize(column) })),
     rows: records.map((record) => columns.map((column) => cellText(column, record[column]))),
   };
 }
@@ -385,7 +385,8 @@ const payloadSchema = z
     note: z.string().optional(),
     reason: z.string().optional(),
     by: z.string().optional(),
-    by_hand: z.string().optional(),
+    by_hand: z.boolean().optional(),
+    raise: z.object({ ref: z.string(), daily_paise: z.number() }).optional(),
     kind: z.string().optional(),
     outcome: z.string().optional(),
     metric: z.string().optional(),
@@ -450,7 +451,24 @@ function executedTitle(payload: Payload): string {
   }
 }
 
-function eventText(event: ActionTimelineEvent, check: string): Pick<TimelineItem, "title" | "detail"> {
+type Scope = { readonly check: string; readonly campaigns: ReadonlyMap<string, CampaignInfo> };
+
+function raiseText(payload: Payload, campaigns: Scope["campaigns"]): Pick<TimelineItem, "title" | "detail"> {
+  const raise = payload.raise ?? { ref: "", daily_paise: 0 };
+  const target = `${campaignLabel(raise.ref, campaigns)} by ${formatInr(raise.daily_paise)} a day`;
+  return payload.by_hand === true
+    ? {
+        title: "Waiting for both budget changes",
+        detail: `Meta Ads is not connected. Move the budget by hand, raising ${target}.`,
+      }
+    : {
+        title: "Meta budget lowered",
+        detail: `Raise ${target} in Google Ads. The Action stays open until the next sync shows it.`,
+      };
+}
+
+function eventText(event: ActionTimelineEvent, scope: Scope): Pick<TimelineItem, "title" | "detail"> {
+  const { check, campaigns } = scope;
   const payload = payloadSchema.parse(event.payload);
   const note = payload.note;
   switch (event.type) {
@@ -465,7 +483,6 @@ function eventText(event: ActionTimelineEvent, check: string): Pick<TimelineItem
     case "executed":
       return {
         title: executedTitle(payload),
-        ...(payload.by_hand === undefined ? {} : { detail: `By hand: ${payload.by_hand}` }),
         ...(note === undefined ? {} : { detail: note }),
       };
     case "execution_failed":
@@ -473,7 +490,9 @@ function eventText(event: ActionTimelineEvent, check: string): Pick<TimelineItem
     case "measured":
       return { title: measuredTitle(payload) };
     case "note":
-      return { title: NOTE_TITLES[payload.kind ?? ""] ?? "Note", ...(note === undefined ? {} : { detail: note }) };
+      return payload.raise === undefined
+        ? { title: NOTE_TITLES[payload.kind ?? ""] ?? "Note", ...(note === undefined ? {} : { detail: note }) }
+        : raiseText(payload, campaigns);
     default: {
       const unreachable: never = event.type;
       return unreachable;
@@ -485,8 +504,18 @@ export function timeline(detail: ActionDetail, timeZone: string): TimelineItem[]
   const check = CHECK_NAMES[detail.checkKey];
   return detail.events.map((event) => ({
     id: event.id,
-    ...eventText(event, check),
+    ...eventText(event, { check, campaigns: detail.campaigns }),
     by: event.actorName ?? "CiteLadder",
     when: formatWhen(event.at, timeZone),
   }));
+}
+
+export function doneAllowed(detail: ActionDetail): boolean {
+  const approved = detail.events.find((event) => event.type === "approved");
+  return canMarkDone({
+    status: detail.status,
+    proposal: detail.proposal,
+    measurement: detail.measurement,
+    hasExecution: approved !== undefined && hasExecutionInput(approved.payload),
+  });
 }

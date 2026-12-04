@@ -1,6 +1,6 @@
 import { executionInputSchema, LIMITS } from "@citeladder/core";
 import { z } from "zod";
-import { DECLINE_REASONS } from "./actions";
+import { DECLINE_REASONS } from "./decline-reasons";
 
 export const ACTION_VERBS = ["approve", "decline", "done"] as const;
 export type ActionVerb = (typeof ACTION_VERBS)[number];

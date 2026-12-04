@@ -1,5 +1,5 @@
 import { CHECK_NAMES, LIMITS } from "@citeladder/core";
-import { actionDetail, canMarkDone, editableFields, type ActionDetail } from "@citeladder/db";
+import { actionDetail, editableFields, type ActionDetail } from "@citeladder/db";
 import {
   Badge,
   Card,
@@ -22,6 +22,7 @@ import { notFound } from "next/navigation";
 import { z } from "zod";
 import {
   briefOf,
+  doneAllowed,
   evidenceTables,
   executorNote,
   formatWhen,
@@ -100,8 +101,8 @@ function EvidenceCard({ detail }: Readonly<{ detail: ActionDetail }>) {
                 <TableHeader>
                   <TableRow className="hover:bg-transparent">
                     {table.columns.map((column, index) => (
-                      <TableHead key={column} identity={index === 0}>
-                        {column}
+                      <TableHead key={column.key} identity={index === 0}>
+                        {column.label}
                       </TableHead>
                     ))}
                   </TableRow>
@@ -110,7 +111,7 @@ function EvidenceCard({ detail }: Readonly<{ detail: ActionDetail }>) {
                   {table.rows.map((cells, row) => (
                     <TableRow key={`${table.key}-${row}`}>
                       {cells.map((cell, index) => (
-                        <TableCell key={table.columns[index]} identity={index === 0} numeric={index > 0}>
+                        <TableCell key={table.columns[index]?.key} identity={index === 0} numeric={index > 0}>
                           {index === 0 && cell.kind === "shown" ? (
                             <span className="block truncate" title={cell.text}>
                               {cell.text}
@@ -142,8 +143,8 @@ function ReasoningCard({ detail }: Readonly<{ detail: ActionDetail }>) {
       <CardHeader titleId="action-reasoning" title="Why the agent thinks so" />
       <CardBody className="flex flex-col gap-3">
         <ol className="m-0 flex list-decimal flex-col gap-1 pl-5">
-          {detail.reasoning.map((line) => (
-            <Text as="li" key={line}>
+          {detail.reasoning.map((line, index) => (
+            <Text as="li" key={`${index}-${line}`}>
               {line}
             </Text>
           ))}
@@ -197,7 +198,7 @@ function statusLine(detail: ActionDetail, timeZone: string): string {
     case "approved":
       return "Approved. Waiting to be applied.";
     case "executing":
-      return canMarkDone(detail) ? "Waiting for the change to be made." : "Being applied.";
+      return doneAllowed(detail) ? "Waiting for the change to be made." : "Being applied.";
     case "measuring":
       return measuringUntil(detail, timeZone);
     case "verified":
@@ -237,7 +238,7 @@ function DecisionCard({ detail, timeZone }: Readonly<{ detail: ActionDetail; tim
             <Text as="p" className="m-0">
               {statusLine(detail, timeZone)}
             </Text>
-            {canMarkDone(detail) ? <MarkDone actionId={detail.id} /> : null}
+            {doneAllowed(detail) ? <MarkDone actionId={detail.id} /> : null}
             {help}
           </>
         )}

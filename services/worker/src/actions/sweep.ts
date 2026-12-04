@@ -1,8 +1,8 @@
 import { addDays, LIMITS, localDate, type ActionStatus } from "@citeladder/core";
 import { clientTimeZone } from "../clients.ts";
-import { startedBaseline, type ActionDeps, type Baseline, type Counts } from "./execute.ts";
+import { metaSourceNote, startedBaseline, type ActionDeps, type Baseline, type Counts } from "./execute.ts";
 import { checkGuardrail, executedAt, measurementWindows } from "./measure.ts";
-import { planFor, type Detect } from "./plan.ts";
+import { planFor, type Detect, type Plan } from "./plan.ts";
 import { actionsIn, latestEvents, transition, type StoredAction } from "./store.ts";
 import { campaignStates, measureValue } from "./warehouse.ts";
 
@@ -42,6 +42,12 @@ async function completed(deps: ActionDeps, scope: Scope, detect: Detect): Promis
       const raised = toBefore !== null && toNow !== null && toNow > toBefore;
       return lowered || raised;
     }
+    case "budget_raised": {
+      const states = await campaignStates(deps.db, { clientId, refs: [detect.ref] });
+      const before = scope.baseline[detect.ref] ?? null;
+      const now = states.get(detect.ref)?.dailyBudgetPaise ?? null;
+      return before !== null && now !== null && now > before;
+    }
     case "campaign_status": {
       const states = await campaignStates(deps.db, { clientId, refs: detect.targets });
       const wanted = detect.want === "paused" ? PAUSED : ACTIVE;
@@ -72,20 +78,32 @@ async function stalled(deps: ActionDeps, action: StoredAction): Promise<boolean>
   return last === undefined || deps.now().getTime() - last.at.getTime() >= HOUR_MS;
 }
 
+async function detectFor(deps: ActionDeps, input: { readonly action: StoredAction; readonly plan: Plan }) {
+  const { plan } = input;
+  if (plan.kind === "manual") return plan.detect;
+  if (plan.kind !== "meta_source") return null;
+  const note = await metaSourceNote(deps.db, { clientId: input.action.clientId, actionId: input.action.id });
+  if (note === null) return null;
+  const detect: Detect = note.byHand
+    ? { kind: "budget", from: plan.from, to: plan.to }
+    : { kind: "budget_raised", ref: plan.to };
+  return detect;
+}
+
 async function watchExecuting(deps: SweepDeps, input: { readonly action: StoredAction; readonly timeZone: string }) {
-  const plan = planFor(input.action);
-  if (plan.kind !== "manual") {
+  const detect = await detectFor(deps, { action: input.action, plan: planFor(input.action) });
+  if (detect === null) {
     if (!(await stalled(deps, input.action))) return "running";
     await deps.queue(job("execute_action", { action: input.action, now: deps.now() }));
     return "requeued";
   }
   const ref = { clientId: input.action.clientId, actionId: input.action.id };
   const baseline = (await startedBaseline(deps.db, ref)) ?? {};
-  if (!(await completed(deps, { ...input, baseline }, plan.detect))) return "waiting";
+  if (!(await completed(deps, { ...input, baseline }, detect))) return "waiting";
   const moved = await transition(deps.db, ref, {
     from: ["executing"],
     to: "measuring",
-    event: { type: "executed", payload: { by: "detected", detect: plan.detect.kind } },
+    event: { type: "executed", payload: { by: "detected", detect: detect.kind } },
     at: deps.now(),
   });
   return moved ? "detected" : "waiting";

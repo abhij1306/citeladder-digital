@@ -29,6 +29,7 @@ import Link from "next/link";
 import { boardView, tabFrom, type TabView } from "@/lib/actions";
 import { requireClient } from "@/lib/clients";
 import { database } from "@/lib/db";
+import { RunChecks } from "./run-checks";
 
 export const metadata: Metadata = { title: "Actions" };
 
@@ -112,6 +113,7 @@ export default async function ActionsPage({ params, searchParams }: Readonly<Pag
           title="Actions"
           crumbs={[{ label: client.name, href: `/c/${client.id}` }]}
           meta={view.meta === undefined ? undefined : `${view.meta}${sample}`}
+          actions={view.empty ? undefined : <RunChecks clientId={client.id} />}
         />
       }
     >

@@ -1,5 +1,13 @@
-import { proposalSchema, type ActionStatus, type ExecutionInput, type Proposal } from "@citeladder/core";
-import { and, eq } from "drizzle-orm";
+import {
+  approvalPayloadSchema,
+  measurementSchema,
+  proposalSchema,
+  type ActionStatus,
+  type ExecutionInput,
+  type Measurement,
+  type Proposal,
+} from "@citeladder/core";
+import { and, desc, eq } from "drizzle-orm";
 import type { Database } from "./connection.ts";
 import { actionEvents, actions, auditLog } from "./schema.ts";
 
@@ -20,16 +28,39 @@ export function editableFields(proposal: Proposal): readonly EditableField[] {
   }
 }
 
-const MARKETER_DONE: ReadonlySet<Proposal["executor"]> = new Set([
-  "manual_google",
-  "manual_other",
-  "none",
-  "listmonk",
-  "chatwoot",
+const MARKETER_TYPES: ReadonlySet<Proposal["type"]> = new Set([
+  "bid_change",
+  "copy_change",
+  "content_brief",
+  "creative_brief",
+  "investigate",
+  "test_plan",
 ]);
 
-export function canMarkDone(input: { readonly status: ActionStatus; readonly proposal: Proposal }): boolean {
-  return input.status === "executing" && MARKETER_DONE.has(input.proposal.executor);
+export type DoneCheck = {
+  readonly status: ActionStatus;
+  readonly proposal: Proposal;
+  readonly measurement: Measurement;
+  readonly hasExecution: boolean;
+};
+
+function waitsForMarketer(input: DoneCheck): boolean {
+  const { proposal } = input;
+  switch (proposal.type) {
+    case "retire_creative":
+      return proposal.executor !== "meta_mcp";
+    case "fix_price":
+    case "fix_listing":
+      return input.measurement.query_id !== "open_feed_issues";
+    case "segment_campaign":
+      return !input.hasExecution;
+    default:
+      return MARKETER_TYPES.has(proposal.type);
+  }
+}
+
+export function canMarkDone(input: DoneCheck): boolean {
+  return input.status === "executing" && waitsForMarketer(input);
 }
 
 export type Decision =
@@ -48,7 +79,7 @@ export type DecisionInput = {
   readonly decision: Decision;
 };
 
-export type DecisionResult = "recorded" | "not_found" | "conflict" | "invalid";
+export type DecisionResult = "recorded" | "not_found" | "conflict" | "invalid" | "unreadable";
 
 type Tx = Parameters<Parameters<Database["transaction"]>[0]>[0];
 type Event = { readonly type: "approved" | "edited" | "declined" | "executed"; readonly payload: object };
@@ -83,10 +114,7 @@ function approvePlan(proposal: Proposal, decision: Extract<Decision, { kind: "ap
   return { to: "approved", events: [edited, approved], proposal: next.data };
 }
 
-function planFor(
-  current: { status: ActionStatus; proposal: Proposal },
-  decision: Decision,
-): Plan | "conflict" | "invalid" {
+function planFor(current: DoneCheck, decision: Decision): Plan | "conflict" | "invalid" {
   switch (decision.kind) {
     case "approve":
       return current.status === "to_review" ? approvePlan(current.proposal, decision) : "conflict";
@@ -133,17 +161,45 @@ async function apply(tx: Tx, input: DecisionInput & { readonly at: Date }, plan:
   });
 }
 
+export function hasExecutionInput(payload: unknown): boolean {
+  const parsed = approvalPayloadSchema.safeParse(payload);
+  return parsed.success && parsed.data.execution !== undefined;
+}
+
+async function approvedWithExecution(tx: Tx, ref: DecisionInput["ref"]): Promise<boolean> {
+  const [approved] = await tx
+    .select({ payload: actionEvents.payload })
+    .from(actionEvents)
+    .where(
+      and(
+        eq(actionEvents.clientId, ref.clientId),
+        eq(actionEvents.actionId, ref.actionId),
+        eq(actionEvents.type, "approved"),
+      ),
+    )
+    .orderBy(desc(actionEvents.at))
+    .limit(1);
+  return approved !== undefined && hasExecutionInput(approved.payload);
+}
+
 export function decideAction(db: Database, input: DecisionInput, at: Date): Promise<DecisionResult> {
   return db.transaction(async (tx) => {
     const [row] = await tx
-      .select({ status: actions.status, proposal: actions.proposal })
+      .select({ status: actions.status, proposal: actions.proposal, measurement: actions.measurement })
       .from(actions)
       .where(and(eq(actions.clientId, input.ref.clientId), eq(actions.id, input.ref.actionId)))
       .for("update");
     if (row === undefined) return "not_found";
     const proposal = proposalSchema.safeParse(row.proposal);
-    if (!proposal.success) return "invalid";
-    const plan = planFor({ status: row.status, proposal: proposal.data }, input.decision);
+    const measurement = measurementSchema.safeParse(row.measurement);
+    if (!proposal.success || !measurement.success) return "unreadable";
+    const current: DoneCheck = {
+      status: row.status,
+      proposal: proposal.data,
+      measurement: measurement.data,
+      hasExecution: input.decision.kind === "done" && (await approvedWithExecution(tx, input.ref)),
+    };
+    const plan = planFor(current, input.decision);
     if (plan === "conflict" || plan === "invalid") return plan;
     await apply(tx, { ...input, at }, plan);
     return "recorded";

@@ -1,5 +1,6 @@
 import {
   evidenceSchema,
+  OPEN_ACTION_STATUSES,
   measurementSchema,
   proposalSchema,
   type ActionStatus,
@@ -8,14 +9,15 @@ import {
   type ImpactKind,
   type Priority,
 } from "@citeladder/core";
-import { and, count, desc, eq, gte, inArray, max, sql } from "drizzle-orm";
+import { and, count, desc, eq, gte, inArray, max, notInArray, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { cleanTablesFor } from "./clean.ts";
 import type { Database } from "./connection.ts";
 import { actionEvents, actions, agentRuns, checks, users } from "./schema.ts";
 
 export const MONEY_QUERIES: readonly string[] = ["channel_revenue", "matched_rev_by_campaign", "product_margin"];
-const BOARD_ROWS = 500;
+const OPEN_ROWS = 2_000;
+const CLOSED_ROWS = 500;
 const DECISION_DAYS = 30;
 
 export type ActionListRow = {
@@ -42,7 +44,7 @@ const measuredSchema = z.object({ outcome: z.string(), query_id: z.string(), cha
 export async function actionBoard(db: Database, input: { clientId: string; now: Date }): Promise<ActionBoard> {
   const since = new Date(input.now.getTime() - DECISION_DAYS * 86_400_000);
   const recent = and(eq(actionEvents.clientId, input.clientId), gte(actionEvents.at, since));
-  const [rows, decisions, measured, runs, enabled] = await Promise.all([
+  const rowsWhere = (where: SQL | undefined, limit: number) =>
     db
       .select({
         id: actions.id,
@@ -55,9 +57,12 @@ export async function actionBoard(db: Database, input: { clientId: string; now: 
         finding: actions.finding,
       })
       .from(actions)
-      .where(eq(actions.clientId, input.clientId))
+      .where(and(eq(actions.clientId, input.clientId), where))
       .orderBy(sql`${actions.estImpactPaiseMonth} desc nulls last`, desc(actions.updatedAt))
-      .limit(BOARD_ROWS),
+      .limit(limit);
+  const [open, closed, decisions, measured, runs, enabled] = await Promise.all([
+    rowsWhere(inArray(actions.status, [...OPEN_ACTION_STATUSES]), OPEN_ROWS),
+    rowsWhere(notInArray(actions.status, [...OPEN_ACTION_STATUSES]), CLOSED_ROWS),
     db
       .select({ type: actionEvents.type, total: count() })
       .from(actionEvents)
@@ -82,7 +87,7 @@ export async function actionBoard(db: Database, input: { clientId: string; now: 
     .flatMap((parsed) => (parsed.success && parsed.data.outcome === "improved" ? [parsed.data] : []))
     .filter((row) => MONEY_QUERIES.includes(row.query_id) && row.change !== null);
   return {
-    rows,
+    rows: [...open, ...closed],
     decided: { approved: decided("approved"), declined: decided("declined") },
     verified: { count: gains.length, gainPaise: gains.reduce((sum, row) => sum + Math.round(row.change ?? 0), 0) },
     lastRunAt: runs[0]?.at ?? null,
@@ -156,7 +161,9 @@ export async function actionDetail(
     .from(actions)
     .where(and(eq(actions.clientId, input.clientId), eq(actions.id, input.actionId)));
   if (row === undefined) return null;
-  const parsed = detailSchema.parse(row);
+  const result = detailSchema.safeParse(row);
+  if (!result.success) return null;
+  const parsed = result.data;
   const [events, campaigns] = await Promise.all([
     db
       .select({

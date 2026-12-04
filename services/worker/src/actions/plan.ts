@@ -4,6 +4,7 @@ import type { StoredAction } from "./store.ts";
 
 export type Detect =
   | { readonly kind: "budget"; readonly from: string; readonly to: string }
+  | { readonly kind: "budget_raised"; readonly ref: string }
   | { readonly kind: "campaign_status"; readonly targets: readonly string[]; readonly want: "paused" | "active" }
   | { readonly kind: "feed_issues"; readonly params: Readonly<Record<string, unknown>> }
   | { readonly kind: "marketer" };

@@ -123,6 +123,7 @@ describe.skipIf(adminUrl === undefined)("Action decisions", () => {
     expect(await decide(waiting, { kind: "done" })).toBe("recorded");
     expect((await status(waiting))?.status).toBe("measuring");
     expect(await decide(await insert(brief), { kind: "done" })).toBe("conflict");
+    expect(await decide(await insert(shift, "executing"), { kind: "done" })).toBe("conflict");
     expect(await decide(crypto.randomUUID(), { kind: "done" })).toBe("not_found");
   });
 

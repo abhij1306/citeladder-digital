@@ -218,26 +218,67 @@ describe.skipIf(adminUrl === undefined)("Action execution and measurement on the
     expect(await metaBudget("120000001002")).toBe(toBefore + 50_000);
   });
 
-  it("lowers the Meta source of the demo shift to Google Shopping, then measures it after the window", async () => {
+  it("lowers the Meta source of the demo shift, waits for the Google raise, then measures it", async () => {
     clock = new Date("2026-11-07T07:30:00Z");
     await mocks.request("/_admin/scenario/demo", { method: "POST" });
     const raw = await scenarioAction("revenue_truth", "revenue_truth:budget_shift:meta:120000001001>google:5000001001");
     const before = await metaBudget("120000001001");
     const actionId = await approved("revenue_truth", raw);
     await sweep();
-    const executed = await state(actionId);
-    expect(executed.status).toBe("measuring");
-    expect(executed.events.at(-1)).toMatchObject({
-      type: "executed",
-      payload: { plan: "meta_source", by_hand: "raise google:5000001001 by 50000 paise a day" },
+    const lowered = await state(actionId);
+    expect(lowered.status).toBe("executing");
+    expect(lowered.events.at(-1)).toMatchObject({
+      type: "note",
+      payload: {
+        kind: "meta_source_lowered",
+        by_hand: false,
+        raise: { ref: "google:5000001001", daily_paise: 50_000 },
+      },
     });
     expect(await metaBudget("120000001001")).toBe(before - 50_000);
+    await sweep();
+    expect((await state(actionId)).status).toBe("executing");
+    expect(await metaBudget("120000001001")).toBe(before - 50_000);
+
+    const { campaigns } = cleanTablesFor(demo.clientId);
+    await demo.database.db
+      .update(campaigns)
+      .set({ dailyBudgetPaise: sql`${campaigns.dailyBudgetPaise} + 50000` })
+      .where(and(eq(campaigns.platform, "google"), eq(campaigns.campaignId, "5000001001")));
+    clock = new Date("2026-11-07T09:30:00Z");
+    await sweep();
+    const detected = await state(actionId);
+    expect(detected.status).toBe("measuring");
+    expect(detected.events.at(-1)).toMatchObject({ type: "executed", payload: { detect: "budget_raised" } });
+    await demo.database.db
+      .update(campaigns)
+      .set({ dailyBudgetPaise: sql`${campaigns.dailyBudgetPaise} - 50000` })
+      .where(and(eq(campaigns.platform, "google"), eq(campaigns.campaignId, "5000001001")));
 
     clock = new Date("2026-11-22T06:30:00Z");
     await sweep();
     const measured = await state(actionId);
     expect(["verified", "no_effect"]).toContain(measured.status);
     expect(measured.events.at(-1)?.type).toBe("measured");
+  });
+
+  it("waits for both sides by hand when Meta is not connected for a Meta-source shift", async () => {
+    clock = new Date("2026-11-07T08:30:00Z");
+    const raw = await scenarioAction("revenue_truth", "revenue_truth:budget_shift:meta:120000001001>google:5000001001");
+    const actionId = await approved("revenue_truth", { ...raw, fingerprint: "revenue_truth:meta_source:no_meta" });
+    await runJob(inlineDeps({ ...demoDeps(demo), executionTargets: () => NO_TARGETS, now: () => clock }), {
+      name: "execute_action",
+      id: "no-meta",
+      payload: { clientId: demo.clientId, actionId },
+      retried: false,
+    });
+    const waiting = await state(actionId);
+    expect(waiting.status).toBe("executing");
+    expect(waiting.events.at(-1)).toMatchObject({
+      type: "note",
+      payload: { kind: "meta_source_lowered", by_hand: true },
+    });
+    await demo.database.db.update(schema.actions).set({ status: "declined" }).where(eq(schema.actions.id, actionId));
   });
 
   it("detects a manual Google change from the next sync, then raises a revert when the guardrail breaks", async () => {
@@ -380,7 +421,7 @@ describe.skipIf(adminUrl === undefined)("Action execution and measurement on the
     await sweep();
     const refused = await state(sendId);
     expect(refused.status).toBe("failed");
-    expect(refused.events.at(-1)).toMatchObject({
+    expect(refused.events.find((event) => event.type === "execution_failed")).toMatchObject({
       type: "execution_failed",
       payload: { outcome: "refused", note: "Listmonk is not configured" },
     });

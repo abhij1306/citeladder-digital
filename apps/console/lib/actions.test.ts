@@ -128,7 +128,7 @@ describe("Action detail view", () => {
 
   it("renders evidence as tables with sources and the timeline newest first", () => {
     const [sql, meta] = evidenceTables(detail.evidence);
-    expect(sql?.columns).toEqual(["Campaign", "Spend", "Orders"]);
+    expect(sql?.columns.map((column) => column.label)).toEqual(["Campaign", "Spend", "Orders"]);
     expect(sql?.rows).toEqual([
       [
         { kind: "shown", text: "meta:1" },
@@ -137,7 +137,7 @@ describe("Action detail view", () => {
       ],
     ]);
     expect(sql?.source).toBe("Warehouse query (2 rows)");
-    expect(meta?.columns).toEqual(["Orders"]);
+    expect(meta?.columns.map((column) => column.label)).toEqual(["Orders"]);
     expect(timeline(detail, TZ)).toEqual([
       {
         id: "e2",
