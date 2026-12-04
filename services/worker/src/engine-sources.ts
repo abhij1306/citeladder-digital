@@ -64,7 +64,7 @@ async function* withHttp<T>(target: Configured, pull: (http: EngineHttp) => Asyn
 }
 
 async function* n8nRecords(cfg: N8nConfig, since: Date): AsyncGenerator<FlowRecord> {
-  for (const flow of await listFlows(cfg)) yield { ...flow, kind: "flow" };
+  yield { kind: "flows", flows: await listFlows(cfg) };
   yield* n8n.pull(cfg, since);
 }
 

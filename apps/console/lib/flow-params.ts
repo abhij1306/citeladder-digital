@@ -73,11 +73,15 @@ const key = z.uuid();
 
 export const flowChangeSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("active"), active: z.boolean(), key }),
-  z.object({
-    kind: z.literal("params"),
-    expected: z.record(z.string(), paramValue),
-    params: z.record(z.string(), paramValue).refine((params) => Object.keys(params).length > 0),
-    key,
-  }),
+  z
+    .object({
+      kind: z.literal("params"),
+      expected: z.record(z.string(), paramValue),
+      params: z.record(z.string(), paramValue).refine((params) => Object.keys(params).length > 0),
+      key,
+    })
+    .refine((change) => Object.keys(change.params).every((name) => Object.hasOwn(change.expected, name)), {
+      path: ["expected"],
+    }),
 ]);
 export type FlowChangeRequest = z.output<typeof flowChangeSchema>;

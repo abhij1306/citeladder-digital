@@ -307,14 +307,18 @@ describe.skipIf(adminUrl === undefined)("pull_engines from Twenty and Postiz", (
     const tables = cleanTablesFor(demo.clientId);
     const { db } = demo.database;
     const listed = (active: boolean, offerCode: string): FlowRecord => ({
-      kind: "flow",
-      workflowId: "wf-1",
-      flowRef: "abandoned_checkout:checkout_no_order_7d",
-      name: "Abandoned checkout",
-      active,
-      template: "abandoned_checkout",
-      params: { offer_code: offerCode },
-      webhookPath: null,
+      kind: "flows",
+      flows: [
+        {
+          workflowId: "wf-1",
+          flowRef: "abandoned_checkout:checkout_no_order_7d",
+          name: "Abandoned checkout",
+          active,
+          template: "abandoned_checkout",
+          params: { offer_code: offerCode },
+          webhookPath: null,
+        },
+      ],
     });
     const source = (record: FlowRecord): CrmSocialSource => ({
       contacts: null,
@@ -337,5 +341,7 @@ describe.skipIf(adminUrl === undefined)("pull_engines from Twenty and Postiz", (
         params: { offer_code: "CART7" },
       },
     ]);
+    await pullCrmSocial(db, tables, { source: source({ kind: "flows", flows: [] }), since: SINCE, logger });
+    expect(await db.select().from(tables.flows)).toEqual([]);
   });
 });

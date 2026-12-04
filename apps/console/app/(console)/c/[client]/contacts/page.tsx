@@ -74,7 +74,7 @@ export default async function ContactsPage({ params }: Readonly<PageProps<"/c/[c
             <CardHeader
               titleId="segments-title"
               title="Segments"
-              meta="Rules run in Twenty; audiences sync to Meta and Google"
+              meta="Rules run in Twenty; ad audience sync is not set up yet"
             />
             {board.segments.length === 0 ? (
               <EmptyState title="No segments yet">
@@ -114,7 +114,7 @@ export default async function ContactsPage({ params }: Readonly<PageProps<"/c/[c
                         <TableCell className="whitespace-nowrap text-muted-foreground">
                           {segment.adAudienceRef ?? <Absence reason="not_set" />}
                         </TableCell>
-                        <TableCell className="max-w-[240px] truncate text-muted-foreground">
+                        <TableCell className="whitespace-nowrap text-muted-foreground">
                           {segment.flows.length === 0 ? "None" : segment.flows.join(", ")}
                         </TableCell>
                         <TableCell className="whitespace-nowrap">
@@ -178,7 +178,7 @@ export default async function ContactsPage({ params }: Readonly<PageProps<"/c/[c
                           )}
                         </TableCell>
                         <TableCell className="whitespace-nowrap text-muted-foreground">{optedIn(contact)}</TableCell>
-                        <TableCell className="max-w-[240px] truncate text-muted-foreground">
+                        <TableCell className="whitespace-nowrap text-muted-foreground">
                           {contact.segments.length === 0 ? (
                             <Absence reason="not_set" />
                           ) : (

@@ -27,7 +27,12 @@ export function duration(seconds: unknown): string {
   if (typeof seconds !== "number" || seconds <= 0) return "Wait";
   if (seconds % DAY === 0 && seconds >= 2 * DAY) return plural(seconds / DAY, "day");
   if (seconds % HOUR === 0) return plural(seconds / HOUR, "hour");
+  if (seconds < 60) return plural(Math.round(seconds), "second");
   return plural(Math.round(seconds / 60), "minute");
+}
+
+function shown(value: unknown): string {
+  return typeof value === "string" || typeof value === "number" ? String(value) : "";
 }
 
 const text = (value: string) => () => value;
@@ -55,7 +60,7 @@ function offerEmail(node: string, title: (params: Params) => string): StepSpec {
     node,
     kind: "Email",
     title,
-    sub: (params) => `Code ${String(params["offer_code"] ?? "")}`,
+    sub: (params) => `Code ${shown(params["offer_code"])}`,
     measure: SENT,
     edits: [CODE_PARAM, PERCENT_PARAM],
     facts: EMAIL_FACTS,
@@ -84,7 +89,7 @@ const exitAfter = (node: string): StepSpec => ({
   facts: [],
 });
 
-const percentOff = (prefix: string) => (params: Params) => `${prefix} ${String(params["discount_percent"] ?? "")}% off`;
+const percentOff = (prefix: string) => (params: Params) => `${prefix} ${shown(params["discount_percent"])}% off`;
 
 export const FLOW_STEPS: Readonly<Record<string, readonly StepSpec[]>> = {
   abandoned_checkout: [

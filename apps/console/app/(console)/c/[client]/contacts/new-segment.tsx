@@ -19,13 +19,14 @@ const INVALID: Readonly<Record<string, string>> = {
 
 type Errors = Readonly<Record<"name" | "city", string | undefined>>;
 
-function SegmentForm({ url, done }: Readonly<{ url: string; done: () => void }>) {
+type FormProps = Readonly<{ url: string; done: () => void; busy: boolean; setBusy: (busy: boolean) => void }>;
+
+function SegmentForm({ url, done, busy, setBusy }: FormProps) {
   const router = useRouter();
   const [key, setKey] = useState(() => crypto.randomUUID());
   const [who, setWho] = useState<string>("email");
   const [errors, setErrors] = useState<Errors>({ name: undefined, city: undefined });
   const [notice, setNotice] = useState<string | undefined>();
-  const [busy, setBusy] = useState(false);
 
   const show = (form: HTMLFormElement, fields: readonly string[]) => {
     const next: Errors = {
@@ -108,7 +109,9 @@ function SegmentForm({ url, done }: Readonly<{ url: string; done: () => void }>)
       )}
       <div className="flex justify-end gap-2">
         <DialogClose asChild>
-          <Button variant="ghost">Cancel</Button>
+          <Button variant="ghost" disabled={busy}>
+            Cancel
+          </Button>
         </DialogClose>
         <Button type="submit" variant="primary" disabled={busy}>
           Create segment
@@ -120,8 +123,9 @@ function SegmentForm({ url, done }: Readonly<{ url: string; done: () => void }>)
 
 export function NewSegmentDialog({ clientId }: Readonly<{ clientId: string }>) {
   const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={(next) => setOpen(busy ? open : next)}>
       <DialogTrigger asChild>
         <Button variant="primary">New segment</Button>
       </DialogTrigger>
@@ -129,7 +133,7 @@ export function NewSegmentDialog({ clientId }: Readonly<{ clientId: string }>) {
         title="New segment"
         description="The rule runs in Twenty. Contacts, reach and flows fill in after the next sync."
       >
-        <SegmentForm url={`/api/c/${clientId}/segments`} done={() => setOpen(false)} />
+        <SegmentForm url={`/api/c/${clientId}/segments`} done={() => setOpen(false)} busy={busy} setBusy={setBusy} />
       </DialogContent>
     </Dialog>
   );

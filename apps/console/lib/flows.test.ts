@@ -66,7 +66,8 @@ describe("flow steps", () => {
   });
 
   it("names waits in the largest whole unit", () => {
-    expect([300, 3_600, 86_400, 259_200, 7_776_000, 0].map(duration)).toEqual([
+    expect([12, 300, 3_600, 86_400, 259_200, 7_776_000, 0].map(duration)).toEqual([
+      "12 seconds",
       "5 minutes",
       "1 hour",
       "24 hours",
@@ -106,6 +107,13 @@ describe("flow params", () => {
     const key = "0b9a4f43-7a43-4c1e-9d5e-3e6c6f8a1b20";
     expect(flowChangeSchema.safeParse({ kind: "active", active: false, key }).success).toBe(true);
     expect(flowChangeSchema.safeParse({ kind: "params", expected: {}, params: {}, key }).success).toBe(false);
+    expect(flowChangeSchema.safeParse({ kind: "params", expected: {}, params: { offer_code: "X" }, key }).success).toBe(
+      false,
+    );
+    expect(
+      flowChangeSchema.safeParse({ kind: "params", expected: { offer_code: "Y" }, params: { offer_code: "X" }, key })
+        .success,
+    ).toBe(true);
     expect(flowChangeSchema.safeParse({ kind: "params", expected: {}, params: { offer_code: "X" } }).success).toBe(
       false,
     );
