@@ -26,6 +26,8 @@ jobs:
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
           docker system prune --all --force
           df -h /
+      - name: Show Docker versions
+        run: docker version && docker compose version && docker buildx version
       - name: Build CiteLadder images
         run: bash deploy/test/build-images.sh --non-interactive
       - name: Install, re-install, upgrade and purge with every engine

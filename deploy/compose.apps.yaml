@@ -553,7 +553,7 @@ services:
 
 secrets:
   extra_ca:
-    file: ${EXTRA_CA_FILE:-/dev/null}
+    file: ${EXTRA_CA_FILE:-./docker/no-extra-ca.crt}
 
 volumes:
   postgres-data:
