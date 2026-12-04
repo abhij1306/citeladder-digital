@@ -3,6 +3,7 @@ import { z } from "zod";
 import {
   blankToNull,
   engineHttp,
+  parseBaseUrl,
   health,
   isNotFound,
   pages,
@@ -49,7 +50,14 @@ export function listmonkHttpFromEnv(env: NodeJS.ProcessEnv, settings: HttpSettin
   const user = blankToNull(env["LISTMONK_API_USER"]);
   const token = blankToNull(env["LISTMONK_API_TOKEN"]);
   if (baseUrl === null || user === null || token === null) return null;
-  return engineHttp({ engine: "listmonk", baseUrl, headers: { authorization: `token ${user}:${token}` } }, settings);
+  return engineHttp(
+    {
+      engine: "listmonk",
+      baseUrl: parseBaseUrl("LISTMONK_BASE_URL", baseUrl),
+      headers: { authorization: `token ${user}:${token}` },
+    },
+    settings,
+  );
 }
 
 const STATE_OF: Readonly<Record<ListmonkCampaignStatus, MessagingCampaignState>> = {
@@ -293,6 +301,7 @@ export async function sendTest(cfg: ListmonkConfig, input: SendTest): Promise<Wr
     path: `/api/campaigns/${input.campaignId}/test`,
     body: { ...campaignFields(scoped.campaign), subscribers },
     idempotencyKey: input.idempotencyKey,
+    once: true,
     schema: okResponseSchema,
   });
   await cfg.ledger.record(input.idempotencyKey);

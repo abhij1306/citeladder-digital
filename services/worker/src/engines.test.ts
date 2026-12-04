@@ -23,8 +23,10 @@ function source(
 }
 
 const EMAIL: readonly MessagingRecord[] = [
-  { kind: "segment_reach", channel: "email", segmentId: "baby_buyers", reachable: 2_240 },
+  { kind: "segment_reach", channel: "email", segmentId: "baby_buyers", reachable: 2_000 },
+  { kind: "segment_reach", channel: "email", segmentId: "baby_buyers", reachable: 240 },
   { kind: "segment_reach", channel: "email", segmentId: "unknown_segment", reachable: 10 },
+  { kind: "campaign", channel: "email", campaignId: "11", name: "Welcome series", status: "scheduled" },
   { kind: "campaign", channel: "email", campaignId: "11", name: "Welcome series November", status: "live" },
   {
     kind: "day",
@@ -62,7 +64,7 @@ describe.skipIf(adminUrl === undefined)("pull_engines from Listmonk and Chatwoot
     await demo.database.close();
   });
 
-  it("upserts engine-owned columns only, keeping attributed orders, coupons and other segments' reach", async () => {
+  it("upserts engine-owned columns only, once per campaign, keeping attributed orders, coupons and other channels' reach", async () => {
     const tables = cleanTablesFor(demo.clientId);
     const { db } = demo.database;
     await db.insert(tables.campaigns).values({

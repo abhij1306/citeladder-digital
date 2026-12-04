@@ -1,4 +1,4 @@
-import { chatwoot, chatwootAccountId, chatwootHttpFromEnv } from "@citeladder/adapters/chatwoot";
+import { chatwoot, chatwootAccount, chatwootHttpFromEnv } from "@citeladder/adapters/chatwoot";
 import { memoryLedger, type HttpSettings } from "@citeladder/adapters/kit";
 import { listmonk, listmonkHttpFromEnv } from "@citeladder/adapters/listmonk";
 import type { MessagingSource, MessagingSources } from "./engines.ts";
@@ -10,7 +10,13 @@ export function messagingSourcesFromEnv(env: NodeJS.ProcessEnv, settings: Engine
   const chatwootHttp = chatwootHttpFromEnv(env, settings);
   const ledger = memoryLedger();
   return ({ clientId, timeZone }) => {
-    const accountId = chatwootAccountId(env, clientId);
+    const account = chatwootAccount(env, clientId);
+    if (account.kind === "invalid") {
+      settings.logger.warn("chatwoot skipped: account id is not a positive integer", {
+        clientId,
+        variable: account.variable,
+      });
+    }
     const email: MessagingSource[] =
       listmonkHttp === null
         ? []
@@ -22,12 +28,13 @@ export function messagingSourcesFromEnv(env: NodeJS.ProcessEnv, settings: Engine
             },
           ];
     const whatsapp: MessagingSource[] =
-      chatwootHttp === null || accountId === null
+      chatwootHttp === null || account.kind !== "set"
         ? []
         : [
             {
               channel: "whatsapp",
-              pull: (since) => chatwoot.pull({ http: chatwootHttp, accountId, timeZone, now: settings.now }, since),
+              pull: (since) =>
+                chatwoot.pull({ http: chatwootHttp, accountId: account.accountId, timeZone, now: settings.now }, since),
             },
           ];
     return [...email, ...whatsapp];

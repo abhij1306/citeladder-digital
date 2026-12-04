@@ -1,6 +1,6 @@
 import { LIMITS, type ConnectionKind, type Logger } from "@citeladder/core";
 import { DEFAULT_RETRY, fetchWithRetry, HttpError, type Fetch, type RetryPolicy } from "@citeladder/ingest";
-import type { z } from "zod";
+import { z } from "zod";
 
 export { HttpError, type Fetch, type RetryPolicy };
 
@@ -39,6 +39,7 @@ export type EngineRequest<T> = {
   readonly query?: readonly (readonly [string, string])[];
   readonly body?: unknown;
   readonly idempotencyKey?: string;
+  readonly once?: true;
   readonly schema: z.ZodType<T>;
 };
 
@@ -79,11 +80,13 @@ export async function requestJson<T>(http: EngineHttp, request: EngineRequest<T>
   const init: RequestInit = {
     method: request.method,
     headers: requestHeaders(http, request),
-    signal: AbortSignal.timeout(http.timeoutMs),
     ...(request.body === undefined ? {} : { body: JSON.stringify(request.body) }),
   };
   const started = Date.now();
-  const response = await fetchWithRetry(http.fetch, { url, init }, http.retry);
+  const timed: Fetch = (input, options) =>
+    http.fetch(input, { ...options, signal: AbortSignal.timeout(http.timeoutMs) });
+  const retry = request.once === true ? { ...http.retry, attempts: 1 } : http.retry;
+  const response = await fetchWithRetry(timed, { url, init }, retry);
   const fields = { engine: http.engine, method: request.method, path: request.path, status: response.status };
   http.logger.info("engine request", { ...fields, ms: Date.now() - started });
   if (!response.ok) {
@@ -135,6 +138,14 @@ export async function* pages<T>(
     page += 1;
     rows = await fetchPage(page);
   }
+}
+
+const baseUrlSchema = z.url({ protocol: /^https?$/ });
+
+export function parseBaseUrl(name: string, value: string): string {
+  const parsed = baseUrlSchema.safeParse(value);
+  if (!parsed.success) throw new Error(`${name} must be an http(s) URL`);
+  return parsed.data;
 }
 
 export function blankToNull(value: string | undefined): string | null {

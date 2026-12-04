@@ -46,6 +46,7 @@ export const conversationsResponseSchema = z.object({
 });
 
 export const MESSAGE_TYPE = { incoming: 0, outgoing: 1 } as const;
+export const MESSAGES_PAGE_SIZE = 20;
 
 export const messagesResponseSchema = z.object({
   payload: z.array(

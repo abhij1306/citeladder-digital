@@ -1,8 +1,9 @@
-import { localDate } from "@citeladder/core";
+import { LIMITS, localDate } from "@citeladder/core";
 import { z } from "zod";
 import {
   blankToNull,
   engineHttp,
+  parseBaseUrl,
   health,
   pages,
   requestJson,
@@ -20,6 +21,7 @@ import {
   inboxesResponseSchema,
   labelsResponseSchema,
   MESSAGE_TYPE,
+  MESSAGES_PAGE_SIZE,
   messagesResponseSchema,
   WHATSAPP_CHANNEL,
   type ChatwootCampaign,
@@ -41,12 +43,23 @@ export function chatwootHttpFromEnv(env: NodeJS.ProcessEnv, settings: HttpSettin
   const baseUrl = blankToNull(env["CHATWOOT_BASE_URL"]);
   const token = blankToNull(env["CHATWOOT_API_TOKEN"]);
   if (baseUrl === null || token === null) return null;
-  return engineHttp({ engine: "chatwoot", baseUrl, headers: { api_access_token: token } }, settings);
+  return engineHttp(
+    { engine: "chatwoot", baseUrl: parseBaseUrl("CHATWOOT_BASE_URL", baseUrl), headers: { api_access_token: token } },
+    settings,
+  );
 }
 
-export function chatwootAccountId(env: NodeJS.ProcessEnv, clientSlug: string): number | null {
-  const raw = blankToNull(env[`CHATWOOT_ACCOUNT_ID_${clientSlug.toUpperCase().replaceAll("-", "_")}`]);
-  return raw === null ? null : accountIdSchema.parse(raw);
+export type ChatwootAccount =
+  | { readonly kind: "set"; readonly accountId: number }
+  | { readonly kind: "unset" }
+  | { readonly kind: "invalid"; readonly variable: string };
+
+export function chatwootAccount(env: NodeJS.ProcessEnv, clientSlug: string): ChatwootAccount {
+  const variable = `CHATWOOT_ACCOUNT_ID_${clientSlug.toUpperCase().replaceAll("-", "_")}`;
+  const raw = blankToNull(env[variable]);
+  if (raw === null) return { kind: "unset" };
+  const parsed = accountIdSchema.safeParse(raw);
+  return parsed.success ? { kind: "set", accountId: parsed.data } : { kind: "invalid", variable };
 }
 
 function accountPath(cfg: ChatwootConfig, path: string): string {
@@ -113,16 +126,30 @@ type Outcome = {
   readonly replied: boolean;
 };
 
+type Message = z.infer<typeof messagesResponseSchema>["payload"][number];
+
+async function allMessages(cfg: ChatwootConfig, conversationId: number): Promise<Message[]> {
+  const messages: Message[] = [];
+  for (let page = 0; page < LIMITS.engineListPages; page += 1) {
+    const oldest = messages.at(-1)?.id;
+    const response = await requestJson(cfg.http, {
+      method: "GET",
+      path: accountPath(cfg, `/conversations/${conversationId}/messages`),
+      query: oldest === undefined ? [] : [["before", String(oldest)]],
+      schema: messagesResponseSchema,
+    });
+    messages.push(...response.payload.toSorted((a, b) => b.id - a.id));
+    if (response.payload.length < MESSAGES_PAGE_SIZE) break;
+  }
+  return messages;
+}
+
 async function conversationOutcome(
   cfg: ChatwootConfig,
   conversation: { id: number; created_at: number },
 ): Promise<Outcome | null> {
-  const response = await requestJson(cfg.http, {
-    method: "GET",
-    path: accountPath(cfg, `/conversations/${conversation.id}/messages`),
-    schema: messagesResponseSchema,
-  });
-  const ordered = response.payload.toSorted((a, b) => a.created_at - b.created_at || a.id - b.id);
+  const messages = await allMessages(cfg, conversation.id);
+  const ordered = messages.toSorted((a, b) => a.created_at - b.created_at || a.id - b.id);
   const sent = ordered.find((message) => message.message_type === MESSAGE_TYPE.outgoing);
   if (sent === undefined) return null;
   return {
@@ -273,6 +300,7 @@ export async function scheduleWhatsappCampaign(
     method: "POST",
     path: accountPath(cfg, "/campaigns"),
     idempotencyKey: input.idempotencyKey,
+    once: true,
     body: {
       campaign: {
         title: input.title,

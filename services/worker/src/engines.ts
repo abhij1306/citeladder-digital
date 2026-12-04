@@ -119,21 +119,31 @@ export async function pullEngineFixtures(
   };
 }
 
-type Pulled = { campaigns: MessagingCampaign[]; days: MessagingDay[]; reach: SegmentReach[] };
+type Pulled = {
+  readonly campaigns: Map<string, MessagingCampaign>;
+  readonly days: Map<string, MessagingDay>;
+  readonly reach: Map<string, SegmentReach>;
+};
+
+function addReach(reach: Map<string, SegmentReach>, record: SegmentReach): void {
+  const key = `${record.channel}\u0000${record.segmentId}`;
+  const reachable = (reach.get(key)?.reachable ?? 0) + record.reachable;
+  reach.set(key, { ...record, reachable });
+}
 
 async function drain(sources: readonly MessagingSource[], since: Date): Promise<Pulled> {
-  const pulled: Pulled = { campaigns: [], days: [], reach: [] };
+  const pulled: Pulled = { campaigns: new Map(), days: new Map(), reach: new Map() };
   for (const source of sources) {
     for await (const record of source.pull(since)) {
       switch (record.kind) {
         case "campaign":
-          pulled.campaigns.push(record);
+          pulled.campaigns.set(`${record.channel}\u0000${record.campaignId}`, record);
           break;
         case "day":
-          pulled.days.push(record);
+          pulled.days.set(`${record.channel}\u0000${record.campaignRef}\u0000${record.date}`, record);
           break;
         case "segment_reach":
-          pulled.reach.push(record);
+          addReach(pulled.reach, record);
           break;
         default: {
           const unreachable: never = record;
@@ -162,23 +172,27 @@ const PLATFORM_OF: Readonly<Record<MessagingChannel, Platform>> = { email: "emai
 
 async function writeMessaging(db: Database, tables: CleanTables, pulled: Pulled): Promise<number> {
   return db.transaction(async (tx) => {
-    if (pulled.campaigns.length > 0) {
-      await tx
-        .insert(tables.campaigns)
-        .values(
-          pulled.campaigns.map((campaign) => ({
-            platform: PLATFORM_OF[campaign.channel],
-            campaignId: campaign.campaignId,
-            name: campaign.name,
-            status: campaign.status,
-          })),
-        )
-        .onConflictDoUpdate({
-          target: [tables.campaigns.platform, tables.campaigns.campaignId],
-          set: { name: sql.raw(`excluded."name"`), status: sql.raw(`excluded."status"`) },
-        });
-    }
-    await chunks(pulled.days).reduce<Promise<unknown>>(
+    await chunks([...pulled.campaigns.values()]).reduce<Promise<unknown>>(
+      (previous, batch) =>
+        previous.then(() =>
+          tx
+            .insert(tables.campaigns)
+            .values(
+              batch.map((campaign) => ({
+                platform: PLATFORM_OF[campaign.channel],
+                campaignId: campaign.campaignId,
+                name: campaign.name,
+                status: campaign.status,
+              })),
+            )
+            .onConflictDoUpdate({
+              target: [tables.campaigns.platform, tables.campaigns.campaignId],
+              set: { name: sql.raw(`excluded."name"`), status: sql.raw(`excluded."status"`) },
+            }),
+        ),
+      Promise.resolve(),
+    );
+    await chunks([...pulled.days.values()]).reduce<Promise<unknown>>(
       (previous, batch) =>
         previous.then(() =>
           tx
@@ -207,7 +221,7 @@ async function writeMessaging(db: Database, tables: CleanTables, pulled: Pulled)
       Promise.resolve(),
     );
     const updated = await Promise.all(
-      pulled.reach.map((reach) =>
+      [...pulled.reach.values()].map((reach) =>
         tx
           .update(tables.segments)
           .set(reachUpdate(reach))
@@ -231,8 +245,8 @@ export async function pullMessaging(
   return {
     kind: "pulled",
     sources: input.sources.map((source) => source.channel).join(","),
-    campaigns: pulled.campaigns.length,
-    messagingDays: pulled.days.length,
+    campaigns: pulled.campaigns.size,
+    messagingDays: pulled.days.size,
     segmentsReached,
   };
 }

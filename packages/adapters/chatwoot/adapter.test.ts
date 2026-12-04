@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { collect, loadScenarios, replayHttp } from "../kit/testing.ts";
 import {
   chatwoot,
-  chatwootAccountId,
+  chatwootAccount,
   chatwootHttpFromEnv,
   scheduleWhatsappCampaign,
   type ChatwootConfig,
@@ -125,6 +125,12 @@ describe("Chatwoot adapter contract", () => {
     expect(replay.unused()).toEqual([]);
   });
 
+  it("never retries the create call, so a lost response cannot schedule the campaign twice", async () => {
+    const { cfg, replay } = setup("schedule_create_fails");
+    await expect(scheduleWhatsappCampaign(cfg, WINTER, consentMissing(0))).rejects.toThrow("HTTP 502");
+    expect(replay.calls.filter((call) => call.method === "POST" && call.path.endsWith("/campaigns"))).toHaveLength(1);
+  });
+
   it("returns the campaign an earlier attempt created for the same idempotency key", async () => {
     const { cfg, replay } = setup("schedule_repeat");
     await expect(scheduleWhatsappCampaign(cfg, WINTER, consentMissing(0))).resolves.toEqual({
@@ -170,8 +176,15 @@ describe("Chatwoot adapter contract", () => {
     const settings = { fetch: () => Promise.reject(new Error("unused")), logger: setup("health").cfg.http.logger };
     expect(chatwootHttpFromEnv(env, settings)).toMatchObject({ baseUrl: BASE, headers: { api_access_token: "t" } });
     expect(chatwootHttpFromEnv({ CHATWOOT_BASE_URL: BASE }, settings)).toBeNull();
-    expect(chatwootAccountId(env, "demo-home")).toBe(7);
-    expect(chatwootAccountId(env, "other")).toBeNull();
+    expect(chatwootAccount(env, "demo-home")).toEqual({ kind: "set", accountId: 7 });
+    expect(chatwootAccount(env, "other")).toEqual({ kind: "unset" });
+    expect(chatwootAccount({ CHATWOOT_ACCOUNT_ID_ACME: "acme-1" }, "acme")).toEqual({
+      kind: "invalid",
+      variable: "CHATWOOT_ACCOUNT_ID_ACME",
+    });
+    expect(() =>
+      chatwootHttpFromEnv({ CHATWOOT_BASE_URL: "chatwoot:3000", CHATWOOT_API_TOKEN: "t" }, settings),
+    ).toThrow("CHATWOOT_BASE_URL must be an http(s) URL");
     expect(
       chatwootUrl("https://chat.agency.example", { kind: "conversation", accountId: 7, conversationId: 501 }),
     ).toBe("https://chat.agency.example/app/accounts/7/conversations/501");
