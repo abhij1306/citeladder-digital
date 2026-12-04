@@ -1,0 +1,221 @@
+import { cleanup, render, screen, within } from "@testing-library/react";
+import { Home } from "lucide-react";
+import { afterEach, describe, expect, it } from "vitest";
+import {
+  AiSummary,
+  Badge,
+  Button,
+  ChartCard,
+  Delta,
+  EmptyState,
+  ErrorState,
+  KpiRow,
+  PageHeader,
+  Sidebar,
+  SidebarGroup,
+  SidebarItem,
+  SidebarNav,
+  Skeleton,
+  Stat,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+  Tabs,
+  TabsList,
+  TabsTrigger,
+  Text,
+  kpiColumns,
+} from "../index";
+
+afterEach(cleanup);
+
+describe("Text", () => {
+  it("renders a role as one token set and a secondary ink", () => {
+    render(
+      <Text as="p" variant="figure" tone="secondary">
+        ₹4.8L
+      </Text>,
+    );
+    const figure = screen.getByText("₹4.8L");
+    expect(figure.tagName).toBe("P");
+    expect(figure.className).toContain("text-2xl leading-8 font-semibold tabular-nums");
+    expect(figure.className).toContain("text-muted-foreground");
+  });
+});
+
+describe("Button", () => {
+  it("fills only the primary action with the accent and keeps the soft edge on others", () => {
+    render(
+      <>
+        <Button variant="primary">Approve</Button>
+        <Button>Edit amounts</Button>
+      </>,
+    );
+    expect(screen.getByRole("button", { name: "Approve" }).className).toContain("bg-primary");
+    const secondary = screen.getByRole("button", { name: "Edit amounts" });
+    expect(secondary.className).toContain("shadow-control");
+    expect(secondary.className).toContain("h-8");
+    expect(secondary.getAttribute("type")).toBe("button");
+  });
+});
+
+describe("Status chips", () => {
+  it("pair every status hue with a glyph and a word", () => {
+    render(<Badge tone="negative">Needs attention</Badge>);
+    const chip = screen.getByText("Needs attention").parentElement;
+    expect(chip?.querySelector("svg")).not.toBeNull();
+    expect(chip?.className).toContain("text-negative");
+  });
+
+  it("say the direction of a change in words", () => {
+    render(<Delta change={{ trend: "up", good: true, text: "18%" }} />);
+    expect(screen.getByText("Up").className).toContain("sr-only");
+    expect(screen.getByText("Up").parentElement?.textContent).toBe("Up18%");
+  });
+});
+
+describe("KPI row", () => {
+  it("takes its columns from the figure count without a 2 + 1 orphan", () => {
+    expect(kpiColumns(4)).toContain("sm:grid-cols-2");
+    expect(kpiColumns(3)).not.toContain("sm:grid-cols-2");
+  });
+
+  it("shows label and value as a term and its description", () => {
+    render(
+      <KpiRow>
+        <Stat
+          label="Attributed revenue"
+          value="₹4.8L"
+          change={{ trend: "up", good: true, text: "18%" }}
+          hint="214 orders"
+        />
+        <Stat label="Spend" value="₹1.26L" />
+      </KpiRow>,
+    );
+    const terms = screen.getAllByRole("term").map((term) => term.textContent);
+    expect(terms[0]).toContain("Attributed revenue");
+    expect(screen.getByRole("button", { name: "About Attributed revenue" })).toBeDefined();
+    expect(screen.getAllByRole("definition")[1]?.textContent).toBe("₹1.26L");
+  });
+});
+
+describe("Tabs", () => {
+  it("put counts in brackets after the label", () => {
+    render(
+      <Tabs defaultValue="review">
+        <TabsList aria-label="Action status">
+          <TabsTrigger value="review" label="To review" count={12} />
+          <TabsTrigger value="verified" label="Verified" count={19} />
+        </TabsList>
+      </Tabs>,
+    );
+    expect(screen.getByRole("tab", { name: "To review (12)", selected: true })).toBeDefined();
+    expect(screen.getByRole("tab", { name: "Verified (19)", selected: false })).toBeDefined();
+  });
+});
+
+describe("Table", () => {
+  it("renders 36 px heads and 40 px rows with numeric cells aligned to the end", () => {
+    render(
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead identity>Channel</TableHead>
+            <TableHead numeric>Spend</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          <TableRow>
+            <TableCell identity>Meta ads</TableCell>
+            <TableCell numeric>₹78,000</TableCell>
+          </TableRow>
+        </TableBody>
+      </Table>,
+    );
+    expect(screen.getByRole("columnheader", { name: "Spend" }).className).toContain("h-9");
+    const cell = screen.getByRole("cell", { name: "₹78,000" });
+    expect(cell.className).toContain("h-10");
+    expect(cell.className).toContain("text-right");
+  });
+});
+
+describe("Shell parts", () => {
+  it("marks the current page in the sidebar", () => {
+    render(
+      <Sidebar>
+        <SidebarNav label="Main navigation">
+          <SidebarGroup>
+            <SidebarItem href="/c/demo" icon={Home} label="Home" current />
+            <SidebarItem href="/c/demo/actions" icon={Home} label="Actions" count={12} />
+          </SidebarGroup>
+        </SidebarNav>
+      </Sidebar>,
+    );
+    const nav = screen.getByRole("navigation", { name: "Main navigation" });
+    expect(within(nav).getByRole("link", { name: "Home" }).getAttribute("aria-current")).toBe("page");
+    expect(
+      within(nav)
+        .getByRole("link", { name: /^Actions,\s?12$/ })
+        .getAttribute("aria-current"),
+    ).toBeNull();
+  });
+
+  it("gives every page one h1 under its breadcrumbs", () => {
+    render(<PageHeader title="Revenue truth" crumbs={[{ label: "Demo Home Textiles" }, { label: "Insights" }]} />);
+    expect(screen.getByRole("heading", { level: 1, name: "Revenue truth" })).toBeDefined();
+    expect(within(screen.getByRole("navigation", { name: "Breadcrumb" })).getByText("Insights")).toBeDefined();
+  });
+});
+
+describe("AI summary", () => {
+  it("labels the sentence and links to its Actions", () => {
+    render(<AiSummary action={{ label: "Review Action", href: "/c/demo/actions/1" }}>1 Action raised.</AiSummary>);
+    const banner = screen.getByRole("complementary", { name: "AI summary" });
+    expect(within(banner).getByRole("link", { name: "Review Action" }).getAttribute("href")).toBe("/c/demo/actions/1");
+  });
+});
+
+describe("States", () => {
+  it("say what is true and offer one next step", () => {
+    render(
+      <EmptyState title="No orders yet" action={<Button variant="primary">Connect Shopify</Button>}>
+        Shopify syncs every hour.
+      </EmptyState>,
+    );
+    expect(screen.getByRole("heading", { name: "No orders yet" })).toBeDefined();
+    expect(screen.getAllByRole("button")).toHaveLength(1);
+  });
+
+  it("keep failures inline with a reference", () => {
+    render(<ErrorState what="Revenue did not load." reference="req_42" retry={<Button>Retry</Button>} copy={null} />);
+    expect(screen.getByRole("alert").textContent).toContain("Ref req_42");
+  });
+
+  it("hide skeleton blocks from assistive technology", () => {
+    const { container } = render(<Skeleton className="h-8 w-24" />);
+    expect(container.firstElementChild?.getAttribute("aria-hidden")).toBe("true");
+  });
+});
+
+describe("Chart card", () => {
+  it("describes its chart in text and shows legend figures", () => {
+    render(
+      <ChartCard
+        title="Claimed vs matched revenue"
+        description="Meta ads claimed ₹2.9L; ₹2.1L matched Shopify."
+        legend={[
+          { series: "chart-3", label: "Platform claim", value: "₹6.1L" },
+          { series: "chart-1", label: "Matched to Shopify", value: "₹4.8L" },
+        ]}
+      >
+        <div />
+      </ChartCard>,
+    );
+    expect(screen.getByRole("heading", { level: 2, name: "Claimed vs matched revenue" })).toBeDefined();
+    expect(screen.getByText("Meta ads claimed ₹2.9L; ₹2.1L matched Shopify.").tagName).toBe("FIGCAPTION");
+    expect(screen.getByText("₹4.8L")).toBeDefined();
+  });
+});
