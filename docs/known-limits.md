@@ -24,12 +24,12 @@ Fixed after handover (PR-data-writers-a): wizard-added connections are checked o
 
 ## Data and writers that do not exist yet
 
-- **Per-flow orders and revenue:** `flow_steps_daily` orders and revenue stay 0, and Home shows Abandoned checkout from campaign data only.
-- **Segment membership:** no rule-based writer fills `contacts.segments`. Segments come from engines and the demo.
+- **Per-flow orders and revenue:** fixed in PR-data-writers-b (`attribute_flows`). Matching is by offer code or UTM within 7 days of a send day, not by per-contact send logs (n8n reports step counts, not who received a send). The demo's orders carry no `CART5` code or abandoned-checkout UTM, so Abandoned checkout shows 0 orders. Home's "Running now" still shows Abandoned checkout from campaign data.
+- **Segment membership:** fixed in PR-data-writers-b (`update_segments`) for rules on warehouse fields (opt-ins, city, order count, spend, last order, consent). Rules on CRM-only fields (job title and the like) stay engine-owned.
 - **Segment AI notes:** none. Contacts shows "not measured".
 - **Connection checks** for GA4 and WhatsApp use warehouse freshness; nothing writes `ai_referrals_daily` yet, so a GA4 connection shows Needs attention until a GA4 reader exists. Shopify and Google Ads also use freshness, so a store with no orders for 3 days shows Needs attention.
 - **Price mismatches:** "not measured" until the `audit_feed` job writes `feed_issues` for a real feed.
-- **Competitor ads:** no worker schedule pulls Meta Ad Library ads yet (the `pull_competitor_ads` job). Tagging re-runs on ads with empty tags. The screen's as-of date and the worker's as-of date are not aligned. `creatives.first_seen` is not filled.
+- **Competitor ads:** `pull_competitor_ads` runs daily since PR-data-writers-b; API pulls store no asset files (the Ad Library returns snapshot links, not media). Tagging re-runs on ads with empty tags. The screen's as-of date and the worker's as-of date are not aligned. `creatives.first_seen` is not filled.
 - **Airbyte raw rows** are read in id order. With append-mode syncs, read them in `_airbyte_extracted_at` order once the first incremental connection lands.
 - The Airbyte path (`INGEST_MODE=airbyte`) was tested against recorded API shapes only. Watch the first real sync of each client in the worker logs.
 

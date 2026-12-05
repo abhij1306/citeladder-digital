@@ -13,7 +13,7 @@ import {
 } from "./adapter.ts";
 import { flowWebhookUrl, workflowCanvasUrl } from "./links.ts";
 import { FLOW_PARAMS, FLOW_TEMPLATES, templateFileSchema, type FlowSettings } from "./schemas.ts";
-import { buildWorkflow, flowRefFor, loadTemplate, templateDefaults } from "./templates.ts";
+import { buildWorkflow, FLOW_SEND_STEPS, flowRefFor, loadTemplate, templateDefaults } from "./templates.ts";
 
 const BASE = "http://n8n.test";
 const connectionsSchema = z.record(
@@ -262,6 +262,13 @@ describe("n8n adapter contract", () => {
 });
 
 describe("flow templates", () => {
+  it.each(FLOW_TEMPLATES)("%s names attribution send steps that exist in the template", (template) => {
+    const names = new Set(loadTemplate(template).nodes.map((node) => node.name));
+    const sends = FLOW_SEND_STEPS[template];
+    expect(sends.every((send) => names.has(send.node))).toBe(true);
+    expect(sends.some((send) => send.sendsOfferCode)).toBe(true);
+  });
+
   it.each(FLOW_TEMPLATES)("%s ships valid default params, one webhook and only role-bound credentials", (template) => {
     const file = loadTemplate(template);
     expect(FLOW_PARAMS[template].safeParse(file.staticData.global.params).success).toBe(true);

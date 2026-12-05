@@ -29,6 +29,9 @@ Schedules run in Asia/Kolkata (`docs/02-data-model.md`, `docs/03-ai-layer.md`). 
 | `pull_engines` | hourly :20 | Listmonk, Chatwoot, Twenty, n8n and Postiz stats |
 | `pull_citeladder` | Monday 05:00 | `visibility_weekly` (Home's AI answers row, `paid_vs_ai_answers`) |
 | `check_connections` | hourly :35 and when a connection is added | Connections state, last good check and error |
+| `pull_competitor_ads` | daily 03:30 (needs `META_AD_LIBRARY_TOKEN`) | Competitor ads from Meta Ad Library |
+| `update_segments` | hourly :45, after each refresh and engine pull, and when a segment rule is saved | Segment members and counts for rules on warehouse fields |
+| `attribute_flows` | after each refresh and engine pull | Flow orders and revenue (Flows screen) |
 | `actions_sweep` | every 5 minutes | Action execution and measurement |
 
 ## Users

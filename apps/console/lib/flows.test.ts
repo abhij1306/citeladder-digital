@@ -2,7 +2,7 @@ import type { FlowRow, StepTotal } from "@citeladder/db";
 import { flowChangeSchema } from "@citeladder/core";
 import { describe, expect, it } from "vitest";
 import { inputValue, paramSchema, waitParam, CODE_PARAM, PERCENT_PARAM } from "./flow-params";
-import { duration, entered, flowPath, flowRefFromSegment, flowSteps } from "./flows";
+import { duration, entered, flowPath, flowRefFromSegment, flowResults, flowSteps } from "./flows";
 
 const FLOW: FlowRow = {
   flowRef: "abandoned_checkout:checkout_no_order_7d",
@@ -25,15 +25,24 @@ const total = (stepRef: string, entered: number, completed: number): StepTotal =
   stepRef,
   entered,
   completed,
+  orders: 0,
+  revenuePaise: 0,
 });
 
 const TOTALS: StepTotal[] = [
   total("Checkout started", 412, 412),
-  total("WhatsApp reminder", 388, 388),
+  { ...total("WhatsApp reminder", 388, 388), orders: 12, revenuePaise: 1_440_000 },
   total("Still abandoned after reminder?", 388, 347),
-  total("Email offer", 301, 301),
+  { ...total("Email offer", 301, 301), orders: 29, revenuePaise: 3_625_000 },
   total("Add to retargeting audience", 284, 284),
-  { flowRef: "welcome_series:new_subscribers", stepRef: "Checkout started", entered: 9, completed: 9 },
+  {
+    flowRef: "welcome_series:new_subscribers",
+    stepRef: "Checkout started",
+    entered: 9,
+    completed: 9,
+    orders: 4,
+    revenuePaise: 90_000,
+  },
 ];
 
 describe("flow steps", () => {
@@ -57,6 +66,8 @@ describe("flow steps", () => {
     ]);
     expect(steps[5]?.sub).toBe("Code CART5");
     expect(entered(steps)).toBe(412);
+    expect(steps[2]).toMatchObject({ orders: 12, revenuePaise: 1_440_000 });
+    expect(flowResults(steps)).toEqual({ orders: 41, revenuePaise: 5_065_000 });
   });
 
   it("counts a step with no executions in the window as zero and keeps unknown templates readable", () => {

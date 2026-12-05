@@ -3,6 +3,7 @@ import { cleanObject, cleanTablesFor, type Database } from "@citeladder/db";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 import { isCountedOrder } from "../match/rules.ts";
+import { FLOW_SEND_STEPS, type SendStep } from "@citeladder/adapters/n8n";
 
 export type AttributionFlow = {
   readonly flowRef: string;
@@ -33,7 +34,10 @@ export type FlowCredit = {
 };
 
 type Method = "coupon" | "utm";
-type Candidate = { readonly flowRef: string; readonly method: Method; readonly anchor: string };
+type Touch = { readonly stepRef: string; readonly date: string; readonly rank: number };
+type Candidate = Touch & { readonly flowRef: string; readonly method: Method };
+
+const templateSends = new Map<string, readonly SendStep[]>(Object.entries(FLOW_SEND_STEPS));
 
 function folded(value: string | null): string {
   return (value ?? "").trim().toLowerCase();
@@ -47,29 +51,35 @@ function methodFor(flow: AttributionFlow, order: AttributionOrder): Method | nul
   return null;
 }
 
-function latestSendDay(sendDays: readonly string[], day: string): string | null {
-  const earliest = addDays(day, -LIMITS.flowAttributionDays);
-  return sendDays.findLast((sent) => sent <= day && sent >= earliest) ?? null;
+function touchSteps(flow: AttributionFlow, method: Method): ReadonlyMap<string, number> | null {
+  const sends = templateSends.get(flow.template ?? "") ?? [];
+  const offered = sends.filter((send) => send.sendsOfferCode);
+  const steps = method === "coupon" && offered.length > 0 ? offered : sends;
+  return steps.length === 0 ? null : new Map(steps.map((send, index) => [send.node, index]));
+}
+
+function laterTouch(left: Touch | null, right: Touch): Touch {
+  if (left === null) return right;
+  if (left.date !== right.date) return left.date > right.date ? left : right;
+  return left.rank >= right.rank ? left : right;
+}
+
+function lastTouch(
+  rows: readonly FlowStepDayRow[],
+  input: { readonly steps: ReadonlyMap<string, number> | null; readonly day: string },
+): Touch | null {
+  const earliest = addDays(input.day, -LIMITS.flowAttributionDays);
+  return rows.reduce<Touch | null>((best, row) => {
+    if (row.completed <= 0 || row.date > input.day || row.date < earliest) return best;
+    const rank = input.steps === null ? 0 : input.steps.get(row.stepRef);
+    return rank === undefined ? best : laterTouch(best, { stepRef: row.stepRef, date: row.date, rank });
+  }, null);
 }
 
 function better(left: Candidate, right: Candidate): Candidate {
   if (left.method !== right.method) return left.method === "coupon" ? left : right;
-  if (left.anchor !== right.anchor) return left.anchor > right.anchor ? left : right;
+  if (left.date !== right.date) return left.date > right.date ? left : right;
   return left.flowRef <= right.flowRef ? left : right;
-}
-
-function entrySteps(days: readonly FlowStepDayRow[]): Map<string, string> {
-  const best = new Map<string, FlowStepDayRow>();
-  for (const row of days) {
-    const key = `${row.flowRef}|${row.date}`;
-    const current = best.get(key);
-    const wins =
-      current === undefined ||
-      row.entered > current.entered ||
-      (row.entered === current.entered && row.stepRef < current.stepRef);
-    if (wins) best.set(key, row);
-  }
-  return new Map([...best].map(([key, row]) => [key, row.stepRef]));
 }
 
 export function attributeFlowOrders(input: {
@@ -77,17 +87,9 @@ export function attributeFlowOrders(input: {
   readonly days: readonly FlowStepDayRow[];
   readonly orders: readonly AttributionOrder[];
 }): FlowCredit[] {
-  const sendDays = new Map(
-    input.flows.map((flow) => [
-      flow.flowRef,
-      [
-        ...new Set(
-          input.days.filter((row) => row.flowRef === flow.flowRef && row.completed > 0).map((row) => row.date),
-        ),
-      ].toSorted(),
-    ]),
+  const rowsByFlow = new Map(
+    input.flows.map((flow) => [flow.flowRef, input.days.filter((row) => row.flowRef === flow.flowRef)]),
   );
-  const entry = entrySteps(input.days);
   const counted = new Set<string>();
   const credits = new Map<
     string,
@@ -99,25 +101,24 @@ export function attributeFlowOrders(input: {
   for (const order of ordered) {
     const candidates = input.flows.flatMap((flow): Candidate[] => {
       const method = methodFor(flow, order);
-      const anchor = method === null ? null : latestSendDay(sendDays.get(flow.flowRef) ?? [], order.day);
-      return method === null || anchor === null ? [] : [{ flowRef: flow.flowRef, method, anchor }];
+      if (method === null) return [];
+      const touch = lastTouch(rowsByFlow.get(flow.flowRef) ?? [], { steps: touchSteps(flow, method), day: order.day });
+      return touch === null ? [] : [{ ...touch, flowRef: flow.flowRef, method }];
     });
     const chosen = candidates.reduce<Candidate | null>(
       (best, next) => (best === null ? next : better(best, next)),
       null,
     );
     if (chosen === null) continue;
-    const stepRef = entry.get(`${chosen.flowRef}|${chosen.anchor}`);
-    if (stepRef === undefined) continue;
     if (order.customerKey !== null) {
-      const contact = `${chosen.flowRef}|${chosen.anchor}|${order.customerKey}`;
+      const contact = `${chosen.flowRef}|${chosen.stepRef}|${chosen.date}|${order.customerKey}`;
       if (counted.has(contact)) continue;
       counted.add(contact);
     }
-    const key = `${chosen.flowRef}|${stepRef}|${order.day}`;
+    const key = `${chosen.flowRef}|${chosen.stepRef}|${order.day}`;
     const credit = credits.get(key) ?? {
       flowRef: chosen.flowRef,
-      stepRef,
+      stepRef: chosen.stepRef,
       date: order.day,
       orders: 0,
       revenuePaise: 0,

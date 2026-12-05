@@ -20,12 +20,13 @@ import {
   TableRow,
   Text,
 } from "@citeladder/ui";
+import { formatInrCell } from "@citeladder/core";
 import { ExternalLink } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { flushSync } from "react-dom";
 import { inputValue, paramError, paramSchema, type ParamSpec } from "@/lib/flow-params";
-import { entered, type StepView } from "@/lib/flows";
+import { entered, flowResults, type StepView } from "@/lib/flows";
 import {
   awaitsWorker,
   freshKey,
@@ -160,8 +161,13 @@ export function FlowScreen({ client, flow, steps, periodLabel }: Readonly<FlowSc
   const edits = editsOf(steps);
   const current = steps.find((view) => view.id === selected);
   const sends = steps.flatMap((view) =>
-    MESSAGE_KINDS.has(view.kind) && view.count !== null ? [{ id: view.id, reached: view.count.value }] : [],
+    MESSAGE_KINDS.has(view.kind) && view.count !== null
+      ? [{ id: view.id, reached: view.count.value, orders: view.orders, revenuePaise: view.revenuePaise }]
+      : [],
   );
+  const results = flowResults(steps);
+  const enteredCount = entered(steps);
+  const enteredText = enteredCount === null ? null : count(enteredCount);
   const url = `/api/c/${client.id}/flows/${encodeURIComponent(flow.ref)}`;
 
   const send = async (change: Record<string, unknown>) => {
@@ -265,16 +271,16 @@ export function FlowScreen({ client, flow, steps, periodLabel }: Readonly<FlowSc
             <CardBody>
               <dl className="m-0 grid grid-cols-3 gap-4">
                 {[
-                  { label: "Entered", value: entered(steps) },
-                  { label: "Ordered", value: null },
-                  { label: "Revenue", value: null },
+                  { label: "Entered", value: enteredText },
+                  { label: "Ordered", value: count(results.orders) },
+                  { label: "Revenue", value: formatInrCell(results.revenuePaise) },
                 ].map((figure) => (
                   <div key={figure.label} className="flex min-w-0 flex-col gap-1">
                     <Text as="dt" tone="secondary" className="truncate">
                       {figure.label}
                     </Text>
                     <Text as="dd" variant="figure" className="m-0">
-                      {figure.value === null ? <Absence reason="not_measured" /> : count(figure.value)}
+                      {figure.value ?? <Absence reason="not_measured" />}
                     </Text>
                   </div>
                 ))}
@@ -316,12 +322,8 @@ export function FlowScreen({ client, flow, steps, periodLabel }: Readonly<FlowSc
                         {row.id}
                       </TableCell>
                       <TableCell numeric>{count(row.reached)}</TableCell>
-                      <TableCell numeric>
-                        <Absence reason="not_measured" />
-                      </TableCell>
-                      <TableCell numeric>
-                        <Absence reason="not_measured" />
-                      </TableCell>
+                      <TableCell numeric>{count(row.orders)}</TableCell>
+                      <TableCell numeric>{formatInrCell(row.revenuePaise)}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>

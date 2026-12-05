@@ -28,12 +28,21 @@ const flowSchema = z
 export type FlowRow = z.output<typeof flowSchema>;
 
 const stepSchema = z
-  .object({ flow_ref: z.string(), step_ref: z.string(), entered: count, completed: count })
+  .object({
+    flow_ref: z.string(),
+    step_ref: z.string(),
+    entered: count,
+    completed: count,
+    orders: count,
+    revenue_paise: count,
+  })
   .transform((row) => ({
     flowRef: row.flow_ref,
     stepRef: row.step_ref,
     entered: row.entered,
     completed: row.completed,
+    orders: row.orders,
+    revenuePaise: row.revenue_paise,
   }));
 export type StepTotal = z.output<typeof stepSchema>;
 
@@ -44,7 +53,8 @@ export type StepQuery = { readonly clientId: string; readonly range: PeriodRange
 export async function stepTotals(db: Database, query: StepQuery): Promise<StepTotal[]> {
   const schema = sql.identifier(cleanSchemaName(query.clientId));
   const onlyFlow = query.flowRef === undefined ? sql`` : sql`and flow_ref = ${query.flowRef}`;
-  const rows = await db.execute(sql`select flow_ref, step_ref, sum(entered) as entered, sum(completed) as completed
+  const rows = await db.execute(sql`select flow_ref, step_ref, sum(entered) as entered, sum(completed) as completed,
+      sum(orders) as orders, sum(revenue_paise) as revenue_paise
     from ${schema}.flow_steps_daily
     where date >= ${query.range.from}::date and date < ${addDays(query.range.to, 1)}::date ${onlyFlow}
     group by flow_ref, step_ref
