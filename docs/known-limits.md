@@ -57,6 +57,7 @@ Fixed after handover: agents read Google Ads, Meta, GA4 and CiteLadder through `
 - Consent checks: flows re-read consent from Shopify before each send; Listmonk scheduling needs an email consent check over the campaign's reachable subscribers; messaging Actions execute only within 90 minutes of `send_at`. Verify them on the first real campaign of each channel.
 - Per-client n8n credentials are created by hand in n8n (operator guide).
 - Real Postiz recordings for contract tests need a connected channel.
+- Postiz downloads Prisma from the npm registry each time its container starts (`pnpm dlx prisma db push` in the image). The apps host needs outbound access to `registry.npmjs.org`; behind a TLS-intercepting proxy the container restarts until it is unhealthy.
 - Client offboarding (delete schemas, engine data and backups older than 30 days) is a manual procedure. Archive marks the client inactive and turns off its checks; it deletes nothing.
 
 ## Build and test notes
@@ -64,6 +65,5 @@ Fixed after handover: agents read Google Ads, Meta, GA4 and CiteLadder through `
 - `services/worker/src/jobs.test.ts` (BullMQ) timed out once under full-suite load and passed on rerun.
 - A failure in the chromium Playwright project skips the `demo-writers` specs that depend on it.
 - E2E seeding runs in Playwright `globalSetup` (`e2e/seed-demo.ts`). New specs must not reseed.
-- Prettier flags `packages/agents/src/harness.ts` and `services/worker/src/skills/run.test.ts` on `main`.
 - `pnpm db:seed --scale` (1M orders) was deferred.
 - The install gate (T051) and the nightly workflow ran `install.sh` in a fresh Ubuntu container, not on a real VM. Run `install.sh` on the production host and keep its output.

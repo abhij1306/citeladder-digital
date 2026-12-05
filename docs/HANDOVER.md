@@ -28,7 +28,7 @@ An internal Console where Cube27 marketers see each client's marketing in one pl
 | Mocks | `mocks/server`, `mocks/fixtures` | Fake Shopify, Google Ads, Meta (Marketing API and Ad Library), WhatsApp Cloud API, GA4, CiteLadder and their MCP servers. The generator builds the demo client `demo_home_textiles` |
 | Install | `deploy/` | `install.sh`, `upgrade.sh`, `uninstall.sh`, nightly backups with a weekly restore test, Uptime Kuma, Caddy, Cloudflare Tunnel, Airbyte |
 
-Quality at handover: CI green on `main`, with lint, typecheck, `check:policy`, about 890 unit and integration tests, 72 Playwright tests with axe in light and dark, and `pnpm eval` at 100 % on FakeRuntime. The nightly workflow builds every image and runs `install.sh` in a fresh Ubuntu container. Final screenshots are in `docs/screens/final/`.
+Quality at handover: CI green on `main`, with lint, typecheck, `check:policy`, 915 unit and integration tests (913 passed, 2 skipped: `@live` and the n8n flow run), 81 Playwright tests with axe in light and dark, and `pnpm eval` at 100 % on FakeRuntime (32/32 scenarios). The nightly workflow builds every image and runs `install.sh` with all six engines in a fresh Ubuntu container. Final acceptance passed on 2026-12-05 (`progress.md`, "Final acceptance"). Final screenshots are in `docs/screens/final/`.
 
 ## 2. Install
 
