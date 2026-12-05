@@ -15,21 +15,16 @@ import {
   Text,
 } from "@citeladder/ui";
 import { ChevronDown, ExternalLink, MoreHorizontal } from "lucide-react";
+import { engineAnswerSchema, type EngineAnswer } from "@citeladder/core";
 import { useRef, useState, type FormEvent } from "react";
 import { z } from "zod";
 import type { RowMenu } from "@/lib/campaigns";
+import { queuedText } from "@/lib/send-write";
 
 const VERBS = ["schedule", "pause", "test"] as const;
 type Verb = (typeof VERBS)[number];
 type CampaignTarget = { readonly ref: string; readonly name: string };
 
-const outcomeSchema = z.object({
-  outcome: z.discriminatedUnion("kind", [
-    z.object({ kind: z.enum(["applied", "unchanged"]), ref: z.string() }),
-    z.object({ kind: z.enum(["drifted", "refused"]), note: z.string() }),
-    z.object({ kind: z.enum(["not_connected", "unsupported", "past", "failed"]) }),
-  ]),
-});
 const problemSchema = z.object({ error: z.object({ fields: z.array(z.string()).default([]) }) });
 
 type Sent =
@@ -72,14 +67,14 @@ async function sendChange(url: string, body: unknown, verb: Verb): Promise<Sent>
         ? { kind: "field", text: copy[verb].invalid }
         : { kind: "notice", text: FAILED };
     }
-    const parsed = outcomeSchema.safeParse(json);
+    const parsed = engineAnswerSchema.safeParse(json);
     return parsed.success ? outcomeText(parsed.data.outcome) : { kind: "notice", text: FAILED };
   } catch {
     return { kind: "notice", text: FAILED };
   }
 }
 
-function outcomeText(outcome: z.output<typeof outcomeSchema>["outcome"]): Sent {
+function outcomeText(outcome: EngineAnswer): Sent {
   switch (outcome.kind) {
     case "applied":
     case "unchanged":
@@ -99,6 +94,13 @@ function outcomeText(outcome: z.output<typeof outcomeSchema>["outcome"]): Sent {
       };
     case "past":
       return { kind: "field", text: "Choose a valid time in the future." };
+    case "queued":
+      return { kind: "notice", text: queuedText("Listmonk") };
+    case "unavailable":
+      return {
+        kind: "notice",
+        text: "The worker did not take the change. Reload the page to check the campaign before trying again.",
+      };
     default: {
       const unreachable: never = outcome;
       return unreachable;

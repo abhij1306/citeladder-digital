@@ -145,9 +145,7 @@ describe.skipIf(adminUrl === undefined)("skill runs in the worker", () => {
     const report = skillReportSchema.parse(run.report);
     expect(report.answer).toContain("Search: brand and bed covers returned 0.00×");
     expect(report.partial).toBe(false);
-    expect(report.actions_raised.map((action) => action.fingerprint)).toEqual([
-      "skill:add_negative:google:5000001002",
-    ]);
+    expect(report.actions_raised.map((action) => action.fingerprint)).toEqual(["skill:add_negative:google:5000001002"]);
     expect(run.reportMd).toContain("# Keyword audit");
 
     const raised = await demo.database.db

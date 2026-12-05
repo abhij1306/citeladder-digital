@@ -26,7 +26,7 @@ import { useState, type FormEvent } from "react";
 import { flushSync } from "react-dom";
 import { inputValue, paramError, paramSchema, type ParamSpec } from "@/lib/flow-params";
 import { entered, type StepView } from "@/lib/flows";
-import { outcomeNotice, SEND_FAILED, sendWrite } from "@/lib/send-write";
+import { outcomeNotice, SEND_FAILED, sendWrite, type Notice } from "@/lib/send-write";
 
 export type FlowScreenProps = {
   readonly client: { readonly id: string; readonly name: string };
@@ -41,7 +41,6 @@ export type FlowScreenProps = {
   readonly periodLabel: string;
 };
 
-type Notice = { readonly tone: "done" | "problem"; readonly text: string };
 type Errors = Readonly<Record<string, string>>;
 
 const FORM_ID = "flow-params";
@@ -167,9 +166,9 @@ export function FlowScreen({ client, flow, steps, periodLabel }: Readonly<FlowSc
       setNotice({ tone: "problem", text: SEND_FAILED });
       return;
     }
-    const text = outcomeNotice(sent.outcome, "n8n");
-    setNotice(text === null ? { tone: "done", text: "Saved in n8n." } : { tone: "problem", text });
-    if (text === null) router.refresh();
+    const outcome = outcomeNotice(sent.outcome, "n8n");
+    setNotice(outcome ?? { tone: "done", text: "Saved in n8n." });
+    if (outcome?.tone !== "problem") router.refresh();
   };
 
   const save = async (event: FormEvent<HTMLFormElement>) => {

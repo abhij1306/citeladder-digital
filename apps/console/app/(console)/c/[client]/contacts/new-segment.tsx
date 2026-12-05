@@ -2,9 +2,9 @@
 
 import { Button, Choice, Dialog, DialogClose, DialogContent, DialogTrigger, Field, Text } from "@citeladder/ui";
 import { useRouter } from "next/navigation";
+import { newSegmentSchema } from "@citeladder/core";
 import { useState, type FormEvent } from "react";
-import { newSegmentSchema } from "@/lib/segment-writes-schema";
-import { outcomeNotice, SEND_FAILED, sendWrite } from "@/lib/send-write";
+import { outcomeNotice, SEND_FAILED, sendWrite, type Notice } from "@/lib/send-write";
 
 const WHO = [
   { value: "email", label: "Email opted in" },
@@ -26,7 +26,7 @@ function SegmentForm({ url, done, busy, setBusy }: FormProps) {
   const [key, setKey] = useState(() => crypto.randomUUID());
   const [who, setWho] = useState<string>("email");
   const [errors, setErrors] = useState<Errors>({ name: undefined, city: undefined });
-  const [notice, setNotice] = useState<string | undefined>();
+  const [notice, setNotice] = useState<Notice | undefined>();
 
   const show = (form: HTMLFormElement, fields: readonly string[]) => {
     const next: Errors = {
@@ -60,12 +60,12 @@ function SegmentForm({ url, done, busy, setBusy }: FormProps) {
         show(form, sent.fields);
         return;
       case "failed":
-        setNotice(SEND_FAILED);
+        setNotice({ tone: "problem", text: SEND_FAILED });
         return;
       case "outcome": {
-        const text = outcomeNotice(sent.outcome, "Twenty");
-        if (text !== null) {
-          setNotice(text);
+        const outcome = outcomeNotice(sent.outcome, "Twenty");
+        if (outcome !== null) {
+          setNotice(outcome);
           return;
         }
         done();
@@ -103,8 +103,12 @@ function SegmentForm({ url, done, busy, setBusy }: FormProps) {
         <Field id="segment-city" name="city" label="City" autoComplete="off" error={errors.city} />
       ) : null}
       {notice === undefined ? null : (
-        <Text as="p" role="alert" className="m-0 text-negative">
-          {notice}
+        <Text
+          as="p"
+          role={notice.tone === "problem" ? "alert" : "status"}
+          className={notice.tone === "problem" ? "m-0 text-negative" : "m-0"}
+        >
+          {notice.text}
         </Text>
       )}
       <div className="flex justify-end gap-2">

@@ -1,11 +1,7 @@
 import { readFile } from "node:fs/promises";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
-import {
-  createActionsServer,
-  loadMeasurementQueryIds,
-  type CreateOutcome,
-} from "@citeladder/actions-mcp";
+import { createActionsServer, loadMeasurementQueryIds, type CreateOutcome } from "@citeladder/actions-mcp";
 import {
   createFakeRuntime,
   errorMessage,

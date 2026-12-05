@@ -1,10 +1,10 @@
 import { newCampaignUrl } from "@citeladder/adapters/listmonk";
-import { addDays, createLogger, DEMO_CLIENT_SLUG, LIMITS, localDate } from "@citeladder/core";
+import { addDays, DEMO_CLIENT_SLUG, LIMITS, localDate } from "@citeladder/core";
 import { campaignBoard } from "@citeladder/db";
 import { Button, Card, EmptyState, PageFrame, PageHeader } from "@citeladder/ui";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { engineLinks } from "@/lib/campaign-writes";
+import { engineLinks } from "@/lib/engine-links";
 import { boardView, monthWindow, weekWindow } from "@/lib/campaigns";
 import { requireClient } from "@/lib/clients";
 import { database } from "@/lib/db";
@@ -13,8 +13,6 @@ import { NewCampaignMenu } from "./campaign-actions";
 import { RunSkillLink } from "@/components/run-skill-link";
 
 export const metadata: Metadata = { title: "Campaigns" };
-
-const logger = createLogger("console:campaigns");
 
 function single(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
@@ -26,7 +24,7 @@ export default async function CampaignsPage({ params, searchParams }: Readonly<P
   const scope = { today: localDate(new Date(), client.timezone), timeZone: client.timezone };
   const week = weekWindow(single(query["week"]), scope);
   const month = monthWindow(single(query["month"]), scope);
-  const links = engineLinks(process.env, { fetch, logger });
+  const links = engineLinks(process.env);
   const board = await campaignBoard(database(), {
     clientId: client.id,
     timeZone: client.timezone,

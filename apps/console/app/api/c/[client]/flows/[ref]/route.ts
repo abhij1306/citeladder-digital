@@ -1,13 +1,11 @@
-import { clientSlugSchema, createLogger, LIMITS } from "@citeladder/core";
-import { activeClientById, flowByRef, schema } from "@citeladder/db";
+import { clientSlugSchema, FLOW_WRITE_JOB, flowChangeSchema, LIMITS } from "@citeladder/core";
+import { activeClientById, flowByRef } from "@citeladder/db";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { authorize, problem, readJson } from "@/lib/api";
 import { database } from "@/lib/db";
-import { flowChangeSchema } from "@/lib/flow-params";
-import { writeFlow } from "@/lib/flow-writes";
+import { queuedRunner, requestEngineWrite } from "@/lib/engine-writes";
 
-const logger = createLogger("console:flow-writes");
 const refSchema = z
   .string()
   .min(1)
@@ -26,18 +24,12 @@ export async function PATCH(request: Request, context: RouteContext<"/api/c/[cli
   if (client === undefined || flow === undefined) return problem("not_found");
   const body = await readJson(request, flowChangeSchema);
   if (body.kind === "denied") return body.response;
-  const outcome = await writeFlow(
-    { env: process.env, fetch, logger, db, now: () => new Date() },
-    { client: { id: client.id, timeZone: client.timezone }, flow, change: body.data },
-  );
-  await db.insert(schema.auditLog).values({
-    actor: auth.user.email,
-    verb: `flow.${body.data.kind}`,
-    target: `flow:${client.id}:${flow.flowRef}`,
-    payload: {
-      outcome: outcome.kind,
-      change: body.data.kind === "active" ? { active: body.data.active } : body.data.params,
+  const outcome = await requestEngineWrite(
+    { db, run: queuedRunner(process.env) },
+    {
+      job: FLOW_WRITE_JOB,
+      payload: { clientId: client.id, actor: auth.user.email, flowRef: flow.flowRef, change: body.data },
     },
-  });
+  );
   return NextResponse.json({ outcome });
 }

@@ -58,7 +58,7 @@ docs/
 
 | Service | Owns | Talks to |
 | --- | --- | --- |
-| console | UI, API routes (`/api/*`), auth from Cloudflare Access header, approvals | Postgres (read), adapters (write), worker (enqueue) |
+| console | UI, API routes (`/api/*`), auth from Cloudflare Access header, approvals | Postgres (read), worker (enqueue agent runs, ad jobs and engine writes; holds no engine tokens) |
 | worker | All scheduled and queued jobs | Postgres, adapters, AgentRuntime, mocks/real APIs |
 | actions-mcp | Validating and storing Actions; rejecting bad ones with reasons | Postgres `core` |
 | warehouse-mcp | Read-only SQL for agents, one client schema per session | Postgres via role `agent_ro_<client>` |
