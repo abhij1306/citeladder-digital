@@ -11,12 +11,12 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
+    "@citeladder/actions-mcp": "workspace:*",
     "@citeladder/agent-runtime": "workspace:*",
     "@citeladder/core": "workspace:*",
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@citeladder/actions-mcp": "workspace:*",
     "@citeladder/db": "workspace:*",
     "@citeladder/mcp-host": "workspace:*",
     "@citeladder/mocks-server": "workspace:*",
