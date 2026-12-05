@@ -47,6 +47,8 @@ function problemText(outcome: Exclude<EngineAnswer, { kind: "applied" | "unchang
       return `${engine} does not take this change here, so nothing changed.`;
     case "past":
       return "Choose a valid time in the future.";
+    case "expired":
+      return `The change waited too long for the worker, so nothing changed in ${engine}. Send it again if it is still wanted.`;
     case "failed":
       return `${engine} did not confirm the change. Check it in ${engine} before trying again.`;
     case "unavailable":
@@ -68,6 +70,19 @@ export function outcomeNotice(outcome: EngineAnswer, engine: string): Notice | n
     default:
       return { tone: "problem", text: problemText(outcome, engine) };
   }
+}
+
+export type HeldKey = { readonly key: string; readonly change: string | null };
+
+export function freshKey(): HeldKey {
+  return { key: crypto.randomUUID(), change: null };
+}
+
+export function keyForChange(held: HeldKey, change: unknown): HeldKey {
+  const text = JSON.stringify(change);
+  return held.change === null || held.change === text
+    ? { key: held.key, change: text }
+    : { key: crypto.randomUUID(), change: text };
 }
 
 export function awaitsWorker(sent: Sent): boolean {

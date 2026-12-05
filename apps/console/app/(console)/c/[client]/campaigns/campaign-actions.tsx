@@ -19,7 +19,7 @@ import { engineAnswerSchema, type EngineAnswer } from "@citeladder/core";
 import { useRef, useState, type FormEvent } from "react";
 import { z } from "zod";
 import type { RowMenu } from "@/lib/campaigns";
-import { queuedText } from "@/lib/send-write";
+import { freshKey, keyForChange, queuedText } from "@/lib/send-write";
 
 const VERBS = ["schedule", "pause", "test"] as const;
 type Verb = (typeof VERBS)[number];
@@ -95,6 +95,11 @@ function outcomeText(outcome: EngineAnswer): Sent {
       };
     case "past":
       return { kind: "field", text: "Choose a valid time in the future." };
+    case "expired":
+      return {
+        kind: "notice",
+        text: "The change waited too long for the worker, so nothing changed. Send it again if it is still wanted.",
+      };
     case "queued":
       return { kind: "waiting", text: queuedText("Listmonk") };
     case "unavailable":
@@ -136,7 +141,7 @@ function ChangeForm({
   timeZone,
   onPending,
 }: Readonly<{ verb: Verb; url: string; timeZone: string; onPending: (pending: boolean) => void }>) {
-  const [key, setKey] = useState(() => crypto.randomUUID());
+  const [held, setHeld] = useState(freshKey);
   const [value, setValue] = useState("");
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Sent | undefined>();
@@ -150,11 +155,12 @@ function ChangeForm({
     }
     setBusy(true);
     onPending(true);
-    const sent = await sendChange(url, bodyFor(verb, { value, key }), verb);
+    const used = keyForChange(held, value);
+    const sent = await sendChange(url, bodyFor(verb, { value, key: used.key }), verb);
     setBusy(false);
     onPending(false);
     setResult(sent);
-    if (sent.kind !== "waiting") setKey(crypto.randomUUID());
+    setHeld(sent.kind === "waiting" ? used : freshKey());
     if (sent.kind === "field") document.getElementById(fieldId)?.focus();
   };
   if (result?.kind === "done") {

@@ -32,6 +32,8 @@ export async function POST(request: Request, context: RouteContext<"/api/c/[clie
     case "pending":
       return NextResponse.json({ outcome: { kind: "pending" } });
     case "job_failed":
+      await failCopy(db, { ...scope, reason: "The copy job failed. Try again in a minute." });
+      return problem("unavailable");
     case "unavailable":
       await failCopy(db, { ...scope, reason: "The job queue did not answer. Try again in a minute." });
       return problem("unavailable");

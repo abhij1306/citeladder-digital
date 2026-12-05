@@ -131,6 +131,7 @@ export const engineWriteOutcomeSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("not_connected") }),
   z.object({ kind: z.literal("unsupported") }),
   z.object({ kind: z.literal("past") }),
+  z.object({ kind: z.literal("expired") }),
   z.object({ kind: z.literal("failed") }),
 ]);
 export type EngineWriteOutcome = z.output<typeof engineWriteOutcomeSchema>;

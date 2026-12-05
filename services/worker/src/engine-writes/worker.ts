@@ -24,10 +24,7 @@ import {
 } from "./writes.ts";
 
 const INACTIVE: EngineWriteOutcome = { kind: "refused", note: "This client is not active." };
-const STALE: EngineWriteOutcome = {
-  kind: "refused",
-  note: "the change waited too long for the worker and was not applied. Send it again if it is still wanted",
-};
+const STALE: EngineWriteOutcome = { kind: "expired" };
 
 async function flowWrite(deps: EngineWriteDeps, input: { client: WriteClient; payload: FlowWritePayload }) {
   const flow = await flowByRef(deps.db, { clientId: input.client.id, flowRef: input.payload.flowRef });

@@ -112,7 +112,7 @@ describe.skipIf(adminUrl === undefined)("engine write jobs", () => {
       flowRef: FLOW_REF,
       change: { kind: "active", active: true, key: KEY },
     };
-    expect(await runEngineWrite(deps(), { name: FLOW_WRITE_JOB, data })).toMatchObject({ kind: "refused" });
+    expect(await runEngineWrite(deps(), { name: FLOW_WRITE_JOB, data })).toEqual({ kind: "expired" });
     expect(calls).toEqual([]);
   });
 

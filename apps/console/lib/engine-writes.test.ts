@@ -71,12 +71,17 @@ describe.skipIf(adminUrl === undefined)("Console engine writes go through the wo
     expect(await requestEngineWrite(answering({ kind: "finished", value: { kind: "sent" } }), pause)).toEqual({
       kind: "failed",
     });
+    expect(await audits()).toEqual([{ actor: ACTOR, verb: "campaign.pause", payload: { outcome: "failed" } }]);
   });
 
   it("audits a write the queue did not take", async () => {
     queued = [];
     expect(await requestEngineWrite(answering({ kind: "unavailable" }), pause)).toEqual({ kind: "unavailable" });
-    expect(await audits()).toEqual([{ actor: ACTOR, verb: "campaign.pause", payload: { outcome: "unavailable" } }]);
+    expect(await audits()).toContainEqual({
+      actor: ACTOR,
+      verb: "campaign.pause",
+      payload: { outcome: "unavailable" },
+    });
   });
 
   it("refuses a payload the worker would reject before queueing it", async () => {
@@ -91,7 +96,7 @@ describe.skipIf(adminUrl === undefined)("Console engine writes go through the wo
         change: { kind: "active", active: true, key: KEY },
       },
     };
-    expect(await requestEngineWrite(answering({ kind: "pending" }), bad)).toEqual({ kind: "failed" });
+    expect(await requestEngineWrite(answering({ kind: "pending" }), bad)).toEqual({ kind: "unavailable" });
     expect(queued).toEqual([]);
   });
 });

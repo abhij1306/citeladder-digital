@@ -148,7 +148,7 @@ export async function runWaitedJob(env: NodeJS.ProcessEnv, job: WaitedJob, waitM
     const message = error instanceof Error ? error.message : String(error);
     logger.warn("queued job not finished", { job: job.name, error: message });
     if (added === undefined) return { kind: "unavailable" };
-    return message.includes("timed out") ? { kind: "pending" } : { kind: "job_failed" };
+    return (await added.isFailed().catch(() => false)) ? { kind: "job_failed" } : { kind: "pending" };
   }
 }
 
