@@ -13,6 +13,6 @@ export const CONNECTION_QUEUE = "connections";
 export const CHECK_CONNECTIONS_JOB = "check_connections";
 
 export function connectionCheckJobId(check: { readonly clientId: string; readonly at: Date }) {
-  const second = check.at.toISOString().slice(0, 19).replaceAll(/\D/g, "");
-  return `${CHECK_CONNECTIONS_JOB}--${check.clientId}--saved-${second}`;
+  const millisecond = check.at.toISOString().replaceAll(/\D/g, "");
+  return `${CHECK_CONNECTIONS_JOB}--${check.clientId}--saved-${millisecond}`;
 }

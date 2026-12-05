@@ -40,6 +40,37 @@ function rowsOf(runs: readonly VisibilityRun[]) {
   );
 }
 
+type VisibilityRow = ReturnType<typeof rowsOf>[number];
+
+function mean(values: readonly number[]): number {
+  return values.reduce((total, value) => total + value, 0) / values.length;
+}
+
+function merged(first: VisibilityRow, group: readonly VisibilityRow[]): VisibilityRow {
+  const rates = group.flatMap((row) => (row.competitorRate === null ? [] : [row.competitorRate]));
+  const leader = group.reduce((best, row) => ((row.competitorRate ?? -1) > (best.competitorRate ?? -1) ? row : best));
+  return {
+    topic: first.topic,
+    week: first.week,
+    mentionRate: mean(group.map((row) => row.mentionRate)),
+    ownedCitationRate: mean(group.map((row) => row.ownedCitationRate)),
+    topCompetitor: leader.topCompetitor,
+    competitorRate: rates.length === 0 ? null : mean(rates),
+  };
+}
+
+export function mergeProjects(rows: readonly VisibilityRow[]): VisibilityRow[] {
+  const groups = new Map<string, VisibilityRow[]>();
+  for (const row of rows) {
+    const key = `${row.topic}|${row.week}`;
+    groups.set(key, [...(groups.get(key) ?? []), row]);
+  }
+  return [...groups.values()].flatMap((group) => {
+    const [first] = group;
+    return first === undefined ? [] : [merged(first, group)];
+  });
+}
+
 export async function pullVisibility(
   deps: { readonly db: Database; readonly citeladder: VisibilityReader | null },
   clientId: string,
@@ -54,7 +85,7 @@ export async function pullVisibility(
   const runs = settled.flatMap((result) => (result.status === "fulfilled" ? result.value : []));
   const rows = rowsOf(runs);
   const fitting = rows.filter((row) => fitsKey(row.topic));
-  const kept = [...new Map(fitting.map((row) => [`${row.topic}|${row.week}`, row])).values()];
+  const kept = mergeProjects(fitting);
   if (kept.length > 0) {
     const table = cleanTablesFor(clientId).visibilityWeekly;
     await deps.db

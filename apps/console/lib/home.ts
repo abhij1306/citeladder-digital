@@ -113,13 +113,28 @@ function returnOn(row: ChannelSummary): Display {
   return { kind: "shown", text: formatTimes(row.revenuePaise / row.spendPaise) };
 }
 
-function aiAnswersRow(visibility: AiVisibility | null): ChannelRowView {
+function visibilityReach(visibility: AiVisibility): Display {
+  switch (visibility.kind) {
+    case "not_connected":
+      return { kind: "absent", reason: "not_connected" };
+    case "no_week":
+      return { kind: "absent", reason: "not_measured" };
+    case "week":
+      return { kind: "shown", text: `Named in ${Math.round(visibility.mentionRate * 100)}% of answers` };
+    default: {
+      const unreachable: never = visibility;
+      return unreachable;
+    }
+  }
+}
+
+function aiAnswersRow(visibility: AiVisibility): ChannelRowView {
   const notApplicable: Display = { kind: "absent", reason: "not_applicable" };
-  const unmeasured: Display = { kind: "absent", reason: visibility === null ? "not_connected" : "not_measured" };
-  const reach: Display =
-    visibility === null
-      ? unmeasured
-      : { kind: "shown", text: `Named in ${Math.round(visibility.mentionRate * 100)}% of answers` };
+  const unmeasured: Display = {
+    kind: "absent",
+    reason: visibility.kind === "not_connected" ? "not_connected" : "not_measured",
+  };
+  const reach = visibilityReach(visibility);
   return {
     key: "ai_answers",
     label: "AI answers",
@@ -133,7 +148,7 @@ function aiAnswersRow(visibility: AiVisibility | null): ChannelRowView {
   };
 }
 
-export function channelRows(channels: readonly ChannelSummary[], visibility: AiVisibility | null): ChannelRowView[] {
+export function channelRows(channels: readonly ChannelSummary[], visibility: AiVisibility): ChannelRowView[] {
   const measured = channels.map((row) => ({
     key: row.channel,
     label: CHANNEL_LOOK[row.channel].label,

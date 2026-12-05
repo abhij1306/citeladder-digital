@@ -4,7 +4,7 @@ import { z } from "zod";
 import { cleanSchemaName } from "./clean.ts";
 import type { Database } from "./connection.ts";
 import { fromAdDraftColumn, skillTitleColumn } from "./action-board.ts";
-import { actions, agentRuns } from "./schema.ts";
+import { actions, agentRuns, connections } from "./schema.ts";
 
 const int = z.coerce.number().int();
 const nullableInt = int.nullable();
@@ -118,15 +118,22 @@ export type HomeData = {
   readonly running: readonly RunningCampaign[];
   readonly segments: readonly SegmentSize[];
   readonly review: ReviewQueue;
-  readonly aiVisibility: AiVisibility | null;
+  readonly aiVisibility: AiVisibility;
 };
 
 const aiVisibilitySchema = z
   .object({ week: z.string(), mention_rate: z.coerce.number(), topics: int })
-  .transform((row) => ({ week: row.week, mentionRate: row.mention_rate, topics: row.topics }));
-export type AiVisibility = z.output<typeof aiVisibilitySchema>;
+  .transform((row) => ({ kind: "week" as const, week: row.week, mentionRate: row.mention_rate, topics: row.topics }));
+export type AiVisibility =
+  { readonly kind: "not_connected" } | { readonly kind: "no_week" } | z.output<typeof aiVisibilitySchema>;
 
-async function aiVisibility(db: Database, query: InsightQuery): Promise<AiVisibility | null> {
+async function aiVisibility(db: Database, query: InsightQuery): Promise<AiVisibility> {
+  const [connected] = await db
+    .select({ id: connections.id })
+    .from(connections)
+    .where(and(eq(connections.clientId, query.clientId), eq(connections.kind, "citeladder")))
+    .limit(1);
+  if (connected === undefined) return { kind: "not_connected" };
   const weekly = cleanObject(query.clientId, "visibility_weekly");
   const rows = await db.execute(sql`
     select week::text as week, avg(mention_rate) as mention_rate, count(*)::int as topics
@@ -136,7 +143,7 @@ async function aiVisibility(db: Database, query: InsightQuery): Promise<AiVisibi
       where week <= ${query.period.to}::date and week > ${query.period.from}::date - 7
     )
     group by week`);
-  return rows.length === 0 ? null : first(rows, aiVisibilitySchema);
+  return rows.length === 0 ? { kind: "no_week" } : first(rows, aiVisibilitySchema);
 }
 
 export type CheckSummary = {
