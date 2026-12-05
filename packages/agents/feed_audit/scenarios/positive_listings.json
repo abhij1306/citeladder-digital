@@ -1,0 +1,227 @@
+{
+  "kind": "positive",
+  "description": "Marketplace listing audit: cushion covers 15% below the site price on Flipkart, the Cecilia set out of stock on Flipkart while the store holds 19, and 2 Amazon listings with 2 bullet points and 3 images",
+  "as_of": "2026-12-01",
+  "fixture": [
+    "insert into products (product_id, title, handle, mrp_paise, cost_paise, stock, status) values ('8000000105', 'Cushion cover set of 5', 'cushion-cover-set-of-5', 199900, 74655, 160, 'active'), ('8000000106', 'Cecilia Ivory embroidered king bed cover set (4 pcs)', 'cecilia-ivory-embroidered-king', 1199900, 454473, 19, 'active'), ('8000000107', 'Knitted cotton AC blanket, double', 'knitted-cotton-ac-blanket-double', 179900, 89802, 340, 'active')",
+    "insert into listings (channel, product_id, channel_product_id, price_paise, mrp_paise, stock, status, available, title, bullet_points, image_count, observed_at) values ('amazon', '8000000105', 'B0DHT00005', 184900, 199900, 40, 'active', true, 'Cushion cover set of 5', array['feature 1', 'feature 2', 'feature 3', 'feature 4', 'feature 5']::text[], 7, timestamptz '2026-11-30 16:30:00+00'), ('amazon', '8000000107', 'B0DHT00007', 169900, 179900, 12, 'active', true, 'Knitted cotton AC blanket, double', array['feature 1', 'feature 2']::text[], 3, timestamptz '2026-11-30 16:30:00+00'), ('amazon', '8000000106', 'B0DHT00006', 1149900, 1199900, 40, 'active', true, 'Cecilia Ivory embroidered king bed cover set (4 pcs)', array['feature 1', 'feature 2']::text[], 3, timestamptz '2026-11-30 16:30:00+00'), ('flipkart', '8000000105', 'BDCFDHT000000005', 169900, 199900, 40, 'active', true, 'Cushion cover set of 5', array['feature 1', 'feature 2', 'feature 3']::text[], 5, timestamptz '2026-11-30 16:30:00+00'), ('flipkart', '8000000106', 'BDCFDHT000000006', 1149900, 1199900, 0, 'out_of_stock', false, 'Cecilia Ivory embroidered king bed cover set (4 pcs)', array['feature 1', 'feature 2', 'feature 3']::text[], 5, timestamptz '2026-11-30 16:30:00+00')",
+    "insert into product_channel_map (channel, channel_product_id, product_id, match_status) select channel, channel_product_id, product_id, 'confirmed' from listings"
+  ],
+  "calls": [
+    {
+      "server": "actions",
+      "tool": "actions.list_open",
+      "arguments": {
+        "check": "feed_audit"
+      },
+      "expect": {
+        "count": 0
+      }
+    },
+    {
+      "server": "warehouse",
+      "tool": "sql.query",
+      "arguments": {
+        "sql": "select issue, source, count(*) as items, min(first_seen)::date as first_seen from feed_issues where last_seen >= (date '2026-12-01' - 1)::timestamp at time zone 'Asia/Kolkata' group by issue, source order by items desc"
+      },
+      "expect": {
+        "row_count": 0
+      }
+    },
+    {
+      "server": "warehouse",
+      "tool": "sql.query",
+      "arguments": {
+        "sql": "select f.item_ref as product_id, p.title, p.mrp_paise as site_paise, f.source, f.detail, f.first_seen::date as first_seen from feed_issues f join products p on p.product_id = f.item_ref where f.issue = 'price_mismatch' and f.last_seen >= (date '2026-12-01' - 1)::timestamp at time zone 'Asia/Kolkata' order by p.mrp_paise desc limit 20"
+      },
+      "expect": {
+        "row_count": 0
+      }
+    },
+    {
+      "server": "warehouse",
+      "tool": "sql.query",
+      "arguments": {
+        "sql": "select c.platform || ':' || c.campaign_id as campaign, c.name, sum(d.spend_paise) as spend_paise from campaigns c join ad_daily d on d.platform = c.platform and d.campaign_id = c.campaign_id where c.utm_campaign is null and c.platform in ('meta', 'google') and d.date >= date '2026-12-01' - 7 and d.date < date '2026-12-01' group by c.platform, c.campaign_id, c.name"
+      },
+      "expect": {
+        "row_count": 0
+      }
+    },
+    {
+      "server": "warehouse",
+      "tool": "sql.query",
+      "arguments": {
+        "sql": "select l.channel, l.product_id, p.title, p.mrp_paise as site_paise, l.price_paise as listing_paise, round(100.0 * (p.mrp_paise - l.price_paise) / p.mrp_paise, 1) as gap_pct from listings l join products p on p.product_id = l.product_id where p.status = 'active' and l.status = 'active' and p.mrp_paise > 0 and abs(p.mrp_paise - l.price_paise) >= 10 / 100.0 * p.mrp_paise order by abs(p.mrp_paise - l.price_paise) desc limit 20"
+      },
+      "expect": {
+        "row_count": 1
+      }
+    },
+    {
+      "server": "warehouse",
+      "tool": "sql.query",
+      "arguments": {
+        "sql": "select m.channel, m.product_id, p.title, p.stock as own_stock, l.status, l.stock as listing_stock, case when l.product_id is null then 'missing' when l.status in ('inactive', 'suppressed') then 'inactive' else 'out_of_stock' end as problem from product_channel_map m join products p on p.product_id = m.product_id left join listings l on l.channel = m.channel and l.product_id = m.product_id where m.match_status = 'confirmed' and p.status = 'active' and p.stock > 0 and m.channel in (select distinct channel from listings) and (l.product_id is null or l.status <> 'active' or l.stock = 0) order by m.channel, p.title limit 50"
+      },
+      "expect": {
+        "row_count": 1
+      }
+    },
+    {
+      "server": "warehouse",
+      "tool": "sql.query",
+      "arguments": {
+        "sql": "select l.channel, count(*) as listings, count(*) filter (where l.title is null) as missing_title, count(*) filter (where cardinality(l.bullet_points) < 3) as few_bullets, count(*) filter (where l.image_count < 4) as few_images from listings l where l.channel in ('amazon', 'flipkart') and l.status = 'active' and (l.title is null or cardinality(l.bullet_points) < 3 or l.image_count < 4) group by l.channel order by listings desc"
+      },
+      "expect": {
+        "row_count": 1
+      }
+    }
+  ],
+  "actions": [
+    {
+      "title": "Match the Flipkart price of Cushion cover set of 5 to the site",
+      "priority": "high",
+      "est_impact_paise_month": null,
+      "impact_kind": "revenue",
+      "confidence": "high",
+      "finding": "Flipkart sells Cushion cover set of 5 at ₹1,699, 15% below the site price of ₹1,999.",
+      "reasoning": [
+        "A marketplace price far below the store undercuts the store's own sales and its margin after Flipkart's fees.",
+        "The site price is the reference; the Flipkart listing should match it unless the discount is a planned offer."
+      ],
+      "evidence": [
+        {
+          "source": "sql",
+          "query": "select l.channel, l.product_id, p.title, p.mrp_paise as site_paise, l.price_paise as listing_paise, round(100.0 * (p.mrp_paise - l.price_paise) / p.mrp_paise, 1) as gap_pct from listings l join products p on p.product_id = l.product_id where p.status = 'active' and l.status = 'active' and p.mrp_paise > 0 and abs(p.mrp_paise - l.price_paise) >= 10 / 100.0 * p.mrp_paise order by abs(p.mrp_paise - l.price_paise) desc limit 20",
+          "rows": 1,
+          "snapshot": [
+            {
+              "channel": "flipkart",
+              "product_id": "8000000105",
+              "title": "Cushion cover set of 5",
+              "site_paise": "199900",
+              "listing_paise": "169900",
+              "gap_pct": "15.0"
+            }
+          ]
+        }
+      ],
+      "proposal": {
+        "type": "fix_price",
+        "executor": "manual_other",
+        "product_id": "8000000105",
+        "channel": "flipkart",
+        "current_paise": 169900,
+        "target_paise": 199900
+      },
+      "measurement": {
+        "window_days": 14,
+        "metric": "margin_after_fees_and_ads_paise",
+        "query_id": "channel_product_margin",
+        "params": {
+          "channel": "flipkart",
+          "product_ids": ["8000000105"]
+        }
+      },
+      "fingerprint": "feed_audit:fix_price:flipkart:8000000105"
+    },
+    {
+      "title": "Restock the Flipkart listing of Cecilia Ivory set",
+      "priority": "high",
+      "est_impact_paise_month": null,
+      "impact_kind": "conversion",
+      "confidence": "high",
+      "finding": "The Flipkart listing of Cecilia Ivory embroidered king bed cover set (4 pcs) shows 0 in stock and out_of_stock while the store holds 19 units.",
+      "reasoning": [
+        "Shoppers on Flipkart cannot buy a product the client has in stock.",
+        "Updating the listing's stock from the store's stock brings the listing back."
+      ],
+      "evidence": [
+        {
+          "source": "sql",
+          "query": "select m.channel, m.product_id, p.title, p.stock as own_stock, l.status, l.stock as listing_stock, case when l.product_id is null then 'missing' when l.status in ('inactive', 'suppressed') then 'inactive' else 'out_of_stock' end as problem from product_channel_map m join products p on p.product_id = m.product_id left join listings l on l.channel = m.channel and l.product_id = m.product_id where m.match_status = 'confirmed' and p.status = 'active' and p.stock > 0 and m.channel in (select distinct channel from listings) and (l.product_id is null or l.status <> 'active' or l.stock = 0) order by m.channel, p.title limit 50",
+          "rows": 1,
+          "snapshot": [
+            {
+              "channel": "flipkart",
+              "product_id": "8000000106",
+              "title": "Cecilia Ivory embroidered king bed cover set (4 pcs)",
+              "own_stock": 19,
+              "status": "out_of_stock",
+              "listing_stock": 0,
+              "problem": "out_of_stock"
+            }
+          ]
+        }
+      ],
+      "proposal": {
+        "type": "fix_listing",
+        "executor": "manual_other",
+        "product_id": "8000000106",
+        "channel": "flipkart",
+        "fields": ["stock"]
+      },
+      "measurement": {
+        "window_days": 14,
+        "metric": "units",
+        "query_id": "channel_units",
+        "params": {
+          "channel": "flipkart",
+          "product_ids": ["8000000106"]
+        }
+      },
+      "fingerprint": "feed_audit:fix_listing:out_of_stock:flipkart:8000000106"
+    },
+    {
+      "title": "Fill in content on 2 Amazon listings",
+      "priority": "medium",
+      "est_impact_paise_month": null,
+      "impact_kind": "conversion",
+      "confidence": "medium",
+      "finding": "2 active Amazon listings have fewer than 3 bullet points and fewer than 4 images.",
+      "reasoning": [
+        "Listings with few bullets and images convert less and rank lower in marketplace search.",
+        "Amazon listing content is edited by hand in Seller Central."
+      ],
+      "evidence": [
+        {
+          "source": "sql",
+          "query": "select l.channel, count(*) as listings, count(*) filter (where l.title is null) as missing_title, count(*) filter (where cardinality(l.bullet_points) < 3) as few_bullets, count(*) filter (where l.image_count < 4) as few_images from listings l where l.channel in ('amazon', 'flipkart') and l.status = 'active' and (l.title is null or cardinality(l.bullet_points) < 3 or l.image_count < 4) group by l.channel order by listings desc",
+          "rows": 1,
+          "snapshot": [
+            {
+              "channel": "amazon",
+              "listings": "2",
+              "missing_title": "0",
+              "few_bullets": "2",
+              "few_images": "2"
+            }
+          ]
+        }
+      ],
+      "proposal": {
+        "type": "fix_listing",
+        "executor": "manual_other",
+        "product_id": "all",
+        "channel": "amazon",
+        "fields": ["bullet_points", "images"]
+      },
+      "measurement": {
+        "window_days": 14,
+        "metric": "units",
+        "query_id": "channel_units",
+        "params": {
+          "channel": "amazon"
+        }
+      },
+      "fingerprint": "feed_audit:fix_listing:content:amazon"
+    }
+  ],
+  "expected_fingerprints": [
+    "feed_audit:fix_listing:content:amazon",
+    "feed_audit:fix_listing:out_of_stock:flipkart:8000000106",
+    "feed_audit:fix_price:flipkart:8000000105"
+  ]
+}

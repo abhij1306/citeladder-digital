@@ -1,0 +1,163 @@
+{
+  "kind": "positive",
+  "description": "Shopify sells cushion covers, Flipkart sells them at a profit after fees, and Amazon loses money on Kelp Brown after fees and its ads",
+  "as_of": "2026-12-01",
+  "inputs": {
+    "period_days": 30
+  },
+  "fixture": [
+    "insert into products (product_id, title, handle, mrp_paise, cost_paise, stock, status) values ('8000000103', 'Zig Zag Kelp Brown knitted king bed cover set (6 pcs)', 'zig-zag-kelp-brown-king', 1299900, 480629, 28, 'active'), ('8000000105', 'Cushion cover set of 5', 'cushion-cover-set-of-5', 199900, 74655, 160, 'active')",
+    "insert into campaigns (platform, campaign_id, name, objective, status, daily_budget_paise) values ('amazon_ads', '310000000001', 'SP | Zig Zag Kelp Brown | manual', 'SPONSORED_PRODUCTS', 'ENABLED', 150000)",
+    "insert into ad_daily (platform, campaign_id, ad_id, date, spend_paise, impressions, clicks, platform_orders, platform_revenue_paise, product_id) select 'amazon_ads', '310000000001', '320000000001', date '2026-11-16' + g, 113000, 9400, 80, case when g in (3, 8, 13) then 1 else 0 end, case when g in (3, 8, 13) then 1249900 else 0 end, '8000000103' from generate_series(1, 14) g",
+    "insert into orders (order_id, created_at, total_paise, financial_status, channel) select 'amz-kelp-' || g, timestamptz '2026-11-18 06:00:00+00' + (g * 4) * interval '1 day', 1249900, 'paid', 'amazon' from generate_series(1, 3) g",
+    "insert into order_lines (order_id, line_no, product_id, qty, price_paise) select order_id, 1, '8000000103', 1, total_paise from orders where order_id like 'amz-kelp-%'",
+    "insert into marketplace_fees (fee_id, channel, order_id, line_no, posted_at, commission_paise, fixed_fee_paise, shipping_paise, tax_on_fees_paise) select 'fee-' || order_id, 'amazon', order_id, 1, created_at + interval '2 days', 212483, 6100, 25000, 43575 from orders where order_id like 'amz-kelp-%'",
+    "insert into orders (order_id, created_at, total_paise, financial_status, channel) select 'shp-cush-' || g, timestamptz '2026-11-10 05:00:00+00' + g * interval '1 day', 199900, 'paid', 'shopify' from generate_series(1, 12) g",
+    "insert into order_lines (order_id, line_no, product_id, qty, price_paise) select order_id, 1, '8000000105', 1, total_paise from orders where order_id like 'shp-cush-%'",
+    "insert into orders (order_id, created_at, total_paise, financial_status, channel) select 'fk-cush-' || g, timestamptz '2026-11-05 05:00:00+00' + g * interval '1 day', 169900, 'paid', 'flipkart' from generate_series(1, 20) g",
+    "insert into order_lines (order_id, line_no, product_id, qty, price_paise) select order_id, 1, '8000000105', 1, total_paise from orders where order_id like 'fk-cush-%'",
+    "insert into marketplace_fees (fee_id, channel, order_id, line_no, posted_at, commission_paise, fixed_fee_paise, shipping_paise, tax_on_fees_paise) select 'fee-' || order_id, 'flipkart', order_id, 1, created_at + interval '2 days', 25485, 7000, 8000, 7287 from orders where order_id like 'fk-cush-%'",
+    "insert into campaigns (platform, campaign_id, name, objective, status, daily_budget_paise) values ('meta', '120000001001', 'Cushion covers, prospecting', 'OUTCOME_SALES', 'ACTIVE', 20000), ('flipkart_ads', 'FKA-CUSHION-01', 'PLA | Cushion covers', 'PRODUCT_LISTING_ADS', 'live', 15000)",
+    "insert into ad_daily (platform, campaign_id, ad_id, date, spend_paise, impressions, clicks, platform_orders, platform_revenue_paise, product_id) select a.platform, a.campaign_id, a.ad_id, date '2026-10-31' + g, a.spend, 900, 12, 0, 0, a.product_id from generate_series(1, 30) g cross join (values ('meta', '120000001001', '120000003001', 10000, null), ('flipkart_ads', 'FKA-CUSHION-01', 'FKA-CUSHION-01-PLA', 5000, '8000000105')) a(platform, campaign_id, ad_id, spend, product_id)"
+  ],
+  "calls": [
+    {
+      "server": "warehouse",
+      "tool": "sql.query",
+      "arguments": {
+        "sql": "select channel, orders, units, revenue_paise, round((100 * revenue_share)::numeric, 1) as revenue_share_pct, fees_paise, ad_spend_paise, margin_paise, round(100.0 * margin_paise / nullif(revenue_paise, 0), 1) as margin_pct, out_of_stock_listings, last_order_on from v_channel_mix(date '2026-12-01' - 30, date '2026-12-01', 'Asia/Kolkata')"
+      }
+    },
+    {
+      "server": "warehouse",
+      "tool": "sql.query",
+      "arguments": {
+        "sql": "select channel, product_id, title, units, revenue_paise, fees_paise, ad_spend_paise, margin_paise from v_product_margin_by_channel(date '2026-12-01' - 30, date '2026-12-01', 'Asia/Kolkata') where channel = 'amazon' and margin_paise < 0 order by margin_paise limit 5"
+      },
+      "expect": {
+        "row_count": 1
+      }
+    }
+  ],
+  "actions": [],
+  "expected_fingerprints": [],
+  "report": {
+    "answer": "Amazon is the largest channel with 39.3% of revenue but loses money after fees and its ads (-3.6% margin); Shopify earns the most per rupee at 50.1% margin and is the channel to grow.",
+    "findings": [
+      {
+        "title": "Shopify",
+        "detail": "12 orders, ₹23,988 of revenue (25.1% share), ₹3,000 of Meta and Google ads, ₹12,029.40 margin after ads (50.1%).",
+        "evidence": [
+          {
+            "source": "sql",
+            "query": "select channel, orders, units, revenue_paise, round((100 * revenue_share)::numeric, 1) as revenue_share_pct, fees_paise, ad_spend_paise, margin_paise, round(100.0 * margin_paise / nullif(revenue_paise, 0), 1) as margin_pct, out_of_stock_listings, last_order_on from v_channel_mix(date '2026-12-01' - 30, date '2026-12-01', 'Asia/Kolkata')",
+            "rows": 3,
+            "snapshot": [
+              {
+                "channel": "shopify",
+                "orders": "12",
+                "revenue_paise": "2398800",
+                "revenue_share_pct": "25.1",
+                "ad_spend_paise": "300000",
+                "margin_paise": "1202940",
+                "margin_pct": "50.1"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "title": "Amazon",
+        "detail": "3 orders, ₹37,497 of revenue (39.3% share), ₹8,614.74 of fees and ₹15,820 of Amazon ads: a loss of ₹1,356.61 (-3.6%).",
+        "evidence": [
+          {
+            "source": "sql",
+            "query": "select channel, orders, units, revenue_paise, round((100 * revenue_share)::numeric, 1) as revenue_share_pct, fees_paise, ad_spend_paise, margin_paise, round(100.0 * margin_paise / nullif(revenue_paise, 0), 1) as margin_pct, out_of_stock_listings, last_order_on from v_channel_mix(date '2026-12-01' - 30, date '2026-12-01', 'Asia/Kolkata')",
+            "rows": 3,
+            "snapshot": [
+              {
+                "channel": "amazon",
+                "orders": "3",
+                "revenue_paise": "3749700",
+                "revenue_share_pct": "39.3",
+                "fees_paise": "861474",
+                "ad_spend_paise": "1582000",
+                "margin_paise": "-135661",
+                "margin_pct": "-3.6"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "title": "Flipkart",
+        "detail": "20 orders, ₹33,980 of revenue (35.6% share), ₹9,554.40 of fees and ₹1,500 of Flipkart ads: ₹7,994.60 margin (23.5%).",
+        "evidence": [
+          {
+            "source": "sql",
+            "query": "select channel, orders, units, revenue_paise, round((100 * revenue_share)::numeric, 1) as revenue_share_pct, fees_paise, ad_spend_paise, margin_paise, round(100.0 * margin_paise / nullif(revenue_paise, 0), 1) as margin_pct, out_of_stock_listings, last_order_on from v_channel_mix(date '2026-12-01' - 30, date '2026-12-01', 'Asia/Kolkata')",
+            "rows": 3,
+            "snapshot": [
+              {
+                "channel": "flipkart",
+                "orders": "20",
+                "revenue_paise": "3398000",
+                "revenue_share_pct": "35.6",
+                "fees_paise": "955440",
+                "ad_spend_paise": "150000",
+                "margin_paise": "799460",
+                "margin_pct": "23.5"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "title": "Grow: Shopify",
+        "detail": "Shopify has the highest margin after ads at 50.1% on a 25.1% revenue share; more spend on the store's best ads earns more per rupee than any marketplace.",
+        "evidence": [
+          {
+            "source": "sql",
+            "query": "select channel, orders, units, revenue_paise, round((100 * revenue_share)::numeric, 1) as revenue_share_pct, fees_paise, ad_spend_paise, margin_paise, round(100.0 * margin_paise / nullif(revenue_paise, 0), 1) as margin_pct, out_of_stock_listings, last_order_on from v_channel_mix(date '2026-12-01' - 30, date '2026-12-01', 'Asia/Kolkata')",
+            "rows": 3,
+            "snapshot": [
+              {
+                "channel": "shopify",
+                "orders": "12",
+                "revenue_paise": "2398800",
+                "revenue_share_pct": "25.1",
+                "ad_spend_paise": "300000",
+                "margin_paise": "1202940",
+                "margin_pct": "50.1"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "title": "Fix: Amazon",
+        "detail": "Zig Zag Kelp Brown knitted king bed cover set (6 pcs) sold 3 units on Amazon and lost ₹1,356.61 after fees and ads; the profit by product and marketplace ads checks raise the fix.",
+        "evidence": [
+          {
+            "source": "sql",
+            "query": "select channel, product_id, title, units, revenue_paise, fees_paise, ad_spend_paise, margin_paise from v_product_margin_by_channel(date '2026-12-01' - 30, date '2026-12-01', 'Asia/Kolkata') where channel = 'amazon' and margin_paise < 0 order by margin_paise limit 5",
+            "rows": 1,
+            "snapshot": [
+              {
+                "channel": "amazon",
+                "product_id": "8000000103",
+                "title": "Zig Zag Kelp Brown knitted king bed cover set (6 pcs)",
+                "units": "3",
+                "margin_paise": "-135661"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "caveats": [
+      "Marketplace revenue is the marketplace's own sales and is never added to matched Shopify orders.",
+      "Quick-commerce channels appear once their portal reports are uploaded for the period."
+    ]
+  }
+}

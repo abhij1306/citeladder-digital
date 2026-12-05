@@ -1,0 +1,50 @@
+{
+  "kind": "negative",
+  "description": "Kelp Brown sells on Amazon with ads that pay back and the AC blanket earns on Blinkit: no channel loses money",
+  "as_of": "2026-12-01",
+  "fixture": [
+    "insert into products (product_id, title, handle, mrp_paise, cost_paise, stock, status) values ('8000000103', 'Zig Zag Kelp Brown knitted king bed cover set (6 pcs)', 'zig-zag-kelp-brown-king', 1299900, 480629, 28, 'active'), ('8000000107', 'Knitted cotton AC blanket, double', 'knitted-cotton-ac-blanket-double', 179900, 89802, 340, 'active')",
+    "insert into campaigns (platform, campaign_id, name, objective, status, daily_budget_paise) values ('amazon_ads', '310000000001', 'SP | Zig Zag Kelp Brown | manual', 'SPONSORED_PRODUCTS', 'ENABLED', 150000)",
+    "insert into ad_daily (platform, campaign_id, ad_id, date, spend_paise, impressions, clicks, platform_orders, platform_revenue_paise, product_id) select 'amazon_ads', '310000000001', '320000000001', date '2026-11-16' + g, 40000, 9400, 80, case when g in (3, 8, 13) then 1 else 0 end, case when g in (3, 8, 13) then 1249900 else 0 end, '8000000103' from generate_series(1, 14) g",
+    "insert into orders (order_id, created_at, total_paise, financial_status, channel) select 'amz-kelp-' || g, timestamptz '2026-11-18 06:00:00+00' + (g * 4) * interval '1 day', 1249900, 'paid', 'amazon' from generate_series(1, 3) g",
+    "insert into order_lines (order_id, line_no, product_id, qty, price_paise) select order_id, 1, '8000000103', 1, total_paise from orders where order_id like 'amz-kelp-%'",
+    "insert into marketplace_fees (fee_id, channel, order_id, line_no, posted_at, commission_paise, fixed_fee_paise, shipping_paise, tax_on_fees_paise) select 'fee-' || order_id, 'amazon', order_id, 1, created_at + interval '2 days', 212483, 6100, 25000, 43575 from orders where order_id like 'amz-kelp-%'",
+    "insert into orders (order_id, created_at, total_paise, financial_status, channel) select 'blk-ac-' || g, timestamptz '2026-11-17 06:00:00+00' + g * interval '1 day', 179900, 'paid', 'blinkit' from generate_series(1, 10) g",
+    "insert into order_lines (order_id, line_no, product_id, qty, price_paise) select order_id, 1, '8000000107', 1, total_paise from orders where order_id like 'blk-ac-%'",
+    "insert into marketplace_fees (fee_id, channel, order_id, line_no, posted_at, commission_paise, tax_on_fees_paise) select 'fee-' || order_id, 'blinkit', order_id, 1, created_at + interval '1 day', 44975, 8096 from orders where order_id like 'blk-ac-%'"
+  ],
+  "calls": [
+    {
+      "server": "actions",
+      "tool": "actions.list_open",
+      "arguments": {
+        "check": "profit_by_product"
+      },
+      "expect": {
+        "count": 0
+      }
+    },
+    {
+      "server": "warehouse",
+      "tool": "sql.query",
+      "arguments": {
+        "sql": "select product_id, title, stock, units, revenue_paise, ad_spend_paise, margin_paise, round(return_rate::numeric, 3) as return_rate from v_product_margin(date '2026-12-01' - 14, date '2026-12-01') where ad_spend_paise > 0 and (margin_paise < 0 or stock < 10 or return_rate >= 15 / 100.0) order by margin_paise"
+      },
+      "expect": {
+        "row_count": 0
+      }
+    },
+    {
+      "server": "warehouse",
+      "tool": "sql.query",
+      "arguments": {
+        "sql": "select channel, product_id, title, units, revenue_paise, fees_paise, ad_spend_paise, margin_paise, revenue_paise - fees_paise - cost_paise * units as margin_before_ads_paise from v_product_margin_by_channel(date '2026-12-01' - 14, date '2026-12-01') where channel <> 'shopify' and units > 0 and margin_paise < 0 order by margin_paise"
+      },
+      "expect": {
+        "row_count": 0
+      }
+    }
+  ],
+  "actions": [],
+  "expected_fingerprints": []
+}

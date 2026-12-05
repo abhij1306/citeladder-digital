@@ -1,0 +1,7 @@
+{
+  "title": "Channel mix",
+  "description": "Sales, fees, ad spend and margin after fees and ads per sales channel (Shopify and each marketplace), with the channel to grow and the one to fix.",
+  "check_key": "profit_by_product",
+  "version": 1,
+  "raises_actions": false
+}

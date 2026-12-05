@@ -1,0 +1,125 @@
+{
+  "kind": "positive",
+  "description": "Amazon: the AC blanket campaign spent ₹900 on 30 Nov against a ₹300 median, and the cushion campaign's ACoS doubled on sales attributed by the marketplace",
+  "as_of": "2026-12-01",
+  "fixture": [
+    "insert into campaigns (platform, campaign_id, name, objective, status, daily_budget_paise) values ('amazon_ads', '310000000002', 'SP | AC blanket | auto', 'SPONSORED_PRODUCTS', 'ENABLED', 100000), ('amazon_ads', '310000000003', 'SP | Cushion covers | manual', 'SPONSORED_PRODUCTS', 'ENABLED', 30000)",
+    "insert into ad_daily (platform, campaign_id, ad_id, date, spend_paise, impressions, clicks, platform_orders, platform_revenue_paise, product_id) select 'amazon_ads', c.id, c.ad, date '2026-11-15' + g, case when g = 15 then c.day_spend else c.spend end, 2000, 20, case when g = 15 then c.day_orders else c.orders end, (case when g = 15 then c.day_orders else c.orders end) * c.price, c.product from generate_series(1, 15) g cross join (values ('310000000002', '320000000002', 30000, 90000, 1, 3, 169900, '8000000107'), ('310000000003', '320000000003', 29000, 29000, 2, 1, 189900, '8000000105')) c(id, ad, spend, day_spend, orders, day_orders, price, product)"
+  ],
+  "calls": [
+    {
+      "server": "actions",
+      "tool": "actions.list_open",
+      "arguments": {
+        "check": "budget_anomalies"
+      },
+      "expect": {
+        "count": 0
+      }
+    },
+    {
+      "server": "warehouse",
+      "tool": "sql.query",
+      "arguments": {
+        "sql": "with days as (select generate_series(date '2026-12-01' - 1 - 14, date '2026-12-01' - 1, interval '1 day')::date as date), active as (select distinct campaign_id from ad_daily where platform = 'amazon_ads' and date >= date '2026-12-01' - 1 - 14 and date < date '2026-12-01' - 1 and spend_paise > 0), daily as (select a.campaign_id, d.date, coalesce(sum(x.spend_paise), 0) as spend_paise, 100.0 * sum(x.spend_paise) / nullif(sum(x.platform_revenue_paise), 0) as acos_pct from active a cross join days d left join ad_daily x on x.platform = 'amazon_ads' and x.campaign_id = a.campaign_id and x.date = d.date group by a.campaign_id, d.date), moves as (select campaign_id, max(spend_paise) filter (where date = date '2026-12-01' - 1) as day_spend, percentile_cont(0.5) within group (order by spend_paise) filter (where date < date '2026-12-01' - 1) as median_spend, max(acos_pct) filter (where date = date '2026-12-01' - 1) as day_acos, percentile_cont(0.5) within group (order by acos_pct) filter (where date < date '2026-12-01' - 1) as median_acos from daily group by campaign_id) select 'amazon_ads:' || m.campaign_id as campaign, c.name, c.status, m.day_spend as day_spend_paise, round(m.median_spend::numeric) as median_spend_paise, round(100 * (m.day_spend - m.median_spend::numeric) / nullif(m.median_spend::numeric, 0)) as spend_move_pct, m.median_spend > 0 and abs(m.day_spend - m.median_spend::numeric) >= 50 / 100.0 * m.median_spend::numeric as spend_anomaly, round(m.day_acos, 1) as day_acos_pct, round(m.median_acos::numeric, 1) as median_acos_pct, round(100 * (m.day_acos - m.median_acos::numeric) / nullif(m.median_acos::numeric, 0)) as acos_move_pct, m.median_acos > 0 and abs(m.day_acos - m.median_acos::numeric) >= 50 / 100.0 * m.median_acos::numeric as acos_anomaly from moves m join campaigns c on c.platform = 'amazon_ads' and c.campaign_id = m.campaign_id order by m.day_spend desc"
+      },
+      "expect": {
+        "row_count": 2
+      }
+    }
+  ],
+  "actions": [
+    {
+      "title": "Check Amazon campaign \"SP | AC blanket | auto\": spend up 200 %",
+      "priority": "high",
+      "est_impact_paise_month": 1800000,
+      "impact_kind": "protects_spend",
+      "confidence": "medium",
+      "finding": "The day's spend was ₹900 against a 14-day median of ₹300, up 200 %.",
+      "reasoning": [
+        "Spend tripled in one day with no change in the campaign's pattern before it.",
+        "A budget or bid change in Amazon Ads is the usual cause; revert it if it was a mistake."
+      ],
+      "evidence": [
+        {
+          "source": "sql",
+          "query": "with days as (select generate_series(date '2026-12-01' - 1 - 14, date '2026-12-01' - 1, interval '1 day')::date as date), active as (select distinct campaign_id from ad_daily where platform = 'amazon_ads' and date >= date '2026-12-01' - 1 - 14 and date < date '2026-12-01' - 1 and spend_paise > 0), daily as (select a.campaign_id, d.date, coalesce(sum(x.spend_paise), 0) as spend_paise, 100.0 * sum(x.spend_paise) / nullif(sum(x.platform_revenue_paise), 0) as acos_pct from active a cross join days d left join ad_daily x on x.platform = 'amazon_ads' and x.campaign_id = a.campaign_id and x.date = d.date group by a.campaign_id, d.date), moves as (select campaign_id, max(spend_paise) filter (where date = date '2026-12-01' - 1) as day_spend, percentile_cont(0.5) within group (order by spend_paise) filter (where date < date '2026-12-01' - 1) as median_spend, max(acos_pct) filter (where date = date '2026-12-01' - 1) as day_acos, percentile_cont(0.5) within group (order by acos_pct) filter (where date < date '2026-12-01' - 1) as median_acos from daily group by campaign_id) select 'amazon_ads:' || m.campaign_id as campaign, c.name, c.status, m.day_spend as day_spend_paise, round(m.median_spend::numeric) as median_spend_paise, round(100 * (m.day_spend - m.median_spend::numeric) / nullif(m.median_spend::numeric, 0)) as spend_move_pct, m.median_spend > 0 and abs(m.day_spend - m.median_spend::numeric) >= 50 / 100.0 * m.median_spend::numeric as spend_anomaly, round(m.day_acos, 1) as day_acos_pct, round(m.median_acos::numeric, 1) as median_acos_pct, round(100 * (m.day_acos - m.median_acos::numeric) / nullif(m.median_acos::numeric, 0)) as acos_move_pct, m.median_acos > 0 and abs(m.day_acos - m.median_acos::numeric) >= 50 / 100.0 * m.median_acos::numeric as acos_anomaly from moves m join campaigns c on c.platform = 'amazon_ads' and c.campaign_id = m.campaign_id order by m.day_spend desc",
+          "rows": 2,
+          "snapshot": [
+            {
+              "campaign": "amazon_ads:310000000002",
+              "name": "SP | AC blanket | auto",
+              "status": "ENABLED",
+              "day_spend_paise": "90000",
+              "median_spend_paise": "30000",
+              "spend_move_pct": "200",
+              "spend_anomaly": true
+            }
+          ]
+        }
+      ],
+      "proposal": {
+        "type": "investigate",
+        "executor": "none",
+        "brief": "Open the campaign's history in Amazon Ads: budget and bid changes, placement adjustments and new targets; revert a mistaken change."
+      },
+      "measurement": {
+        "window_days": 14,
+        "metric": "spend",
+        "query_id": "campaign_spend",
+        "params": {
+          "campaigns": ["amazon_ads:310000000002"]
+        }
+      },
+      "fingerprint": "budget_anomalies:investigate:amazon_ads:310000000002:spend"
+    },
+    {
+      "title": "Check Amazon campaign \"SP | Cushion covers | manual\": ACoS up 100 %",
+      "priority": "high",
+      "est_impact_paise_month": null,
+      "impact_kind": "protects_spend",
+      "confidence": "medium",
+      "finding": "ACoS on sales attributed by the marketplace was 15.3 % on the day against a 14-day median of 7.6 %, up 100 %.",
+      "reasoning": [
+        "The campaign spent as usual but Amazon attributed half its usual sales to it.",
+        "Check the listing (price, stock, buy box) and the search terms before changing bids."
+      ],
+      "evidence": [
+        {
+          "source": "sql",
+          "query": "with days as (select generate_series(date '2026-12-01' - 1 - 14, date '2026-12-01' - 1, interval '1 day')::date as date), active as (select distinct campaign_id from ad_daily where platform = 'amazon_ads' and date >= date '2026-12-01' - 1 - 14 and date < date '2026-12-01' - 1 and spend_paise > 0), daily as (select a.campaign_id, d.date, coalesce(sum(x.spend_paise), 0) as spend_paise, 100.0 * sum(x.spend_paise) / nullif(sum(x.platform_revenue_paise), 0) as acos_pct from active a cross join days d left join ad_daily x on x.platform = 'amazon_ads' and x.campaign_id = a.campaign_id and x.date = d.date group by a.campaign_id, d.date), moves as (select campaign_id, max(spend_paise) filter (where date = date '2026-12-01' - 1) as day_spend, percentile_cont(0.5) within group (order by spend_paise) filter (where date < date '2026-12-01' - 1) as median_spend, max(acos_pct) filter (where date = date '2026-12-01' - 1) as day_acos, percentile_cont(0.5) within group (order by acos_pct) filter (where date < date '2026-12-01' - 1) as median_acos from daily group by campaign_id) select 'amazon_ads:' || m.campaign_id as campaign, c.name, c.status, m.day_spend as day_spend_paise, round(m.median_spend::numeric) as median_spend_paise, round(100 * (m.day_spend - m.median_spend::numeric) / nullif(m.median_spend::numeric, 0)) as spend_move_pct, m.median_spend > 0 and abs(m.day_spend - m.median_spend::numeric) >= 50 / 100.0 * m.median_spend::numeric as spend_anomaly, round(m.day_acos, 1) as day_acos_pct, round(m.median_acos::numeric, 1) as median_acos_pct, round(100 * (m.day_acos - m.median_acos::numeric) / nullif(m.median_acos::numeric, 0)) as acos_move_pct, m.median_acos > 0 and abs(m.day_acos - m.median_acos::numeric) >= 50 / 100.0 * m.median_acos::numeric as acos_anomaly from moves m join campaigns c on c.platform = 'amazon_ads' and c.campaign_id = m.campaign_id order by m.day_spend desc",
+          "rows": 2,
+          "snapshot": [
+            {
+              "campaign": "amazon_ads:310000000003",
+              "name": "SP | Cushion covers | manual",
+              "status": "ENABLED",
+              "day_acos_pct": "15.3",
+              "median_acos_pct": "7.6",
+              "acos_move_pct": "100",
+              "acos_anomaly": true
+            }
+          ]
+        }
+      ],
+      "proposal": {
+        "type": "investigate",
+        "executor": "none",
+        "brief": "Check the cushion cover listing on Amazon (price, stock, buy box) and the campaign's search terms for the day before changing bids."
+      },
+      "measurement": {
+        "window_days": 14,
+        "metric": "acos_pct",
+        "query_id": "campaign_acos",
+        "params": {
+          "campaigns": ["amazon_ads:310000000003"]
+        }
+      },
+      "fingerprint": "budget_anomalies:investigate:amazon_ads:310000000003:acos"
+    }
+  ],
+  "expected_fingerprints": [
+    "budget_anomalies:investigate:amazon_ads:310000000002:spend",
+    "budget_anomalies:investigate:amazon_ads:310000000003:acos"
+  ]
+}

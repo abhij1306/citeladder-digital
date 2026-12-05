@@ -1,0 +1,5 @@
+ALTER TABLE "core"."checks" DROP CONSTRAINT "checks_check_key";--> statement-breakpoint
+ALTER TABLE "core"."skills" DROP CONSTRAINT "skills_check_key";--> statement-breakpoint
+ALTER TABLE "core"."checks" ADD CONSTRAINT "checks_check_key" CHECK ("check_key" in ('revenue_truth', 'profit_by_product', 'feed_audit', 'paid_vs_ai_answers', 'creative_fatigue', 'customer_voice_copy', 'lifecycle_gaps', 'budget_anomalies', 'incrementality_plan', 'competitor_ads', 'marketplace_ads', 'stock_cover'));--> statement-breakpoint
+ALTER TABLE "core"."skills" ADD CONSTRAINT "skills_check_key" CHECK ("check_key" in ('revenue_truth', 'profit_by_product', 'feed_audit', 'paid_vs_ai_answers', 'creative_fatigue', 'customer_voice_copy', 'lifecycle_gaps', 'budget_anomalies', 'incrementality_plan', 'competitor_ads', 'marketplace_ads', 'stock_cover'));--> statement-breakpoint
+INSERT INTO "core"."checks" ("client_id", "check_key", "enabled", "schedule_cron", "thresholds", "token_budget") SELECT "id", 'stock_cover', "active", '0 7 * * *', '{"window_days":14,"low_cover_days":10,"min_units":5}'::jsonb, 150000 FROM "core"."clients" ON CONFLICT ("client_id", "check_key") DO NOTHING;

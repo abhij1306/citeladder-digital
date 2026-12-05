@@ -43,7 +43,7 @@ const DEMO_CONNECTIONS = [
   { kind: "listmonk", externalRef: "client:demo_home_textiles", method: "engine", scopes: ["send"] },
   { kind: "postiz", externalRef: "demo-organisation", method: "engine", scopes: ["publish"] },
 ] as const satisfies readonly Omit<typeof schema.connections.$inferInsert, "clientId">[];
-const SEED_JOBS: readonly JobName[] = [
+const LOAD_JOBS: readonly JobName[] = [
   "ingest_shopify",
   "ingest_ads",
   "pull_engines",
@@ -51,8 +51,8 @@ const SEED_JOBS: readonly JobName[] = [
   "refresh",
   "update_segments",
   "attribute_flows",
-  "match_orders",
 ];
+const CHECK_JOBS: readonly JobName[] = ["match_orders"];
 const DEMO_CLOCK_JOBS: ReadonlySet<JobName> = new Set(["attribute_flows"]);
 const HOST = "127.0.0.1";
 const AGENT_RUN_LIMIT_MS = 10 * 60_000;
@@ -207,6 +207,25 @@ async function runDemoSkill(deps: JobDeps, runId: string) {
   logger.info("demo skill run finished", { clientId: DEMO_CLIENT_SLUG, ...counts });
 }
 
+function runSeedJobs(deps: JobDeps, names: readonly JobName[]): Promise<unknown> {
+  return names.reduce<Promise<unknown>>(
+    (previous, name) =>
+      previous
+        .then(() =>
+          runJob(DEMO_CLOCK_JOBS.has(name) ? { ...deps, now: () => DEMO_DATA_END } : deps, {
+            name,
+            id: `${name}-seed`,
+            payload: { clientId: DEMO_CLIENT_SLUG },
+            retried: false,
+          }),
+        )
+        .then((counts) => {
+          if (counts["skipped"] === MISSING_CLIENT) throw new Error(`${name} skipped: ${MISSING_CLIENT}`);
+        }),
+    Promise.resolve(),
+  );
+}
+
 async function seedDemo(deps: JobDeps) {
   const syncedAt = new Date();
   await db
@@ -224,26 +243,12 @@ async function seedDemo(deps: JobDeps) {
       target: [schema.connections.clientId, schema.connections.kind, schema.connections.externalRef],
       set: { state: "healthy", lastSyncAt: syncedAt, lastError: null },
     });
-  await SEED_JOBS.reduce<Promise<unknown>>(
-    (previous, name) =>
-      previous
-        .then(() =>
-          runJob(DEMO_CLOCK_JOBS.has(name) ? { ...deps, now: () => DEMO_DATA_END } : deps, {
-            name,
-            id: `${name}-seed`,
-            payload: { clientId: DEMO_CLIENT_SLUG },
-            retried: false,
-          }),
-        )
-        .then((counts) => {
-          if (counts["skipped"] === MISSING_CLIENT) throw new Error(`${name} skipped: ${MISSING_CLIENT}`);
-        }),
-    Promise.resolve(),
-  );
+  await runSeedJobs(deps, LOAD_JOBS);
   const marketplaces = await seedDemoMarketplaces(db, {
     clientId: DEMO_CLIENT_SLUG,
     data: generateMarketplaceDemo(),
   });
+  await runSeedJobs(deps, CHECK_JOBS);
   const competitors = await seedDemoCompetitors(
     { db, assets: assetStoreFromEnv(process.env, fetch) },
     { clientId: DEMO_CLIENT_SLUG, data: demoCompetitorData() },

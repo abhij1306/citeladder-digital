@@ -1,0 +1,212 @@
+{
+  "kind": "positive",
+  "description": "Amazon: three search terms on two Sponsored Products campaigns spent from 1 to 30 Nov with no orders attributed by the marketplace; Google recorded no terms",
+  "mocks": "empty",
+  "as_of": "2026-12-01",
+  "inputs": {
+    "campaign": "all",
+    "period_days": 30
+  },
+  "fixture": [
+    "insert into campaigns (platform, campaign_id, name, objective, status, daily_budget_paise) values ('amazon_ads', '310000000001', 'SP | Zig Zag Kelp Brown | manual', 'SPONSORED_PRODUCTS', 'ENABLED', 150000), ('amazon_ads', '310000000003', 'SP | Cushion covers | manual', 'SPONSORED_PRODUCTS', 'ENABLED', 30000)",
+    "insert into ad_daily (platform, campaign_id, ad_id, date, spend_paise, impressions, clicks, platform_orders, platform_revenue_paise) select 'amazon_ads', a.id, a.ad, date '2026-10-31' + g, a.spend, a.spend / 8, a.spend / 1400, case when g % a.every = 0 then 1 else 0 end, case when g % a.every = 0 then a.price else 0 end from generate_series(1, 30) g cross join (values ('310000000001', '320000000001', 113000, 7, 1249900), ('310000000003', '320000000003', 20000, 2, 184900)) a(id, ad, spend, every, price)",
+    "insert into search_term_daily (platform, campaign_id, search_term, date, spend_paise, impressions, clicks, platform_orders, platform_revenue_paise) select 'amazon_ads', t.id, t.term, date '2026-10-31' + g, t.spend, t.spend / 8, t.clicks, case when t.sells and g % 7 = 0 then 1 else 0 end, case when t.sells and g % 7 = 0 then 1249900 else 0 end from generate_series(1, 30) g cross join (values ('310000000001', 'king size bed cover set', 46000, 33, true), ('310000000001', 'free bed sheet', 8000, 6, false), ('310000000001', 'cotton bedsheet double cheap', 6000, 4, false), ('310000000001', 'bed cover', 500, 1, false), ('310000000003', 'sofa cushion', 4000, 3, false)) t(id, term, spend, clicks, sells)"
+  ],
+  "calls": [
+    {
+      "server": "actions",
+      "tool": "actions.list_open",
+      "arguments": {},
+      "expect": {
+        "count": 0
+      }
+    },
+    {
+      "server": "google_ads",
+      "tool": "google_ads.search_terms",
+      "arguments": {
+        "start_date": "2026-11-01",
+        "end_date": "2026-11-30"
+      },
+      "expect": {
+        "total_rows": 0
+      }
+    },
+    {
+      "server": "warehouse",
+      "tool": "sql.query",
+      "arguments": {
+        "sql": "select 'amazon_ads:' || s.campaign_id as campaign, c.name, s.search_term, sum(s.spend_paise) as spend_paise, sum(s.clicks) as clicks from search_term_daily s join campaigns c on c.platform = s.platform and c.campaign_id = s.campaign_id where s.platform = 'amazon_ads' and s.date >= date '2026-12-01' - 30 and s.date < date '2026-12-01' group by s.campaign_id, c.name, s.search_term having sum(s.platform_orders) = 0 and sum(s.spend_paise) >= 20000 and sum(s.clicks) >= 10 order by campaign, spend_paise desc limit 50"
+      },
+      "expect": {
+        "row_count": 3
+      }
+    }
+  ],
+  "actions": [
+    {
+      "title": "Add negative keywords to SP | Zig Zag Kelp Brown | manual on Amazon",
+      "priority": "medium",
+      "est_impact_paise_month": 420000,
+      "impact_kind": "protects_spend",
+      "confidence": "medium",
+      "finding": "Over the last 30 days, \"free bed sheet\" spent ₹2,400 on 180 clicks and \"cotton bedsheet double cheap\" ₹1,800 on 120 clicks, each with 0 orders attributed by the marketplace.",
+      "reasoning": [
+        "Each term passed ₹200 of spend and 10 clicks in 30 days without an order attributed by the marketplace.",
+        "Negative exact keywords stop these clicks; the campaign's selling terms keep running."
+      ],
+      "evidence": [
+        {
+          "source": "sql",
+          "query": "select 'amazon_ads:' || s.campaign_id as campaign, c.name, s.search_term, sum(s.spend_paise) as spend_paise, sum(s.clicks) as clicks from search_term_daily s join campaigns c on c.platform = s.platform and c.campaign_id = s.campaign_id where s.platform = 'amazon_ads' and s.date >= date '2026-12-01' - 30 and s.date < date '2026-12-01' group by s.campaign_id, c.name, s.search_term having sum(s.platform_orders) = 0 and sum(s.spend_paise) >= 20000 and sum(s.clicks) >= 10 order by campaign, spend_paise desc limit 50",
+          "rows": 3,
+          "snapshot": [
+            {
+              "campaign": "amazon_ads:310000000001",
+              "name": "SP | Zig Zag Kelp Brown | manual",
+              "search_term": "free bed sheet",
+              "spend_paise": "240000",
+              "clicks": "180"
+            },
+            {
+              "campaign": "amazon_ads:310000000001",
+              "name": "SP | Zig Zag Kelp Brown | manual",
+              "search_term": "cotton bedsheet double cheap",
+              "spend_paise": "180000",
+              "clicks": "120"
+            }
+          ]
+        }
+      ],
+      "proposal": {
+        "type": "add_negative",
+        "executor": "amazon_ads",
+        "campaign": "amazon_ads:310000000001",
+        "terms": ["free bed sheet", "cotton bedsheet double cheap"]
+      },
+      "measurement": {
+        "window_days": 14,
+        "metric": "wasted_spend_paise",
+        "query_id": "search_term_waste",
+        "params": {
+          "campaigns": ["amazon_ads:310000000001"],
+          "terms": ["free bed sheet", "cotton bedsheet double cheap"]
+        }
+      },
+      "fingerprint": "skill:add_negative:amazon_ads:310000000001"
+    },
+    {
+      "title": "Add negative keywords to SP | Cushion covers | manual on Amazon",
+      "priority": "medium",
+      "est_impact_paise_month": 120000,
+      "impact_kind": "protects_spend",
+      "confidence": "medium",
+      "finding": "Over the last 30 days, \"sofa cushion\" spent ₹1,200 on 90 clicks with 0 orders attributed by the marketplace.",
+      "reasoning": [
+        "Each term passed ₹200 of spend and 10 clicks in 30 days without an order attributed by the marketplace.",
+        "Negative exact keywords stop these clicks; the campaign's selling terms keep running."
+      ],
+      "evidence": [
+        {
+          "source": "sql",
+          "query": "select 'amazon_ads:' || s.campaign_id as campaign, c.name, s.search_term, sum(s.spend_paise) as spend_paise, sum(s.clicks) as clicks from search_term_daily s join campaigns c on c.platform = s.platform and c.campaign_id = s.campaign_id where s.platform = 'amazon_ads' and s.date >= date '2026-12-01' - 30 and s.date < date '2026-12-01' group by s.campaign_id, c.name, s.search_term having sum(s.platform_orders) = 0 and sum(s.spend_paise) >= 20000 and sum(s.clicks) >= 10 order by campaign, spend_paise desc limit 50",
+          "rows": 3,
+          "snapshot": [
+            {
+              "campaign": "amazon_ads:310000000003",
+              "name": "SP | Cushion covers | manual",
+              "search_term": "sofa cushion",
+              "spend_paise": "120000",
+              "clicks": "90"
+            }
+          ]
+        }
+      ],
+      "proposal": {
+        "type": "add_negative",
+        "executor": "amazon_ads",
+        "campaign": "amazon_ads:310000000003",
+        "terms": ["sofa cushion"]
+      },
+      "measurement": {
+        "window_days": 14,
+        "metric": "wasted_spend_paise",
+        "query_id": "search_term_waste",
+        "params": {
+          "campaigns": ["amazon_ads:310000000003"],
+          "terms": ["sofa cushion"]
+        }
+      },
+      "fingerprint": "skill:add_negative:amazon_ads:310000000003"
+    }
+  ],
+  "expected_fingerprints": ["skill:add_negative:amazon_ads:310000000001", "skill:add_negative:amazon_ads:310000000003"],
+  "report": {
+    "answer": "3 Amazon search terms had no orders attributed by the marketplace in the period; the largest, free bed sheet, spent ₹2,400.",
+    "findings": [
+      {
+        "title": "free bed sheet",
+        "detail": "Spent ₹2,400 on 180 clicks with 0 orders attributed by the marketplace.",
+        "evidence": [
+          {
+            "source": "sql",
+            "query": "select 'amazon_ads:' || s.campaign_id as campaign, c.name, s.search_term, sum(s.spend_paise) as spend_paise, sum(s.clicks) as clicks from search_term_daily s join campaigns c on c.platform = s.platform and c.campaign_id = s.campaign_id where s.platform = 'amazon_ads' and s.date >= date '2026-12-01' - 30 and s.date < date '2026-12-01' group by s.campaign_id, c.name, s.search_term having sum(s.platform_orders) = 0 and sum(s.spend_paise) >= 20000 and sum(s.clicks) >= 10 order by campaign, spend_paise desc limit 50",
+            "rows": 3,
+            "snapshot": [
+              {
+                "campaign": "amazon_ads:310000000001",
+                "name": "SP | Zig Zag Kelp Brown | manual",
+                "search_term": "free bed sheet",
+                "spend_paise": "240000",
+                "clicks": "180"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "title": "cotton bedsheet double cheap",
+        "detail": "Spent ₹1,800 on 120 clicks with 0 orders attributed by the marketplace.",
+        "evidence": [
+          {
+            "source": "sql",
+            "query": "select 'amazon_ads:' || s.campaign_id as campaign, c.name, s.search_term, sum(s.spend_paise) as spend_paise, sum(s.clicks) as clicks from search_term_daily s join campaigns c on c.platform = s.platform and c.campaign_id = s.campaign_id where s.platform = 'amazon_ads' and s.date >= date '2026-12-01' - 30 and s.date < date '2026-12-01' group by s.campaign_id, c.name, s.search_term having sum(s.platform_orders) = 0 and sum(s.spend_paise) >= 20000 and sum(s.clicks) >= 10 order by campaign, spend_paise desc limit 50",
+            "rows": 3,
+            "snapshot": [
+              {
+                "campaign": "amazon_ads:310000000001",
+                "name": "SP | Zig Zag Kelp Brown | manual",
+                "search_term": "cotton bedsheet double cheap",
+                "spend_paise": "180000",
+                "clicks": "120"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "title": "sofa cushion",
+        "detail": "Spent ₹1,200 on 90 clicks with 0 orders attributed by the marketplace.",
+        "evidence": [
+          {
+            "source": "sql",
+            "query": "select 'amazon_ads:' || s.campaign_id as campaign, c.name, s.search_term, sum(s.spend_paise) as spend_paise, sum(s.clicks) as clicks from search_term_daily s join campaigns c on c.platform = s.platform and c.campaign_id = s.campaign_id where s.platform = 'amazon_ads' and s.date >= date '2026-12-01' - 30 and s.date < date '2026-12-01' group by s.campaign_id, c.name, s.search_term having sum(s.platform_orders) = 0 and sum(s.spend_paise) >= 20000 and sum(s.clicks) >= 10 order by campaign, spend_paise desc limit 50",
+            "rows": 3,
+            "snapshot": [
+              {
+                "campaign": "amazon_ads:310000000003",
+                "name": "SP | Cushion covers | manual",
+                "search_term": "sofa cushion",
+                "spend_paise": "120000",
+                "clicks": "90"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "caveats": [
+      "Amazon orders are attributed by the marketplace and are never matched to Shopify orders; they are not added to Google conversions."
+    ]
+  }
+}

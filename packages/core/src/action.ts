@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { metaRefSchema } from "./ad-drafts.ts";
-import { CHECK_KEYS, CONFIDENCES, IMPACT_KINDS, PRIORITIES, clientSlugSchema } from "./domain.ts";
+import { CHECK_KEYS, CONFIDENCES, IMPACT_KINDS, PRIORITIES, SALES_CHANNELS, clientSlugSchema } from "./domain.ts";
 import { LIMITS } from "./limits.ts";
 
 export const PROPOSAL_TYPES = [
@@ -87,6 +87,7 @@ export const proposalSchema = z.discriminatedUnion("type", [
     type: z.literal("fix_listing"),
     executor: z.enum(["manual_other", "manual_google"]),
     product_id: ref,
+    channel: z.enum(SALES_CHANNELS).optional(),
     fields: z.array(ref).min(1).max(LIMITS.proposalTargets),
   }),
   z
@@ -94,6 +95,7 @@ export const proposalSchema = z.discriminatedUnion("type", [
       type: z.literal("fix_price"),
       executor: z.enum(["manual_other", "manual_google"]),
       product_id: ref,
+      channel: z.enum(SALES_CHANNELS).optional(),
       current_paise: positivePaise,
       target_paise: positivePaise,
     })

@@ -1,0 +1,9 @@
+{
+  "schedule_cron": "0 7 * * *",
+  "token_budget": 150000,
+  "thresholds": {
+    "window_days": 14,
+    "low_cover_days": 10,
+    "min_units": 5
+  }
+}

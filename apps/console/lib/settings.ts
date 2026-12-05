@@ -13,16 +13,20 @@ export type CheckInfo = { readonly name: string; readonly reads: string };
 
 export const CHECK_INFO: Readonly<Record<CheckKey, CheckInfo>> = {
   revenue_truth: { name: "Revenue truth", reads: "Ad platforms, Shopify orders" },
-  profit_by_product: { name: "Profit by product", reads: "Ad spend, Shopify margin, stock, returns" },
-  feed_audit: { name: "Feed and listing audit", reads: "Merchant Center, Meta catalog, Amazon, Site Health" },
+  profit_by_product: { name: "Profit by product", reads: "Ad spend, margin by channel after fees, stock, returns" },
+  feed_audit: {
+    name: "Feed and listing audit",
+    reads: "Merchant Center, Meta catalog, marketplace listings, Site Health",
+  },
   paid_vs_ai_answers: { name: "Paid vs AI answers", reads: "Google search terms, CiteLadder visibility" },
   creative_fatigue: { name: "Creative fatigue", reads: "Creative results on Meta, YouTube, WhatsApp, email" },
   customer_voice_copy: { name: "Customer voice to copy", reads: "CiteLadder Customer voice, page and ad copy" },
   lifecycle_gaps: { name: "Lifecycle gaps", reads: "Shopify orders, opt-ins, flow results" },
-  budget_anomalies: { name: "Budget pacing and anomalies", reads: "Daily spend, cost per order, return" },
+  budget_anomalies: { name: "Budget pacing and anomalies", reads: "Daily spend, cost per order, Amazon ACoS" },
   incrementality_plan: { name: "Incrementality plan", reads: "Spend history, sales by state" },
   competitor_ads: { name: "Competitor ads", reads: "Competitor ad library, creative results" },
   marketplace_ads: { name: "Marketplace ads", reads: "Amazon ads, search terms, fees, stock cover" },
+  stock_cover: { name: "Stock cover", reads: "Shopify and marketplace stock, sales by channel" },
 };
 
 export type ConnectionInfo = {

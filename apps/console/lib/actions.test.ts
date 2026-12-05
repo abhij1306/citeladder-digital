@@ -146,6 +146,26 @@ describe("Action detail view", () => {
     ]);
   });
 
+  it("names the sales channel of a per-channel price fix", () => {
+    const proposal = proposalSchema.parse({
+      type: "fix_price",
+      executor: "manual_other",
+      product_id: "8000000105",
+      channel: "flipkart",
+      current_paise: 169_900,
+      target_paise: 199_900,
+    });
+    expect(
+      proposedRows({ ...detail, proposal })
+        .slice(0, 3)
+        .map((entry) => [entry.label, entry.value]),
+    ).toEqual([
+      ["Product", { kind: "shown", text: "8000000105" }],
+      ["Channel", { kind: "shown", text: "Flipkart" }],
+      ["Price", { kind: "shown", text: "₹1,699 → ₹1,999" }],
+    ]);
+  });
+
   it("shows a platform result's rows, with shares as percentages and text columns left-aligned", () => {
     const [table] = evidenceTables([
       {

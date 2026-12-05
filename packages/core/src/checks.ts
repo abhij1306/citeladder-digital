@@ -31,7 +31,7 @@ export const CHECK_DEFAULTS: Readonly<Record<CheckKey, CheckDefaults>> = {
   feed_audit: {
     scheduleCron: "0 6 * * 3",
     tokenBudget: DEFAULT_TOKEN_BUDGET,
-    thresholds: { price_mismatch_paise: 1 },
+    thresholds: { price_mismatch_paise: 1, listing_price_gap_pct: 10, min_bullet_points: 3, min_images: 4 },
   },
   paid_vs_ai_answers: {
     scheduleCron: "0 6 * * 4",
@@ -92,6 +92,11 @@ export const CHECK_DEFAULTS: Readonly<Record<CheckKey, CheckDefaults>> = {
       capped_acos_margin_pct: 50,
     },
   },
+  stock_cover: {
+    scheduleCron: "0 7 * * *",
+    tokenBudget: DEFAULT_TOKEN_BUDGET,
+    thresholds: { window_days: 14, low_cover_days: 10, min_units: 5 },
+  },
 };
 
 export function thresholdsFor(checkKey: CheckKey, stored: Thresholds): Thresholds {
@@ -110,4 +115,5 @@ export const CHECK_NAMES: Readonly<Record<CheckKey, string>> = {
   incrementality_plan: "Incrementality plan",
   competitor_ads: "Competitor ads",
   marketplace_ads: "Marketplace ads",
+  stock_cover: "Stock cover",
 };

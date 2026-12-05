@@ -1,6 +1,6 @@
 {
   "title": "Keyword audit",
-  "description": "Google campaigns scored by matched return, wasted spend and the negative keywords they are missing.",
+  "description": "Google campaigns scored by matched return and Amazon campaigns by ACoS, with wasted spend and the negative keywords they are missing.",
   "check_key": "paid_vs_ai_answers",
-  "version": 1
+  "version": 2
 }

@@ -1,0 +1,185 @@
+{
+  "kind": "positive",
+  "description": "Zig Zag Kelp Brown makes money on Amazon before ads but its Amazon ads turn it into a loss; the AC blanket loses money on Blinkit before any ad (fees and cost exceed the price)",
+  "as_of": "2026-12-01",
+  "fixture": [
+    "insert into products (product_id, title, handle, mrp_paise, cost_paise, stock, status) values ('8000000103', 'Zig Zag Kelp Brown knitted king bed cover set (6 pcs)', 'zig-zag-kelp-brown-king', 1299900, 480629, 28, 'active'), ('8000000107', 'Knitted cotton AC blanket, double', 'knitted-cotton-ac-blanket-double', 179900, 89802, 340, 'active')",
+    "insert into campaigns (platform, campaign_id, name, objective, status, daily_budget_paise) values ('amazon_ads', '310000000001', 'SP | Zig Zag Kelp Brown | manual', 'SPONSORED_PRODUCTS', 'ENABLED', 150000)",
+    "insert into ad_daily (platform, campaign_id, ad_id, date, spend_paise, impressions, clicks, platform_orders, platform_revenue_paise, product_id) select 'amazon_ads', '310000000001', '320000000001', date '2026-11-16' + g, 113000, 9400, 80, case when g in (3, 8, 13) then 1 else 0 end, case when g in (3, 8, 13) then 1249900 else 0 end, '8000000103' from generate_series(1, 14) g",
+    "insert into orders (order_id, created_at, total_paise, financial_status, channel) select 'amz-kelp-' || g, timestamptz '2026-11-18 06:00:00+00' + (g * 4) * interval '1 day', 1249900, 'paid', 'amazon' from generate_series(1, 3) g",
+    "insert into order_lines (order_id, line_no, product_id, qty, price_paise) select order_id, 1, '8000000103', 1, total_paise from orders where order_id like 'amz-kelp-%'",
+    "insert into marketplace_fees (fee_id, channel, order_id, line_no, posted_at, commission_paise, fixed_fee_paise, shipping_paise, tax_on_fees_paise) select 'fee-' || order_id, 'amazon', order_id, 1, created_at + interval '2 days', 212483, 6100, 25000, 43575 from orders where order_id like 'amz-kelp-%'",
+    "insert into orders (order_id, created_at, total_paise, financial_status, channel) select 'blk-ac-' || g, timestamptz '2026-11-17 06:00:00+00' + g * interval '1 day', 119900, 'paid', 'blinkit' from generate_series(1, 10) g",
+    "insert into order_lines (order_id, line_no, product_id, qty, price_paise) select order_id, 1, '8000000107', 1, total_paise from orders where order_id like 'blk-ac-%'",
+    "insert into marketplace_fees (fee_id, channel, order_id, line_no, posted_at, commission_paise, tax_on_fees_paise) select 'fee-' || order_id, 'blinkit', order_id, 1, created_at + interval '1 day', 29975, 5396 from orders where order_id like 'blk-ac-%'"
+  ],
+  "calls": [
+    {
+      "server": "actions",
+      "tool": "actions.list_open",
+      "arguments": {
+        "check": "profit_by_product"
+      },
+      "expect": {
+        "count": 0
+      }
+    },
+    {
+      "server": "warehouse",
+      "tool": "sql.query",
+      "arguments": {
+        "sql": "select product_id, title, stock, units, revenue_paise, ad_spend_paise, margin_paise, round(return_rate::numeric, 3) as return_rate from v_product_margin(date '2026-12-01' - 14, date '2026-12-01') where ad_spend_paise > 0 and (margin_paise < 0 or stock < 10 or return_rate >= 15 / 100.0) order by margin_paise"
+      },
+      "expect": {
+        "row_count": 0
+      }
+    },
+    {
+      "server": "warehouse",
+      "tool": "sql.query",
+      "arguments": {
+        "sql": "select channel, product_id, title, units, revenue_paise, fees_paise, ad_spend_paise, margin_paise, revenue_paise - fees_paise - cost_paise * units as margin_before_ads_paise from v_product_margin_by_channel(date '2026-12-01' - 14, date '2026-12-01') where channel <> 'shopify' and units > 0 and margin_paise < 0 order by margin_paise"
+      },
+      "expect": {
+        "row_count": 2
+      }
+    },
+    {
+      "server": "warehouse",
+      "tool": "sql.query",
+      "arguments": {
+        "sql": "select a.platform || ':' || a.campaign_id as campaign, c.name, c.status, sum(a.spend_paise) as spend_paise, (select count(distinct coalesce(x.product_id, '')) from ad_daily x where x.platform = a.platform and x.campaign_id = a.campaign_id and x.date >= date '2026-12-01' - 14 and x.date < date '2026-12-01') as products from ad_daily a join campaigns c on c.platform = a.platform and c.campaign_id = a.campaign_id where a.platform = 'amazon_ads' and a.product_id = '8000000103' and a.date >= date '2026-12-01' - 14 and a.date < date '2026-12-01' group by a.platform, a.campaign_id, c.name, c.status having sum(a.spend_paise) > 0"
+      },
+      "expect": {
+        "row_count": 1
+      }
+    },
+    {
+      "server": "actions",
+      "tool": "actions.list_open",
+      "arguments": {
+        "check": "marketplace_ads"
+      },
+      "expect": {
+        "count": 0
+      }
+    }
+  ],
+  "actions": [
+    {
+      "title": "Pause Amazon ads on Zig Zag Kelp Brown",
+      "priority": "high",
+      "est_impact_paise_month": 3390000,
+      "impact_kind": "protects_spend",
+      "confidence": "high",
+      "finding": "Zig Zag Kelp Brown knitted king bed cover set (6 pcs) lost ₹1,356.61 on Amazon over 14 days after fees and ₹15,820 of Amazon ads; before ads it made ₹14,463.39.",
+      "reasoning": [
+        "The product pays its Amazon fees and cost, so the loss comes from the campaign's spend.",
+        "The campaign advertises only this product, so pausing it stops nothing else."
+      ],
+      "evidence": [
+        {
+          "source": "sql",
+          "query": "select channel, product_id, title, units, revenue_paise, fees_paise, ad_spend_paise, margin_paise, revenue_paise - fees_paise - cost_paise * units as margin_before_ads_paise from v_product_margin_by_channel(date '2026-12-01' - 14, date '2026-12-01') where channel <> 'shopify' and units > 0 and margin_paise < 0 order by margin_paise",
+          "rows": 2,
+          "snapshot": [
+            {
+              "channel": "amazon",
+              "product_id": "8000000103",
+              "title": "Zig Zag Kelp Brown knitted king bed cover set (6 pcs)",
+              "units": "3",
+              "revenue_paise": "3749700",
+              "fees_paise": "861474",
+              "ad_spend_paise": "1582000",
+              "margin_paise": "-135661",
+              "margin_before_ads_paise": "1446339"
+            }
+          ]
+        },
+        {
+          "source": "sql",
+          "query": "select a.platform || ':' || a.campaign_id as campaign, c.name, c.status, sum(a.spend_paise) as spend_paise, (select count(distinct coalesce(x.product_id, '')) from ad_daily x where x.platform = a.platform and x.campaign_id = a.campaign_id and x.date >= date '2026-12-01' - 14 and x.date < date '2026-12-01') as products from ad_daily a join campaigns c on c.platform = a.platform and c.campaign_id = a.campaign_id where a.platform = 'amazon_ads' and a.product_id = '8000000103' and a.date >= date '2026-12-01' - 14 and a.date < date '2026-12-01' group by a.platform, a.campaign_id, c.name, c.status having sum(a.spend_paise) > 0",
+          "rows": 1,
+          "snapshot": [
+            {
+              "campaign": "amazon_ads:310000000001",
+              "name": "SP | Zig Zag Kelp Brown | manual",
+              "status": "ENABLED",
+              "spend_paise": "1582000",
+              "products": "1"
+            }
+          ]
+        }
+      ],
+      "proposal": {
+        "type": "pause_ads",
+        "executor": "amazon_ads",
+        "targets": ["amazon_ads:310000000001"]
+      },
+      "measurement": {
+        "window_days": 14,
+        "metric": "margin_after_fees_and_ads_paise",
+        "query_id": "channel_product_margin",
+        "params": {
+          "channel": "amazon",
+          "product_ids": ["8000000103"]
+        }
+      },
+      "fingerprint": "profit_by_product:pause_ads:amazon:8000000103"
+    },
+    {
+      "title": "Reprice Knitted cotton AC blanket on Blinkit",
+      "priority": "medium",
+      "est_impact_paise_month": 112993,
+      "impact_kind": "revenue",
+      "confidence": "medium",
+      "finding": "Knitted cotton AC blanket, double lost ₹527.30 on Blinkit over 14 days: 10 units brought ₹11,990 and cost ₹3,537.10 in fees before the product cost.",
+      "reasoning": [
+        "Blinkit's commission and the product cost exceed the selling price, so every unit loses money.",
+        "There are no ads to cut on Blinkit; only the price can fix the margin."
+      ],
+      "evidence": [
+        {
+          "source": "sql",
+          "query": "select channel, product_id, title, units, revenue_paise, fees_paise, ad_spend_paise, margin_paise, revenue_paise - fees_paise - cost_paise * units as margin_before_ads_paise from v_product_margin_by_channel(date '2026-12-01' - 14, date '2026-12-01') where channel <> 'shopify' and units > 0 and margin_paise < 0 order by margin_paise",
+          "rows": 2,
+          "snapshot": [
+            {
+              "channel": "blinkit",
+              "product_id": "8000000107",
+              "title": "Knitted cotton AC blanket, double",
+              "units": "10",
+              "revenue_paise": "1199000",
+              "fees_paise": "353710",
+              "ad_spend_paise": null,
+              "margin_paise": "-52730",
+              "margin_before_ads_paise": "-52730"
+            }
+          ]
+        }
+      ],
+      "proposal": {
+        "type": "fix_price",
+        "executor": "manual_other",
+        "product_id": "8000000107",
+        "channel": "blinkit",
+        "current_paise": 119900,
+        "target_paise": 127400
+      },
+      "measurement": {
+        "window_days": 14,
+        "metric": "margin_after_fees_and_ads_paise",
+        "query_id": "channel_product_margin",
+        "params": {
+          "channel": "blinkit",
+          "product_ids": ["8000000107"]
+        }
+      },
+      "fingerprint": "profit_by_product:fix_price:blinkit:8000000107"
+    }
+  ],
+  "expected_fingerprints": [
+    "profit_by_product:fix_price:blinkit:8000000107",
+    "profit_by_product:pause_ads:amazon:8000000103"
+  ]
+}

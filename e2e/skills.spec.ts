@@ -9,6 +9,7 @@ const skills = `/c/${demo}/skills`;
 const WASTE_ACTION = "Add 3 negative keywords to Search: brand and bed covers";
 const SKILL_TITLES = [
   "Campaign post-mortem",
+  "Channel mix",
   "Client month report",
   "Keyword audit",
   "Landing page check",
