@@ -5,15 +5,13 @@ import ts from "typescript";
 
 const ROOTS = ["apps", "services", "packages", "mocks", "scripts"];
 const CODE = /\.(ts|tsx|js|jsx|mjs|cjs)$/;
-const SQL = /\.sql$/;
-const CSS = /\.css$/;
+const POLICY_FILE = join("scripts", "check-policy.mjs");
 const MAX_FONT_WEIGHT = 500;
-const HEAVY_WEIGHT = [
-  /\bfont-(?:semi|extra)?bold\b/,
-  /\bfont-blac[k]\b/,
-  /\bfont-\[(?:[6-9]\d\d)\]/,
-  /\bfont-?[wW]eight["']?\s*[:=]\s*\{?\s*["']?(?:[6-9]\d\d|bold|bolder)\b/,
-  /\bfont\s*:\s*(?:italic\s+)?(?:[6-9]\d\d|bold|bolder)\b/,
+const HEAVY_CLASS = [/\bfont-(?:semi|extra)?bold\b/, /\bfont-black\b/];
+const WEIGHT_VALUE = [
+  /\bfont-\[(\d+)\]/g,
+  /\bfont-?[wW]eight["']?\s*[:=]\s*(?:\{\s*)?["']?(\d+|bold|bolder)\b/g,
+  /\bfont\s*:\s*(?:italic\s+)?(\d+|bold|bolder)\b/g,
 ];
 const TOKENS = join("docs", "design", "tokens.json");
 const SKIP_DIRS = new Set([
@@ -48,7 +46,7 @@ function walk(dir, out) {
     if (SKIP_DIRS.has(name)) continue;
     const full = join(dir, name);
     if (statSync(full).isDirectory()) walk(full, out);
-    else if ((CODE.test(name) || SQL.test(name) || CSS.test(name)) && !SKIP_FILES.some((r) => r.test(name))) out.push(full);
+    else if ((CODE.test(name) || isSql(name) || isCss(name)) && !SKIP_FILES.some((r) => r.test(name))) out.push(full);
   }
   return out;
 }
@@ -99,10 +97,18 @@ function codeFindings(file, rel, text) {
   return findings;
 }
 
+function heavyValue(value) {
+  return value === "bold" || value === "bolder" || Number(value) > MAX_FONT_WEIGHT;
+}
+
+function heavyValueIn(line) {
+  return WEIGHT_VALUE.some((pattern) => [...line.matchAll(pattern)].some((match) => heavyValue(match[1])));
+}
+
 function weightFindings(rel, text) {
   const findings = [];
   text.split("\n").forEach((line, index) => {
-    if (HEAVY_WEIGHT.some((pattern) => pattern.test(line)))
+    if (HEAVY_CLASS.some((pattern) => pattern.test(line)) || heavyValueIn(line))
       findings.push(`${rel}:${index + 1}  font weight above ${MAX_FONT_WEIGHT}`);
   });
   return findings;
@@ -115,10 +121,19 @@ function tokenWeightFindings(cwd) {
     .map((match) => `${TOKENS}:${lineOf(text, match.index)}  font weight above ${MAX_FONT_WEIGHT}`);
 }
 
+function isSql(name) {
+  return name.endsWith(".sql");
+}
+
+function isCss(name) {
+  return name.endsWith(".css");
+}
+
 function fileFindings(file, rel, text) {
-  if (SQL.test(file)) return sqlFindings(rel, text);
-  if (CSS.test(file)) return weightFindings(rel, text);
-  return [...codeFindings(file, rel, text), ...weightFindings(rel, text)];
+  if (isSql(file)) return sqlFindings(rel, text);
+  if (isCss(file)) return weightFindings(rel, text);
+  const weights = rel === POLICY_FILE ? [] : weightFindings(rel, text);
+  return [...codeFindings(file, rel, text), ...weights];
 }
 
 function sqlFindings(rel, text) {
