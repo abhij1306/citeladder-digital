@@ -14,7 +14,8 @@ import {
 } from "@citeladder/adapters/amazon-sp";
 import { DEFAULT_CURRENCY, LIMITS, type ListingStatus } from "@citeladder/core";
 import { cleanTablesFor, connectionRefs, type Database } from "@citeladder/db";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { createHash } from "node:crypto";
+import { and, eq, inArray, lt, sql } from "drizzle-orm";
 
 export type AmazonSpConnect = (input: {
   readonly clientId: string;
@@ -93,9 +94,14 @@ async function itemsOneAtATimeForRateLimit(cfg: AmazonSpConfig, orderIds: readon
   return fetched;
 }
 
+function writable(item: SpOrderItem): boolean {
+  return item.qty > 0 && fits(item.asin);
+}
+
 function lineNumbers(items: readonly SpOrderItem[]): Map<string, number> {
   return new Map(
     items
+      .filter(writable)
       .toSorted((left, right) => left.orderItemId.localeCompare(right.orderItemId))
       .map((item, index) => [item.orderItemId, index + 1]),
   );
@@ -120,8 +126,22 @@ async function knownOrders(db: Database, input: { clientId: string; orderIds: re
   return rows.map((row) => row.orderId);
 }
 
+async function storedLinks(db: Database, input: { clientId: string; feeIds: readonly string[] }) {
+  if (input.feeIds.length === 0) return new Map<string, { orderId: string; lineNo: number }>();
+  const fees = cleanTablesFor(input.clientId).marketplaceFees;
+  const rows = await db
+    .select({ feeId: fees.feeId, orderId: fees.orderId, lineNo: fees.lineNo })
+    .from(fees)
+    .where(and(eq(fees.channel, CHANNEL), inArray(fees.feeId, [...input.feeIds])));
+  return new Map(
+    rows.flatMap((row) =>
+      row.orderId === null || row.lineNo === null ? [] : [[row.feeId, { orderId: row.orderId, lineNo: row.lineNo }]],
+    ),
+  );
+}
+
 function listingStatus(listing: SpListing, stock: number | null): ListingStatus {
-  const buyable = listing.statuses.includes("BUYABLE");
+  const buyable = listing.statuses.includes("BUYABLE") && listing.pricePaise !== null;
   if (stock === 0) return "out_of_stock";
   if (buyable) return "active";
   return listing.hasErrors ? "suppressed" : "inactive";
@@ -146,7 +166,7 @@ function lineRows(fetched: FetchedOrder, products: ReadonlyMap<string, string>) 
   const numbers = lineNumbers(fetched.items);
   return fetched.items.flatMap((item) => {
     const lineNo = numbers.get(item.orderItemId);
-    if (lineNo === undefined || item.qty <= 0 || !fits(item.asin)) return [];
+    if (lineNo === undefined) return [];
     return [
       {
         orderId: fetched.order.orderId,
@@ -159,7 +179,7 @@ function lineRows(fetched: FetchedOrder, products: ReadonlyMap<string, string>) 
   });
 }
 
-type FeeRow = FeeAmounts & {
+export type FeeRow = FeeAmounts & {
   readonly feeId: string;
   readonly channel: typeof CHANNEL;
   readonly orderId: string | null;
@@ -167,6 +187,38 @@ type FeeRow = FeeAmounts & {
   readonly settlementRef: string | null;
   readonly postedAt: Date;
 };
+
+type LineEvent = FeeAmounts & {
+  readonly feeId: string;
+  readonly orderId: string;
+  readonly orderItemId: string | null;
+  readonly postedAt: Date;
+};
+
+function serviceFeeId(groupId: string, event: { reason: string | null; fees: readonly SpFee[] }): string {
+  const digest = createHash("sha256").update(JSON.stringify(event)).digest("hex").slice(0, 16);
+  return `amzn:${groupId}:service:${digest}`;
+}
+
+function sumAmounts(left: FeeAmounts, right: FeeAmounts): FeeAmounts {
+  return {
+    commissionPaise: left.commissionPaise + right.commissionPaise,
+    fixedFeePaise: left.fixedFeePaise + right.fixedFeePaise,
+    shippingPaise: left.shippingPaise + right.shippingPaise,
+    returnsPaise: left.returnsPaise + right.returnsPaise,
+    adDeductionPaise: left.adDeductionPaise + right.adDeductionPaise,
+    taxOnFeesPaise: left.taxOnFeesPaise + right.taxOnFeesPaise,
+  };
+}
+
+export function mergeFees(rows: readonly FeeRow[]): FeeRow[] {
+  const merged = new Map<string, FeeRow>();
+  for (const row of rows) {
+    const seen = merged.get(row.feeId);
+    merged.set(row.feeId, seen === undefined ? row : { ...seen, ...sumAmounts(seen, row) });
+  }
+  return [...merged.values()];
+}
 
 async function feeRowsInTurn(
   cfg: AmazonSpConfig,
@@ -176,38 +228,48 @@ async function feeRowsInTurn(
   const rows: FeeRow[] = [];
   for (const group of groups) {
     const events = await settlementEvents(cfg, group.groupId);
-    const lineEvents = [
+    const lineEvents: LineEvent[] = [
       ...events.shipments.map((event) => ({ event, kind: "ship", amounts: shipmentFees(event.fees) })),
       ...events.refunds.map((event) => ({ event, kind: "refund", amounts: refundFees(event.fees) })),
-    ];
-    const missing = [...new Set(lineEvents.map(({ event }) => event.orderId))].filter((id) => !input.lines.has(id));
+    ].map(({ event, kind, amounts }) => ({
+      ...amounts,
+      feeId: `amzn:${event.orderId}:${event.ref}:${kind}:${event.postedAt.toISOString()}`,
+      orderId: event.orderId,
+      orderItemId: event.orderItemId,
+      postedAt: event.postedAt,
+    }));
+    const unresolved = lineEvents.filter((event) => !input.lines.has(event.orderId));
+    const stored = await storedLinks(input.db, {
+      clientId: input.clientId,
+      feeIds: unresolved.map((event) => event.feeId),
+    });
+    const missing = [...new Set(unresolved.filter((event) => !stored.has(event.feeId)).map((event) => event.orderId))];
     const known = await knownOrders(input.db, { clientId: input.clientId, orderIds: missing });
     const fetched = await itemsOneAtATimeForRateLimit(cfg, known);
     for (const [orderId, items] of fetched) input.lines.set(orderId, lineNumbers(items));
     const settledAt = group.endedAt ?? group.startedAt ?? new Date(0);
-    for (const { event, kind, amounts } of lineEvents) {
-      const lineNo = input.lines.get(event.orderId)?.get(event.orderItemId) ?? null;
+    for (const { orderId, orderItemId, ...event } of lineEvents) {
+      const lineNo = orderItemId === null ? undefined : input.lines.get(orderId)?.get(orderItemId);
+      const link = lineNo === undefined ? (stored.get(event.feeId) ?? null) : { orderId, lineNo };
       rows.push({
-        ...amounts,
-        feeId: `amzn:${event.orderId}:${event.orderItemId}:${kind}:${event.postedAt.toISOString()}`,
+        ...event,
         channel: CHANNEL,
-        orderId: lineNo === null ? null : event.orderId,
-        lineNo,
+        orderId: link?.orderId ?? null,
+        lineNo: link?.lineNo ?? null,
         settlementRef: group.groupId,
-        postedAt: event.postedAt,
       });
     }
-    events.serviceFees.forEach((event, index) => {
+    for (const event of events.serviceFees) {
       rows.push({
         ...shipmentFees(event.fees),
-        feeId: `amzn:${group.groupId}:service:${index}`,
+        feeId: serviceFeeId(group.groupId, event),
         channel: CHANNEL,
         orderId: null,
         lineNo: null,
         settlementRef: group.groupId,
         postedAt: settledAt,
       });
-    });
+    }
     for (const event of events.productAds) {
       rows.push({
         ...NO_FEES,
@@ -221,7 +283,7 @@ async function feeRowsInTurn(
       });
     }
   }
-  return rows.filter((row) => fits(row.feeId) && fits(row.settlementRef ?? ""));
+  return mergeFees(rows.filter((row) => fits(row.feeId) && fits(row.settlementRef ?? "")));
 }
 
 async function listingRowsInTurn(cfg: AmazonSpConfig, input: { products: ReadonlyMap<string, string>; now: Date }) {
@@ -231,11 +293,10 @@ async function listingRowsInTurn(cfg: AmazonSpConfig, input: { products: Readonl
   const seen = new Set<string>();
   const matched = listings.flatMap((listing) => {
     const productId = listing.asin === null ? undefined : input.products.get(listing.asin);
-    if (listing.asin === null || productId === undefined || seen.has(productId) || listing.pricePaise === null) {
-      return [];
-    }
+    const pricePaise = listing.pricePaise ?? listing.listPricePaise;
+    if (listing.asin === null || productId === undefined || seen.has(productId) || pricePaise === null) return [];
     seen.add(productId);
-    return [{ listing, asin: listing.asin, productId, pricePaise: listing.pricePaise }];
+    return [{ listing, asin: listing.asin, productId, pricePaise }];
   });
   const rows = [];
   for (const entry of matched) {
@@ -259,7 +320,8 @@ async function listingRowsInTurn(cfg: AmazonSpConfig, input: { products: Readonl
       observedAt: input.now,
     });
   }
-  return { rows, listings };
+  const unmatched = listings.filter((listing) => listing.asin === null || !input.products.has(listing.asin));
+  return { rows, listings, unmatched: unmatched.length };
 }
 
 type SellerResult = {
@@ -289,9 +351,14 @@ async function ingestSeller(
   const products = await confirmedProducts(deps.db, clientId);
   const matchedIds = new Set(products.values());
   const orderRows = fetched.map(orderRow);
-  const lines = fetched.flatMap((entry) => lineRows(entry, products));
+  const allLines = fetched.flatMap((entry) => lineRows(entry, products));
   const lineMap = new Map(fetched.map((entry) => [entry.order.orderId, lineNumbers(entry.items)]));
-  const fees = await feeRowsInTurn(cfg, { clientId, db: deps.db, since: input.settlementsSince, lines: lineMap });
+  const feeCandidates = await feeRowsInTurn(cfg, {
+    clientId,
+    db: deps.db,
+    since: input.settlementsSince,
+    lines: lineMap,
+  });
   const listed = await listingRowsInTurn(cfg, { products, now: deps.now() });
   const asins = new Set(
     [
@@ -300,7 +367,7 @@ async function ingestSeller(
     ].filter((asin) => !products.has(asin) && fits(asin)),
   );
   const tables = cleanTablesFor(clientId);
-  const newProducts = await deps.db.transaction(async (tx) => {
+  const written = await deps.db.transaction(async (tx) => {
     const added =
       asins.size === 0
         ? []
@@ -316,22 +383,30 @@ async function ingestSeller(
             )
             .onConflictDoNothing()
             .returning({ asin: tables.productChannelMap.channelProductId });
-    if (orderRows.length > 0) {
-      await tx
-        .insert(tables.orders)
-        .values(orderRows)
-        .onConflictDoUpdate({
-          target: tables.orders.orderId,
-          set: {
-            totalPaise: sql`excluded.total_paise`,
-            currency: sql`excluded.currency`,
-            financialStatus: sql`excluded.financial_status`,
-            cancelledAt: sql`excluded.cancelled_at`,
-            regionState: sql`excluded.region_state`,
-          },
-          setWhere: sql`${tables.orders.channel} = 'amazon'`,
-        });
-    }
+    const upserted =
+      orderRows.length === 0
+        ? []
+        : await tx
+            .insert(tables.orders)
+            .values(orderRows)
+            .onConflictDoUpdate({
+              target: tables.orders.orderId,
+              set: {
+                totalPaise: sql`excluded.total_paise`,
+                currency: sql`excluded.currency`,
+                financialStatus: sql`excluded.financial_status`,
+                cancelledAt: sql`coalesce(${tables.orders.cancelledAt}, excluded.cancelled_at)`,
+                regionState: sql`excluded.region_state`,
+              },
+              setWhere: sql`${tables.orders.channel} = 'amazon'`,
+            })
+            .returning({ orderId: tables.orders.orderId });
+    const amazonIds = new Set(upserted.map((row) => row.orderId));
+    const foreign = new Set(orderRows.map((row) => row.orderId).filter((id) => !amazonIds.has(id)));
+    const lines = allLines.filter((line) => !foreign.has(line.orderId));
+    const fees = feeCandidates.map((fee) =>
+      fee.orderId !== null && foreign.has(fee.orderId) ? { ...fee, orderId: null, lineNo: null } : fee,
+    );
     if (lines.length > 0) {
       await tx
         .insert(tables.orderLines)
@@ -381,8 +456,9 @@ async function ingestSeller(
           },
         });
     }
-    return added.length;
+    return { added: added.length, lines, fees };
   });
+  const { lines, fees } = written;
   return {
     orders: orderRows.length,
     ordersPending: orders.length - ready.length,
@@ -391,8 +467,8 @@ async function ingestSeller(
     lineFees: fees.filter((fee) => fee.orderId !== null).length,
     settlementFees: fees.filter((fee) => fee.orderId === null).length,
     listings: listed.rows.length,
-    listingsUnmatched: listed.listings.length - listed.rows.length,
-    newChannelProducts: newProducts,
+    listingsUnmatched: listed.unmatched,
+    newChannelProducts: written.added,
   };
 }
 
@@ -403,11 +479,18 @@ export async function ingestAmazonSp(
   const sellers = await connectionRefs(deps.db, { clientId: input.clientId, kind: "amazon_sp" });
   if (sellers.length === 0) return { skipped: NO_AMAZON_SP_CONNECTION };
   const totals = new Map<string, number>();
+  const now = deps.now();
   for (const sellerId of sellers) {
     const opening = deps.connect({ clientId: input.clientId, sellerId });
     if (opening === null) return { skipped: AMAZON_SP_NOT_CONFIGURED };
-    const result = await ingestSeller(deps, { ...input, cfg: await opening });
+    const result = await ingestSeller({ db: deps.db, now: () => now }, { ...input, cfg: await opening });
     for (const [key, value] of Object.entries(result)) totals.set(key, (totals.get(key) ?? 0) + value);
   }
-  return { sellers: sellers.length, ...Object.fromEntries(totals) };
+  const listings = cleanTablesFor(input.clientId).listings;
+  const stale = await deps.db
+    .update(listings)
+    .set({ status: "inactive", available: false })
+    .where(and(eq(listings.channel, CHANNEL), lt(listings.observedAt, now)))
+    .returning({ productId: listings.productId });
+  return { sellers: sellers.length, ...Object.fromEntries(totals), listingsGone: stale.length };
 }

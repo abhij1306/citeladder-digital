@@ -12,6 +12,7 @@ import {
   AMAZON_SP_NOT_CONFIGURED,
   feeBucket,
   ingestAmazonSp,
+  mergeFees,
   NO_AMAZON_SP_CONNECTION,
   refundFees,
   shipmentFees,
@@ -46,6 +47,22 @@ async function mockConnect(): Promise<AmazonSpConnect> {
 }
 
 describe("Amazon fee mapping", () => {
+  it("adds up fee rows that share a fee id instead of writing the id twice", () => {
+    const row = {
+      ...shipmentFees([{ type: "Commission", paise: -100 }]),
+      feeId: "amzn:403-1:adj:refund:2026-11-20T06:00:00.000Z",
+      channel: "amazon" as const,
+      orderId: null,
+      lineNo: null,
+      settlementRef: "G1",
+      postedAt: new Date("2026-11-20T06:00:00Z"),
+    };
+    expect(mergeFees([row, row, { ...row, feeId: "other" }]).map((fee) => [fee.feeId, fee.commissionPaise])).toEqual([
+      [row.feeId, 200],
+      ["other", 100],
+    ]);
+  });
+
   it("sorts fee types into commission, shipping, tax and fixed fees as positive costs", () => {
     expect(
       ["Commission", "FBAWeightBasedFee", "ShippingChargeback", "CommissionTax", "IGST", "FixedClosingFee"].map(
@@ -146,6 +163,7 @@ describe.skipIf(adminUrl === undefined)("ingest_amazon_sp writer", () => {
       listings: 8,
       listingsUnmatched: 1,
       newChannelProducts: 1,
+      listingsGone: 0,
     });
     expect(await ingest()).toEqual({ ...first, newChannelProducts: 0 });
 

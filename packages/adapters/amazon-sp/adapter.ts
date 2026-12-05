@@ -86,7 +86,8 @@ export type SpFee = { readonly type: string; readonly paise: number };
 
 export type SpLineFees = {
   readonly orderId: string;
-  readonly orderItemId: string;
+  readonly orderItemId: string | null;
+  readonly ref: string;
   readonly postedAt: Date;
   readonly fees: readonly SpFee[];
 };
@@ -102,7 +103,7 @@ export function amazonSpCredentialsFromEnv(env: NodeJS.ProcessEnv, clientSlug: s
   const apiBase = blankToNull(env["AMAZON_SP_API_BASE"]);
   const clientId = blankToNull(env["AMAZON_SP_CLIENT_ID"]);
   const clientSecret = blankToNull(env["AMAZON_SP_CLIENT_SECRET"]);
-  const refreshToken = blankToNull(env[`AMAZON_SP_REFRESH_TOKEN_${clientSlug.toUpperCase()}`]);
+  const refreshToken = blankToNull(env[`AMAZON_SP_REFRESH_TOKEN_${clientSlug.toUpperCase().replaceAll("-", "_")}`]);
   if (apiBase === null || clientId === null || clientSecret === null || refreshToken === null) return null;
   return {
     apiBase: parseBaseUrl("AMAZON_SP_API_BASE", apiBase),
@@ -352,6 +353,7 @@ export async function settlementEvents(cfg: AmazonSpConfig, groupId: string): Pr
         event.ShipmentItemList.map((item) => ({
           orderId: event.AmazonOrderId,
           orderItemId: item.OrderItemId,
+          ref: item.OrderItemId,
           postedAt: new Date(event.PostedDate),
           fees: fees(item.ItemFeeList),
         })),
@@ -360,12 +362,13 @@ export async function settlementEvents(cfg: AmazonSpConfig, groupId: string): Pr
     refunds: pages.flatMap((events) =>
       events.RefundEventList.flatMap((event) =>
         event.ShipmentItemAdjustmentList.flatMap((item) => {
-          const orderItemId = item.OrderItemId ?? item.OrderAdjustmentItemId;
-          if (orderItemId === undefined) return [];
+          const ref = item.OrderAdjustmentItemId ?? item.OrderItemId;
+          if (ref === undefined) return [];
           return [
             {
               orderId: event.AmazonOrderId,
-              orderItemId,
+              orderItemId: item.OrderItemId ?? null,
+              ref,
               postedAt: new Date(event.PostedDate),
               fees: fees(item.ItemFeeAdjustmentList),
             },

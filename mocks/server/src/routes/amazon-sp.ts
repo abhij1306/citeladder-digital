@@ -279,7 +279,8 @@ function financeRoutes(app: Hono, store: MockStore) {
             AmazonOrderId: event.amazonOrderId,
             PostedDate: event.postedDate,
             ShipmentItemAdjustmentList: event.items.map((item) => ({
-              OrderAdjustmentItemId: item.orderItemId,
+              OrderItemId: item.orderItemId,
+              OrderAdjustmentItemId: `amzn1.adj.${item.orderItemId}`,
               ItemFeeAdjustmentList: feeList(item.fees),
             })),
           })),
