@@ -1,5 +1,5 @@
-import { DEMO_CLIENT_SLUG, localDate } from "@citeladder/core";
-import { productsData } from "@citeladder/db";
+import { DEMO_CLIENT_SLUG, localDate, type MarketplaceChannel } from "@citeladder/core";
+import { channelMix, channelProducts, productsData, type ChannelMix } from "@citeladder/db";
 import {
   Badge,
   Button,
@@ -28,6 +28,16 @@ import { insightWindow } from "@/lib/insights";
 import { productsView, type ProductRowView } from "@/lib/products";
 import { CostUpload } from "./cost-upload";
 import { RunSkillLink } from "@/components/run-skill-link";
+import { ChannelFilter } from "@/components/channel-filter";
+import { ChannelProductsTable } from "@/components/channel-products";
+import {
+  channelKpis,
+  channelName,
+  channelParam,
+  channelProductRows,
+  isMarketplace,
+  type ChannelProductView,
+} from "@/lib/marketplaces";
 
 export const metadata: Metadata = { title: "Products" };
 
@@ -107,37 +117,95 @@ function ProductsTable({ rows }: Readonly<{ rows: readonly ProductRowView[] }>) 
   );
 }
 
+function ChannelProducts({
+  channel,
+  row,
+  rows,
+  window,
+}: Readonly<{
+  channel: MarketplaceChannel;
+  row: ChannelMix | undefined;
+  rows: readonly ChannelProductView[];
+  window: string;
+}>) {
+  return (
+    <>
+      <KpiRow>
+        {channelKpis(row, { channel, window }).map((kpi) => (
+          <Stat key={kpi.label} label={kpi.label} value={<Value value={kpi.value} spelled />} hint={kpi.hint} />
+        ))}
+      </KpiRow>
+      <Card aria-labelledby="channel-products">
+        <CardHeader
+          titleId="channel-products"
+          title={`Products on ${channelName(channel)}`}
+          meta="Lowest margin first"
+        />
+        <CardFlush>
+          {rows.length === 0 ? (
+            <EmptyState title="No sales in this period">
+              Products appear after the first order on this channel.
+            </EmptyState>
+          ) : (
+            <ChannelProductsTable label={`Margin per product on ${channelName(channel)}`} rows={rows} />
+          )}
+        </CardFlush>
+      </Card>
+    </>
+  );
+}
+
 export default async function ProductsPage({ params, searchParams }: Readonly<PageProps<"/c/[client]/products">>) {
   const [{ client: slug }, query] = await Promise.all([params, searchParams]);
   const client = await requireClient(slug);
-  const months = insightWindow(single(query["period"]), {
+  const period = single(query["period"]);
+  const channel = channelParam(single(query["channel"]));
+  const months = insightWindow(period, {
     today: localDate(new Date(), client.timezone),
     timeZone: client.timezone,
   });
-  const data = await productsData(database(), {
-    clientId: client.id,
-    timeZone: client.timezone,
-    period: months.period,
-  });
+  const scope = { clientId: client.id, timeZone: client.timezone, period: months.period };
+  const [data, mix, sold] = await Promise.all([
+    productsData(database(), scope),
+    channelMix(database(), scope),
+    isMarketplace(channel) ? channelProducts(database(), { ...scope, channel }) : Promise.resolve([]),
+  ]);
   const view = productsView(data, { clientId: client.id, timeZone: client.timezone, window: months });
   const sample = client.id === DEMO_CLIENT_SLUG ? " · Sample data" : "";
+  const meta = isMarketplace(channel) ? `${months.label} · ${channelName(channel)} after fees and ads` : view.meta;
   return (
     <PageFrame
       header={
         <PageHeader
           title="Products"
           crumbs={[{ label: client.name, href: `/c/${client.id}` }, { label: "Insights" }]}
-          meta={data.hasProducts ? `${view.meta}${sample}` : undefined}
+          meta={data.hasProducts ? `${meta}${sample}` : undefined}
           actions={
             <>
               <RunSkillLink clientId={client.id} />
+              {data.hasProducts && mix.length > 1 ? (
+                <ChannelFilter
+                  path={`/c/${client.id}/products`}
+                  current={channel}
+                  channels={mix.map((row) => row.channel)}
+                  period={period}
+                />
+              ) : null}
               {data.hasProducts ? <CostUpload clientId={client.id} /> : null}
             </>
           }
         />
       }
     >
-      {data.hasProducts ? (
+      {data.hasProducts && isMarketplace(channel) ? (
+        <ChannelProducts
+          channel={channel}
+          row={mix.find((row) => row.channel === channel)}
+          rows={channelProductRows(sold)}
+          window={months.label}
+        />
+      ) : null}
+      {data.hasProducts && !isMarketplace(channel) ? (
         <>
           {view.summary === null ? null : <SummaryBanner summary={view.summary} />}
           <KpiRow>
@@ -147,7 +215,8 @@ export default async function ProductsPage({ params, searchParams }: Readonly<Pa
           </KpiRow>
           <ProductsTable rows={view.rows} />
         </>
-      ) : (
+      ) : null}
+      {data.hasProducts ? null : (
         <Card>
           <EmptyState
             title="No products yet"

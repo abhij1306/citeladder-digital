@@ -28,3 +28,4 @@ export * from "./skills.ts";
 export * from "./warehouse-reader.ts";
 export * from "./report-formats.ts";
 export * from "./report-imports.ts";
+export * from "./marketplaces.ts";

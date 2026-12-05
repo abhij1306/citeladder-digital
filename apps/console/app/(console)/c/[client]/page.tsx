@@ -1,6 +1,6 @@
 import { newCampaignUrl } from "@citeladder/adapters/listmonk";
 import { DEMO_CLIENT_SLUG, localDate } from "@citeladder/core";
-import { homeData } from "@citeladder/db";
+import { channelMix, homeData } from "@citeladder/db";
 import {
   Badge,
   Button,
@@ -26,11 +26,13 @@ import Link from "next/link";
 import { engineLinks } from "@/lib/engine-links";
 import { requireClient } from "@/lib/clients";
 import { database } from "@/lib/db";
-import { homeView, type HomeView } from "@/lib/home";
+import { homeView, type HomeView, type KpiView } from "@/lib/home";
 import { insightWindow } from "@/lib/insights";
 import { NewCampaignMenu } from "./campaigns/campaign-actions";
 import { ShareReport } from "./share-report";
 import { RunSkillLink } from "@/components/run-skill-link";
+import { ChannelFilter } from "@/components/channel-filter";
+import { channelKpis, channelParam, isMarketplace } from "@/lib/marketplaces";
 
 export const metadata: Metadata = { title: "Home" };
 
@@ -207,18 +209,30 @@ function SegmentsCard({ clientId, view }: Readonly<{ clientId: string; view: Hom
 export default async function ClientHomePage({ params, searchParams }: Readonly<PageProps<"/c/[client]">>) {
   const [{ client: slug }, query] = await Promise.all([params, searchParams]);
   const client = await requireClient(slug);
-  const months = insightWindow(single(query["period"]), {
+  const period = single(query["period"]);
+  const channel = channelParam(single(query["channel"]));
+  const months = insightWindow(period, {
     today: localDate(new Date(), client.timezone),
     timeZone: client.timezone,
   });
-  const data = await homeData(database(), {
-    clientId: client.id,
-    timeZone: client.timezone,
-    period: months.period,
-    previous: months.previous,
-  });
+  const [data, mix] = await Promise.all([
+    homeData(database(), {
+      clientId: client.id,
+      timeZone: client.timezone,
+      period: months.period,
+      previous: months.previous,
+    }),
+    channelMix(database(), { clientId: client.id, timeZone: client.timezone, period: months.period }),
+  ]);
+
   const links = engineLinks(process.env);
   const view = homeView(data, months);
+  const kpis: readonly KpiView[] = isMarketplace(channel)
+    ? channelKpis(
+        mix.find((row) => row.channel === channel),
+        { channel, window: months.label },
+      )
+    : view.kpis;
   const sample = client.id === DEMO_CLIENT_SLUG ? " · Sample data" : "";
   return (
     <PageFrame
@@ -230,6 +244,14 @@ export default async function ClientHomePage({ params, searchParams }: Readonly<
           actions={
             <>
               <RunSkillLink clientId={client.id} />
+              {data.hasOrders && mix.length > 1 ? (
+                <ChannelFilter
+                  path={`/c/${client.id}`}
+                  current={channel}
+                  channels={mix.map((row) => row.channel)}
+                  period={period}
+                />
+              ) : null}
               {data.hasOrders ? <ShareReport /> : null}
               <NewCampaignMenu
                 links={{ email: links.listmonk === null ? null : newCampaignUrl(links.listmonk), social: links.postiz }}
@@ -242,7 +264,7 @@ export default async function ClientHomePage({ params, searchParams }: Readonly<
       {data.hasOrders ? (
         <>
           <KpiRow>
-            {view.kpis.map((kpi) => (
+            {kpis.map((kpi) => (
               <Stat
                 key={kpi.label}
                 label={kpi.label}
