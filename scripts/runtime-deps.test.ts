@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { isBuiltin } from "node:module";
 import { dirname, join, relative, resolve } from "node:path";
+import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
@@ -23,10 +24,6 @@ const manifestSchema = z.object({
 
 type Workspace = { dir: string; name: string; exports: Record<string, string>; dependencies: Set<string> };
 
-const IMPORT_FROM = /^\s*(?:import|export)\s+(type\s+)?[^;'"]*?\bfrom\s+["']([^"']+)["']/gm;
-const SIDE_EFFECT_IMPORT = /^\s*import\s+["']([^"']+)["']/gm;
-const DYNAMIC_IMPORT = /\bimport\(\s*["']([^"']+)["']\s*\)/g;
-
 function loadWorkspaces(): Workspace[] {
   return workspaceDirs.flatMap((group) =>
     readdirSync(join(root, group))
@@ -44,10 +41,29 @@ function loadWorkspaces(): Workspace[] {
   );
 }
 
-function valueSpecifiers(source: string): string[] {
-  const fromImports = [...source.matchAll(IMPORT_FROM)].filter((m) => !m[1]).map((m) => m[2] ?? "");
-  const others = [...source.matchAll(SIDE_EFFECT_IMPORT), ...source.matchAll(DYNAMIC_IMPORT)].map((m) => m[1] ?? "");
-  return [...fromImports, ...others].filter((specifier) => specifier.length > 0);
+function isValueImport(node: ts.Node): node is ts.ImportDeclaration | ts.ExportDeclaration {
+  if (ts.isImportDeclaration(node)) return !node.importClause?.isTypeOnly;
+  return ts.isExportDeclaration(node) && !node.isTypeOnly && node.moduleSpecifier !== undefined;
+}
+
+function dynamicSpecifier(node: ts.Node): string | undefined {
+  if (!ts.isCallExpression(node) || node.expression.kind !== ts.SyntaxKind.ImportKeyword) return undefined;
+  const [argument] = node.arguments;
+  return argument && ts.isStringLiteralLike(argument) ? argument.text : `<non-literal ${argument?.getText() ?? ""}>`;
+}
+
+function valueSpecifiers(file: string, source: string): string[] {
+  const found: string[] = [];
+  const visit = (node: ts.Node): void => {
+    if (isValueImport(node) && node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) {
+      found.push(node.moduleSpecifier.text);
+    }
+    const dynamic = dynamicSpecifier(node);
+    if (dynamic !== undefined) found.push(dynamic);
+    ts.forEachChild(node, visit);
+  };
+  visit(ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true));
+  return found;
 }
 
 function packageName(specifier: string): string {
@@ -70,28 +86,33 @@ function resolveWorkspaceImport(workspaces: Workspace[], specifier: string): str
 function missingRuntimeDependencies(): string[] {
   const workspaces = loadWorkspaces();
   const seen = new Set<string>();
-  const queue = [...productionEntries];
+  const queue = productionEntries.map((file) => ({ file, importer: owner(workspaces, file) }));
   const missing = new Set<string>();
-  for (let file = queue.shift(); file !== undefined; file = queue.shift()) {
+  for (let item = queue.shift(); item !== undefined; item = queue.shift()) {
+    const { file } = item;
     if (seen.has(file) || !/\.tsx?$/.test(file)) continue;
     seen.add(file);
-    const from = owner(workspaces, file);
-    for (const specifier of valueSpecifiers(readFileSync(join(root, file), "utf8"))) {
+    const from = owner(workspaces, file) ?? item.importer;
+    for (const specifier of valueSpecifiers(file, readFileSync(join(root, file), "utf8"))) {
+      if (specifier.startsWith("<non-literal")) {
+        missing.add(`${file}: unreadable dynamic import ${specifier}`);
+        continue;
+      }
       if (specifier.startsWith(".")) {
-        queue.push(relative(root, resolve(root, dirname(file), specifier)));
+        queue.push({ file: relative(root, resolve(root, dirname(file), specifier)), importer: from });
         continue;
       }
       if (isBuiltin(specifier)) continue;
       const name = packageName(specifier);
       if (from && from.name !== name && !from.dependencies.has(name)) missing.add(`${from.name} -> ${name} (${file})`);
       const next = resolveWorkspaceImport(workspaces, specifier);
-      if (next) queue.push(next);
+      if (next) queue.push({ file: next, importer: owner(workspaces, next) });
     }
   }
   return [...missing].sort();
 }
 
-describe("production images", () => {
+describe("worker, MCP and migrate images", () => {
   it("list every package their runtime code imports under dependencies, which survive the prod install", () => {
     expect(missingRuntimeDependencies()).toEqual([]);
   });

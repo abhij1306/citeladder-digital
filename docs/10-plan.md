@@ -159,7 +159,7 @@ Milestone gates run after the last PR of each milestone (M0: PR-03, M1: PR-06b, 
 ## Final acceptance (all must pass)
 
 1. `pnpm lint && pnpm typecheck && pnpm test && pnpm test:e2e && pnpm eval` green; CI green on `main`.
-2. Fresh Ubuntu 24.04 container: `deploy/test/install-in-container.sh --non-interactive` (runs `deploy/install.sh --non-interactive --config <generated install.env>`) → all services healthy → Console reachable (dev auth in CI) → demo client screens render.
+2. Fresh Ubuntu 24.04 container: `INSTALL_TEST_ENGINES=mail,flows,crm,wa,social,bi deploy/test/install-in-container.sh --non-interactive` (as the nightly workflow; runs `deploy/install.sh --non-interactive --config <generated install.env>`) → all services healthy → Console reachable (dev auth in CI) → demo client screens render.
 3. Demo client: 12 Actions raised by the 9 checks; approving the revenue-truth Action changes the mock Meta budget; measurement completes with the time-travel clock.
 4. Every screen shows its mockup's content (columns, labels, demo numbers) in the design defined by `docs/design/direction.md`.
 5. M5b on the demo client (`docs/11-additions.md`): a Keyword audit skill run raises an Action in To review naming the skill; the `competitor_ads` check flags the demo long runners and one gap; a brief → draft → approved `launch_ads` batch creates ads paused then active in the mock Meta log and is measured.
