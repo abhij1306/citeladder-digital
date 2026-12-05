@@ -56,12 +56,14 @@ export type AdItemRow = {
   readonly score: PreScore;
   readonly critique: string | null;
   readonly adStatus: "paused" | "active";
+  readonly platformAdId: string | null;
 };
 
 export type AdDraftDetail = {
   readonly id: string;
   readonly brief: AdBrief;
   readonly briefActionId: string | null;
+  readonly launchActionId: string | null;
   readonly campaignRef: string;
   readonly adSetRef: string;
   readonly placement: AdPlacement;
@@ -159,6 +161,7 @@ export async function adDraftById(db: Database, scope: DraftScope): Promise<AdDr
     id: draft.id,
     brief: adBriefSchema.parse(draft.brief),
     briefActionId: draft.briefActionId,
+    launchActionId: draft.launchActionId,
     campaignRef: draft.campaignRef,
     adSetRef: draft.adSetRef,
     placement: draft.placement,
@@ -177,6 +180,7 @@ export async function adDraftById(db: Database, scope: DraftScope): Promise<AdDr
       score: preScoreSchema.parse(item.scoreBasis),
       critique: item.critique,
       adStatus: item.adStatus,
+      platformAdId: item.platformAdId,
     })),
   };
 }

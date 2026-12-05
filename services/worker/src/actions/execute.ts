@@ -4,9 +4,10 @@ import { scheduleCampaign } from "@citeladder/adapters/listmonk";
 import { applyBudget, pauseAd, retireCreative, type MetaAdsConfig } from "@citeladder/adapters/meta-ads";
 import { createFromTemplate, setActive, templateDefaults } from "@citeladder/adapters/n8n";
 import { LIMITS, type ExecutionInput, type Logger } from "@citeladder/core";
-import { cleanTablesFor, consentGate, contactKeyer, type Database } from "@citeladder/db";
+import { cleanTablesFor, consentGate, contactKeyer, finishLaunch, type Database } from "@citeladder/db";
 import { z } from "zod";
 import { clientTimeZone } from "../clients.ts";
+import { launchAds } from "./launch.ts";
 import { budgetRefs, metaId, planFor, type Plan } from "./plan.ts";
 import {
   addNote,
@@ -296,6 +297,21 @@ async function automatic(deps: ActionDeps, run: Run, plan: Ready): Promise<Outco
               () => retireCreative(meta, { creativeId: plan.creativeId, idempotencyKey: run.key("retire") }),
             ],
           ]);
+    case "meta_launch":
+      if (meta === null) return refused("Meta Ads is not connected for this client");
+      if (run.targets.adAssets === null) return refused("no asset store is configured for ad visuals");
+      return launchAds(
+        {
+          db: deps.db,
+          meta,
+          assets: run.targets.adAssets,
+          clientId: run.action.clientId,
+          actionId: run.action.id,
+          key: run.key("launch"),
+          step: (step) => run.log.push(step),
+        },
+        plan,
+      );
     case "n8n_flow":
       return flow(run, plan);
     case "messaging":
@@ -371,6 +387,9 @@ async function finish(
 ) {
   const { ref, plan, outcome } = input;
   const done = outcome.kind === "executed";
+  if (!done && plan.kind === "meta_launch") {
+    await finishLaunch(deps.db, { ...ref, draftId: plan.draftId, complete: false });
+  }
   await transition(deps.db, ref, {
     from: ["executing"],
     to: done ? "measuring" : "failed",

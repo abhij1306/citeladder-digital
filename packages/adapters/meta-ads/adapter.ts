@@ -18,14 +18,15 @@ import {
 export type MetaAdsConfig = {
   readonly http: EngineHttp;
   readonly adAccountId: string;
+  readonly pageId: string | null;
   readonly ledger: IdempotencyLedger;
 };
 
-export type MetaAdsTarget = { readonly http: EngineHttp; readonly adAccountId: string };
+export type MetaAdsTarget = Omit<MetaAdsConfig, "ledger">;
 
 const missingObjectSchema = z.object({ error: z.object({ code: z.literal(100), error_subcode: z.literal(33) }) });
 const PAGE_SIZE = 500;
-const numericId = z.string().regex(/^\d{1,30}$/);
+export const numericId = z.string().regex(/^\d{1,30}$/);
 const paise = z.string().regex(/^\d+$/).transform(Number);
 const metaStatus = z.enum(["ACTIVE", "PAUSED", "ARCHIVED", "DELETED"]);
 
@@ -63,6 +64,7 @@ export function metaAdsTargetFromEnv(
   const baseUrl = blankToNull(env["META_GRAPH_BASE_URL"]);
   const token = blankToNull(env[`META_ACCESS_TOKEN_${envSuffix(input.clientSlug)}`]);
   const account = blankToNull(env[`META_AD_ACCOUNT_${envSuffix(input.clientSlug)}`]);
+  const page = blankToNull(env[`META_PAGE_ID_${envSuffix(input.clientSlug)}`]);
   if (baseUrl === null || token === null || account === null) return null;
   const http = engineHttp(
     {
@@ -72,14 +74,18 @@ export function metaAdsTargetFromEnv(
     },
     input.settings,
   );
-  return { http, adAccountId: numericId.parse(account.replace(/^act_/, "")) };
+  return {
+    http,
+    adAccountId: numericId.parse(account.replace(/^act_/, "")),
+    pageId: numericId.safeParse(page).data ?? null,
+  };
 }
 
-function accountPath(cfg: Pick<MetaAdsConfig, "adAccountId">, edge: string): string {
+export function accountPath(cfg: Pick<MetaAdsConfig, "adAccountId">, edge: string): string {
   return `/act_${cfg.adAccountId}/${edge}`;
 }
 
-async function readNode<T>(cfg: MetaAdsConfig, input: { id: string; fields: string; schema: z.ZodType<T> }) {
+export async function readNode<T>(cfg: MetaAdsConfig, input: { id: string; fields: string; schema: z.ZodType<T> }) {
   try {
     return await requestJson(cfg.http, {
       method: "GET",
@@ -93,13 +99,17 @@ async function readNode<T>(cfg: MetaAdsConfig, input: { id: string; fields: stri
   }
 }
 
-async function listEdge<T>(cfg: MetaAdsConfig, input: { edge: string; fields: string; schema: z.ZodType<T> }) {
+export async function listEdge<T>(
+  cfg: MetaAdsConfig,
+  input: { edge: string; fields: string; schema: z.ZodType<T>; node?: string },
+) {
   const schema = pageSchema(input.schema);
+  const path = input.node === undefined ? accountPath(cfg, input.edge) : `/${input.node}/${input.edge}`;
   const rows: T[] = [];
   const page = async (after: string | null, count: number): Promise<T[]> => {
     const response = await requestJson(cfg.http, {
       method: "GET",
-      path: accountPath(cfg, input.edge),
+      path,
       query: [
         ["fields", input.fields],
         ["limit", String(PAGE_SIZE)],
@@ -110,14 +120,13 @@ async function listEdge<T>(cfg: MetaAdsConfig, input: { edge: string; fields: st
     rows.push(...response.data);
     const next = response.paging?.next === undefined ? undefined : response.paging.cursors?.after;
     if (next === undefined) return rows;
-    if (count >= LIMITS.engineListPages)
-      throw new Error(`act_${cfg.adAccountId}/${input.edge} has more pages than the adapter reads`);
+    if (count >= LIMITS.engineListPages) throw new Error(`${path} has more pages than the adapter reads`);
     return page(next, count + 1);
   };
   return page(null, 1);
 }
 
-async function postNode(cfg: MetaAdsConfig, input: { path: string; body: unknown; idempotencyKey: string }) {
+export async function postNode(cfg: MetaAdsConfig, input: { path: string; body: unknown; idempotencyKey: string }) {
   return requestJson(cfg.http, {
     method: "POST",
     path: input.path,

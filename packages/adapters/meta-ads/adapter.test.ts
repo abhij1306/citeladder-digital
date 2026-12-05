@@ -45,7 +45,7 @@ async function setup(scenario = "default") {
       retry: NO_WAIT,
     },
   );
-  const cfg: MetaAdsConfig = { http, adAccountId: ACCOUNT, ledger: memoryLedger() };
+  const cfg: MetaAdsConfig = { http, adAccountId: ACCOUNT, pageId: null, ledger: memoryLedger() };
   const writes = async () => writeLogSchema.parse(await (await app.request("/_admin/log?prefix=/meta")).json()).writes;
   const node = async (id: string) =>
     nodeSchema.parse(

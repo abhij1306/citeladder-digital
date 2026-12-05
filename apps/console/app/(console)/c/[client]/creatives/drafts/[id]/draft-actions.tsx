@@ -316,3 +316,33 @@ export function AddAd({
     </form>
   );
 }
+
+const UNLAUNCHABLE =
+  "Only ads with an accepted image can launch from a draft. Launch video ads by hand in Ads Manager.";
+
+function adCount(count: number): string {
+  return count === 1 ? "1 ad" : `${count} ads`;
+}
+
+export function SendForApproval({ scope, count }: Readonly<{ scope: Scope; count: number }>) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const send = async () => {
+    setBusy(true);
+    setMessage(null);
+    const result = await sendJson({ url: `${base(scope)}/submit`, method: "POST", body: {} });
+    setBusy(false);
+    if (result.kind === "ok") router.refresh();
+    else if (result.kind === "rejected" && result.code === "invalid") setMessage(UNLAUNCHABLE);
+    else setMessage(failureText(result));
+  };
+  return (
+    <div className="flex flex-col items-end gap-2">
+      <Button variant="primary" disabled={busy} onClick={send}>
+        {busy ? "Sending" : `Send ${adCount(count)} for approval`}
+      </Button>
+      <Said text={message} alert />
+    </div>
+  );
+}

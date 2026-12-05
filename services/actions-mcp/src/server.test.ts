@@ -173,6 +173,15 @@ describe.skipIf(adminUrl === undefined)("actions-mcp rules", () => {
 
     expect(rules(await create(run, action({ client_id: other })))).toEqual(["client_mismatch"]);
     expect(rules(await create(run, action({ check: "feed_audit" })))).toEqual(["check_mismatch"]);
+    const launch = {
+      type: "launch_ads",
+      executor: "meta_mcp",
+      draft_id: "0a5d1b8e-1111-4c55-8f3e-2a8d4f1c7e90",
+      campaign: "meta:120000001001",
+      ad_set: "meta:120000002001",
+      items: ["0a5d1b8e-2222-4c55-8f3e-2a8d4f1c7e90"],
+    };
+    expect(rules(await create(run, action({ proposal: launch })))).toEqual(["person_only"]);
   });
 
   it("rule 2: rejects numbers in title or finding that evidence does not hold", async () => {

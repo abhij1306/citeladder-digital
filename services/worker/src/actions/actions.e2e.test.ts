@@ -42,6 +42,7 @@ describe.skipIf(adminUrl === undefined)("Action execution and measurement on the
         },
       ),
       adAccountId: DEMO_ACCOUNT,
+      pageId: null,
       ledger: memoryLedger(),
     },
   };

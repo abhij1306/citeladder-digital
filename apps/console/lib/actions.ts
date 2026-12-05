@@ -269,6 +269,16 @@ function changeRows(proposal: Proposal, campaigns: ReadonlyMap<string, CampaignI
       ];
     case "content_brief":
       return [{ label: "Topic", value: shown(proposal.topic) }];
+    case "launch_ads":
+      return [
+        { label: campaignLabel(proposal.campaign, campaigns), value: shown(`Ad set ${proposal.ad_set}`) },
+        {
+          label: "Ads",
+          value: shown(
+            `${formatCount(proposal.items.length)} ${proposal.items.length === 1 ? "ad" : "ads"}, created paused, then activated`,
+          ),
+        },
+      ];
     case "creative_brief":
     case "investigate":
     case "test_plan":

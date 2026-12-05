@@ -116,7 +116,7 @@ test.describe("Ad drafts on the demo client", () => {
     const row = page.getByRole("region", { name: "Ads in this draft" }).getByRole("row").nth(1);
     await expect(row).toContainText("Not enough history");
     await expect(row).toContainText("7 past ads with matched orders, 20 needed");
-    await expect(row).toContainText("Paused");
+    await expect(row).toContainText("Not launched");
     await expect(page.getByRole("heading", { name: "Ads (1)" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Export Google RSA CSV" })).toBeVisible();
     await expectNoAxeViolations(page);

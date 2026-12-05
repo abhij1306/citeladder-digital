@@ -492,6 +492,7 @@ export const adDrafts = core.table(
       .notNull()
       .references(() => clients.id),
     briefActionId: uuid("brief_action_id"),
+    launchActionId: uuid("launch_action_id"),
     brief: jsonb("brief").$type<AdBrief>().notNull(),
     campaignRef: text("campaign_ref").notNull(),
     adSetRef: text("ad_set_ref").notNull(),
@@ -513,6 +514,12 @@ export const adDrafts = core.table(
       columns: [t.clientId, t.briefActionId],
       foreignColumns: [actions.clientId, actions.id],
     }),
+    foreignKey({
+      name: "ad_drafts_launch_action_fk",
+      columns: [t.clientId, t.launchActionId],
+      foreignColumns: [actions.clientId, actions.id],
+    }),
+    check("ad_drafts_launch_action", sql.raw(`"status" = 'draft' or "launch_action_id" is not null`)),
     index("ad_drafts_client_updated").on(t.clientId, t.updatedAt.desc()),
     check("ad_drafts_status", oneOf(t.status, AD_DRAFT_STATUSES)),
     check("ad_drafts_placement", oneOf(t.placement, AD_PLACEMENTS)),

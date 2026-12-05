@@ -17,6 +17,7 @@ import {
   type Platform,
 } from "../platform.ts";
 import type { MockStore } from "../store.ts";
+import { adCreationRoutes } from "./meta-ad-create.ts";
 
 type Json = Record<string, unknown>;
 type Meta = MockDataset["meta"];
@@ -400,6 +401,13 @@ export function metaRoutes(store: MockStore) {
 
   app.get("/:version/:node/:edge", (c) => {
     const data = store.state().data;
+    const adset = data.meta.adsets.find((row) => row.id === c.req.param("node"));
+    if (adset !== undefined && c.req.param("edge") === "ads") {
+      const rows = data.meta.ads
+        .filter((ad) => ad.adsetId === adset.id)
+        .map((ad) => adJson(ad, data.accounts.metaAdAccountId));
+      return c.json(paged(c, rows, ["id", ...splitFields(c.req.query("fields"), [])]));
+    }
     const account = accountOf(c, data);
     if (account === undefined) return missing(c, c.req.param("node"));
     if (c.req.param("edge") === "insights") {
@@ -432,6 +440,12 @@ export function metaRoutes(store: MockStore) {
     store.update((state) => ({ ...state, data: { ...state.data, meta: next.meta } }));
     store.record({ method: "POST", path: c.req.path, body: body.data });
     return c.json({ success: true });
+  });
+
+  adCreationRoutes(app, {
+    store,
+    metaError,
+    accountOf: (c) => accountOf(c, store.state().data) !== undefined,
   });
 
   app.post("/:version/:node/customaudiences", async (c) => {

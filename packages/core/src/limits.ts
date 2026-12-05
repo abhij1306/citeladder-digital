@@ -93,6 +93,7 @@ export const LIMITS = {
   adHookChars: 125,
   adHeadlineVisibleChars: 40,
   adDraftItems: 50,
+  adLaunchMeasureDays: 14,
   adDraftRows: 50,
   adDraftAssets: 60,
   adDraftProducts: 500,
