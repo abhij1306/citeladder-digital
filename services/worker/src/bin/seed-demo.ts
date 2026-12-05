@@ -130,7 +130,7 @@ const INLINE_FOLLOW_UPS: ReadonlySet<JobName> = new Set(["agent_run", "execute_a
 
 function demoWriters(mocksOrigin: string): WriterSources {
   const http = citeladderHttpFromEnv(
-    { CITELADDER_BASE_URL: `${mocksOrigin}/citeladder`, CITELADDER_API_TOKEN: "demo-mock-token" },
+    { CITELADDER_API_BASE: `${mocksOrigin}/citeladder`, CITELADDER_API_TOKEN: "demo-mock-token" },
     { fetch, logger },
   );
   return {

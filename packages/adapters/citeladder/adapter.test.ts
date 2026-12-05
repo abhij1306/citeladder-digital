@@ -5,7 +5,7 @@ import { NO_WAIT } from "../kit/testing.ts";
 import { citeladderHealth, citeladderHttpFromEnv, visibilityRun } from "./adapter.ts";
 
 const ORIGIN = "http://mocks.test";
-const ENV = { CITELADDER_BASE_URL: `${ORIGIN}/citeladder`, CITELADDER_API_TOKEN: "test-citeladder-token" };
+const ENV = { CITELADDER_API_BASE: `${ORIGIN}/citeladder`, CITELADDER_API_TOKEN: "test-citeladder-token" };
 
 function setup(env: NodeJS.ProcessEnv = ENV) {
   const app = createApp();
@@ -23,7 +23,7 @@ function setup(env: NodeJS.ProcessEnv = ENV) {
 
 describe("CiteLadder adapter contract (mock visibility API)", () => {
   it("is not configured without a base URL or token", () => {
-    expect(setup({ CITELADDER_BASE_URL: ENV.CITELADDER_BASE_URL }).http).toBeNull();
+    expect(setup({ CITELADDER_API_BASE: ENV.CITELADDER_API_BASE }).http).toBeNull();
     expect(setup({ CITELADDER_API_TOKEN: "token" }).http).toBeNull();
   });
 

@@ -70,7 +70,7 @@ As built (PR-data-writers-a): `check_connections` (queue `connections`, hourly :
 | `ingest_shopify` | hourly :05 | 3 days | Prod: trigger Airbyte sync via its API, then refresh. Dev: fixture loader |
 | `ingest_ads` | daily 04:00 | Google 30 d, Meta 28 d | Platforms restate conversions |
 | `pull_engines` | hourly :20 | 2 days | Listmonk, Chatwoot, Twenty, n8n, Postiz via adapters |
-| `pull_citeladder` | Mon 05:00 | latest run + 3 weeks | Topic rates from the CiteLadder visibility API (`CITELADDER_BASE_URL`, mock in dev) → `visibility_weekly` |
+| `pull_citeladder` | Mon 05:00 | latest run + 3 weeks | Topic rates from the CiteLadder visibility API (`CITELADDER_API_BASE`, mock in dev) → `visibility_weekly` |
 | `check_connections` | hourly :35, and on save | — | Adapter health or warehouse freshness → `connections.state`, `last_error`, `last_sync_at` |
 | `refresh` | after each ingest | — | Rebuild clean tables/views for the client |
 | `match_orders` | after refresh | 7 days | Rules below |

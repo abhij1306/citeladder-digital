@@ -13,6 +13,7 @@ export type McpFetchOptions = {
   readonly secret: string;
   readonly factory: RunServerFactory;
   readonly logger: Logger;
+  readonly path?: string;
 };
 
 const BEARER = /^Bearer\s+(\S+)$/i;
@@ -40,7 +41,7 @@ export function createMcpFetch(options: McpFetchOptions): (request: Request) => 
   return async (request) => {
     const path = new URL(request.url).pathname;
     if (path === HEALTH_PATH) return jsonResponse(200, { ok: true });
-    if (path !== MCP_PATH) return jsonResponse(404, { error: "not_found" });
+    if (path !== (options.path ?? MCP_PATH)) return jsonResponse(404, { error: "not_found" });
     const token = bearerToken(request);
     const run = token === undefined ? undefined : verifyRunToken(token, options.secret);
     if (token === undefined || run === undefined) {

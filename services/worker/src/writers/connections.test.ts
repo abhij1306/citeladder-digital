@@ -24,7 +24,7 @@ const settings = {
 function envFor(clientId: string): NodeJS.ProcessEnv {
   const suffix = clientId.toUpperCase();
   return {
-    CITELADDER_BASE_URL: `${ORIGIN}/citeladder`,
+    CITELADDER_API_BASE: `${ORIGIN}/citeladder`,
     CITELADDER_API_TOKEN: "test-token",
     META_GRAPH_BASE_URL: `${ORIGIN}/meta/v27.0`,
     [`META_ACCESS_TOKEN_${suffix}`]: "test-token",

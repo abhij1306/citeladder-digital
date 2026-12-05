@@ -87,7 +87,7 @@ Each connection has two parts. The credential goes where the engine or worker re
 
 1. You need a Google Ads developer token, an OAuth client (id and secret) and a refresh token for a user with access to the client's account. Keep the customer id without dashes.
 2. Airbyte: fill the `google_*` values, run the same `airbyte:connect` command with `--source google_ads`, and update `AIRBYTE_CONNECTIONS` as for Shopify.
-3. Agents read Google Ads through `GOOGLE_ADS_MCP_URL`. See `known-limits.md` for what that server must accept.
+3. Agents read Google Ads through the platform MCP gateway. In `.env`, once per install: `GOOGLE_ADS_DEVELOPER_TOKEN`, `GOOGLE_ADS_CLIENT_ID`, `GOOGLE_ADS_CLIENT_SECRET` (and `GOOGLE_ADS_LOGIN_CUSTOMER_ID` when access goes through a manager account); per client: `GOOGLE_ADS_CUSTOMER_ID_<SLUG>` and `GOOGLE_ADS_REFRESH_TOKEN_<SLUG>`. Run `sudo deploy/upgrade.sh` (it seals the tokens) or `sudo deploy/apps.sh up` after changing only the ids. Without them the Google Ads tools answer "not connected" for that client.
 4. Connections → Add connection → Google Ads, with the customer id.
 
 ### Meta Ads (read, plus approved writes and launches)
@@ -117,7 +117,7 @@ WhatsApp goes through each client's Chatwoot account. No WhatsApp token is held 
 
 ### GA4 and CiteLadder
 
-Agents read both through MCP only. Set `GA4_MCP_URL` and `CITELADDER_MCP_URL` to servers reachable from Anthropic over HTTPS (see `known-limits.md`), run `sudo deploy/apps.sh up`, then add the connections with the property id and the CiteLadder project id. For the weekly visibility pull also set `CITELADDER_BASE_URL` (the CiteLadder API) and `CITELADDER_API_TOKEN` in `.env` and run `sudo deploy/install.sh` (it seals the token). Home's AI answers row then shows the latest mention rate; without them it stays "not connected".
+Agents read both through the platform MCP gateway (`https://mcp.<domain>/platform/...`). GA4: an OAuth client with the Analytics read-only scope in `.env` as `GA4_CLIENT_ID` and `GA4_CLIENT_SECRET`, and per client `GA4_PROPERTY_ID_<SLUG>` and `GA4_REFRESH_TOKEN_<SLUG>`. CiteLadder: `CITELADDER_API_BASE`, `CITELADDER_API_TOKEN` and per client `CITELADDER_PROJECT_ID_<SLUG>`. Run `sudo deploy/upgrade.sh` to seal the tokens, then add the connections with the property id and the CiteLadder project id. Call each tool once for a test client and check the `platform tool` lines in `deploy/apps.sh logs platform-mcp`. The Console does not read CiteLadder visibility yet, so Home's AI answers row stays "not connected". The worker's weekly visibility pull (`pull_citeladder`) uses the same `CITELADDER_API_BASE` and `CITELADDER_API_TOKEN`; the project id is the connection's external ref. Home's AI answers row then shows the latest mention rate; without them it stays "not connected".
 
 ### Email (Listmonk) and social (Postiz)
 

@@ -46,13 +46,13 @@ export type VisibilityRun = {
 };
 
 export function citeladderHttpFromEnv(env: NodeJS.ProcessEnv, settings: HttpSettings): EngineHttp | null {
-  const baseUrl = blankToNull(env["CITELADDER_BASE_URL"]);
+  const baseUrl = blankToNull(env["CITELADDER_API_BASE"]);
   const token = blankToNull(env["CITELADDER_API_TOKEN"]);
   if (baseUrl === null || token === null) return null;
   return engineHttp(
     {
       engine: "citeladder",
-      baseUrl: parseBaseUrl("CITELADDER_BASE_URL", baseUrl),
+      baseUrl: parseBaseUrl("CITELADDER_API_BASE", baseUrl),
       headers: { authorization: `Bearer ${token}` },
     },
     settings,

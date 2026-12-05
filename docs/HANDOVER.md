@@ -20,7 +20,8 @@ An internal Console where Cube27 marketers see each client's marketing in one pl
 | Worker | `services/worker` (BullMQ on Redis) | Ingestion, refresh, order matching, engine pulls, agent and skill runs, execution of approved Actions, measurement, competitor ads, ad copy and launches. Schedules run in Asia/Kolkata |
 | Actions MCP | `services/actions-mcp` | The only write path for agents. It validates every Action against the rules in `docs/03-ai-layer.md` |
 | Warehouse MCP | `services/warehouse-mcp` | Read-only SQL for agents, one client schema per session (`agent_ro_<client>`) |
-| Data | `packages/db` (Postgres 16, Drizzle) | `core` schema, plus `raw_<client>` and `c_<client>` schemas for each client. Platform and engine tokens are sealed in `core.secrets` (AES-256-GCM, worker only) |
+| Platform MCP gateway | `services/platform-mcp` | Read-only Google Ads, Meta Ads, GA4 and CiteLadder tools for agents. The client comes from the run token; accounts and tokens are per client |
+| Data | `packages/db` (Postgres 16, Drizzle) | `core` schema, plus `raw_<client>` and `c_<client>` schemas for each client. Platform and engine tokens are sealed in `core.secrets` (AES-256-GCM; the worker and, for platform read tokens only, the platform MCP gateway) |
 | AI layer | `packages/agents`, `packages/agent-runtime` | 10 checks (the 9 in `03` plus `competitor_ads`) and 6 skills, behind `AgentRuntime` (managed Claude, or FakeRuntime in CI) |
 | Adapters | `packages/adapters` | Listmonk, Chatwoot, Twenty, n8n, Postiz and Meta Ads (budget, pause, ad launch), Meta Ad Library, the media generator, the asset store. Google Ads, GA4 and CiteLadder are read through MCP |
 | Engines | `deploy/compose.apps.yaml` | Twenty, Listmonk, Chatwoot, Postiz, n8n and Metabase, run unmodified. Airbyte runs on the data host |
@@ -52,7 +53,7 @@ Do these in order. The details for each step are in `operator-guide.md`.
 
 1. **First admin.** `db:migrate` creates the Console admin from `ADMIN_EMAIL` on every start. Open `https://console.<domain>` with that address (Access must allow it). Then use Admin → Invite a user for each marketer and admin.
 2. **Trigger the nightly workflow once by hand** on GitHub: Actions → nightly → Run workflow, or `gh workflow run nightly`. It confirms that images build and `install.sh` passes on the current `main` before the first scheduled run at 20:30 UTC (02:00 IST).
-3. **Turn on the real agent runtime.** Set `ANTHROPIC_API_KEY` in `.env` and re-run `sudo deploy/install.sh`. `apps.sh up` alone keeps the `AGENT_RUNTIME=fake` written by an install without a key. The re-run switches to `managed`, and with a tunnel it points `ACTIONS_MCP_URL` and `WAREHOUSE_MCP_URL` at `https://mcp.<domain>/...`. Then run the live eval once (see the operator guide). It was never run during the build.
+3. **Turn on the real agent runtime.** Set `ANTHROPIC_API_KEY` in `.env` and re-run `sudo deploy/install.sh`. `apps.sh up` alone keeps the `AGENT_RUNTIME=fake` written by an install without a key. The re-run switches to `managed`, and with a tunnel it points `ACTIONS_MCP_URL`, `WAREHOUSE_MCP_URL` and `PLATFORM_MCP_URL` at `https://mcp.<domain>/...`. Then run the live eval once (see the operator guide). It was never run during the build.
 4. **Add each client** in Admin → Add a client, then bootstrap that client's engine containers (operator guide, "Add a client"). Client ids are lowercase letters, digits and underscores (2 to 32 characters) in both the Console and the engine bootstrap.
 5. **Connect real accounts** for each client: Shopify, Google Ads and Meta through Airbyte; Meta writes, WhatsApp through Chatwoot, GA4 and CiteLadder through MCP; Instagram and Pinterest in Postiz. Record each one in Connections → Add connection.
 6. **Install-level and per-client settings** in `/opt/citeladder-digital/.env`, applied with `sudo deploy/apps.sh up`, or with `sudo deploy/upgrade.sh` for tokens. `apps.sh` copies the per-client settings (`META_AD_ACCOUNT_<SLUG>`, `META_PAGE_ID_<SLUG>`, `N8N_FLOW_*_<SLUG>`, `CHATWOOT_ACCOUNT_ID_<SLUG>`) to `client-settings.env`, which only the worker loads:
@@ -66,7 +67,7 @@ Do these in order. The details for each step are in `operator-guide.md`.
    | `INR_PER_USD` | Turns skill-run cost into paise for the per-client daily skill cap | 90 |
    | `ASSET_S3_ACCESS_KEY_ID`, `ASSET_S3_SECRET_ACCESS_KEY` | Competitor-ad and ad-draft assets in the backup bucket under `<BACKUP_S3_PREFIX>-assets/`, with a key scoped to that prefix | local volume `competitor-assets` |
    | Media generator | Generate visuals on ad drafts: `sudo deploy/apps.sh exec worker node src/bin/media-generator.ts set '<json>'` (`show`, `off`). Put its credential in `.env` as `MEDIA_GENERATOR_API_KEY` (or `MEDIA_GENERATOR_TOKEN`) and run `sudo deploy/upgrade.sh`, or seal it with `secrets.ts put` | `none` (Upload only) |
-   | `GOOGLE_ADS_MCP_URL`, `META_ADS_MCP_URL`, `GA4_MCP_URL`, `CITELADDER_MCP_URL` | Platform reads by agents | the mock address, which is not running in production, so those tool calls fail |
+   | Google Ads: `GOOGLE_ADS_DEVELOPER_TOKEN`, `GOOGLE_ADS_CLIENT_ID`, `GOOGLE_ADS_CLIENT_SECRET`, per client `GOOGLE_ADS_CUSTOMER_ID_<SLUG>` and `GOOGLE_ADS_REFRESH_TOKEN_<SLUG>`. GA4: `GA4_CLIENT_ID`, `GA4_CLIENT_SECRET`, `GA4_PROPERTY_ID_<SLUG>`, `GA4_REFRESH_TOKEN_<SLUG>`. CiteLadder: `CITELADDER_API_BASE`, `CITELADDER_API_TOKEN`, `CITELADDER_PROJECT_ID_<SLUG>` | Platform reads by agents through the gateway (Meta uses the Meta row above) | unset: that platform's tools answer "not connected" for the client |
    | `INGEST_MODE=airbyte` and `AIRBYTE_*` | Real ingestion (`deploy/airbyte/README.md`) | `fixture` |
    | `EXTRA_CA_FILE` | Image builds behind a TLS-intercepting proxy. Keep the CA file inside the checkout: a path outside it only works if compose is allowed to read that path at build time | empty |
 
@@ -124,8 +125,7 @@ These are visible design or product choices that were recorded as "proposed, nee
 The full list is in [`known-limits.md`](known-limits.md). The main items:
 
 - The live agent eval was never run (no API key in the build). Instructions are untuned against a model.
-- Platform MCP servers (Google Ads, Meta Ads, GA4, CiteLadder): the managed runtime sends them the per-run bearer token, and the install points at one URL per platform, not per client. Real servers need a gateway that accepts the token and maps the client to its account.
-- Production configuration gaps found at handover are fixed: Console engine writes run as worker jobs (PR-27a), and the worker receives its per-client settings, the engine bootstrap accepts client ids with underscores, and upgrades seal `MEDIA_*` tokens (PR-fix-production-wiring). The platform MCP gateway remains open.
+- Production configuration gaps found at handover are fixed: Console engine writes run as worker jobs (PR-27a), and the worker receives its per-client settings, the engine bootstrap accepts client ids with underscores, and upgrades seal `MEDIA_*` tokens (PR-fix-production-wiring). Agents read Google Ads, Meta, GA4 and CiteLadder through the platform MCP gateway, which maps each run to its client's accounts (PR-mcp-gateway); it has run only against the mock APIs so far.
 - Nothing writes per-flow orders and revenue, segment membership from rules, or segment AI notes. Connection state (`check_connections`) and CiteLadder visibility (`pull_citeladder`) are written since PR-data-writers-a.
 - No worker schedule pulls Meta Ad Library ads yet. Competitor ads come from the seeded data until that schedule exists.
 - Deferred features: contact search, report export, the generator settings screen, a job history page (Bull Board, not built; use the worker logs), a per-skill on/off switch, video ads, and editing a launch while it is in review.
@@ -137,15 +137,15 @@ Everything external was mocked (`docs/06-mocks-and-fixtures.md`). Switching is c
 | Mocked | Mock | Switch to real |
 | --- | --- | --- |
 | Shopify orders, products, customers, inventory | `/shopify/...` on the mock server; fixture loader (`INGEST_MODE=fixture`) | Airbyte Shopify source per client, then `INGEST_MODE=airbyte` |
-| Google Ads reports | `/google-ads/...`, `/mcp/google-ads` | Airbyte Google Ads source; `GOOGLE_ADS_MCP_URL` |
-| Meta insights, budget, pause, ad creation, audiences | `/meta/v27.0/...`, `/mcp/meta-ads` | Airbyte Facebook Marketing source; `META_GRAPH_BASE_URL=https://graph.facebook.com/v27.0`, per-client `META_*_<SLUG>`; `META_ADS_MCP_URL` |
+| Google Ads reports | `/google-ads/...`, `/mcp/google-ads` | Airbyte Google Ads source; gateway settings `GOOGLE_ADS_*` (operator guide) |
+| Meta insights, budget, pause, ad creation, audiences | `/meta/v27.0/...`, `/mcp/meta-ads` | Airbyte Facebook Marketing source; `META_GRAPH_BASE_URL=https://graph.facebook.com/v27.0`, per-client `META_*_<SLUG>` (also read by the gateway) |
 | Meta Ad Library | `/meta/v27.0/ads_archive` (seed only) | `META_AD_LIBRARY_TOKEN` |
 | WhatsApp Cloud API | `/whatsapp/...` | WhatsApp Cloud inbox in each client's Chatwoot account |
-| GA4 | `/ga4/...`, `/mcp/ga4` | `GA4_MCP_URL` |
-| CiteLadder | `/citeladder/...`, `/mcp/citeladder` | `CITELADDER_MCP_URL` (the CiteLadder MCP server) |
+| GA4 | `/ga4/...`, `/mcp/ga4` | Gateway settings `GA4_*` |
+| CiteLadder | `/citeladder/...`, `/mcp/citeladder` | Gateway settings `CITELADDER_*` |
 | Media generator | `/media/...` | `media-generator.ts set` with a real endpoint |
 | Claude | FakeRuntime (scripted scenarios) | `ANTHROPIC_API_KEY`, `AGENT_RUNTIME=managed` |
 | Engines | Real containers in dev and CI; recorded fixtures for contract tests | Already real in production |
 | Demo client `demo_home_textiles` | `pnpm db:seed` (dev and CI only) | Production starts with no clients. Do not seed the demo there |
 
-The mock server is not part of the production compose. An unset Meta setting turns that source off; an unset platform MCP URL points at the mock address, so those agent tool calls fail. Real data never mixes with mock data.
+The mock server is not part of the production compose. An unset Meta setting turns that source off, and a platform the gateway has no settings for answers "not connected"; production never falls back to the mock address. Real data never mixes with mock data.

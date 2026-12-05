@@ -1,0 +1,30 @@
+{
+  "name": "@citeladder/platform-mcp",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "dev": "node --env-file-if-exists=../../.env --watch src/main.ts",
+    "start": "node src/main.ts",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@citeladder/adapters": "workspace:*",
+    "@citeladder/core": "workspace:*",
+    "@citeladder/db": "workspace:*",
+    "@citeladder/mcp-host": "workspace:*",
+    "@hono/node-server": "2.1.11",
+    "@modelcontextprotocol/server": "2.4.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@citeladder/mocks-server": "workspace:*",
+    "@modelcontextprotocol/client": "2.4.0",
+    "@types/node": "22.20.7",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
+  }
+}
