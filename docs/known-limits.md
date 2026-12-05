@@ -6,7 +6,6 @@ This page lists what the build leaves open as of 2026-12-05. Choices that need t
 
 | Gap | Effect | Close by |
 | --- | --- | --- |
-| Console engine writes (Listmonk campaign schedule, pause and test send; n8n flow pause and parameter edits; new segment in Twenty) need engine tokens, which only the worker holds since PR-26 | In production those Console controls show the engine as not connected | **In progress at handover:** branch `pr/fix-console-engine-writes` moves these writes to worker jobs, so tokens stay worker-only. Until a `progress.md` row shows it merged, treat this gap as open |
 | Platform MCP servers: the managed runtime gives every bound MCP server the per-run bearer token (HMAC, one client, one hour). `GOOGLE_ADS_MCP_URL`, `META_ADS_MCP_URL`, `GA4_MCP_URL` and `CITELADDER_MCP_URL` are one URL per install | Official platform MCP servers cannot validate that token or tell which client's account to read. Unset URLs fall back to the mock address, which is not running in production, so those tools fail | Host a small MCP gateway at `mcp.<domain>` that checks the run token, maps the client to its account and credentials, and forwards to the platform API or MCP |
 | Temporal and the Metabase warehouse connection still use the `postgres` role | Metabase can read every schema | Create a read-only warehouse role and point `METABASE_WAREHOUSE_USER` at it |
 | `APP_ENCRYPTION_KEY` and `CONTACT_KEY_SECRET` cannot be rotated in place | — | Add a re-seal and re-key migration |
@@ -14,7 +13,7 @@ This page lists what the build leaves open as of 2026-12-05. Choices that need t
 | A client id with a `token`, `api_key`, `api_user` or `client_secret` segment (for example `token_store`) makes its per-client setting names look like token names | `upgrade.sh` also seals `META_AD_ACCOUNT_TOKEN_STORE` in `core.secrets`. The value in `.env` still wins (the worker logs a warning), but the sealed copy is used after the line is removed | Avoid such client ids, or make `isStoredSecretName` skip the per-client setting prefixes |
 | Per-client Meta, n8n flow and Chatwoot settings reach the worker through `client-settings.env`, but no approved Action has run against a real ad account, n8n or Chatwoot yet | A wrong value shows up only on the first real Action | Approve one Action per channel on a test account after setting the values (operator guide, "Per-client settings") |
 
-Fixed after handover (PR-fix-production-wiring): the worker now receives `META_GRAPH_BASE_URL` and the per-client settings through `client-settings.env`, `deploy/engines/bootstrap.sh` accepts the Console's client ids (underscores included), and `install.sh` and `upgrade.sh` seal `MEDIA_*` tokens from `.env`. A test in `scripts/compose-apps.test.ts` fails when an app reads a variable that production neither passes nor covers.
+Fixed after handover: Console engine writes run as worker jobs, so engine tokens stay worker-only (PR-27a). In PR-fix-production-wiring, the worker now receives `META_GRAPH_BASE_URL` and the per-client settings through `client-settings.env`, `deploy/engines/bootstrap.sh` accepts the Console's client ids (underscores included), and `install.sh` and `upgrade.sh` seal `MEDIA_*` tokens from `.env`. A test in `scripts/compose-apps.test.ts` fails when an app reads a variable that production neither passes nor covers.
 
 ## AI layer
 

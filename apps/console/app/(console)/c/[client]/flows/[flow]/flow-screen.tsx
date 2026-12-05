@@ -26,7 +26,15 @@ import { useState, type FormEvent } from "react";
 import { flushSync } from "react-dom";
 import { inputValue, paramError, paramSchema, type ParamSpec } from "@/lib/flow-params";
 import { entered, type StepView } from "@/lib/flows";
-import { outcomeNotice, SEND_FAILED, sendWrite } from "@/lib/send-write";
+import {
+  awaitsWorker,
+  freshKey,
+  keyForChange,
+  outcomeNotice,
+  SEND_FAILED,
+  sendWrite,
+  type Notice,
+} from "@/lib/send-write";
 
 export type FlowScreenProps = {
   readonly client: { readonly id: string; readonly name: string };
@@ -41,7 +49,6 @@ export type FlowScreenProps = {
   readonly periodLabel: string;
 };
 
-type Notice = { readonly tone: "done" | "problem"; readonly text: string };
 type Errors = Readonly<Record<string, string>>;
 
 const FORM_ID = "flow-params";
@@ -149,7 +156,7 @@ export function FlowScreen({ client, flow, steps, periodLabel }: Readonly<FlowSc
   const [errors, setErrors] = useState<Errors>({});
   const [notice, setNotice] = useState<Notice | undefined>();
   const [busy, setBusy] = useState(false);
-  const [key, setKey] = useState(() => crypto.randomUUID());
+  const [held, setHeld] = useState(freshKey);
   const edits = editsOf(steps);
   const current = steps.find((view) => view.id === selected);
   const sends = steps.flatMap((view) =>
@@ -157,19 +164,20 @@ export function FlowScreen({ client, flow, steps, periodLabel }: Readonly<FlowSc
   );
   const url = `/api/c/${client.id}/flows/${encodeURIComponent(flow.ref)}`;
 
-  const send = async (body: unknown) => {
+  const send = async (change: Record<string, unknown>) => {
     setBusy(true);
     setNotice(undefined);
-    const sent = await sendWrite({ url, method: "PATCH", body });
+    const used = keyForChange(held, change);
+    const sent = await sendWrite({ url, method: "PATCH", body: { ...change, key: used.key } });
     setBusy(false);
-    setKey(crypto.randomUUID());
+    setHeld(awaitsWorker(sent) ? used : freshKey());
     if (sent.kind !== "outcome") {
       setNotice({ tone: "problem", text: SEND_FAILED });
       return;
     }
-    const text = outcomeNotice(sent.outcome, "n8n");
-    setNotice(text === null ? { tone: "done", text: "Saved in n8n." } : { tone: "problem", text });
-    if (text === null) router.refresh();
+    const outcome = outcomeNotice(sent.outcome, "n8n");
+    setNotice(outcome ?? { tone: "done", text: "Saved in n8n." });
+    if (outcome?.tone !== "problem") router.refresh();
   };
 
   const save = async (event: FormEvent<HTMLFormElement>) => {
@@ -204,7 +212,6 @@ export function FlowScreen({ client, flow, steps, periodLabel }: Readonly<FlowSc
       kind: "params",
       expected: Object.fromEntries(changed.map(([name]) => [name, flow.params[name]])),
       params: Object.fromEntries(changed),
-      key,
     });
   };
 
@@ -217,7 +224,7 @@ export function FlowScreen({ client, flow, steps, periodLabel }: Readonly<FlowSc
           meta={flow.active ? <Badge tone="positive">Live</Badge> : <Badge tone="neutral">Paused</Badge>}
           actions={
             <>
-              <Button disabled={busy} onClick={() => send({ kind: "active", active: !flow.active, key })}>
+              <Button disabled={busy} onClick={() => send({ kind: "active", active: !flow.active })}>
                 {flow.active ? "Pause" : "Turn on"}
               </Button>
               <Button type="submit" form={FORM_ID} variant="primary" disabled={busy || edits.size === 0}>

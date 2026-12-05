@@ -1,6 +1,7 @@
 import type { FlowRow, StepTotal } from "@citeladder/db";
+import { flowChangeSchema } from "@citeladder/core";
 import { describe, expect, it } from "vitest";
-import { flowChangeSchema, inputValue, paramSchema, waitParam, CODE_PARAM, PERCENT_PARAM } from "./flow-params";
+import { inputValue, paramSchema, waitParam, CODE_PARAM, PERCENT_PARAM } from "./flow-params";
 import { duration, entered, flowPath, flowRefFromSegment, flowSteps } from "./flows";
 
 const FLOW: FlowRow = {
