@@ -74,8 +74,14 @@ function chunks<T>(rows: readonly T[]): T[][] {
   );
 }
 
-async function inBatches<T>(rows: readonly T[], write: (batch: T[]) => Promise<unknown>): Promise<void> {
-  for (const batch of chunks(rows)) await write(batch);
+function inBatches<T>(rows: readonly T[], write: (batch: T[]) => Promise<unknown>): Promise<void> {
+  return chunks(rows).reduce<Promise<void>>(
+    (previous, batch) =>
+      previous.then(async () => {
+        await write(batch);
+      }),
+    Promise.resolve(),
+  );
 }
 
 async function recordRejected(
@@ -144,6 +150,10 @@ async function productIds(
   return new Map(rows.flatMap((row) => (row.productId === null ? [] : [[row.channelProductId, row.productId]])));
 }
 
+function unitPricePaise(row: SalesReportRow): number {
+  return Math.ceil(row.totalPaise / row.qty);
+}
+
 function orderIdOf(scope: ImportScope, row: SalesReportRow): string {
   const digest = createHash("sha256")
     .update(`${scope.reportType}|${row.row}|${row.orderRef}`)
@@ -188,6 +198,7 @@ async function replaceSales(
         orderId,
         createdAt: at,
         totalPaise: row.totalPaise,
+        discountPaise: unitPricePaise(row) * row.qty - row.totalPaise,
         currency: DEFAULT_CURRENCY,
         financialStatus: row.status === "returned" ? "refunded" : "paid",
         cancelledAt: row.status === "cancelled" ? at : null,
@@ -203,7 +214,7 @@ async function replaceSales(
         lineNo: 1,
         productId: products.get(row.channelProductId) ?? row.channelProductId,
         qty: row.qty,
-        pricePaise: Math.round(row.totalPaise / row.qty),
+        pricePaise: unitPricePaise(row),
         refundedQty: row.status === "returned" ? row.qty : 0,
       })),
     ),
@@ -267,11 +278,11 @@ async function replaceAds(
 
 async function lockScope(tx: Tx, scope: ImportScope): Promise<void> {
   await tx.execute(
-    sql`select pg_advisory_xact_lock(hashtextextended(${`report:${scope.clientId}:${scope.channel}`}, 0))`,
+    sql`select pg_advisory_xact_lock(hashtextextended(${["report", scope.clientId, scope.channel].join(":")}, 0))`,
   );
 }
 
-async function overlapping(tx: Tx, scope: ImportScope) {
+function overlapping(tx: Tx, scope: ImportScope) {
   const imports = cleanTablesFor(scope.clientId).reportImports;
   return tx
     .select({ importId: imports.importId, periodFrom: imports.periodFrom, periodTo: imports.periodTo })

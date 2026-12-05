@@ -200,7 +200,7 @@ describe.skipIf(adminUrl === undefined)("check_connections writer", () => {
     expect(await probe(target("flipkart_seller", "seller-1"))).toMatchObject({ kind: "ok" });
     expect(await probe(target("report_upload", "walmart"))).toEqual({
       kind: "down",
-      reason: `"walmart" is not a marketplace channel`,
+      reason: `"walmart" is not a channel with report uploads`,
     });
     expect(await probe(target("report_upload", "zepto"))).toEqual({
       kind: "down",

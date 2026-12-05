@@ -38,7 +38,11 @@ const filterBodySchema = z.object({
   pagination: z.object({ pageSize: z.number().int().min(1).max(MAX_PAGE_SIZE) }).default({ pageSize: MAX_PAGE_SIZE }),
 });
 
-const cursorSchema = z.object({ filter: filterSchema, pageSize: z.number().int(), offset: z.number().int() });
+const cursorSchema = z.object({
+  filter: filterSchema,
+  pageSize: z.number().int().min(1).max(MAX_PAGE_SIZE),
+  offset: z.number().int().min(0),
+});
 type Cursor = z.infer<typeof cursorSchema>;
 
 let demo: DemoMarketplaceData | undefined;
@@ -144,7 +148,7 @@ export function flipkartRoutes() {
   });
 
   app.get("/sellers/listings/v3/:skus", (c) => {
-    const skus = c.req.param("skus").split(",").map(decodeURIComponent);
+    const skus = c.req.param("skus").split(",");
     if (skus.length > MAX_SKUS) return c.json(flipkartPlatform.error(400, "At most 10 SKU ids per call"), 400);
     const bySku = new Map(flipkartData().listings.map((listing) => [listing.productId, listing]));
     const known = skus.flatMap((sku) => {

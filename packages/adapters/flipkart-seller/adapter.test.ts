@@ -82,7 +82,7 @@ describe("Flipkart Seller adapter contract (mock Seller API)", () => {
       status: 200,
     });
     expect(requests.slice(1).every((request) => request.auth === "Bearer mock-flipkart-token")).toBe(true);
-    expect(requests.filter((request) => request.method === "GET" && request.path.endsWith("/filter/")).length).toBe(4);
+    expect(requests.filter((request) => request.method === "GET" && request.path.endsWith("/filter/"))).toHaveLength(4);
   });
 
   it("reads listing price, MRP and stock in batches of ten SKUs, skipping unknown SKUs", async () => {

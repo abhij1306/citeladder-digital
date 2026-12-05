@@ -51,7 +51,14 @@ function checkRow(check: RowCheck, seen: Map<string, number>): CostProblem | She
 }
 
 export function parseCostSheet(text: string): CostSheet {
-  const [head, ...rows] = parseCsv(text);
+  const csv = parseCsv(text);
+  if (csv.kind === "unterminated") {
+    return {
+      kind: "rejected",
+      problems: [{ row: csv.row, message: `Row ${csv.row}: a quoted cell is never closed.` }],
+    };
+  }
+  const [head, ...rows] = csv.records;
   const columns = (head?.cells ?? []).map((name) => name.trim().toLowerCase());
   const productAt = columns.indexOf(COST_COLUMNS.product);
   const costAt = columns.indexOf(COST_COLUMNS.cost);

@@ -66,7 +66,7 @@ export type ReportFormat =
   | (FormatBase & { readonly kind: "sales"; readonly parse: (cells: Record<string, string>) => Parsed<SaleFields> })
   | (FormatBase & { readonly kind: "ads"; readonly parse: (cells: Record<string, string>) => Parsed<AdFields> });
 
-const RUPEES = /^\d+(\.\d{1,2})?$/;
+const RUPEES = /^(?:\d+|\d{1,3}(?:,\d{2,3})+)(?:\.\d{1,2})?$/;
 const DAY_FIRST = /^(\d{2})([-/])(\d{2})\2(\d{4})(?:[ T][\d:.]+)?$/;
 const YEAR_FIRST = /^(\d{4})-(\d{2})-(\d{2})(?:[ T][\d:.]+)?$/;
 const PAISE_PER_RUPEE = 100;
@@ -86,16 +86,16 @@ const optionalId = z
 const count = z
   .string()
   .trim()
-  .regex(/^\d{1,12}$/, "is not a whole number")
+  .regex(/^\d{1,9}$/, "is not a whole number")
   .transform(Number);
 
 const units = count.refine((value) => value > 0, "must be at least 1");
 
 const rupees = z
   .string()
-  .transform((value) => value.replaceAll(/[₹,\s]/g, ""))
+  .transform((value) => value.replaceAll(/[₹\s]/g, ""))
   .refine((value) => RUPEES.test(value), "is not a rupee amount, such as 1499 or 1499.50")
-  .transform((value) => Math.round(Number(value) * PAISE_PER_RUPEE))
+  .transform((value) => Math.round(Number(value.replaceAll(",", "")) * PAISE_PER_RUPEE))
   .refine((value) => Number.isSafeInteger(value), "is too large");
 
 const fee = z
@@ -357,7 +357,11 @@ export function parseReport(
   entry: ReportFormat,
   input: { readonly csv: string; readonly period: ReportPeriod },
 ): ReportParse {
-  const [head, ...records] = parseCsv(input.csv);
+  const csv = parseCsv(input.csv);
+  if (csv.kind === "unterminated") {
+    return rejected(0, [{ row: csv.row, reason: "A quoted cell is never closed." }], "file");
+  }
+  const [head, ...records] = csv.records;
   if (head === undefined || records.length === 0) {
     return rejected(0, [{ row: 0, reason: "The file has no data rows under a header row." }], "file");
   }

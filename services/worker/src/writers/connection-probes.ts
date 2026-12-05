@@ -8,7 +8,7 @@ import { n8n, n8nHttpFromEnv } from "@citeladder/adapters/n8n";
 import { postiz, postizHttpFromEnv } from "@citeladder/adapters/postiz";
 import { twenty, twentyHttpFromEnv } from "@citeladder/adapters/twenty";
 import { addDays, LIMITS, localDate, MARKETPLACE_CHANNELS, zonedMidnight } from "@citeladder/core";
-import { cleanObject, contactKeyer, newestReportDay, type Database } from "@citeladder/db";
+import { cleanObject, contactKeyer, newestReportDay, REPORT_FORMATS, type Database } from "@citeladder/db";
 import { sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import type { EngineSettings } from "../engine-sources.ts";
@@ -74,8 +74,8 @@ export async function reportFreshness(
   input: { readonly target: ConnectionTarget; readonly now: Date },
 ): Promise<ProbeResult> {
   const channel = reportChannelSchema.safeParse(input.target.externalRef.trim().toLowerCase());
-  if (!channel.success) {
-    return { kind: "down", reason: `"${input.target.externalRef}" is not a marketplace channel` };
+  if (!channel.success || !REPORT_FORMATS.some((entry) => entry.channel === channel.data)) {
+    return { kind: "down", reason: `"${input.target.externalRef}" is not a channel with report uploads` };
   }
   const newest = await newestReportDay(db, { clientId: input.target.clientId, channel: channel.data });
   if (newest === null) return { kind: "down", reason: `No ${channel.data} report imported yet` };
@@ -110,6 +110,20 @@ async function withHttp(
   if (http.kind === "failed") return { kind: "down", reason: http.reason };
   if (http.value === null) return notConfigured(input.variables);
   return input.check(http.value);
+}
+
+function flipkartProbe(
+  env: NodeJS.ProcessEnv,
+  input: { readonly target: ConnectionTarget; readonly settings: EngineSettings },
+): Promise<ProbeResult> {
+  const { target, settings } = input;
+  const suffix = slugSuffix(target.clientId);
+  const credentials = build(() => flipkartCredentialsFromEnv(env, target.clientId));
+  if (credentials.kind === "failed") return Promise.resolve({ kind: "down", reason: credentials.reason });
+  if (credentials.value === null) {
+    return Promise.resolve(notConfigured(`FLIPKART_APP_ID_${suffix} and FLIPKART_CLIENT_SECRET_${suffix}`));
+  }
+  return flipkartHealth(credentials.value, { settings, now: settings.now(), timeZone: target.timeZone });
 }
 
 function slugSuffix(clientId: string): string {
@@ -189,14 +203,8 @@ export function connectionProbeFromEnv(
         }
         return metaAdsHealth({ ...meta.value, ledger: memoryLedger() });
       }
-      case "flipkart_seller": {
-        const credentials = build(() => flipkartCredentialsFromEnv(env, target.clientId));
-        if (credentials.kind === "failed") return { kind: "down", reason: credentials.reason };
-        if (credentials.value === null) {
-          return notConfigured(`FLIPKART_APP_ID_${suffix} and FLIPKART_CLIENT_SECRET_${suffix}`);
-        }
-        return flipkartHealth(credentials.value, { settings, now: settings.now(), timeZone: target.timeZone });
-      }
+      case "flipkart_seller":
+        return flipkartProbe(env, { target, settings });
       case "report_upload":
         return reportFreshness(db, { target, now: settings.now() });
       case "shopify":

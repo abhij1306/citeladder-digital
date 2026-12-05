@@ -156,11 +156,32 @@ const FILTERS: readonly ShipmentFilter[] = [
   { type: "cancelled", states: ["CANCELLED"] },
 ];
 
+type ShipmentPage = z.output<typeof shipmentsSchema>;
+
+async function* linesFrom(
+  cfg: FlipkartConfig,
+  input: { readonly page: ShipmentPage; readonly pages: number; readonly filter: ShipmentFilter },
+): AsyncGenerator<FlipkartOrderLine> {
+  for (const shipment of input.page.shipments) {
+    for (const item of shipment.orderItems) {
+      const line = orderLine(item);
+      if (line !== null) yield line;
+    }
+  }
+  const next = input.page.nextPageUrl ?? null;
+  if (!input.page.hasMore || next === null) return;
+  if (input.pages >= LIMITS.flipkartShipmentPages) {
+    throw new Error(`Flipkart has more than ${input.pages} pages of ${input.filter.type} shipments; narrow the window`);
+  }
+  const page = await requestJson(cfg.http, { method: "GET", path: sellerPath(next), schema: shipmentsSchema });
+  yield* linesFrom(cfg, { page, pages: input.pages + 1, filter: input.filter });
+}
+
 async function* filteredShipments(
   cfg: FlipkartConfig,
   input: { readonly filter: ShipmentFilter; readonly from: Date; readonly to: Date },
 ): AsyncGenerator<FlipkartOrderLine> {
-  let page = await requestJson(cfg.http, {
+  const page = await requestJson(cfg.http, {
     method: "POST",
     path: SHIPMENTS_PATH,
     body: {
@@ -174,20 +195,7 @@ async function* filteredShipments(
     },
     schema: shipmentsSchema,
   });
-  for (let pages = 1; ; pages += 1) {
-    for (const shipment of page.shipments) {
-      for (const item of shipment.orderItems) {
-        const line = orderLine(item);
-        if (line !== null) yield line;
-      }
-    }
-    const next = page.nextPageUrl ?? null;
-    if (!page.hasMore || next === null) return;
-    if (pages >= LIMITS.flipkartShipmentPages) {
-      throw new Error(`Flipkart has more than ${pages} pages of ${input.filter.type} shipments; narrow the window`);
-    }
-    page = await requestJson(cfg.http, { method: "GET", path: sellerPath(next), schema: shipmentsSchema });
-  }
+  yield* linesFrom(cfg, { page, pages: 1, filter: input.filter });
 }
 
 export async function* flipkartOrderLines(

@@ -101,6 +101,20 @@ describe("report formats", () => {
     ]);
   });
 
+  it("reads grouped rupee amounts, and rejects stray commas and an unclosed quote", () => {
+    const entry = formatOf("zepto", "sales_daily");
+    const head = "Date,SKU Number,City,Units Sold,GMV";
+    const grouped = parseReport(entry, { csv: `${head}\n2026-11-01,Z5,Pune,1,"1,23,456.50"\n`, period: NOVEMBER });
+    if (grouped.kind !== "parsed") throw new Error("expected a parsed report");
+    expect(grouped.report.rows[0]).toMatchObject({ totalPaise: 12_345_650 });
+    expect(
+      rejections(parseReport(entry, { csv: `${head}\n2026-11-01,Z5,Pune,1,"1,2"\n`, period: NOVEMBER })).rejections,
+    ).toEqual([{ row: 2, reason: "GMV is not a rupee amount, such as 1499 or 1499.50" }]);
+    expect(
+      rejections(parseReport(entry, { csv: `${head}\n2026-11-01,"Z5,Pune,1,9\n`, period: NOVEMBER })).rejections,
+    ).toEqual([{ row: 2, reason: "A quoted cell is never closed." }]);
+  });
+
   it("keeps repeated store rows of daily sales but rejects a repeated order line", () => {
     const daily = formatOf("blinkit", "sales_daily");
     const twoStores = "Date,Item ID,City,Quantity Sold,GMV\n2026-11-01,B5,Delhi,2,1598\n2026-11-01,B5,Delhi,1,799\n";
