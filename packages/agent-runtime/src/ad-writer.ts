@@ -142,7 +142,13 @@ const PROMPT_SCHEMA = {
   required: ["prompt"],
   additionalProperties: false,
 };
-const promptSchema = z.object({ prompt: z.string().trim().min(1).max(LIMITS.adPromptChars) });
+const promptSchema = z.object({
+  prompt: z
+    .string()
+    .trim()
+    .min(1)
+    .refine((text) => Array.from(text).length <= LIMITS.adPromptChars),
+});
 
 const writerFactsSchema = z.object({
   brief: z.string(),

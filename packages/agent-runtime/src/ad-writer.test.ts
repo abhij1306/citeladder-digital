@@ -104,4 +104,12 @@ describe("ad writer", () => {
       properties: { prompt: { maxLength: LIMITS.adPromptChars } },
     });
   });
+
+  it("counts the prompt limit in characters, as the answer schema does", async () => {
+    const wide = "🛏".repeat(LIMITS.adPromptChars);
+    const { writer } = writerWith(() => ({ prompt: wide }));
+    expect(await writer.writePrompt({ ...input, note: null })).toBe(wide);
+    const { writer: over } = writerWith(() => ({ prompt: `${wide}x` }));
+    await expect(over.writePrompt({ ...input, note: null })).rejects.toThrow(/did not fit/);
+  });
 });
