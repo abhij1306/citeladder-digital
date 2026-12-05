@@ -169,7 +169,7 @@
   --color-scrim: var(--scrim);
   --font-sans: var(--font-geist-sans), "Geist", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: var(--font-geist-mono), "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
-  --font-display: var(--font-cal-sans), "Cal Sans", var(--font-geist-sans), system-ui, sans-serif;
+  --font-display: var(--font-instrument-sans), "Instrument Sans", var(--font-geist-sans), system-ui, sans-serif;
   --radius-xs: 2px;
   --radius-sm: 4px;
   --radius-md: 6px;

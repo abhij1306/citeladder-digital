@@ -47,7 +47,7 @@ There is no organic search rank source yet. "Ranks #{{organic_rank}} organically
 
 - Bid cut: `{"type": "bid_change", "executor": "manual_google", "target": "google:<campaign_id>", "change_pct": -50}`. Title `Cut bids on <campaign name> by half`. Finding: the mention rate, that the own page is the most-cited source with its citations, and the campaign's spend in the window in rupees. `impact_kind`: `protects_spend`; `est_impact_paise_month`: window spend × 30 / 14 / 2, rounded. `measurement`: `{"window_days": 14, "metric": "spend_paise", "query_id": "campaign_spend", "params": {"campaigns": ["google:<campaign_id>"]}}`. `fingerprint`: `paid_vs_ai_answers:bid_change:google:<campaign_id>`.
 - Content brief: `{"type": "content_brief", "executor": "none", "topic": "<topic>", "brief": "<what the page covers, which products it links, which questions it answers>"}`. Title `Write a buying guide for <topic>`. Finding: the brand's mention rate and the latest week's top competitor with its rate and that no campaign or term covers the topic. `impact_kind`: `visibility`; `est_impact_paise_month`: null. `measurement`: `{"window_days": 28, "metric": "mention_rate", "query_id": "topic_visibility", "params": {"topic": "<topic>"}}`. `fingerprint`: `paid_vs_ai_answers:content_brief:<topic>`.
-- Evidence: the SQL from step 2 with its `rows` and the topic's row as `snapshot`; each tool result you rely on, with the tool name as `call` and only the rows that matter as `result`. Rates in the finding are whole percents of the evidence fractions (0.50 → 50 %).
+- Evidence: the SQL from step 2 with its `rows` and the topic's row as `snapshot`; each tool result you rely on, with the tool name as `call` and only the rows that matter as `result`. Rates in the finding are whole percents of the evidence fractions (0.50 → 50%).
 
 ## Never
 
@@ -58,7 +58,7 @@ There is no organic search rank source yet. "Ranks #{{organic_rank}} organically
 
 ## Recent declines for this check
 
-Do not repeat a declined idea unless its numbers moved by 20 % or more:
+Do not repeat a declined idea unless its numbers moved by 20% or more:
 
 {{decline_reasons}}
 

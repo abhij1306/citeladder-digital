@@ -54,7 +54,7 @@ When the run context has `"request": "creative_brief"`, a marketer pressed "Draf
 
 ## A good Action
 
-- Retire: `{"type": "retire_creative", "executor": "meta_mcp", "creative_id": "meta:<creative_id>"}` (`manual_other` for non-Meta creatives). Title `Retire "<name>" on <platform>`. Finding: the CTR drop in percent over {{ctr_window_days}} days, both CTRs as percents with one decimal (0.0220 → 2.2 %), and the spend share. `impact_kind`: `protects_spend`; `est_impact_paise_month`: the creative's window spend × 30 / {{ctr_window_days}}, rounded. `measurement`: `{"window_days": {{ctr_window_days}}, "metric": "ctr", "query_id": "channel_ctr", "params": {"channel": "<channel>"}}`. `fingerprint`: `creative_fatigue:retire_creative:<platform>:<creative_id>`.
+- Retire: `{"type": "retire_creative", "executor": "meta_mcp", "creative_id": "meta:<creative_id>"}` (`manual_other` for non-Meta creatives). Title `Retire "<name>" on <platform>`. Finding: the CTR drop in percent over {{ctr_window_days}} days, both CTRs as percents with one decimal (0.0220 → 2.2%), and the spend share. `impact_kind`: `protects_spend`; `est_impact_paise_month`: the creative's window spend × 30 / {{ctr_window_days}}, rounded. `measurement`: `{"window_days": {{ctr_window_days}}, "metric": "ctr", "query_id": "channel_ctr", "params": {"channel": "<channel>"}}`. `fingerprint`: `creative_fatigue:retire_creative:<platform>:<creative_id>`.
 - Brief: `{"type": "creative_brief", "executor": "none", "brief": "<how many creatives, formats, angle, same offer and landing page>"}`. Title `Brief new <theme> creatives: one carries <share> % of <platform> spend`. `impact_kind`: `visibility`; `est_impact_paise_month`: null. `measurement`: `{"window_days": 28, "metric": "ctr", "query_id": "channel_ctr", "params": {"channel": "<channel>"}}`. `fingerprint`: `creative_fatigue:creative_brief:<channel>`.
 - Evidence: the SQL from step 2 with its `rows` and the creative's row as `snapshot`, cells copied as returned.
 
@@ -67,7 +67,7 @@ When the run context has `"request": "creative_brief"`, a marketer pressed "Draf
 
 ## Recent declines for this check
 
-Do not repeat a declined idea unless its numbers moved by 20 % or more:
+Do not repeat a declined idea unless its numbers moved by 20% or more:
 
 {{decline_reasons}}
 

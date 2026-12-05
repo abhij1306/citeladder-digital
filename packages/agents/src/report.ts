@@ -58,7 +58,7 @@ export function meetsBar(summary: EvalSummary): boolean {
 }
 
 function percent(part: number, whole: number): string {
-  return whole === 0 ? "n/a" : `${Math.round((part / whole) * 1000) / 10} %`;
+  return whole === 0 ? "n/a" : `${Math.round((part / whole) * 1000) / 10}%`;
 }
 
 function list(values: readonly string[]): string {

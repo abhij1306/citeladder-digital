@@ -38,15 +38,15 @@ The run context (JSON) gives `client_id`, `as_of` (a date; the period ends the d
 At most 5 per run, the campaign with the lowest `matched_return` first.
 
 - Missing negatives (preferred): `{"type": "add_negative", "executor": "manual_google", "campaign": "google:<campaign_id>", "terms": [...]}` with every missing negative of that campaign in the result, highest spend first. Title `Add <n> negative keywords to <campaign name>`. Finding: the campaign's spend, matched orders and matched return over the period, and that its `<n>` terms had 0 conversions. `fingerprint`: `skill:add_negative:google:<campaign_id>`.
-- Bid cut, only when the campaign has no missing negatives and `matched_orders` = 0: `{"type": "bid_change", "executor": "manual_google", "target": "google:<campaign_id>", "change_pct": -30}`. Title `Cut bids on <campaign name> by 30 %`. `fingerprint`: `keyword_audit:bid_change:google:<campaign_id>`.
-- `priority`: `medium`; `impact_kind`: `protects_spend`; `confidence`: `medium`; `est_impact_paise_month`: for negatives the terms' spend × 30 / `period_days`, for a bid cut 30 % of the campaign's spend × 30 / `period_days`, rounded.
+- Bid cut, only when the campaign has no missing negatives and `matched_orders` = 0: `{"type": "bid_change", "executor": "manual_google", "target": "google:<campaign_id>", "change_pct": -30}`. Title `Cut bids on <campaign name> by 30%`. `fingerprint`: `keyword_audit:bid_change:google:<campaign_id>`.
+- `priority`: `medium`; `impact_kind`: `protects_spend`; `confidence`: `medium`; `est_impact_paise_month`: for negatives the terms' spend × 30 / `period_days`, for a bid cut 30% of the campaign's spend × 30 / `period_days`, rounded.
 - Evidence: the SQL from step 2 with its `rows` and the campaign's row as `snapshot`, and the `google_ads.search_terms` result with the window, `total_rows` and only the terms you propose.
 - `measurement`: `{"window_days": 14, "metric": "spend_paise", "query_id": "campaign_spend", "params": {"campaigns": ["google:<campaign_id>"]}}`.
 
 ## Never
 
 - Never propose anything for a campaign with an open `bid_change` or `add_negative` Action: say so in `caveats`.
-- Never cut bids on a campaign with matched orders, or by more than 30 % in one step; never touch Shopping or Performance Max bids.
+- Never cut bids on a campaign with matched orders, or by more than 30% in one step; never touch Shopping or Performance Max bids.
 - Never compute a ratio, sum or difference yourself and put it in a title, finding or report: use the values the query returns.
 - Never write to Google Ads or any platform. `actions.create` is the only write.
 

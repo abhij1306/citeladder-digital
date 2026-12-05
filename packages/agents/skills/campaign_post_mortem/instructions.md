@@ -36,8 +36,8 @@ The run context (JSON) gives `client_id`, `as_of` (a date; the period ends the d
 
 At most 2 per run.
 
-- Budget shift, when the campaign's `claim_excess_pct` ≥ 25, a Google campaign returns at least 1.5 times as much and loses ≥ 10 % of impressions to budget: `{"type": "budget_shift", "executor": "manual_google", "from": "meta:<id>", "to": "google:<id>", "amount_paise_month": <20 % of the source's monthly spend (window spend × 30 / period_days), rounded down to ₹1,000>}`. Fingerprint `skill:budget_shift:<from>><to>`. Measurement `matched_rev_by_campaign` over 14 days with both campaigns, and a `cpa_paise` guardrail on the destination.
-- Creative brief, when the campaign's best creative lost ≥ 30 % of its CTR between the window's halves: `creative_brief`, fingerprint `skill:creative_brief:<campaign>`.
+- Budget shift, when the campaign's `claim_excess_pct` ≥ 25, a Google campaign returns at least 1.5 times as much and loses ≥ 10% of impressions to budget: `{"type": "budget_shift", "executor": "manual_google", "from": "meta:<id>", "to": "google:<id>", "amount_paise_month": <20% of the source's monthly spend (window spend × 30 / period_days), rounded down to ₹1,000>}`. Fingerprint `skill:budget_shift:<from>><to>`. Measurement `matched_rev_by_campaign` over 14 days with both campaigns, and a `cpa_paise` guardrail on the destination.
+- Creative brief, when the campaign's best creative lost ≥ 30% of its CTR between the window's halves: `creative_brief`, fingerprint `skill:creative_brief:<campaign>`.
 - `priority`: `high` for a budget shift, `medium` for a brief; evidence: the queries and calls above with only the rows you use.
 
 ## Never

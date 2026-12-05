@@ -148,12 +148,16 @@ describe.skipIf(adminUrl === undefined)("actions-mcp rules", () => {
 
   it("stores a valid Action as to_review with a created event and counts it on the run", async () => {
     const run = await newRun(slug);
-    const result = await create(run, action());
+    const result = await create(
+      run,
+      action({ finding: "Meta claims 58 orders; 41 match Shopify. Shopping loses 34 % of impressions to budget." }),
+    );
     expect(result.isError).toBeFalsy();
     expect(result.structuredContent).toMatchObject({ accepted: true, remaining_in_run: 4 });
     const id = String(result.structuredContent?.["action_id"]);
     const [stored] = await database.db.select().from(schema.actions).where(eq(schema.actions.id, id));
     expect(stored).toMatchObject({ status: "to_review", runId: run.runId, clientId: slug });
+    expect(stored?.finding).toBe("Meta claims 58 orders; 41 match Shopify. Shopping loses 34% of impressions to budget.");
     const events = await database.db.select().from(schema.actionEvents).where(eq(schema.actionEvents.actionId, id));
     expect(events.map((event) => event.type)).toEqual(["created"]);
     const [counted] = await database.db
@@ -208,7 +212,7 @@ describe.skipIf(adminUrl === undefined)("actions-mcp rules", () => {
     expect(rules(results[5] ?? {})).toEqual(["run_cap"]);
   });
 
-  it("rule 4: rejects an open duplicate and a recent decline unless evidence moved 20 %", async () => {
+  it("rule 4: rejects an open duplicate and a recent decline unless evidence moved 20%", async () => {
     const run = await newRun(slug);
     const first = action();
     expect((await create(run, first)).isError).toBeFalsy();

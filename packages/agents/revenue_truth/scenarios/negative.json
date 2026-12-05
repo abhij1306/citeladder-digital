@@ -1,6 +1,6 @@
 {
   "kind": "negative",
-  "description": "Meta claims only 10 % more orders than match Shopify, under the 25 % threshold, so no budget moves",
+  "description": "Meta claims only 10% more orders than match Shopify, under the 25% threshold, so no budget moves",
   "as_of": "2026-12-01",
   "fixture": [
     "insert into campaigns (platform, campaign_id, name, status, daily_budget_paise, utm_campaign) values ('meta', '120000001001', 'AC blankets, summer prospecting', 'ACTIVE', 250000, 'ac_blankets_summer_prospecting'), ('google', '5000001001', 'Shopping: knitted bed cover sets', 'ENABLED', 100000, 'shopping_knitted_bed_cover_sets')",

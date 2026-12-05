@@ -49,7 +49,7 @@ test.describe("Products and Creatives on the demo client", () => {
       "Margin after ads₹2.3L",
       "Loss-making after ads2",
       "Low stock with ads on1",
-      "Price mismatches—not measured",
+      "Price mismatchesnot measured",
     ]);
     await expect(productRow(page, "Zig Zag Wreath Green").getByRole("cell")).toHaveText([
       "Zig Zag Wreath Green knitted king bed cover set (6 pcs)",

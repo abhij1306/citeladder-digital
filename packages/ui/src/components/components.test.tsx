@@ -45,7 +45,7 @@ describe("Text", () => {
     );
     const figure = screen.getByText("₹4.8L");
     expect(figure.tagName).toBe("P");
-    expect(figure.className).toContain("text-2xl leading-8 font-semibold tabular-nums");
+    expect(figure.className).toContain("text-2xl leading-8 font-medium tabular-nums");
     expect(figure.className).toContain("text-muted-foreground");
   });
 });

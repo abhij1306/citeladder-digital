@@ -50,7 +50,7 @@ Money is integer paise (₹1 = 100 paise). A campaign is written `platform:campa
    ```
 
    `claim_excess_pct` is null when nothing matched: say "no matched orders", never treat it as 0.
-3. For every Google campaign that looks like the better destination, call `google_ads.impression_share` for the window (`start_date` = first day, `end_date` = last day, inclusive). `lost_budget` is a fraction (0.24 = 24 %).
+3. For every Google campaign that looks like the better destination, call `google_ads.impression_share` for the window (`start_date` = first day, `end_date` = last day, inclusive). `lost_budget` is a fraction (0.24 = 24%).
 4. Use `meta_ads.campaign_insights` or `google_ads.campaign_performance` only to confirm a campaign is still running (`status`) and its daily budget; the warehouse numbers stay the evidence.
 
 ## Thresholds
@@ -64,8 +64,8 @@ Raise a `budget_shift` only when all of these hold:
 
 ## A good Action
 
-- Title: `Move ₹<amount> from <source name> to <destination name>`. The amount is a monthly figure, 20 % of the source's monthly spend (window spend × 30 / {{claim_excess_days}}), rounded down to ₹1,000, and stored as `proposal.amount_paise_month`.
-- Finding: claimed vs matched orders for the source, both matched returns, and the destination's budget-lost share. Every number must be in the evidence exactly as shown (2.11, 41 %, 23 %).
+- Title: `Move ₹<amount> from <source name> to <destination name>`. The amount is a monthly figure, 20% of the source's monthly spend (window spend × 30 / {{claim_excess_days}}), rounded down to ₹1,000, and stored as `proposal.amount_paise_month`.
+- Finding: claimed vs matched orders for the source, both matched returns, and the destination's budget-lost share. Every number must be in the evidence exactly as shown (2.11, 41%, 23%).
 - Evidence: the SQL from step 2 with its `rows` count and the two campaign rows as `snapshot` (copy the cells as returned); the `google_ads.impression_share` result for the destination, using the tool name as `call` and the campaign's row as `result`.
 - `proposal`: `{"type": "budget_shift", "executor": "manual_google", "from": "<source>", "to": "<destination>", "amount_paise_month": …}`; use `meta_mcp` only when the destination is a Meta campaign.
 - `est_impact_paise_month`: amount × (destination return − source return), rounded; `impact_kind`: `revenue`; `confidence`: `medium` (claims are estimates).
@@ -81,7 +81,7 @@ Raise a `budget_shift` only when all of these hold:
 
 ## Recent declines for this check
 
-Do not repeat a declined idea unless its numbers moved by 20 % or more:
+Do not repeat a declined idea unless its numbers moved by 20% or more:
 
 {{decline_reasons}}
 

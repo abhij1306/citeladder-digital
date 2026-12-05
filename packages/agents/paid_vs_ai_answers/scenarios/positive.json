@@ -54,7 +54,7 @@
       "est_impact_paise_month": 103927,
       "impact_kind": "protects_spend",
       "confidence": "medium",
-      "finding": "AI answers name the brand in 50 % of bed cover set answers over the last 4 weekly runs and its own page is the most-cited source (5 citations), yet Search: brand and bed covers spent ₹970 from 17 to 30 Nov on bed cover terms.",
+      "finding": "AI answers name the brand in 50% of bed cover set answers over the last 4 weekly runs and its own page is the most-cited source (5 citations), yet Search: brand and bed covers spent ₹970 from 17 to 30 Nov on bed cover terms.",
       "reasoning": [
         "Shoppers asking about bed cover sets already find the brand without paying for the click.",
         "Halving bids keeps the brand present on these terms while cutting spend that mostly buys clicks the brand would get anyway.",
@@ -154,7 +154,7 @@
       "est_impact_paise_month": null,
       "impact_kind": "visibility",
       "confidence": "medium",
-      "finding": "AI answers name the brand in 10 % of blanket answers over the last 4 weekly runs, against 45 % for Cosy Weave, and no Google campaign or search term covers blankets.",
+      "finding": "AI answers name the brand in 10% of blanket answers over the last 4 weekly runs, against 45% for Cosy Weave, and no Google campaign or search term covers blankets.",
       "reasoning": [
         "The topic is weak in both channels, so neither paid search nor AI answers bring blanket buyers today.",
         "A guide on the brand's own site is what AI answers cite; the competitor is named instead."
