@@ -256,7 +256,7 @@ export function competitorPullRefs(db: Database, clientId: string): Promise<Comp
     .select({ id: competitors.id, name: competitors.name, fbPageId: competitors.fbPageId })
     .from(competitors)
     .where(eq(competitors.clientId, clientId))
-    .orderBy(asc(competitors.name))
+    .orderBy(sql`${competitors.fbPageId} is null`, asc(competitors.name))
     .limit(LIMITS.competitorPullRows);
 }
 

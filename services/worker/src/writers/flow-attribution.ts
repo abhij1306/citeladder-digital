@@ -33,7 +33,9 @@ export type FlowCredit = {
   readonly revenuePaise: number;
 };
 
-type Method = "coupon" | "utm";
+type Method = "coupon" | "utm_flow" | "utm_template";
+
+const METHOD_RANK: Readonly<Record<Method, number>> = { coupon: 2, utm_flow: 1, utm_template: 0 };
 type Touch = { readonly stepRef: string; readonly date: string; readonly rank: number };
 type Candidate = Touch & { readonly flowRef: string; readonly method: Method };
 
@@ -47,7 +49,9 @@ function methodFor(flow: AttributionFlow, order: AttributionOrder): Method | nul
   const code = folded(flow.offerCode);
   if (code !== "" && order.codes.some((used) => folded(used) === code)) return "coupon";
   const utm = folded(order.utmCampaign);
-  if (utm !== "" && (utm === folded(flow.flowRef) || utm === folded(flow.template))) return "utm";
+  if (utm === "") return null;
+  if (utm === folded(flow.flowRef)) return "utm_flow";
+  if (utm === folded(flow.template)) return "utm_template";
   return null;
 }
 
@@ -77,7 +81,7 @@ function lastTouch(
 }
 
 function better(left: Candidate, right: Candidate): Candidate {
-  if (left.method !== right.method) return left.method === "coupon" ? left : right;
+  if (left.method !== right.method) return METHOD_RANK[left.method] > METHOD_RANK[right.method] ? left : right;
   if (left.date !== right.date) return left.date > right.date ? left : right;
   return left.flowRef <= right.flowRef ? left : right;
 }
@@ -177,9 +181,9 @@ async function attributionInput(db: Database, scope: AttributionScope, from: str
              utm_campaign, discount_codes, financial_status, cancelled_at is not null as cancelled
       from ${table("orders")}
       where created_at >= ${zonedMidnight(from, scope.timeZone).toISOString()}::timestamptz
-        and (lower(utm_campaign) in (select jsonb_array_elements_text(${refs}::jsonb))
+        and (lower(trim(utm_campaign)) in (select jsonb_array_elements_text(${refs}::jsonb))
           or exists (select 1 from unnest(discount_codes) used
-                     where lower(used) in (select jsonb_array_elements_text(${codes}::jsonb))))`),
+                     where lower(trim(used)) in (select jsonb_array_elements_text(${codes}::jsonb))))`),
   ]);
   return {
     flows,
@@ -204,7 +208,6 @@ export async function attributeFlows(
 ): Promise<Readonly<Record<string, number | string>>> {
   const from = addDays(localDate(scope.now, scope.timeZone), -LIMITS.flowAttributionLookbackDays);
   const input = await attributionInput(db, scope, from);
-  if (input.flows.length === 0) return { skipped: "no flows" };
   const credits = attributeFlowOrders(input);
   const table = cleanTablesFor(scope.clientId).flowStepsDaily;
   await db.transaction(async (tx) => {
@@ -220,6 +223,7 @@ export async function attributeFlows(
         set: { orders: sql`excluded.orders`, revenuePaise: sql`excluded.revenue_paise` },
       });
   });
+  if (input.flows.length === 0) return { skipped: "no flows" };
   return {
     flows: input.flows.length,
     ordersMatched: credits.reduce((total, credit) => total + credit.orders, 0),

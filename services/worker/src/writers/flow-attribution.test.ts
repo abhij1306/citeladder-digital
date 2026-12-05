@@ -123,6 +123,18 @@ describe("flow attribution rule", () => {
     expect(credits.map((credit) => credit.stepRef)).toEqual(["Custom send"]);
   });
 
+  it("prefers the flow named by its ref over a later send of another flow on the same template", () => {
+    const credits = attributeFlowOrders({
+      flows: [...FLOWS, { flowRef: "welcome_series:vip", template: "welcome_series", offerCode: null }],
+      days: [...DAYS, step("welcome_series:vip", "Welcome email", { date: "2026-11-13", count: 3 })],
+      orders: [order("1", { utmCampaign: " welcome_series:new " }), order("2", { utmCampaign: "welcome_series" })],
+    });
+    expect(credits.map((credit) => [credit.flowRef, credit.orders])).toEqual([
+      ["welcome_series:new", 1],
+      ["welcome_series:vip", 1],
+    ]);
+  });
+
   it("ignores orders that name no flow", () => {
     expect(
       attributeFlowOrders({

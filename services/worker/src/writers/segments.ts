@@ -72,7 +72,8 @@ export function membership(row: ContactRow, segments: readonly EvaluableSegment[
 type Reach = { size: number; email: number; whatsapp: number };
 
 function sameMembers(left: readonly string[], right: readonly string[]): boolean {
-  return left.length === right.length && left.every((value, index) => value === right[index]);
+  const stored = new Set(right);
+  return left.length === stored.size && left.every((value) => stored.has(value));
 }
 
 async function contactBatch(db: Database, input: { readonly clientId: string; readonly after: string }) {
@@ -88,13 +89,21 @@ async function contactBatch(db: Database, input: { readonly clientId: string; re
 
 async function writeMembers(
   db: Database,
-  input: { readonly clientId: string; readonly changes: readonly { contact_key: string; segments: string[] }[] },
+  input: {
+    readonly clientId: string;
+    readonly owned: readonly string[];
+    readonly changes: readonly { contact_key: string; matched: string[] }[];
+  },
 ): Promise<void> {
   if (input.changes.length === 0) return;
   await db.execute(sql`
     update ${cleanObject(input.clientId, "contacts")} as c
-    set segments = v.segments
-    from jsonb_to_recordset(${JSON.stringify(input.changes)}::jsonb) as v(contact_key text, segments text[])
+    set segments = array(
+      select distinct segment_id from unnest(c.segments || v.matched) as segment_id
+      where segment_id = any(v.matched)
+         or segment_id not in (select jsonb_array_elements_text(${JSON.stringify(input.owned)}::jsonb))
+      order by segment_id)
+    from jsonb_to_recordset(${JSON.stringify(input.changes)}::jsonb) as v(contact_key text, matched text[])
     where c.contact_key = v.contact_key`);
 }
 
@@ -122,6 +131,7 @@ export async function updateSegmentMembership(
       if (row.wa_opt_in) counts.whatsapp += 1;
     }
   };
+  const owned = new Set(segments.map((segment) => segment.segmentId));
   const step = async (after: string, done: { contacts: number; changed: number }): Promise<typeof done> => {
     const batch = await contactBatch(db, { clientId: input.clientId, after });
     const last = batch.at(-1);
@@ -129,9 +139,10 @@ export async function updateSegmentMembership(
     const changes = batch.flatMap((row) => {
       const next = membership(row, segments);
       tally(row, next);
-      return sameMembers(next, row.segments) ? [] : [{ contact_key: row.contact_key, segments: next }];
+      if (sameMembers(next, row.segments)) return [];
+      return [{ contact_key: row.contact_key, matched: next.filter((segmentId) => owned.has(segmentId)) }];
     });
-    await writeMembers(db, { clientId: input.clientId, changes });
+    await writeMembers(db, { clientId: input.clientId, owned: [...owned], changes });
     return step(last.contact_key, { contacts: done.contacts + batch.length, changed: done.changed + changes.length });
   };
   const { contacts, changed } = await step("", { contacts: 0, changed: 0 });
