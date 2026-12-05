@@ -7,6 +7,9 @@ Usage: deploy/apps.sh <up|build|pull|down|exec|restart|ps|logs|config> [args]...
 
 Runs docker compose for the production apps host (deploy/compose.apps.yaml) with the
 settings that deploy/install.sh wrote to $CITELADDER_DIR/.env (default /opt/citeladder-digital).
+Each run copies the per-client settings (META_AD_ACCOUNT_<SLUG>, META_PAGE_ID_<SLUG>,
+N8N_FLOW_SETTINGS_<SLUG>, N8N_FLOW_CREDENTIALS_<SLUG>, CHATWOOT_ACCOUNT_ID_<SLUG>) from .env
+to client-settings.env next to it, which the worker loads; run "up" after changing them.
 
   up       Start every enabled profile and wait until all services are healthy.
   build    Build the CiteLadder images (console, worker, MCP servers, migrations).
@@ -40,6 +43,9 @@ project="$(env_get "$env_file" COMPOSE_PROJECT_NAME)"
 COMPOSE_PROFILES="$(env_get "$env_file" COMPOSE_PROFILES)"
 export COMPOSE_PROFILES
 wait_timeout="$(env_get "$env_file" WAIT_TIMEOUT)"
+CLIENT_SETTINGS_FILE="$dir/client-settings.env"
+client_settings "$env_file" "$CLIENT_SETTINGS_FILE"
+export CLIENT_SETTINGS_FILE
 
 compose=(docker compose --project-name "${project:-citeladder}" --env-file "$versions" --env-file "$env_file"
   -f "$root/deploy/compose.apps.yaml")

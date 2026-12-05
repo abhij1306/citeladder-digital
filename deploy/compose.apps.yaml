@@ -189,6 +189,9 @@ services:
     <<: *app
     profiles: [worker]
     image: citeladder/worker:${APP_VERSION:-local}
+    env_file:
+      - path: ${CLIENT_SETTINGS_FILE:-/dev/null}
+        required: false
     environment:
       <<: [*mcp-env, *asset-env, *engine-urls]
       CHATWOOT_BASE_URL: http://chatwoot:3000
@@ -214,6 +217,7 @@ services:
       AGENT_USD_PER_MILLION_TOKENS_CAP: ${AGENT_USD_PER_MILLION_TOKENS_CAP:-}
       INR_PER_USD: ${INR_PER_USD:-}
       META_AD_LIBRARY_COUNTRIES: ${META_AD_LIBRARY_COUNTRIES:-}
+      META_GRAPH_BASE_URL: ${META_GRAPH_BASE_URL:-}
     volumes:
       - competitor-assets:/data/competitor-assets
     extra_hosts:

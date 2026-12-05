@@ -1,7 +1,7 @@
 import type { Logger } from "@citeladder/core";
 import { loadSecrets, secretBox, type Database, type SecretBox } from "@citeladder/db";
 
-const STORED_SECRET_OWNERS = [
+export const STORED_SECRET_OWNERS = [
   "META",
   "GOOGLE_ADS",
   "SHOPIFY",

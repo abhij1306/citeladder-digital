@@ -12,6 +12,8 @@ For each engine: create the admin user and an API credential (kept while it stil
 then for each --client create that client's container: a Listmonk list and an n8n tag
 "client:<slug>", a Twenty workspace, a Chatwoot account, a Postiz organisation and a
 Metabase collection. Credentials are written to the env file (default .env, mode 600).
+Client ids follow the Console ([a-z0-9_], 2 to 32 characters); the Twenty workspace name
+uses hyphens for underscores.
 Safe to re-run.
 
 Environment: ENGINE_ADMIN_USER, ENGINE_ADMIN_EMAIL, ENGINE_ADMIN_PASSWORD, <ENGINE>_BASE_URL,
@@ -55,8 +57,9 @@ done
 for tool in curl jq; do
   command -v "$tool" >/dev/null || { printf '%s is not installed\n' "$tool" >&2; exit 1; }
 done
+client_pattern='^[a-z0-9_]{2,32}$'
 for slug in "${clients[@]}"; do
-  [[ "$slug" =~ ^[a-z0-9][a-z0-9-]{1,39}$ ]] || { printf 'invalid client slug: %s\n' "$slug" >&2; exit 2; }
+  [[ "$slug" =~ $client_pattern ]] || { printf 'invalid client slug: %s (use %s, as in the Console)\n' "$slug" "$client_pattern" >&2; exit 2; }
 done
 
 touch "$env_file"
@@ -93,7 +96,12 @@ store() {
 
 suffix() {
   local slug="$1"
-  printf '%s' "$slug" | tr 'a-z-' 'A-Z_'
+  printf '%s' "${slug^^}"
+}
+
+host_name() {
+  local slug="$1"
+  printf '%s' "${slug//_/-}"
 }
 
 json=(-H 'Content-Type: application/json')
@@ -243,15 +251,16 @@ twenty_admin() {
 }
 
 twenty_client() {
-  local slug="$1" key_name workspace login_token origin token role_id key_id expires
+  local slug="$1" key_name name workspace login_token origin token role_id key_id expires
   key_name="TWENTY_API_KEY_$(suffix "$slug")"
+  name="$(host_name "$slug")"
   call GET "$twenty_url/rest/workspaceMembers?limit=1" -H "Authorization: Bearer $(file_value "$key_name")"
   if ok; then log twenty "workspace for $slug has a working API key"; return; fi
   twenty_sign_in
-  workspace="$(jq -c --arg n "$slug" '[.data.signIn.availableWorkspaces.availableWorkspacesForSignIn[] | select(.displayName == $n)][0] // empty' <<<"$response")"
+  workspace="$(jq -c --arg n "$name" '[.data.signIn.availableWorkspaces.availableWorkspacesForSignIn[] | select(.displayName == $n)][0] // empty' <<<"$response")"
   if [[ -z "$workspace" ]]; then
     token="$(jq -r '.data.signIn.tokens.accessOrWorkspaceAgnosticToken.token' <<<"$response")"
-    twenty_graphql "$token" "mutation { signUpInNewWorkspace(input: { displayName: \"$slug\" }) { loginToken { token } workspace { workspaceUrls { subdomainUrl } } } }" '{}'
+    twenty_graphql "$token" "mutation { signUpInNewWorkspace(input: { displayName: \"$name\" }) { loginToken { token } workspace { workspaceUrls { subdomainUrl } } } }" '{}'
     login_token="$(jq -r '.data.signUpInNewWorkspace.loginToken.token' <<<"$response")"
     origin="$(jq -r '.data.signUpInNewWorkspace.workspace.workspaceUrls.subdomainUrl' <<<"$response")"
     log twenty "workspace for $slug created"
@@ -263,7 +272,7 @@ twenty_client() {
     "$(jq -nc --arg t "$login_token" --arg o "${origin%/}" '{t: $t, o: $o}')"
   token="$(jq -r '.data.getAuthTokensFromLoginToken.tokens.accessOrWorkspaceAgnosticToken.token' <<<"$response")"
   call POST "$twenty_url/metadata" -H "Authorization: Bearer $token" "${json[@]}" \
-    -d "$(jq -nc --arg q "mutation { activateWorkspace(data: { displayName: \"$slug\" }) { id } }" '{query: $q}')"
+    -d "$(jq -nc --arg q "mutation { activateWorkspace(data: { displayName: \"$name\" }) { id } }" '{query: $q}')"
   twenty_graphql "$token" '{ getRoles { id label } }' '{}'
   role_id="$(jq -r '.data.getRoles[] | select(.label == "Admin") | .id' <<<"$response")"
   expires="2126-01-01T00:00:00.000Z"

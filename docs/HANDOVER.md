@@ -53,9 +53,9 @@ Do these in order. The details for each step are in `operator-guide.md`.
 1. **First admin.** `db:migrate` creates the Console admin from `ADMIN_EMAIL` on every start. Open `https://console.<domain>` with that address (Access must allow it). Then use Admin → Invite a user for each marketer and admin.
 2. **Trigger the nightly workflow once by hand** on GitHub: Actions → nightly → Run workflow, or `gh workflow run nightly`. It confirms that images build and `install.sh` passes on the current `main` before the first scheduled run at 20:30 UTC (02:00 IST).
 3. **Turn on the real agent runtime.** Set `ANTHROPIC_API_KEY` in `.env` and re-run `sudo deploy/install.sh`. `apps.sh up` alone keeps the `AGENT_RUNTIME=fake` written by an install without a key. The re-run switches to `managed`, and with a tunnel it points `ACTIONS_MCP_URL` and `WAREHOUSE_MCP_URL` at `https://mcp.<domain>/...`. Then run the live eval once (see the operator guide). It was never run during the build.
-4. **Add each client** in Admin → Add a client, then bootstrap that client's engine containers (operator guide, "Add a client"). Use client ids of lowercase letters and digits only: the engine bootstrap rejects underscores, and the Console rejects hyphens.
+4. **Add each client** in Admin → Add a client, then bootstrap that client's engine containers (operator guide, "Add a client"). Client ids are lowercase letters, digits and underscores (2 to 32 characters) in both the Console and the engine bootstrap.
 5. **Connect real accounts** for each client: Shopify, Google Ads and Meta through Airbyte; Meta writes, WhatsApp through Chatwoot, GA4 and CiteLadder through MCP; Instagram and Pinterest in Postiz. Record each one in Connections → Add connection.
-6. **Install-level settings** in `/opt/citeladder-digital/.env`, applied with `sudo deploy/apps.sh up`, or with `sudo deploy/upgrade.sh` for tokens:
+6. **Install-level and per-client settings** in `/opt/citeladder-digital/.env`, applied with `sudo deploy/apps.sh up`, or with `sudo deploy/upgrade.sh` for tokens. `apps.sh` copies the per-client settings (`META_AD_ACCOUNT_<SLUG>`, `META_PAGE_ID_<SLUG>`, `N8N_FLOW_*_<SLUG>`, `CHATWOOT_ACCOUNT_ID_<SLUG>`) to `client-settings.env`, which only the worker loads:
 
    | Setting | Needed for | Default |
    | --- | --- | --- |
@@ -65,12 +65,12 @@ Do these in order. The details for each step are in `operator-guide.md`.
    | `N8N_FLOW_SETTINGS_<SLUG>`, `N8N_FLOW_CREDENTIALS_<SLUG>` | Approved `create_flow` Actions (JSON: the n8n flow settings, and the n8n credential ids for shopify, chatwoot, listmonk and meta) | unset: refused |
    | `INR_PER_USD` | Turns skill-run cost into paise for the per-client daily skill cap | 90 |
    | `ASSET_S3_ACCESS_KEY_ID`, `ASSET_S3_SECRET_ACCESS_KEY` | Competitor-ad and ad-draft assets in the backup bucket under `<BACKUP_S3_PREFIX>-assets/`, with a key scoped to that prefix | local volume `competitor-assets` |
-   | Media generator | Generate visuals on ad drafts: `sudo deploy/apps.sh exec worker node src/bin/media-generator.ts set '<json>'` (`show`, `off`). Seal its credential with `secrets.ts put MEDIA_GENERATOR_API_KEY` (or `MEDIA_GENERATOR_TOKEN`). `upgrade.sh` does not import MEDIA names from `.env` | `none` (Upload only) |
+   | Media generator | Generate visuals on ad drafts: `sudo deploy/apps.sh exec worker node src/bin/media-generator.ts set '<json>'` (`show`, `off`). Put its credential in `.env` as `MEDIA_GENERATOR_API_KEY` (or `MEDIA_GENERATOR_TOKEN`) and run `sudo deploy/upgrade.sh`, or seal it with `secrets.ts put` | `none` (Upload only) |
    | `GOOGLE_ADS_MCP_URL`, `META_ADS_MCP_URL`, `GA4_MCP_URL`, `CITELADDER_MCP_URL` | Platform reads by agents | the mock address, which is not running in production, so those tool calls fail |
    | `INGEST_MODE=airbyte` and `AIRBYTE_*` | Real ingestion (`deploy/airbyte/README.md`) | `fixture` |
    | `EXTRA_CA_FILE` | Image builds behind a TLS-intercepting proxy. Keep the CA file inside the checkout: a path outside it only works if compose is allowed to read that path at build time | empty |
 
-   **Check this first:** on `main` at handover, the production worker container only receives the variables listed in `deploy/compose.apps.yaml`. Tokens reach it through `core.secrets`, but the non-secret values above (`META_GRAPH_BASE_URL`, `META_AD_ACCOUNT_<SLUG>`, `META_PAGE_ID_<SLUG>`, `N8N_FLOW_*_<SLUG>`, `CHATWOOT_ACCOUNT_ID_<SLUG>`) do not yet. See `known-limits.md`, "Production configuration gaps".
+   Tokens reach the worker through `core.secrets`. The worker receives `META_GRAPH_BASE_URL` from `.env` and the per-client values through `client-settings.env` (fixed after handover; `operator-guide.md`, "Per-client settings"). Approve one Action per channel on a test account to confirm the values.
 7. **Backups.** Set the `BACKUP_S3_*` values and a `SLACK_WEBHOOK_URL`. Check the next morning that `citeladder-backup.timer` ran (`systemctl list-timers 'citeladder-*'`), and after the first Sunday that the restore test passed.
 
 ## 4. Needs owner
@@ -125,11 +125,10 @@ The full list is in [`known-limits.md`](known-limits.md). The main items:
 
 - The live agent eval was never run (no API key in the build). Instructions are untuned against a model.
 - Platform MCP servers (Google Ads, Meta Ads, GA4, CiteLadder): the managed runtime sends them the per-run bearer token, and the install points at one URL per platform, not per client. Real servers need a gateway that accepts the token and maps the client to its account.
-- Production configuration gaps: the worker container does not receive the per-client non-secret settings, and Console engine writes are being moved to worker jobs.
-- Client ids: the engine bootstrap accepts only lowercase letters, digits and hyphens, and the Console only lowercase letters, digits and underscores, so use letters and digits only. Media generator credentials must be sealed with `secrets.ts put`.
+- Production configuration gaps: Console engine writes are being moved to worker jobs. The per-client worker settings, client ids with underscores in the engine bootstrap, and sealing `MEDIA_*` tokens on upgrade were fixed after handover.
 - Nothing writes per-flow orders and revenue, `connections.last_sync_at` and `state` (wizard-added connections stay "Off"), segment membership from rules, or segment AI notes.
 - No worker schedule pulls Meta Ad Library ads yet. Competitor ads come from the seeded data until that schedule exists.
-- Deferred features: contact search, report export, the generator settings screen, Bull Board at `/admin/jobs`, a per-skill on/off switch, video ads, and editing a launch while it is in review.
+- Deferred features: contact search, report export, the generator settings screen, a job history page (Bull Board, not built; use the worker logs), a per-skill on/off switch, video ads, and editing a launch while it is in review.
 
 ## 6. Mocks used during the build, and what to switch to
 

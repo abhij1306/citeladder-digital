@@ -39,7 +39,7 @@ Also ship `deploy/upgrade.sh` (backup → pull pinned images → migrate → hea
 
 - Backups: nightly `pg_dumpall` + engine volumes → S3-compatible bucket, 30 days; weekly restore test script `deploy/backup/restore-test.sh`.
 - Monitoring: Uptime Kuma on every subdomain + worker heartbeat endpoint; alerts to a Slack webhook from install.
-- Logs: JSON to stdout; `docker compose logs`; worker job history in Bull Board at `console./admin/jobs` (admin only).
+- Logs: JSON to stdout; `docker compose logs`; worker job history in the worker logs (`deploy/apps.sh logs worker`). Bull Board was not built (`docs/known-limits.md`).
 - Secrets: platform tokens stored encrypted in Postgres (`pgcrypto`, key from `.env`), never in logs.
 
 ## CI (GitHub Actions, `.github/workflows/ci.yml`)

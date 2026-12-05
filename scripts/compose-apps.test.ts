@@ -1,9 +1,11 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { z } from "zod";
+import { CLIENT_SLUG_PATTERN } from "../packages/core/src/domain.ts";
+import { isStoredSecretName, STORED_SECRET_OWNERS } from "../services/worker/src/secret-env.ts";
 
 const root = join(import.meta.dirname, "..");
 const coreServices = ["postgres", "redis", "engine-db", "migrate", "caddy", "uptime-kuma"];
@@ -25,8 +27,37 @@ const composeSchema = z.object({
 const packageSchema = z.object({ name: z.string(), scripts: z.record(z.string(), z.string()).optional() });
 
 const appSources = { console: "apps/console", worker: "services/worker" } as const;
+const appDirs = {
+  ...appSources,
+  "actions-mcp": "services/actions-mcp",
+  "warehouse-mcp": "services/warehouse-mcp",
+} as const;
 const ENGINE_URL_READ = /env(?:\[\s*["'`]|\.)([A-Z0-9]+)_BASE_URL\b/g;
 const ADAPTER_IMPORT = /@citeladder\/adapters\/([a-z0-9-]+)/g;
+const PACKAGE_IMPORT = /@citeladder\/((?:adapters\/)?[a-z0-9-]+)/g;
+const ENV_READS = [
+  /\benv(?:\[\s*["'`]|\.)([A-Z][A-Z0-9_]*)/g,
+  /`([A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*_)\$\{/g,
+  /^\s*([A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+):\s*z\./gm,
+];
+const unsetInProduction = new Map<string, string>([
+  ["HEALTH_PORT", "the images listen on the default port 8080"],
+  ["ACTIONS_MCP_HOST", "listens on the default host"],
+  ["WAREHOUSE_MCP_HOST", "listens on the default host"],
+  ["ACTIONS_MCP_PORT", "falls back to HEALTH_PORT; the worker reads it only when ACTIONS_MCP_URL is unset"],
+  ["WAREHOUSE_MCP_PORT", "falls back to HEALTH_PORT; the worker reads it only when WAREHOUSE_MCP_URL is unset"],
+  ["MOCKS_PORT", "local scenario runs only"],
+  ["MEASUREMENT_QUERIES_DIR", "defaults to the queries shipped in the image"],
+  ["WAREHOUSE_ROW_CAP", "has a default"],
+  ["WAREHOUSE_TIMEOUT_MS", "has a default"],
+  ["SEED_ADMIN_EMAIL", "pnpm db:seed only"],
+  ["SEED_ADMIN_NAME", "pnpm db:seed only"],
+  ["TEST_DATABASE_URL", "tests only"],
+  ["INR_PER_USD", "defaults to 90; only skill cost reads it"],
+  ["CONSOLE_ADMIN_EMAIL", "read by db:migrate, which runs in the migrate service"],
+  ["console:META_GRAPH_BASE_URL", "the Console imports only manualSource from competitor-ads"],
+  ["console:META_AD_LIBRARY_COUNTRIES", "the Console imports only manualSource from competitor-ads"],
+]);
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(join(root, dir), { recursive: true, encoding: "utf8" })
@@ -38,6 +69,15 @@ function matches(files: readonly string[], pattern: RegExp): Set<string> {
   return new Set(
     files.flatMap((file) => [...readFileSync(join(root, file), "utf8").matchAll(pattern)].map((m) => m[1] ?? "")),
   );
+}
+
+function envNamesRead(appDir: string): Set<string> {
+  const appFiles = sourceFiles(appDir);
+  const packages = [...matches(appFiles, PACKAGE_IMPORT)]
+    .map((name) => join("packages", name))
+    .filter((dir) => existsSync(join(root, dir)));
+  const files = [...appFiles, ...packages.flatMap((dir) => sourceFiles(dir))];
+  return new Set(ENV_READS.flatMap((pattern) => [...matches(files, pattern)]));
 }
 
 function engineUrlsRead(appDir: string): Set<string> {
@@ -57,7 +97,7 @@ function run(command: string, args: readonly string[], env: Record<string, strin
   return spawnSync(command, args, { cwd: root, encoding: "utf8", env: { ...process.env, ...env } });
 }
 
-function appsCompose(profiles: string, extraCaFile = "") {
+function appsCompose(profiles: string, env: Record<string, string> = {}) {
   const result = run(
     "docker",
     [
@@ -72,7 +112,7 @@ function appsCompose(profiles: string, extraCaFile = "") {
       "--format",
       "json",
     ],
-    { COMPOSE_PROFILES: profiles, EXTRA_CA_FILE: extraCaFile },
+    { COMPOSE_PROFILES: profiles, EXTRA_CA_FILE: "", CLIENT_SETTINGS_FILE: "", ...env },
   );
   if (result.status !== 0) throw new Error(result.stderr);
   return composeSchema.parse(JSON.parse(result.stdout));
@@ -161,7 +201,9 @@ describe.skipIf(!dockerAvailable)("production compose", () => {
       expect(relative(root, secret.file)).toBe("deploy/docker/no-extra-ca.crt");
       expect(readFileSync(secret.file, "utf8")).toBe("");
     }
-    expect(appsCompose("*", "/etc/ssl/certs/proxy.pem").secrets?.extra_ca?.file).toBe("/etc/ssl/certs/proxy.pem");
+    expect(appsCompose("*", { EXTRA_CA_FILE: "/etc/ssl/certs/proxy.pem" }).secrets?.extra_ca?.file).toBe(
+      "/etc/ssl/certs/proxy.pem",
+    );
   });
 
   it("connects every engine except Temporal to its own database with its own role", () => {
@@ -204,6 +246,40 @@ describe.skipIf(!dockerAvailable)("production compose", () => {
     expect(environment["POSTIZ_PUBLIC_URL"]).toBe("");
   });
 
+  it("loads the per-client settings file into the worker only", () => {
+    const work = mkdtempSync(join(tmpdir(), "clfix2-"));
+    const file = join(work, "client-settings.env");
+    const prefixes = clientSettingPrefixes();
+    writeFileSync(file, prefixes.map((prefix) => `${prefix}_DEMO_HOME_TEXTILES='{"x":"${prefix}"}'\n`).join(""));
+    try {
+      const services = appsCompose("*", { CLIENT_SETTINGS_FILE: file }).services;
+      for (const prefix of prefixes) {
+        const name = `${prefix}_DEMO_HOME_TEXTILES`;
+        expect(services["worker"]?.environment?.[name], name).toBe(`{"x":"${prefix}"}`);
+        expect(services["console"]?.environment?.[name], name).toBeUndefined();
+      }
+    } finally {
+      rmSync(work, { recursive: true, force: true });
+    }
+  });
+
+  it.each(Object.entries(appDirs))("passes or covers every variable %s reads", (app, dir) => {
+    const environment = appsConfig("*")[app]?.environment ?? {};
+    const settings = new Set(clientSettingPrefixes().map((prefix) => `${prefix}_`));
+    const uncovered = [...envNamesRead(dir)].filter((name) => {
+      const perClient = name.endsWith("_");
+      if (isStoredSecretName(perClient ? `${name}ACME` : name)) {
+        const passed = Object.keys(environment).some((key) => (perClient ? key.startsWith(name) : key === name));
+        return app !== "worker" && passed;
+      }
+      if (perClient) return !(app === "worker" && settings.has(name));
+      return (
+        environment[name] === undefined && !unsetInProduction.has(name) && !unsetInProduction.has(`${app}:${name}`)
+      );
+    });
+    expect(uncovered, app).toEqual([]);
+  });
+
   it("gives each app profile to exactly its own service", () => {
     for (const app of appServices) {
       const services = Object.keys(appsConfig(app));
@@ -211,6 +287,10 @@ describe.skipIf(!dockerAvailable)("production compose", () => {
     }
   });
 });
+
+function clientSettingPrefixes(): string[] {
+  return bash(`printf '%s' "$CITELADDER_CLIENT_SETTING_PREFIXES"`).split("|");
+}
 
 describe("deploy/lib/common.sh", () => {
   const work = mkdtempSync(join(tmpdir(), "clpr24-"));
@@ -282,6 +362,55 @@ describe("deploy/lib/common.sh", () => {
     }
   });
 
+  it("copies only the per-client settings, never tokens, to the worker's settings file", () => {
+    const env = join(work, "clients.env");
+    const out = join(work, "client-settings.env");
+    writeFileSync(
+      env,
+      [
+        "POSTGRES_PASSWORD='secret'",
+        "META_ACCESS_TOKEN_ACME='token'",
+        "META_AD_ACCOUNT_ACME='act_1'",
+        "META_PAGE_ID_DEMO_HOME_TEXTILES='42'",
+        `N8N_FLOW_SETTINGS_ACME='{"window":"10-20"}'`,
+        `N8N_FLOW_CREDENTIALS_ACME='{"shopify":"1"}'`,
+        "CHATWOOT_ACCOUNT_ID_ACME=7",
+        "CHATWOOT_API_TOKEN='token'",
+        "",
+      ].join("\n"),
+    );
+    bash(`client_settings "${env}" "${out}"; client_settings "${env}" "${out}"`);
+    expect(readFileSync(out, "utf8").trim().split("\n")).toEqual([
+      "META_AD_ACCOUNT_ACME='act_1'",
+      "META_PAGE_ID_DEMO_HOME_TEXTILES='42'",
+      `N8N_FLOW_SETTINGS_ACME='{"window":"10-20"}'`,
+      `N8N_FLOW_CREDENTIALS_ACME='{"shopify":"1"}'`,
+      "CHATWOOT_ACCOUNT_ID_ACME=7",
+    ]);
+    expect(bash(`stat -c %a "${out}"`).trim()).toBe("600");
+    for (const prefix of clientSettingPrefixes()) expect(isStoredSecretName(`${prefix}_ACME`), prefix).toBe(false);
+  });
+
+  it("imports every stored token owner from .env, including the media generator", () => {
+    expect(bash(`printf '%s' "$CITELADDER_TOKEN_PREFIXES"`).split("|").sort()).toEqual(
+      [...STORED_SECRET_OWNERS].sort(),
+    );
+    const fake = join(work, "fake-root");
+    const piped = join(work, "piped.txt");
+    mkdirSync(join(fake, "deploy"), { recursive: true });
+    writeFileSync(
+      join(fake, "deploy/apps.sh"),
+      `if [[ "$1" == exec ]]; then cat >"${piped}"; echo "MEDIA_GENERATOR_API_KEY created"; fi\n`,
+    );
+    const env = join(work, "tokens.env");
+    writeFileSync(
+      env,
+      "COMPOSE_PROFILES='console,worker'\nPOSTGRES_PASSWORD='secret'\nMEDIA_GENERATOR_API_KEY='key'\nTWENTY_API_KEY_ACME='t'\n",
+    );
+    bash(`store_platform_tokens "${fake}" "${env}"`);
+    expect(readFileSync(piped, "utf8")).toBe("MEDIA_GENERATOR_API_KEY='key'\nTWENTY_API_KEY_ACME='t'\n");
+  });
+
   it("rejects unknown engine profiles", () => {
     expect(() => bash("validate_engines mail,nope")).toThrow(/unknown engine profile: nope/);
     expect(() => bash("validate_engines mail,bi")).not.toThrow();
@@ -297,5 +426,32 @@ describe("deploy scripts", () => {
 
   it.each(["install.sh", "upgrade.sh", "uninstall.sh"])("%s rejects unknown arguments", (script) => {
     expect(run("bash", [`deploy/${script}`, "--nope"]).status).toBe(2);
+  });
+
+  it("accepts the same client ids in the engine bootstrap as the Console", () => {
+    const source = readFileSync(join(root, "deploy/engines/bootstrap.sh"), "utf8");
+    expect(/^client_pattern='([^']+)'$/m.exec(source)?.[1]).toBe(CLIENT_SLUG_PATTERN.source);
+  });
+
+  it.each(["demo-shop", "Demo", "a", "x".repeat(33)])("refuses the client id %s before calling any engine", (slug) => {
+    const result = run("bash", ["deploy/engines/bootstrap.sh", "bi", "--client", slug, "--env-file", "/dev/null"]);
+    expect(result.status).toBe(2);
+    expect(result.stderr).toMatch(/invalid client slug/);
+  });
+
+  it("lets demo_home_textiles through to the engine calls", () => {
+    const work = mkdtempSync(join(tmpdir(), "clfix2-"));
+    try {
+      const result = run(
+        "bash",
+        ["deploy/engines/bootstrap.sh", "bi", "--client", "demo_home_textiles", "--env-file", join(work, ".env")],
+        { METABASE_BASE_URL: "http://127.0.0.1:9" },
+      );
+      expect(result.status).not.toBe(0);
+      expect(result.status).not.toBe(2);
+      expect(result.stderr).not.toMatch(/invalid client slug/);
+    } finally {
+      rmSync(work, { recursive: true, force: true });
+    }
   });
 });

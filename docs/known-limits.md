@@ -6,14 +6,14 @@ This page lists what the build leaves open as of 2026-12-05. Choices that need t
 
 | Gap | Effect | Close by |
 | --- | --- | --- |
-| The production worker container gets only the variables listed in `deploy/compose.apps.yaml`. Tokens arrive through `core.secrets`, but the non-secret settings the adapters read from the environment do not: `META_GRAPH_BASE_URL`, `META_AD_ACCOUNT_<SLUG>`, `META_PAGE_ID_<SLUG>`, `N8N_FLOW_SETTINGS_<SLUG>`, `N8N_FLOW_CREDENTIALS_<SLUG>`, `CHATWOOT_ACCOUNT_ID_<SLUG>` | Meta writes and launches, the Ad Library, `create_flow` and Chatwoot writes stay refused or not connected in production, even with the values in `.env` | Pass them to the worker: an `env_file` for the worker service or a per-client settings table read by the worker. Then verify with one approved Action on a test ad account |
 | Console engine writes (Listmonk campaign schedule, pause and test send; n8n flow pause and parameter edits; new segment in Twenty) need engine tokens, which only the worker holds since PR-26 | In production those Console controls show the engine as not connected | **In progress at handover:** branch `pr/fix-console-engine-writes` moves these writes to worker jobs, so tokens stay worker-only. Until a `progress.md` row shows it merged, treat this gap as open |
 | Platform MCP servers: the managed runtime gives every bound MCP server the per-run bearer token (HMAC, one client, one hour). `GOOGLE_ADS_MCP_URL`, `META_ADS_MCP_URL`, `GA4_MCP_URL` and `CITELADDER_MCP_URL` are one URL per install | Official platform MCP servers cannot validate that token or tell which client's account to read. Unset URLs fall back to the mock address, which is not running in production, so those tools fail | Host a small MCP gateway at `mcp.<domain>` that checks the run token, maps the client to its account and credentials, and forwards to the platform API or MCP |
 | Temporal and the Metabase warehouse connection still use the `postgres` role | Metabase can read every schema | Create a read-only warehouse role and point `METABASE_WAREHOUSE_USER` at it |
 | `APP_ENCRYPTION_KEY` and `CONTACT_KEY_SECRET` cannot be rotated in place | — | Add a re-seal and re-key migration |
-| `deploy/engines/bootstrap.sh` accepts client ids matching `[a-z0-9][a-z0-9-]`, while the Console accepts `[a-z0-9_]` | A client id with an underscore (including `demo_home_textiles`) cannot get engine containers | Use client ids of lowercase letters and digits only. Allowing underscores needs a mapping for Twenty workspace subdomains, which cannot contain them |
-| `upgrade.sh` imports only the `META`, `GOOGLE_ADS`, `SHOPIFY`, `GA4`, `LISTMONK`, `CHATWOOT`, `N8N`, `TWENTY`, `POSTIZ` and `WHATSAPP` token names from `.env` | A media generator credential in `.env` is never sealed | Seal it with `secrets.ts put`, or add `MEDIA` to `CITELADDER_TOKEN_PREFIXES` |
 | `.env` is not in the nightly backup set | A lost host without a copy of `.env` loses every sealed token | Keep `.env` in the password manager (operator guide) |
+| Per-client Meta, n8n flow and Chatwoot settings reach the worker through `client-settings.env`, but no approved Action has run against a real ad account, n8n or Chatwoot yet | A wrong value shows up only on the first real Action | Approve one Action per channel on a test account after setting the values (operator guide, "Per-client settings") |
+
+Fixed after handover (PR-fix-production-wiring): the worker now receives `META_GRAPH_BASE_URL` and the per-client settings through `client-settings.env`, `deploy/engines/bootstrap.sh` accepts the Console's client ids (underscores included), and `install.sh` and `upgrade.sh` seal `MEDIA_*` tokens from `.env`. A test in `scripts/compose-apps.test.ts` fails when an app reads a variable that production neither passes nor covers.
 
 ## AI layer
 
@@ -41,7 +41,7 @@ This page lists what the build leaves open as of 2026-12-05. Choices that need t
 - Report export (Home "Share report" copies the link; Skills reports print to PDF in the browser).
 - Generator settings screen and generator health on Connections (CLI `media-generator.ts` only).
 - Token rotation badge on Connections (data and CLI exist).
-- Bull Board at `console./admin/jobs` (named in `docs/07`, not built). Use the worker logs.
+- Bull Board (a job history page) was not built, and `docs/07` no longer names it. Use the worker logs (`deploy/apps.sh logs worker`). Adding it safely needs an admin-only route in the Console and Redis access from the Console process.
 - Skills: a marketer on/off switch per skill; picker search for clients with more than 200 campaigns or products; landing page load time is not measured.
 - Ad drafts: video ads and per-ad placement in launches; editing copy or dropping ads while a launch is in review; video byte-range responses; thumbnails; deleting stored files from capped generate runs.
 - Competitor ads: "Use in a brief" from the ad drawer.
