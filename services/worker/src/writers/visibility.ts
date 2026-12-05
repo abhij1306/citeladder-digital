@@ -11,7 +11,7 @@ export type VisibilityReader = (input: {
 export type VisibilityCounts = Readonly<Record<string, number | string>>;
 
 export const NO_CITELADDER_CONNECTION = "no CiteLadder connection";
-export const CITELADDER_NOT_CONFIGURED = "CITELADDER_BASE_URL or CITELADDER_API_TOKEN is not set";
+export const CITELADDER_NOT_CONFIGURED = "CITELADDER_API_BASE or CITELADDER_API_TOKEN is not set";
 
 async function projectRuns(read: VisibilityReader, projectId: string): Promise<VisibilityRun[]> {
   const latest = await read({ projectId, week: null });

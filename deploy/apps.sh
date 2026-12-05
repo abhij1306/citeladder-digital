@@ -8,11 +8,12 @@ Usage: deploy/apps.sh <up|build|pull|down|exec|restart|ps|logs|config> [args]...
 Runs docker compose for the production apps host (deploy/compose.apps.yaml) with the
 settings that deploy/install.sh wrote to $CITELADDER_DIR/.env (default /opt/citeladder-digital).
 Each run copies the per-client settings (META_AD_ACCOUNT_<SLUG>, META_PAGE_ID_<SLUG>,
-N8N_FLOW_SETTINGS_<SLUG>, N8N_FLOW_CREDENTIALS_<SLUG>, CHATWOOT_ACCOUNT_ID_<SLUG>) from .env
-to client-settings.env next to it, which the worker loads; run "up" after changing them.
+N8N_FLOW_SETTINGS_<SLUG>, N8N_FLOW_CREDENTIALS_<SLUG>, CHATWOOT_ACCOUNT_ID_<SLUG>, GOOGLE_ADS_CUSTOMER_ID_<SLUG>,
+GA4_PROPERTY_ID_<SLUG>, CITELADDER_PROJECT_ID_<SLUG>) from .env to client-settings.env next to it, which the
+worker and the platform MCP gateway load; run "up" after changing them.
 
   up       Start every enabled profile and wait until all services are healthy.
-  build    Build the CiteLadder images (console, worker, MCP servers, migrations).
+  build    Build the CiteLadder images (console, worker, MCP servers and gateway, migrations).
   pull     Pull the pinned engine images that are not present yet.
   down     Stop every service; extra args go to docker compose down (e.g. --volumes).
   exec     Run a command in a running service without a TTY.

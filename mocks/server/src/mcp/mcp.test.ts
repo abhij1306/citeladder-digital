@@ -6,12 +6,12 @@ import { createApp } from "../app.ts";
 import { loadSeedDataset } from "../dataset.ts";
 import { sumBy } from "../platform.ts";
 import { createStore } from "../store.ts";
-import { MOCK_MCP_SERVERS, type MockMcpServer } from "./tools.ts";
+import { PLATFORM_MCP_SERVERS, type PlatformMcpServer } from "@citeladder/core";
 
 const seed = loadSeedDataset();
 const NOVEMBER = { start_date: "2026-11-01", end_date: "2026-11-30" };
 
-const EXPECTED_TOOLS: Readonly<Record<MockMcpServer, readonly string[]>> = {
+const EXPECTED_TOOLS: Readonly<Record<PlatformMcpServer, readonly string[]>> = {
   "google-ads": ["google_ads.campaign_performance", "google_ads.impression_share", "google_ads.search_terms"],
   "meta-ads": ["meta_ads.campaign_insights", "meta_ads.creative_insights"],
   ga4: ["ga4.landing_pages", "ga4.sessions_by_source"],
@@ -31,7 +31,7 @@ beforeAll(async () => {
 
 afterAll(() => new Promise<void>((resolve) => (server === undefined ? resolve() : server.close(() => resolve()))));
 
-async function connect(name: MockMcpServer): Promise<Client> {
+async function connect(name: PlatformMcpServer): Promise<Client> {
   const client = new Client({ name: "mock-mcp-test", version: "0.0.0" });
   await client.connect(
     new StreamableHTTPClientTransport(new URL(`${base}/mcp/${name}`), {
@@ -41,7 +41,7 @@ async function connect(name: MockMcpServer): Promise<Client> {
   return client;
 }
 
-async function call(name: MockMcpServer, tool: string, args: Record<string, unknown>) {
+async function call(name: PlatformMcpServer, tool: string, args: Record<string, unknown>) {
   const client = await connect(name);
   try {
     return await client.callTool({ name: tool, arguments: args });
@@ -51,7 +51,7 @@ async function call(name: MockMcpServer, tool: string, args: Record<string, unkn
 }
 
 describe("mock MCP servers", () => {
-  it.each(MOCK_MCP_SERVERS)("lists the read tools of %s, all read-only", async (name) => {
+  it.each(PLATFORM_MCP_SERVERS)("lists the read tools of %s, all read-only", async (name) => {
     const client = await connect(name);
     const { tools } = await client.listTools();
     await client.close();

@@ -21,7 +21,7 @@ const ORIGIN = "http://mocks.test";
 function mockReader(): VisibilityReader {
   const app = createApp();
   const http = citeladderHttpFromEnv(
-    { CITELADDER_BASE_URL: `${ORIGIN}/citeladder`, CITELADDER_API_TOKEN: "test-token" },
+    { CITELADDER_API_BASE: `${ORIGIN}/citeladder`, CITELADDER_API_TOKEN: "test-token" },
     {
       fetch: async (url, init) => app.request(url, init),
       logger: createLogger("visibility-test", () => undefined),

@@ -44,6 +44,9 @@ http://mcp.{$BASE_DOMAIN} {
 	handle_path /warehouse/* {
 		import upstream warehouse-mcp:8080
 	}
+	handle_path /platform/* {
+		import upstream platform-mcp:8080
+	}
 	respond "not found" 404
 }
 

@@ -126,4 +126,8 @@ export const LIMITS = {
   competitorBriefsShown: 5,
   copiedRunWords: 6,
   competitorAdsTaggedPerRun: 50,
+  platformToolCallsPerMinute: 60,
+  platformRequestTimeoutMs: 20_000,
+  platformReadRows: 10_000,
+  platformSettingsTtlSeconds: 60,
 } as const;

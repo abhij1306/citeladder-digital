@@ -196,6 +196,7 @@ write_settings() {
   if [[ "${runtime:-fake}" == managed && -n "$(env_get "$env_file" CLOUDFLARE_TUNNEL_TOKEN)" ]]; then
     keep_or ACTIONS_MCP_URL "https://mcp.$domain/actions/mcp"
     keep_or WAREHOUSE_MCP_URL "https://mcp.$domain/warehouse/mcp"
+    keep_or PLATFORM_MCP_URL "https://mcp.$domain/platform"
   fi
   for key in BACKUP_S3_PREFIX BACKUP_KEEP_DAYS BACKUP_LOCAL_DIR AIRBYTE_API_BASE AIRBYTE_CLIENT_ID AIRBYTE_WORKSPACE_ID \
     AIRBYTE_CONNECTIONS AIRBYTE_LINK_ADDRESS; do

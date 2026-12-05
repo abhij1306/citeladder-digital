@@ -143,7 +143,7 @@ export function connectionProbeFromEnv(
         });
       case "citeladder":
         return withHttp(() => citeladderHttpFromEnv(env, settings), {
-          variables: "CITELADDER_BASE_URL and CITELADDER_API_TOKEN",
+          variables: "CITELADDER_API_BASE and CITELADDER_API_TOKEN",
           check: (http) => citeladderHealth({ http, projectId: target.externalRef }),
         });
       case "meta_ads": {
