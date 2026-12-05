@@ -25,3 +25,4 @@ export * from "./consent-gate.ts";
 export * from "./ad-drafts.ts";
 export * from "./ad-launch.ts";
 export * from "./skills.ts";
+export * from "./warehouse-reader.ts";

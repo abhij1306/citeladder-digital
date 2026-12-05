@@ -8,6 +8,7 @@ import { installedChecks, loadCheck } from "../catalog.ts";
 import { installedSkills, loadSkill } from "../skills.ts";
 import { runEval, type EvalOptions } from "../harness.ts";
 import { formatReport, meetsBar, summarize } from "../report.ts";
+import { loadWriterScenarios } from "../writers.ts";
 
 const { values } = parseArgs({
   options: {
@@ -65,6 +66,7 @@ function liveOptions(apiKey: string): Partial<EvalOptions> {
     runtime: "managed",
     forScenario: () => ({ runtime, transcript: () => undefined }),
     forSkillScenario: () => ({ runtime, transcript: () => undefined }),
+    forWriterScenario: () => runtime,
     publicUrls: mcpServerUrls(process.env),
     ports: { actions: env.ACTIONS_MCP_PORT, warehouse: env.WAREHOUSE_MCP_PORT, mocks: env.MOCKS_PORT },
   };
@@ -101,9 +103,11 @@ if (typeof keys === "string" || typeof skillKeys === "string") {
   out("Set DATABASE_URL or TEST_DATABASE_URL to a Postgres the eval can create a database in.");
   process.exitCode = 1;
 } else {
-  const [checks, skills] = await Promise.all([
+  const filtered = values.check.length > 0 || values.skill.length > 0;
+  const [checks, skills, writers] = await Promise.all([
     Promise.all(keys.map((key) => loadCheck(key))),
     Promise.all(skillKeys.map((key) => loadSkill(key))),
+    filtered ? [] : loadWriterScenarios(),
   ]);
   const options: EvalOptions = {
     adminUrl,
@@ -111,6 +115,7 @@ if (typeof keys === "string" || typeof skillKeys === "string") {
     logger,
     checks,
     skills,
+    writers,
     runtime: "fake",
     ...(live && env.ANTHROPIC_API_KEY !== undefined ? liveOptions(env.ANTHROPIC_API_KEY) : {}),
   };

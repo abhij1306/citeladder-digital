@@ -45,8 +45,10 @@ Access application with the path set, so the specific path wins over the hostnam
 | `wa.<domain>` | `/webhooks/whatsapp/*` | Meta WhatsApp Cloud API webhooks into Chatwoot |
 | `mcp.<domain>` | `/actions/mcp`, `/warehouse/mcp` | Claude Managed Agents call the MCP servers from Anthropic's network |
 
-Every other path on every hostname stays behind the Allow policy. Webhook senders are verified by
-the receiving engine (Shopify HMAC in the n8n flow, Meta's verify token and signature in Chatwoot).
+Every other path on every hostname stays behind the Allow policy. Webhook senders are verified before
+anything acts on them: Caddy sends `flows.<domain>/webhook/*` to the worker's gate, which checks the
+Shopify HMAC with the client's `SHOPIFY_CLIENT_SECRET_<SLUG>` and only then forwards to n8n; Chatwoot
+checks Meta's verify token and signature.
 The MCP servers refuse every request without a per-run bearer token: HMAC-signed with
 `MCP_RUN_TOKEN_SECRET`, bound to one client and one running `agent_runs` row, and expiring after an
 hour. With `AGENT_RUNTIME=managed` and a tunnel, `install.sh` points `ACTIONS_MCP_URL` and

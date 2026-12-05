@@ -239,6 +239,34 @@ describe("ManagedAgentsRuntime", () => {
     expect(JSON.stringify(kickoff?.body)).toContain("only the report JSON object");
   });
 
+  it("writes ad copy as a session with no tools and no vault and parses the JSON answer", async () => {
+    const answer = '{"prompt":"Quilt on a bed in morning light."}';
+    const api = fakeApi({
+      events: [modelRequest(400, 60), { type: "agent.message", content: [{ type: "text", text: answer }] }, END_TURN],
+    });
+    const result = await runtimeFor(api).runWriter({
+      clientId: "demo_home_textiles",
+      runId: randomUUID(),
+      task: "ad_prompt",
+      instructions: "Write one image prompt.",
+      input: { brief: "Cool quilts", product: null, direction: null },
+      outputSchema: { type: "object" },
+      tokenBudget: 20_000,
+      maxRunSeconds: 100,
+    });
+
+    expect(result).toMatchObject({ status: "ok", output: { prompt: "Quilt on a bed in morning light." } });
+    expect(api.find("POST", /^\/v1\/vaults/)).toEqual([]);
+    const [agent] = api.find("POST", /^\/v1\/agents$/);
+    expect(agent?.body).toMatchObject({
+      name: expect.stringMatching(/^citeladder-writer_ad_prompt-[0-9a-f]{8}$/),
+      mcp_servers: [],
+      tools: [],
+    });
+    const [session] = api.find("POST", /^\/v1\/sessions$/);
+    expect(session?.body).toMatchObject({ vault_ids: [], budget: { max_list_cost: { amount: "20" } } });
+  });
+
   it("creates the environment and the check's agent once across runs", async () => {
     const api = fakeApi();
     const runtime = runtimeFor(api);

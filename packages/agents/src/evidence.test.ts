@@ -101,5 +101,7 @@ describe("quality bar", () => {
     expect(meetsBar(summarize("managed", [outcome({ status: "budget_stopped" })]))).toBe(false);
     expect(meetsBar(summarize("managed", [outcome({ kind: "negative", expected: [], found: ["x"] })]))).toBe(false);
     expect(meetsBar(summarize("managed", []))).toBe(false);
+    const writer = outcome({ check: "writer:ad_prompt", expected: [], missing: [], passed: false });
+    expect(meetsBar(summarize("managed", [...fourOfFive, writer]))).toBe(false);
   });
 });
