@@ -77,7 +77,12 @@ function todayStart(scope: SpendScope): Date {
 }
 
 export async function skillCap(db: Reader, scope: SpendScope & { readonly exceptRunId?: string }): Promise<SkillCap> {
-  const open = [eq(skillRuns.clientId, scope.clientId), inArray(skillRuns.status, OPEN_SKILL_RUN_STATUSES)];
+  const freshSince = new Date(scope.now.getTime() - LIMITS.skillStaleMinutes * 60_000);
+  const open = [
+    eq(skillRuns.clientId, scope.clientId),
+    inArray(skillRuns.status, OPEN_SKILL_RUN_STATUSES),
+    gte(skillRuns.startedAt, freshSince),
+  ];
   const others = scope.exceptRunId === undefined ? open : [...open, ne(skillRuns.id, scope.exceptRunId)];
   const [[spent], [reserved], [client]] = await Promise.all([
     db

@@ -57,12 +57,16 @@ function LiveStatus({ status }: Readonly<{ status: "queued" | "running" }>) {
   return (
     <Card aria-label="Run status" className="px-4 py-3">
       <LiveRefresh />
-      <p role="status" className="m-0 flex items-center gap-2 text-sm leading-5 text-foreground">
+      <output className="m-0 flex items-center gap-2 text-sm leading-5 text-foreground">
         <span aria-hidden className="size-2 shrink-0 animate-pulse rounded-full bg-accent motion-reduce:animate-none" />
         {LIVE_LINE[status]}
-      </p>
+      </output>
     </Card>
   );
+}
+
+function summaryMeta(report: Report): { meta?: string } {
+  return report.partial ? { meta: "Partial report" } : {};
 }
 
 function StoppedNotice({ run }: Readonly<{ run: SkillRunDetail }>) {
@@ -133,10 +137,7 @@ function Evidence({ report }: Readonly<{ report: Report }>) {
           {items.map((item) => (
             <li key={item.key} className="flex min-w-0 flex-col gap-1">
               <Text variant="label">{item.source}</Text>
-              <code
-                title={item.detail}
-                className="block truncate rounded-sm bg-muted px-3 py-2 font-mono text-[13px] leading-5 text-foreground"
-              >
+              <code className="block rounded-sm bg-muted px-3 py-2 font-mono text-[13px] leading-5 whitespace-pre-wrap text-foreground [overflow-wrap:anywhere]">
                 {item.detail}
               </code>
             </li>
@@ -245,9 +246,7 @@ export default async function SkillReportPage({ params }: Readonly<PageProps<"/c
       </div>
       {run.status === "queued" || run.status === "running" ? <LiveStatus status={run.status} /> : null}
       {run.status === "failed" || run.status === "budget_stopped" ? <StoppedNotice run={run} /> : null}
-      {report === null ? null : (
-        <AiSummary {...(report.partial ? { meta: "Partial report" } : {})}>{report.answer}</AiSummary>
-      )}
+      {report === null ? null : <AiSummary {...summaryMeta(report)}>{report.answer}</AiSummary>}
       {isOpenRun(run.status) ? null : (
         <KpiRow>
           <Stat label="Cost" value={skillCost(run.costUsdMicros, rate)} hint={`Agent cost at ₹${rate} a US dollar`} />

@@ -118,7 +118,7 @@ function Pager({ clientId, page, hasMore }: Readonly<{ clientId: string; page: n
           <Link href={to(page - 1)}>Newer runs</Link>
         </Button>
       ) : null}
-      {hasMore ? (
+      {hasMore && page < LIMITS.skillRunPagesMax ? (
         <Button asChild>
           <Link href={to(page + 1)}>Older runs</Link>
         </Button>
@@ -146,7 +146,10 @@ function History({
     <Card aria-labelledby="skill-history">
       <CardHeader titleId="skill-history" title="Run history" meta={`Times in ${scope.timeZone}`} />
       {runs.length === 0 ? (
-        <EmptyState title={paging.page === 1 ? "No runs yet" : "No runs on this page"}>
+        <EmptyState
+          title={paging.page === 1 ? "No runs yet" : "No runs on this page"}
+          action={<Pager clientId={scope.clientId} page={paging.page} hasMore={false} />}
+        >
           {paging.page === 1
             ? "Pick a skill above and click Run. Each report is kept here with who ran it, when and what it cost."
             : "Go back to the newer runs."}

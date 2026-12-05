@@ -112,6 +112,21 @@ type ChoiceFieldProps = {
 function ChoiceField({ id, label, options, value, error, onChange }: Readonly<ChoiceFieldProps>) {
   const chosen = options.find((option) => option.value === value);
   const errorId = `${id}-error`;
+  if (options.length === 0) {
+    return (
+      <div className="flex min-w-0 flex-col gap-1">
+        <Text as="span" id={`${id}-label`} variant="label">
+          {label}
+        </Text>
+        <Button id={id} aria-labelledby={`${id}-label ${id}`} disabled className="w-full justify-start font-normal">
+          Nothing to choose yet
+        </Button>
+        <Text as="p" variant="caption" tone="secondary" className="m-0">
+          This list fills once the store or ad account has synced.
+        </Text>
+      </div>
+    );
+  }
   return (
     <div className="flex min-w-0 flex-col gap-1">
       <Text as="span" id={`${id}-label`} variant="label">
@@ -151,7 +166,7 @@ function ChoiceField({ id, label, options, value, error, onChange }: Readonly<Ch
 
 const FIELD_HELP: Readonly<Partial<Record<SkillInputField["kind"], string>>> = {
   account: "Leave empty to use the connected account.",
-  url: "Leave empty to check the 20 products with the most ad spend.",
+  url: "Leave empty to check up to 20 mismatched products, highest price first.",
   month: "Leave empty for the last full month.",
 };
 

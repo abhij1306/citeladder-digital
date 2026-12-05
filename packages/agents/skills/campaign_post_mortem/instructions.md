@@ -29,14 +29,14 @@ The run context (JSON) gives `client_id`, `as_of` (a date; the period ends the d
    with claims as (select platform, campaign_id, sum(platform_orders) as claimed_orders, sum(spend_paise) as spend_paise from ad_daily where date >= date '<as_of>' - <period_days> and date < date '<as_of>' group by platform, campaign_id), matched as (select a.platform, a.campaign_id, count(*) as matched_orders, sum(p.total_paise) as matched_revenue_paise from period_orders(date '<as_of>' - <period_days>, date '<as_of>') p join order_attribution a on a.order_id = p.order_id where a.method in ('utm', 'coupon') group by a.platform, a.campaign_id) select c.platform || ':' || c.campaign_id as campaign, k.name, c.claimed_orders, coalesce(m.matched_orders, 0) as matched_orders, round(100 * (c.claimed_orders::numeric / nullif(m.matched_orders, 0) - 1)) as claim_excess_pct, c.spend_paise, coalesce(m.matched_revenue_paise, 0) as matched_revenue_paise, round(coalesce(m.matched_revenue_paise, 0)::numeric / nullif(c.spend_paise, 0), 2) as matched_return from claims c join campaigns k on k.platform = c.platform and k.campaign_id = c.campaign_id left join matched m on m.platform = c.platform and m.campaign_id = c.campaign_id order by c.spend_paise desc
    ```
 
-3. When a Google campaign returns at least 1.5 times the campaign's `matched_return`, call `google_ads.impression_share` for it over the window.
+3. When the campaign's `claim_excess_pct` ≥ 25 and a Google campaign returns at least 1.5 times the campaign's `matched_return`, call `google_ads.impression_share` for it over the window.
 4. Call `meta_ads.creative_insights` only when you consider a creative brief.
 
 ## A good Action
 
 At most 2 per run.
 
-- Budget shift, when the campaign's `claim_excess_pct` ≥ 25, a Google campaign returns at least 1.5 times as much and loses ≥ 10 % of impressions to budget: `{"type": "budget_shift", "executor": "manual_google", "from": "meta:<id>", "to": "google:<id>", "amount_paise_month": <at most 15 % of the source's monthly spend>}`. Fingerprint `skill:budget_shift:<from>><to>`. Measurement `matched_rev_by_campaign` over 14 days with both campaigns, and a `cpa_paise` guardrail on the destination.
+- Budget shift, when the campaign's `claim_excess_pct` ≥ 25, a Google campaign returns at least 1.5 times as much and loses ≥ 10 % of impressions to budget: `{"type": "budget_shift", "executor": "manual_google", "from": "meta:<id>", "to": "google:<id>", "amount_paise_month": <20 % of the source's monthly spend (window spend × 30 / period_days), rounded down to ₹1,000>}`. Fingerprint `skill:budget_shift:<from>><to>`. Measurement `matched_rev_by_campaign` over 14 days with both campaigns, and a `cpa_paise` guardrail on the destination.
 - Creative brief, when the campaign's best creative lost ≥ 30 % of its CTR between the window's halves: `creative_brief`, fingerprint `skill:creative_brief:<campaign>`.
 - `priority`: `high` for a budget shift, `medium` for a brief; evidence: the queries and calls above with only the rows you use.
 

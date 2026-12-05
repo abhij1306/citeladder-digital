@@ -15,7 +15,7 @@ The run context (JSON) gives `client_id`, `as_of` (a date; the period ends the d
 
 | Source | What you use |
 | --- | --- |
-| `v_product_margin(from, to)` (SQL) | `product_id`, `title`, `stock`, `units`, `revenue_paise`, `ad_spend_paise`, `margin_paise` (margin after ads), `return_rate` (0 to 1) |
+| `v_product_margin(from, to)` (SQL) | `product_id`, `title`, `stock`, `units`, `revenue_paise`, `ad_spend_paise`, `margin_paise` (margin after ads), `return_rate` (0 to 1, over the last 90 days whatever the period) |
 | `period_orders(from, to)`, `order_lines`, `order_attribution`, `campaigns` (SQL) | Campaigns matched (`utm`, `coupon`) to the product's orders |
 | `citeladder.objections` | Buyer objections AI answers raise, with example pages |
 
@@ -25,10 +25,10 @@ The run context (JSON) gives `client_id`, `as_of` (a date; the period ends the d
 2. Read the product:
 
    ```sql
-   select product_id, title, stock, units, revenue_paise, ad_spend_paise, margin_paise, round(return_rate::numeric, 3) as return_rate from v_product_margin(date '<as_of>' - <period_days>, date '<as_of>') where product_id = '<product>'
+   select product_id, title, stock, units, revenue_paise, ad_spend_paise, margin_paise, round(return_rate::numeric, 3) as return_rate from v_product_margin(date '<as_of>' - <period_days>, date '<as_of>', '<timezone>') where product_id = '<product>'
    ```
 
-   No row means the product had no orders in the period: say so in `answer` and stop.
+   No row means the product is not in the catalogue; `units` of 0 means it had no orders in the period. Either way say so in `answer` and stop. When you use `return_rate`, say in the finding that it covers the last 90 days.
 3. When the product has ad spend and (`stock` < 10, `return_rate` ≥ 0.15 or `margin_paise` < 0), read the campaigns that sell it:
 
    ```sql

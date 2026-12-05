@@ -8,7 +8,7 @@ A marketer asked, right now, whether the client's product pages hold up against 
 
 The run context (JSON) gives `client_id`, `as_of` (a date), `timezone` and `inputs`:
 
-- `inputs.url`: one product page URL, or null for the 20 products with the most ad spend.
+- `inputs.url`: one product page URL, or null for up to 20 products with a price mismatch, highest price first.
 
 ## Data
 
