@@ -55,6 +55,24 @@ export function stableUuid(seed: string): string {
   );
 }
 
+export type SendStep = { readonly node: string; readonly sendsOfferCode: boolean };
+
+export const FLOW_SEND_STEPS: Readonly<Record<FlowTemplate, readonly SendStep[]>> = {
+  abandoned_checkout: [
+    { node: "WhatsApp reminder", sendsOfferCode: false },
+    { node: "Email offer", sendsOfferCode: true },
+  ],
+  welcome_series: [
+    { node: "Welcome email", sendsOfferCode: false },
+    { node: "First order offer", sendsOfferCode: true },
+  ],
+  repeat_purchase: [
+    { node: "WhatsApp nudge", sendsOfferCode: false },
+    { node: "Repeat purchase email", sendsOfferCode: true },
+  ],
+  win_back: [{ node: "Win-back email", sendsOfferCode: true }],
+};
+
 export function flowRefFor(template: FlowTemplate, segmentId: string): string {
   return `${template}:${segmentId}`;
 }

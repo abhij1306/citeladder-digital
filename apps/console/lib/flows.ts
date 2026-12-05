@@ -184,6 +184,8 @@ export type StepView = {
   readonly title: string;
   readonly sub: string;
   readonly count: { readonly value: number; readonly word: string } | null;
+  readonly orders: number;
+  readonly revenuePaise: number;
   readonly edits: readonly ParamSpec[];
   readonly facts: readonly Fact[];
 };
@@ -215,6 +217,8 @@ export function flowSteps(flow: FlowRow, totals: readonly StepTotal[]): StepView
       title: total.stepRef,
       sub: "",
       count: { value: total.entered, word: "entered" },
+      orders: total.orders,
+      revenuePaise: total.revenuePaise,
       edits: [],
       facts: [],
     }));
@@ -226,6 +230,8 @@ export function flowSteps(flow: FlowRow, totals: readonly StepTotal[]): StepView
     sub: spec.sub(params),
     count:
       spec.measure === null ? null : { value: measured(own.get(spec.node), spec.measure), word: spec.measure.word },
+    orders: own.get(spec.node)?.orders ?? 0,
+    revenuePaise: own.get(spec.node)?.revenuePaise ?? 0,
     edits: spec.edits,
     facts: spec.facts,
   }));
@@ -234,6 +240,13 @@ export function flowSteps(flow: FlowRow, totals: readonly StepTotal[]): StepView
 export function entered(steps: readonly StepView[]): number | null {
   const trigger = steps.find((view) => view.kind === "Trigger") ?? steps[0];
   return trigger?.count?.value ?? null;
+}
+
+export function flowResults(steps: readonly StepView[]): { readonly orders: number; readonly revenuePaise: number } {
+  return steps.reduce(
+    (total, view) => ({ orders: total.orders + view.orders, revenuePaise: total.revenuePaise + view.revenuePaise }),
+    { orders: 0, revenuePaise: 0 },
+  );
 }
 
 export function flowPath(clientId: string, flowRef: string): string {

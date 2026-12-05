@@ -1,6 +1,6 @@
 export * from "./adapter.ts";
 export * from "./links.ts";
-export { flowRefFor, templateDefaults } from "./templates.ts";
+export { FLOW_SEND_STEPS, flowRefFor, templateDefaults, type SendStep } from "./templates.ts";
 export {
   CREDENTIAL_ROLES,
   FLOW_PARAMS,

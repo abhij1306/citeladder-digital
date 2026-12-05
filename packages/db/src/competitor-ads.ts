@@ -1,11 +1,12 @@
 import {
+  LIMITS,
   UNTAGGED,
   type CompetitorAdSourceKind,
   type CompetitorAdStatus,
   type ManualCapture,
   type PulledCompetitorAd,
 } from "@citeladder/core";
-import { and, eq, sql } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import type { Database } from "./connection.ts";
 import { competitorAdChecks, competitorAds, competitors } from "./schema.ts";
 
@@ -246,6 +247,17 @@ export function savePulledCompetitorAds(
     );
     return saved.length;
   });
+}
+
+export type CompetitorPullRef = { readonly id: string; readonly name: string; readonly fbPageId: string | null };
+
+export function competitorPullRefs(db: Database, clientId: string): Promise<CompetitorPullRef[]> {
+  return db
+    .select({ id: competitors.id, name: competitors.name, fbPageId: competitors.fbPageId })
+    .from(competitors)
+    .where(eq(competitors.clientId, clientId))
+    .orderBy(sql`${competitors.fbPageId} is null`, asc(competitors.name))
+    .limit(LIMITS.competitorPullRows);
 }
 
 export async function competitorIdsByName(db: Database, clientId: string): Promise<ReadonlyMap<string, string>> {
