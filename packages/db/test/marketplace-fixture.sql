@@ -3,14 +3,18 @@ insert into c_template.orders (order_id, created_at, total_paise, financial_stat
   ('a2', '2026-11-25T06:00:00Z', 300000, 'paid', null, 'amazon', 'Delhi'),
   ('a3', '2026-11-26T06:00:00Z', 1100000, 'paid', '2026-11-26T09:00:00Z', 'amazon', 'Kerala'),
   ('f1', '2026-11-20T06:00:00Z', 170000, 'paid', null, 'flipkart', 'Gujarat'),
-  ('b1', '2026-11-28T06:00:00Z', 199900, 'paid', null, 'blinkit', 'Maharashtra');
+  ('b1', '2026-11-28T06:00:00Z', 199900, 'paid', null, 'blinkit', 'Maharashtra'),
+  ('f2', '2026-11-21T06:00:00Z', 170000, 'paid', null, 'flipkart', 'Gujarat'),
+  ('z1', '2026-11-22T06:00:00Z', 90000, 'paid', null, 'zepto', 'Delhi');
 
 insert into c_template.order_lines (order_id, line_no, product_id, qty, price_paise) values
   ('a1', 1, 'p1', 1, 1100000),
   ('a2', 1, 'p2', 2, 150000),
   ('a3', 1, 'p1', 1, 1100000),
   ('f1', 1, 'p2', 1, 170000),
-  ('b1', 1, 'p2', 1, 199900);
+  ('b1', 1, 'p2', 1, 199900),
+  ('f2', 1, 'p2', 1, 170000),
+  ('z1', 1, 'unlisted-sku', 1, 90000);
 
 insert into c_template.marketplace_fees
   (fee_id, channel, order_id, line_no, settlement_ref, posted_at, commission_paise, fixed_fee_paise, shipping_paise, returns_paise, ad_deduction_paise, tax_on_fees_paise) values
@@ -19,6 +23,7 @@ insert into c_template.marketplace_fees
   ('fa3', 'amazon', 'a3', 1, null, '2026-11-26T06:00:00Z', 187000, 6100, 25000, 0, 0, 39348),
   ('ff1', 'flipkart', 'f1', 1, null, '2026-11-20T06:00:00Z', 25500, 7000, 0, 0, 0, 5850),
   ('fb1', 'blinkit', 'b1', 1, null, '2026-11-28T06:00:00Z', 49975, 0, 0, 0, 0, 8996),
+  ('fz1', 'zepto', 'z1', 1, null, '2026-11-22T06:00:00Z', 22500, 0, 0, 0, 0, 4050),
   ('fs1', 'amazon', null, null, 'S-1', '2026-11-30T10:00:00Z', 0, 0, 0, 20000, 0, 0),
   ('fs0', 'amazon', null, null, 'S-0', '2026-10-30T10:00:00Z', 0, 0, 0, 90000, 0, 0);
 

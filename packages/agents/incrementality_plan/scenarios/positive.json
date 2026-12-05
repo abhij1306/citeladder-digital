@@ -25,7 +25,7 @@
       "server": "warehouse",
       "tool": "sql.query",
       "arguments": {
-        "sql": "select min(date) as first_spend_day, (date '2027-01-01' - min(date)) / 7 as history_weeks, (date '2027-01-01' - min(date)) / 7.0 >= 104 as enough_history from ad_daily where spend_paise > 0 and date < date '2027-01-01'"
+        "sql": "select min(date) as first_spend_day, (date '2027-01-01' - min(date)) / 7 as history_weeks, (date '2027-01-01' - min(date)) / 7.0 >= 104 as enough_history from ad_daily where platform in ('meta', 'google') and spend_paise > 0 and date < date '2027-01-01'"
       },
       "expect": {
         "rows": [
@@ -39,7 +39,7 @@
       "server": "warehouse",
       "tool": "sql.query",
       "arguments": {
-        "sql": "with spend as ( select platform || '_ads' as channel, sum(spend_paise) as spend_paise from ad_daily where date >= date '2027-01-01' - 91 and date < date '2027-01-01' group by platform ), revenue as ( select a.channel, sum(o.total_paise) as matched_revenue_paise from period_orders(date '2027-01-01' - 91, date '2027-01-01', 'Asia/Kolkata') o join order_attribution a on a.order_id = o.order_id where a.method in ('utm', 'coupon') group by a.channel ) select s.channel, s.spend_paise, r.matched_revenue_paise, round(100.0 * s.spend_paise / nullif(sum(s.spend_paise) over (), 0)) as spend_share_pct, 100.0 * s.spend_paise / nullif(sum(s.spend_paise) over (), 0) >= 20 as qualifies from spend s left join revenue r on r.channel = s.channel order by s.spend_paise desc"
+        "sql": "with spend as ( select platform || '_ads' as channel, sum(spend_paise) as spend_paise from ad_daily where platform in ('meta', 'google') and date >= date '2027-01-01' - 91 and date < date '2027-01-01' group by platform ), revenue as ( select a.channel, sum(o.total_paise) as matched_revenue_paise from period_orders(date '2027-01-01' - 91, date '2027-01-01', 'Asia/Kolkata') o join order_attribution a on a.order_id = o.order_id where a.method in ('utm', 'coupon') group by a.channel ) select s.channel, s.spend_paise, r.matched_revenue_paise, round(100.0 * s.spend_paise / nullif(sum(s.spend_paise) over (), 0)) as spend_share_pct, 100.0 * s.spend_paise / nullif(sum(s.spend_paise) over (), 0) >= 20 as qualifies from spend s left join revenue r on r.channel = s.channel order by s.spend_paise desc"
       }
     }
   ],
@@ -58,7 +58,7 @@
       "evidence": [
         {
           "source": "sql",
-          "query": "select min(date) as first_spend_day, (date '2027-01-01' - min(date)) / 7 as history_weeks, (date '2027-01-01' - min(date)) / 7.0 >= 104 as enough_history from ad_daily where spend_paise > 0 and date < date '2027-01-01'",
+          "query": "select min(date) as first_spend_day, (date '2027-01-01' - min(date)) / 7 as history_weeks, (date '2027-01-01' - min(date)) / 7.0 >= 104 as enough_history from ad_daily where platform in ('meta', 'google') and spend_paise > 0 and date < date '2027-01-01'",
           "rows": 1,
           "snapshot": [
             {
@@ -69,7 +69,7 @@
         },
         {
           "source": "sql",
-          "query": "with spend as ( select platform || '_ads' as channel, sum(spend_paise) as spend_paise from ad_daily where date >= date '2027-01-01' - 91 and date < date '2027-01-01' group by platform ), revenue as ( select a.channel, sum(o.total_paise) as matched_revenue_paise from period_orders(date '2027-01-01' - 91, date '2027-01-01', 'Asia/Kolkata') o join order_attribution a on a.order_id = o.order_id where a.method in ('utm', 'coupon') group by a.channel ) select s.channel, s.spend_paise, r.matched_revenue_paise, round(100.0 * s.spend_paise / nullif(sum(s.spend_paise) over (), 0)) as spend_share_pct, 100.0 * s.spend_paise / nullif(sum(s.spend_paise) over (), 0) >= 20 as qualifies from spend s left join revenue r on r.channel = s.channel order by s.spend_paise desc",
+          "query": "with spend as ( select platform || '_ads' as channel, sum(spend_paise) as spend_paise from ad_daily where platform in ('meta', 'google') and date >= date '2027-01-01' - 91 and date < date '2027-01-01' group by platform ), revenue as ( select a.channel, sum(o.total_paise) as matched_revenue_paise from period_orders(date '2027-01-01' - 91, date '2027-01-01', 'Asia/Kolkata') o join order_attribution a on a.order_id = o.order_id where a.method in ('utm', 'coupon') group by a.channel ) select s.channel, s.spend_paise, r.matched_revenue_paise, round(100.0 * s.spend_paise / nullif(sum(s.spend_paise) over (), 0)) as spend_share_pct, 100.0 * s.spend_paise / nullif(sum(s.spend_paise) over (), 0) >= 20 as qualifies from spend s left join revenue r on r.channel = s.channel order by s.spend_paise desc",
           "rows": 2,
           "snapshot": [
             {

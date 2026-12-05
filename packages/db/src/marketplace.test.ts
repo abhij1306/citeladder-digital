@@ -79,13 +79,14 @@ describe.skipIf(adminUrl === undefined)("marketplace channel tables and views", 
     const [home] = await rowsOf(`select orders, revenue_paise, ad_spend_paise from "c_${a}".v_home_kpis(${NOVEMBER})`);
     expect(await rowsOf(`select * from "c_${a}".v_home_kpis_by_channel(${NOVEMBER})`)).toEqual([
       { channel: "shopify", fees_paise: null, ...(home as object) },
-      { channel: "amazon", orders: 2, revenue_paise: 1_400_000, fees_paise: 355_446, ad_spend_paise: 310_000 },
-      { channel: "flipkart", orders: 1, revenue_paise: 170_000, fees_paise: 38_350, ad_spend_paise: null },
+      { channel: "amazon", orders: 2, revenue_paise: 1_400_000, fees_paise: 612_894, ad_spend_paise: 310_000 },
+      { channel: "flipkart", orders: 2, revenue_paise: 340_000, fees_paise: 38_350, ad_spend_paise: null },
       { channel: "blinkit", orders: 1, revenue_paise: 199_900, fees_paise: 58_971, ad_spend_paise: null },
+      { channel: "zepto", orders: 1, revenue_paise: 90_000, fees_paise: 26_550, ad_spend_paise: null },
     ]);
   });
 
-  it("computes margin per product and channel after fees and ads, unknown where ad data is missing", async () => {
+  it("computes margin per product and channel after fees and ads, unknown where cost, fees or ad data are missing", async () => {
     const rows = await rowsOf(
       `select channel, product_id, units, revenue_paise, fees_paise, ad_spend_paise, margin_paise
        from "c_${a}".v_product_margin_by_channel(${NOVEMBER}) where channel <> 'shopify'`,
@@ -105,9 +106,9 @@ describe.skipIf(adminUrl === undefined)("marketplace channel tables and views", 
         product_id: "p1",
         units: 1,
         revenue_paise: 1_100_000,
-        fees_paise: 257_448,
+        fees_paise: 514_896,
         ad_spend_paise: 300_000,
-        margin_paise: -57_448,
+        margin_paise: -314_896,
       },
       {
         channel: "blinkit",
@@ -121,9 +122,18 @@ describe.skipIf(adminUrl === undefined)("marketplace channel tables and views", 
       {
         channel: "flipkart",
         product_id: "p2",
+        units: 2,
+        revenue_paise: 340_000,
+        fees_paise: null,
+        ad_spend_paise: null,
+        margin_paise: null,
+      },
+      {
+        channel: "zepto",
+        product_id: "unlisted-sku",
         units: 1,
-        revenue_paise: 170_000,
-        fees_paise: 38_350,
+        revenue_paise: 90_000,
+        fees_paise: 26_550,
         ad_spend_paise: null,
         margin_paise: null,
       },
@@ -150,8 +160,8 @@ describe.skipIf(adminUrl === undefined)("marketplace channel tables and views", 
       {
         channel: "amazon",
         revenue_share: expect.any(Number),
-        fees_paise: 355_446,
-        margin_paise: -89_846,
+        fees_paise: 612_894,
+        margin_paise: -347_294,
         out_of_stock_listings: 1,
         last_order_on: "2026-11-26",
       },
@@ -161,7 +171,7 @@ describe.skipIf(adminUrl === undefined)("marketplace channel tables and views", 
         fees_paise: 38_350,
         margin_paise: null,
         out_of_stock_listings: 0,
-        last_order_on: "2026-11-20",
+        last_order_on: "2026-11-21",
       },
       {
         channel: "blinkit",
@@ -170,6 +180,14 @@ describe.skipIf(adminUrl === undefined)("marketplace channel tables and views", 
         margin_paise: 28_729,
         out_of_stock_listings: 0,
         last_order_on: "2026-11-28",
+      },
+      {
+        channel: "zepto",
+        revenue_share: expect.any(Number),
+        fees_paise: 26_550,
+        margin_paise: null,
+        out_of_stock_listings: 0,
+        last_order_on: "2026-11-22",
       },
     ]);
   });
@@ -193,8 +211,8 @@ describe.skipIf(adminUrl === undefined)("marketplace channel tables and views", 
         channel: "flipkart",
         product_id: "p2",
         stock: 50,
-        units_sold: 1,
-        days_cover: 700,
+        units_sold: 2,
+        days_cover: 350,
         ad_spend_paise: 0,
         ads_running: false,
       },
@@ -260,7 +278,7 @@ describe.skipIf(adminUrl === undefined)("marketplace channel tables and views", 
     const roleA = `agent_ro_${a}`;
     const roleB = `agent_ro_${b}`;
     expect(await rowsOf(`select count(*)::int as n from "c_${a}".listings`, roleA)).toEqual([{ n: 3 }]);
-    expect(await rowsOf(`select channel from "c_${a}".v_channel_mix(${NOVEMBER})`, roleA)).toHaveLength(4);
+    expect(await rowsOf(`select channel from "c_${a}".v_channel_mix(${NOVEMBER})`, roleA)).toHaveLength(5);
     await Promise.all(
       [
         `select * from "c_${a}".listings`,

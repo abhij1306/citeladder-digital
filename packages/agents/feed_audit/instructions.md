@@ -51,7 +51,7 @@ Money is integer paise (₹1 = 100 paise).
    ```sql
    select c.platform || ':' || c.campaign_id as campaign, c.name, sum(d.spend_paise) as spend_paise
    from campaigns c join ad_daily d on d.platform = c.platform and d.campaign_id = c.campaign_id
-   where c.utm_campaign is null and d.date >= date '<as_of>' - 7 and d.date < date '<as_of>'
+   where c.utm_campaign is null and c.platform in ('meta', 'google') and d.date >= date '<as_of>' - 7 and d.date < date '<as_of>'
    group by c.platform, c.campaign_id, c.name
    ```
 

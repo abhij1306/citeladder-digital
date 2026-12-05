@@ -30,7 +30,7 @@ Money is integer paise (₹1 = 100 paise). CPA = spend / matched orders on the s
    ), active as (
      select distinct platform, campaign_id
      from ad_daily
-     where date >= date '<as_of>' - 1 - {{median_window_days}} and date < date '<as_of>' - 1 and spend_paise > 0
+     where platform in ('meta', 'google') and date >= date '<as_of>' - 1 - {{median_window_days}} and date < date '<as_of>' - 1 and spend_paise > 0
    ), spend as (
      select a.platform, a.campaign_id, d.date, coalesce(sum(x.spend_paise), 0) as spend_paise
      from active a cross join days d

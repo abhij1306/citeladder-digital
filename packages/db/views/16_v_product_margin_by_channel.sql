@@ -15,27 +15,25 @@ as $$
   with lines as (
     select p.channel, l.order_id, l.line_no, l.product_id,
       (l.qty - l.refunded_qty)::bigint as units,
-      ((l.qty - l.refunded_qty) * l.price_paise)::bigint as revenue
+      ((l.qty - l.refunded_qty) * l.price_paise)::bigint as revenue,
+      exists (
+        select 1 from c_template.marketplace_fees f where f.order_id = l.order_id and f.line_no = l.line_no
+      ) as has_fees
     from c_template.period_channel_orders(p_from, p_to, p_tz) p
     join c_template.order_lines l on l.order_id = p.order_id
     where p.channel <> 'shopify'
   ),
   sold as (
-    select channel, product_id, sum(units)::bigint as units, sum(revenue)::bigint as revenue
+    select channel, product_id, sum(units)::bigint as units, sum(revenue)::bigint as revenue,
+      bool_and(has_fees) as fees_complete
     from lines
     group by channel, product_id
   ),
-  period_fees as (
-    select * from c_template.channel_fees(p_from, p_to, p_tz)
-  ),
   fees as (
-    select l.channel, l.product_id, sum(f.fees_paise)::bigint as fees
-    from lines l
-    join period_fees f on f.order_id = l.order_id and f.line_no = l.line_no
-    group by l.channel, l.product_id
-  ),
-  fees_known as (
-    select distinct channel from period_fees
+    select channel, product_id, sum(fees_paise)::bigint as fees
+    from c_template.channel_fees(p_from, p_to, p_tz)
+    where order_id is not null
+    group by channel, product_id
   ),
   ads as (
     select c_template.ad_channel(platform) as channel, product_id, sum(spend_paise)::bigint as spend
@@ -49,13 +47,15 @@ as $$
     where platform in ('amazon_ads', 'flipkart_ads') and date >= p_from and date < p_to
   ),
   marketplace as (
-    select coalesce(s.channel, a.channel) as channel,
-      coalesce(s.product_id, a.product_id) as product_id,
+    select coalesce(s.channel, a.channel, f.channel) as channel,
+      coalesce(s.product_id, a.product_id, f.product_id) as product_id,
       coalesce(s.units, 0) as units,
       coalesce(s.revenue, 0) as revenue,
+      case when coalesce(s.fees_complete, true) then coalesce(f.fees, 0) end as fees,
       a.spend
     from sold s
     full join ads a on a.channel = s.channel and a.product_id = s.product_id
+    full join fees f on f.channel = coalesce(s.channel, a.channel) and f.product_id = coalesce(s.product_id, a.product_id)
   )
   select 'shopify'::text, m.product_id, m.title, m.cost_paise, m.units, m.revenue_paise, null::bigint,
     m.ad_spend_paise, m.margin_paise
@@ -66,16 +66,13 @@ as $$
     costed.revenue - costed.cost_paise * costed.units - costed.fees
       - case when costed.channel in ('amazon', 'flipkart') then costed.spend else 0 end
   from (
-    select mk.channel, p.product_id, p.title, p.cost_paise, mk.units, mk.revenue,
-      case when fk.channel is not null then coalesce(f.fees, 0) end as fees,
+    select mk.channel, mk.product_id, p.title, p.cost_paise, mk.units, mk.revenue, mk.fees,
       case
         when ak.channel is not null then coalesce(mk.spend, 0)
         when mk.channel in ('amazon', 'flipkart') then null
       end as spend
     from marketplace mk
-    join c_template.products p on p.product_id = mk.product_id
-    left join fees f on f.channel = mk.channel and f.product_id = mk.product_id
-    left join fees_known fk on fk.channel = mk.channel
+    left join c_template.products p on p.product_id = mk.product_id
     left join ads_known ak on ak.channel = mk.channel
   ) costed
   order by 1, 9 desc nulls last, 2
