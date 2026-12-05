@@ -390,18 +390,33 @@ metabase_admin() {
   else
     log metabase "API key works"
   fi
-  call GET "$metabase_url/api/database" -H "x-api-key: $(file_value METABASE_API_KEY)"
-  expect metabase "list databases"
-  if [[ -n "$(jq -r '.data[] | select(.name == "warehouse") | .id' <<<"$response")" ]]; then
-    log metabase "warehouse connection exists"
-    return
-  fi
+  metabase_warehouse
+}
+
+metabase_warehouse() {
+  local body id user
+  user="$(setting METABASE_WAREHOUSE_USER "$(setting POSTGRES_USER postgres)")"
   body="$(jq -nc \
     --arg h "$(setting METABASE_WAREHOUSE_HOST postgres)" \
     --arg d "$(setting METABASE_WAREHOUSE_DB "$(setting POSTGRES_DB citeladder)")" \
-    --arg u "$(setting METABASE_WAREHOUSE_USER "$(setting POSTGRES_USER postgres)")" \
+    --arg u "$user" \
     --arg p "$(setting METABASE_WAREHOUSE_PASSWORD "$(setting POSTGRES_PASSWORD postgres)")" \
     '{engine: "postgres", name: "warehouse", details: {host: $h, port: 5432, dbname: $d, user: $u, password: $p}}')"
+  call GET "$metabase_url/api/database" -H "x-api-key: $(file_value METABASE_API_KEY)"
+  expect metabase "list databases"
+  id="$(jq -r '.data[] | select(.name == "warehouse") | .id' <<<"$response")"
+  if [[ -n "$id" ]]; then
+    call GET "$metabase_url/api/database/$id" -H "x-api-key: $(file_value METABASE_API_KEY)"
+    expect metabase "read warehouse connection"
+    if [[ "$(jq -r '.details.user' <<<"$response")" == "$user" ]]; then
+      log metabase "warehouse connection exists (user $user)"
+      return
+    fi
+    call PUT "$metabase_url/api/database/$id" -H "x-api-key: $(file_value METABASE_API_KEY)" "${json[@]}" -d "$body"
+    expect metabase "update warehouse connection"
+    log metabase "warehouse connection now reads as $user"
+    return
+  fi
   call POST "$metabase_url/api/database" -H "x-api-key: $(file_value METABASE_API_KEY)" "${json[@]}" -d "$body"
   expect metabase "add warehouse connection"
   log metabase "warehouse connection added"

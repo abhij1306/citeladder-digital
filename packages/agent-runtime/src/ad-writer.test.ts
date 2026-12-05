@@ -1,27 +1,67 @@
 import { copyVariantsSchema, LIMITS } from "@citeladder/core";
 import { describe, expect, it } from "vitest";
-import { createAdWriter, fakeCopy, fakePrompt } from "./ad-writer.ts";
+import { createAdWriter, fakeAdWriterScript, fakeCopy, fakePrompt, type WriterRunRecord } from "./ad-writer.ts";
+import { createFakeRuntime, type FakeWriterScriptSource } from "./fake.ts";
 
+const SECRET = "test-only-run-token-secret-0123456789abcdef";
 const input = {
+  clientId: "demo_home_textiles",
   brief: "Cotton quilts that stay cool on hot nights. Answer the worry that quilts are too warm for summer.",
   product: { title: "ZOLA Natural Melange cotton king quilt", price: "₹3,499" },
   competitors: ["Rival Linen Co"],
 };
 
+function writerWith(writerScripts: FakeWriterScriptSource) {
+  const records: WriterRunRecord[] = [];
+  const runtime = createFakeRuntime({ secret: SECRET, scripts: () => undefined, writerScripts });
+  const writer = createAdWriter(runtime, {
+    onRun: async (record) => {
+      records.push(record);
+    },
+  });
+  return { writer, records };
+}
+
 describe("ad writer", () => {
-  it("uses the fake writer without an API key", async () => {
-    const writer = createAdWriter({ AGENT_RUNTIME: "" });
-    expect(writer.kind).toBe("fake");
+  it("writes copy through the agent runtime and records the run", async () => {
+    const { writer, records } = writerWith(fakeAdWriterScript);
     const copy = await writer.writeCopy(input);
     expect(copyVariantsSchema.parse(copy)).toEqual(copy);
     expect(copy.primary_text[0]?.text).toBe("Cotton quilts that stay cool on hot nights.");
     expect(copy.headline.map((item) => item.text.length <= LIMITS.rsaHeadlineChars)).toEqual([true, true, true]);
     expect(copy.description[0]?.text).toBe("Now ₹3,499");
+    expect(records).toEqual([
+      expect.objectContaining({ clientId: input.clientId, task: "ad_copy", status: "ok", error: null }),
+    ]);
+    expect(records[0]?.tokensIn).toBeGreaterThan(0);
   });
 
-  it("chooses Claude when a key is set and refuses an unbuilt runtime", () => {
-    expect(createAdWriter({ ANTHROPIC_API_KEY: "sk-test" }).kind).toBe("claude");
-    expect(() => createAdWriter({ AGENT_RUNTIME: "sdk" })).toThrow(/not built/);
+  it("drops variants that name a competitor and fails when too few are left", async () => {
+    const named = fakeCopy(input);
+    const { writer } = writerWith(() => ({
+      ...named,
+      headline: [...named.headline, { text: "Softer than Rival Linen Co", note: null }],
+    }));
+    const copy = await writer.writeCopy(input);
+    expect(copy.headline.map((item) => item.text)).not.toContain("Softer than Rival Linen Co");
+    const { writer: allNamed } = writerWith(() => ({
+      ...named,
+      headline: named.headline.map(() => ({ text: "Rival Linen Co, but better", note: null })),
+    }));
+    await expect(allNamed.writeCopy(input)).rejects.toThrow(/competitor names/);
+  });
+
+  it("fails and records the run when the answer does not fit or the budget runs out", async () => {
+    const { writer, records } = writerWith(() => ({ primary_text: [] }));
+    await expect(writer.writeCopy(input)).rejects.toThrow(/variant limits/);
+    const { writer: verbose, records: stopped } = writerWith(() => ({
+      prompt: "x".repeat(LIMITS.adWriterTokenBudget * 5),
+    }));
+    await expect(verbose.writePrompt({ ...input, note: null })).rejects.toThrow(/budget_stopped/);
+    const { writer: silent, records: missing } = writerWith(() => undefined);
+    await expect(silent.writeCopy(input)).rejects.toThrow(/failed/);
+    expect([records[0]?.status, stopped[0]?.status, missing[0]?.status]).toEqual(["ok", "budget_stopped", "failed"]);
+    expect(missing[0]?.error).toMatch(/no fake script/);
   });
 
   it("notes copy that breaks the brand rules", () => {
@@ -35,9 +75,12 @@ describe("ad writer", () => {
     expect(fakeCopy({ ...input, product: null }).description[0]?.text).toBe("Order online");
   });
 
-  it("writes a prompt from the product and the marketer's direction", () => {
-    expect(fakePrompt({ ...input, note: "Morning light on a balcony." })).toBe(
-      "Product photo of ZOLA Natural Melange cotton king quilt in a bright, lived-in Indian home, natural light, no text. Morning light on a balcony.",
-    );
+  it("writes a prompt from the product and the marketer's direction", async () => {
+    const expected =
+      "Product photo of ZOLA Natural Melange cotton king quilt in a bright, lived-in Indian home, natural light, no text. Morning light on a balcony.";
+    expect(fakePrompt({ ...input, note: "Morning light on a balcony." })).toBe(expected);
+    const { writer, records } = writerWith(fakeAdWriterScript);
+    expect(await writer.writePrompt({ ...input, note: "Morning light on a balcony." })).toBe(expected);
+    expect(records[0]?.task).toBe("ad_prompt");
   });
 });

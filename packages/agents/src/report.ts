@@ -14,6 +14,7 @@ export type EvalSummary = {
   readonly falsePositives: number;
   readonly failedRuns: number;
   readonly overBudget: number;
+  readonly failedWriters: number;
   readonly costUsdMicros: number;
 };
 
@@ -33,6 +34,7 @@ export function summarize(runtime: RuntimeKind, outcomes: readonly ScenarioOutco
       .reduce((sum, outcome) => sum + outcome.found.length, 0),
     failedRuns: outcomes.filter((outcome) => outcome.status === "failed").length,
     overBudget: outcomes.filter((outcome) => outcome.status === "budget_stopped").length,
+    failedWriters: outcomes.filter((outcome) => outcome.check.startsWith("writer:") && !outcome.passed).length,
     costUsdMicros: outcomes.reduce((sum, outcome) => sum + outcome.costUsdMicros, 0),
   };
 }
@@ -48,7 +50,8 @@ export function meetsBar(summary: EvalSummary): boolean {
         summary.rejections === 0 &&
         summary.falsePositives === 0 &&
         summary.failedRuns === 0 &&
-        summary.overBudget === 0
+        summary.overBudget === 0 &&
+        summary.failedWriters === 0
       );
     default: {
       const unreachable: never = summary.runtime;

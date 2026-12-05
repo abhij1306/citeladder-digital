@@ -47,6 +47,7 @@ import {
   type SkillDefinition,
   type SkillScenario,
 } from "./skills.ts";
+import { fakeWriterRuntime, runWriterScenario, type WriterScenario } from "./writers.ts";
 
 export type RuntimeKind = "fake" | "managed";
 
@@ -81,6 +82,8 @@ export type EvalOptions = {
   readonly forScenario?: (scenario: Scenario) => ScenarioRuntime;
   readonly skills?: readonly SkillDefinition[];
   readonly forSkillScenario?: (skill: SkillDefinition, scenario: SkillScenario) => ScenarioRuntime;
+  readonly writers?: readonly WriterScenario[];
+  readonly forWriterScenario?: (scenario: WriterScenario) => AgentRuntime;
   readonly publicUrls?: Readonly<Record<McpServerName, string>>;
   readonly ports?: Readonly<{ actions: number; warehouse: number; mocks: number }>;
 };
@@ -495,6 +498,13 @@ export async function runEval(options: EvalOptions): Promise<readonly ScenarioOu
     ),
     ...skills.flatMap((skill) =>
       skill.scenarios.map((scenario) => (slug: string) => runSkillScenario(stack, options, { skill, scenario, slug })),
+    ),
+    ...(options.writers ?? []).map(
+      (scenario) => (slug: string) =>
+        runWriterScenario((options.forWriterScenario ?? fakeWriterRuntime(options.secret))(scenario), {
+          scenario,
+          clientId: slug,
+        }),
     ),
   ];
   try {

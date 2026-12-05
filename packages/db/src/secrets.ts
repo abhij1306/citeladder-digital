@@ -147,6 +147,15 @@ export async function loadSecrets(db: Database, box: SecretBox): Promise<StoredS
   return { values, unreadable };
 }
 
+export async function loadSecret(
+  db: Database,
+  input: { readonly box: SecretBox; readonly name: string },
+): Promise<string | null> {
+  const name = secretNameSchema.parse(input.name);
+  const [row] = await db.select({ sealed: secrets.sealed }).from(secrets).where(eq(secrets.name, name));
+  return row === undefined ? null : input.box.open(name, row.sealed);
+}
+
 export type SecretAge = { readonly name: string; readonly updatedAt: Date; readonly rotationDue: boolean };
 
 export async function secretAges(db: Database, now: Date): Promise<SecretAge[]> {

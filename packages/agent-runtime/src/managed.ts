@@ -1,20 +1,23 @@
 import { createHash } from "node:crypto";
 import type Anthropic from "@anthropic-ai/sdk";
-import type { Logger } from "@citeladder/core";
+import { reportJson, type Logger } from "@citeladder/core";
 import {
   DEFAULT_RUN_TOKEN_TTL_SECONDS,
   errorMessage,
   mintRunToken,
   runCheckInputSchema,
   runSkillInputSchema,
+  runWriterInputSchema,
   type AgentRuntime,
   type McpServerName,
   type RunCheckInput,
   type RunInput,
   type RunResult,
   type RunSkillInput,
+  type RunWriterInput,
   type SkillRunResult,
   type ToolBinding,
+  type WriterRunResult,
 } from "./types.ts";
 
 type AgentCreate = Anthropic.Beta.Agents.AgentCreateParams;
@@ -129,6 +132,16 @@ export function skillKickoffMessage(input: RunSkillInput): string {
     "Run context (JSON):",
     JSON.stringify(input.context),
     "Raise Actions only through actions.create. End with one message that is only the report JSON object described in your instructions, with no other text.",
+  ].join("\n");
+}
+
+export function writerKickoffMessage(input: RunWriterInput): string {
+  return [
+    `Write the ${input.task} for client ${input.clientId} (run ${input.runId}).`,
+    "Input (JSON):",
+    JSON.stringify(input.input),
+    "Answer with one message that is only a JSON object matching this JSON Schema, with no other text:",
+    JSON.stringify(input.outputSchema),
   ].join("\n");
 }
 
@@ -311,12 +324,14 @@ export function createManagedAgentsRuntime(options: ManagedAgentsRuntimeOptions)
     const signal = AbortSignal.timeout(job.maxRunSeconds * 1000);
     try {
       const [agent, environmentIdValue] = await Promise.all([agentFor(job), environmentId()]);
-      vaultId = await createVault(input);
-      await addRunCredentials(vaultId, job);
+      if (input.tools.length > 0) {
+        vaultId = await createVault(input);
+        await addRunCredentials(vaultId, job);
+      }
       const session = await client.beta.sessions.create({
         agent: { type: "agent_with_overrides", id: agent.id, version: agent.version, system: input.instructions },
         environment_id: environmentIdValue,
-        vault_ids: [vaultId],
+        vault_ids: vaultId === undefined ? [] : [vaultId],
         title: `${job.agentKey} ${input.clientId} ${input.runId}`,
         budget: {
           type: "limit",
@@ -404,5 +419,21 @@ export function createManagedAgentsRuntime(options: ManagedAgentsRuntimeOptions)
     return { ...result, finalText: tally.finalText };
   };
 
-  return { kind: "managed", runCheck, runSkill };
+  const runWriter = async (raw: RunWriterInput): Promise<WriterRunResult> => {
+    const input = runWriterInputSchema.parse(raw);
+    const tally = newTally();
+    const result = await runSession(
+      {
+        input: { ...input, tools: [] },
+        agentKey: `writer_${input.task}`,
+        kickoff: writerKickoffMessage(input),
+        maxRunSeconds: Math.min(maxRunSeconds, input.maxRunSeconds),
+        allowedTools: undefined,
+      },
+      tally,
+    );
+    return { ...result, output: tally.finalText === null ? null : (reportJson(tally.finalText) ?? null) };
+  };
+
+  return { kind: "managed", runCheck, runSkill, runWriter };
 }

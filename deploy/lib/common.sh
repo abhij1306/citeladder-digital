@@ -51,8 +51,9 @@ random_hex() {
   openssl rand -hex "${1:-32}"
 }
 
-CITELADDER_ENGINE_DB_ROLES=(listmonk n8n twenty chatwoot postiz metabase)
-CITELADDER_TOKEN_PREFIXES='META|GOOGLE_ADS|SHOPIFY|GA4|LISTMONK|CHATWOOT|N8N|TWENTY|POSTIZ|WHATSAPP|MEDIA'
+CITELADDER_ENGINE_DB_ROLES=(listmonk n8n twenty chatwoot postiz metabase temporal)
+CITELADDER_WAREHOUSE_READER=warehouse_reader
+CITELADDER_TOKEN_PREFIXES='META|GOOGLE_ADS|SHOPIFY|GA4|LISTMONK|CHATWOOT|N8N|TWENTY|POSTIZ|WHATSAPP'
 CITELADDER_CLIENT_SETTING_PREFIXES='META_AD_ACCOUNT|META_PAGE_ID|N8N_FLOW_SETTINGS|N8N_FLOW_CREDENTIALS|CHATWOOT_ACCOUNT_ID'
 
 ensure_engine_db_passwords() {
@@ -61,12 +62,24 @@ ensure_engine_db_passwords() {
     key="ENGINE_DB_PASSWORD_${role^^}"
     [[ -n "$(env_get "$env_file" "$key")" ]] || env_set "$env_file" "$key" "$(random_hex 32)"
   done
+  [[ -n "$(env_get "$env_file" WAREHOUSE_READER_PASSWORD)" ]] || env_set "$env_file" WAREHOUSE_READER_PASSWORD "$(random_hex 32)"
+}
+
+metabase_warehouse_settings() {
+  local env_file="$1"
+  [[ -n "$(env_get "$env_file" METABASE_WAREHOUSE_HOST)" ]] || env_set "$env_file" METABASE_WAREHOUSE_HOST postgres
+  [[ -n "$(env_get "$env_file" METABASE_WAREHOUSE_DB)" ]] || env_set "$env_file" METABASE_WAREHOUSE_DB citeladder
+  env_set "$env_file" METABASE_WAREHOUSE_USER "$CITELADDER_WAREHOUSE_READER"
+  env_set "$env_file" METABASE_WAREHOUSE_PASSWORD "$(env_get "$env_file" WAREHOUSE_READER_PASSWORD)"
 }
 
 store_platform_tokens() {
   local root="$1" env_file="$2" sealed changed
   [[ ",$(env_get "$env_file" COMPOSE_PROFILES)," == *,worker,* ]] || return 0
   log "sealing engine and platform tokens into the encrypted store"
+  if grep -qE '^MEDIA_GENERATOR_[A-Z0-9_]+=.' "$env_file"; then
+    warn "MEDIA_GENERATOR_* in $env_file is not sealed: pipe it to media-generator.ts token in the worker and delete it from $env_file"
+  fi
   sealed="$({ grep -E "^(${CITELADDER_TOKEN_PREFIXES})_" "$env_file" || true; } |
     bash "$root/deploy/apps.sh" exec worker node src/bin/secrets.ts import)" || return 1
   changed="$(grep -cE ' (created|rotated)$' <<<"$sealed" || true)"

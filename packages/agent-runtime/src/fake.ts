@@ -8,13 +8,16 @@ import {
   mintRunToken,
   runCheckInputSchema,
   runSkillInputSchema,
+  runWriterInputSchema,
   type AgentRuntime,
   type McpServerName,
   type RunCheckInput,
   type RunInput,
   type RunResult,
   type RunSkillInput,
+  type RunWriterInput,
   type SkillRunResult,
+  type WriterRunResult,
 } from "./types.ts";
 
 export const fakeScriptSchema = z.object({
@@ -32,6 +35,7 @@ export type FakeScript = z.infer<typeof fakeScriptSchema>;
 
 export type FakeScriptSource = (input: RunCheckInput) => FakeScript | undefined;
 export type FakeSkillScriptSource = (input: RunSkillInput) => FakeScript | undefined;
+export type FakeWriterScriptSource = (input: RunWriterInput) => unknown;
 
 export type TranscriptEntry = {
   readonly server: McpServerName;
@@ -49,6 +53,7 @@ export type FakeRuntimeOptions = {
   readonly secret: string;
   readonly scripts: FakeScriptSource;
   readonly skillScripts?: FakeSkillScriptSource;
+  readonly writerScripts?: FakeWriterScriptSource;
   readonly tokenTtlSeconds?: number;
   readonly now?: () => number;
 };
@@ -187,5 +192,20 @@ export function createFakeRuntime(options: FakeRuntimeOptions): FakeRuntime {
     return { ...result, finalText: script.report === undefined ? null : JSON.stringify(script.report) };
   };
 
-  return { kind: "fake", runCheck, runSkill, transcript: (ref) => transcripts.get(ref) };
+  const runWriter = async (raw: RunWriterInput): Promise<WriterRunResult> => {
+    const input = runWriterInputSchema.parse(raw);
+    const output = options.writerScripts?.(input);
+    if (output === undefined) return { ...noScript(input.runId, `${input.task} on ${input.clientId}`), output: null };
+    const usage = {
+      tokensIn: estimateTokens({ instructions: input.instructions, input: input.input }),
+      tokensOut: estimateTokens(output),
+      costUsdMicros: 0,
+      transcriptRef: `fake:${input.runId}`,
+    };
+    return usage.tokensIn + usage.tokensOut > input.tokenBudget
+      ? { status: "budget_stopped", ...usage, output: null }
+      : { status: "ok", ...usage, output };
+  };
+
+  return { kind: "fake", runCheck, runSkill, runWriter, transcript: (ref) => transcripts.get(ref) };
 }

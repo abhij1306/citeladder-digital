@@ -27,7 +27,7 @@ An internal Console where Cube27 marketers see each client's marketing in one pl
 | Mocks | `mocks/server`, `mocks/fixtures` | Fake Shopify, Google Ads, Meta (Marketing API and Ad Library), WhatsApp Cloud API, GA4, CiteLadder and their MCP servers. The generator builds the demo client `demo_home_textiles` |
 | Install | `deploy/` | `install.sh`, `upgrade.sh`, `uninstall.sh`, nightly backups with a weekly restore test, Uptime Kuma, Caddy, Cloudflare Tunnel, Airbyte |
 
-Quality at handover: CI green on `main`, with lint, typecheck, `check:policy`, 915 unit and integration tests (913 passed, 2 skipped: `@live` and the n8n flow run), 81 Playwright tests with axe in light and dark, and `pnpm eval` at 100 % on FakeRuntime (32/32 scenarios). The nightly workflow builds every image and runs `install.sh` with all six engines in a fresh Ubuntu container. Final acceptance passed on 2026-12-05 (`progress.md`, "Final acceptance"). Final screenshots are in `docs/screens/final/`.
+Quality at handover: CI green on `main`, with lint, typecheck, `check:policy`, 915 unit and integration tests (913 passed, 2 skipped: `@live` and the n8n flow run), 81 Playwright tests with axe in light and dark, and `pnpm eval` at 100 % on FakeRuntime (34/34 scenarios since PR-security-hardening added two ad writer scenarios). The nightly workflow builds every image and runs `install.sh` with all six engines in a fresh Ubuntu container. Final acceptance passed on 2026-12-05 (`progress.md`, "Final acceptance"). Final screenshots are in `docs/screens/final/`.
 
 ## 2. Install
 
@@ -65,7 +65,8 @@ Do these in order. The details for each step are in `operator-guide.md`.
    | `N8N_FLOW_SETTINGS_<SLUG>`, `N8N_FLOW_CREDENTIALS_<SLUG>` | Approved `create_flow` Actions (JSON: the n8n flow settings, and the n8n credential ids for shopify, chatwoot, listmonk and meta) | unset: refused |
    | `INR_PER_USD` | Turns skill-run cost into paise for the per-client daily skill cap | 90 |
    | `ASSET_S3_ACCESS_KEY_ID`, `ASSET_S3_SECRET_ACCESS_KEY` | Competitor-ad and ad-draft assets in the backup bucket under `<BACKUP_S3_PREFIX>-assets/`, with a key scoped to that prefix | local volume `competitor-assets` |
-   | Media generator | Generate visuals on ad drafts: `sudo deploy/apps.sh exec worker node src/bin/media-generator.ts set '<json>'` (`show`, `off`). Put its credential in `.env` as `MEDIA_GENERATOR_API_KEY` (or `MEDIA_GENERATOR_TOKEN`) and run `sudo deploy/upgrade.sh`, or seal it with `secrets.ts put` | `none` (Upload only) |
+   | Media generator | Generate visuals on ad drafts: pipe the credential into `sudo deploy/apps.sh exec worker node src/bin/media-generator.ts set '<json>' --token-stdin` (`show`, `off`, `token` to rotate). The credential is sealed in `core.secrets` only; do not put it in `.env` | `none` (Upload only) |
+   | `SHOPIFY_CLIENT_SECRET_<SLUG>` | Flow webhooks: the Shopify app's client secret, which signs webhooks. Without it every webhook for that client is refused | unset: webhooks refused |
    | `GOOGLE_ADS_MCP_URL`, `META_ADS_MCP_URL`, `GA4_MCP_URL`, `CITELADDER_MCP_URL` | Platform reads by agents | the mock address, which is not running in production, so those tool calls fail |
    | `INGEST_MODE=airbyte` and `AIRBYTE_*` | Real ingestion (`deploy/airbyte/README.md`) | `fixture` |
    | `EXTRA_CA_FILE` | Image builds behind a TLS-intercepting proxy. Keep the CA file inside the checkout: a path outside it only works if compose is allowed to read that path at build time | empty |
@@ -113,9 +114,9 @@ These are visible design or product choices that were recorded as "proposed, nee
 
 | # | Item | Where | Suggested |
 | --- | --- | --- | --- |
-| 23 | Ad copy is written by one Messages API call outside `AgentRuntime` | Ad drafts (copy writing in the worker) | Accept, or move it behind `AgentRuntime` |
-| 24 | Higgsfield's MCP signs in with OAuth, so its token has to be stored by hand under the generator's `secret_ref` | Media generator | Decide where that sign-in token is kept |
-| 25 | The Shopify webhook HMAC is not verified inside n8n. This is mitigated by a secret webhook path, re-reading the customer and consent from Shopify, and pinning links to the shop domain | n8n flow templates | Add a Crypto-node HMAC check |
+| 23 | Resolved by PR-security-hardening: ad copy and image prompts run through `AgentRuntime.runWriter` (FakeRuntime in CI, a Managed Agents session with no tools in production), with the runtime's model, a 20,000-token budget, a 100 s cap and an `audit_log` row per run. Two writer scenarios are in `pnpm eval` | Ad drafts | — |
+| 24 | Resolved by PR-security-hardening: the sign-in token lives only in the sealed `core.secrets` store under the generator's `secret_ref` (worker only). `media-generator.ts set '<json>' --token-stdin` writes it there, `media-generator.ts token` rotates it, and the worker reads it on each generation. It is never in the database in clear, in `.env` or in Console env | Media generator | — |
+| 25 | Resolved by PR-security-hardening: Caddy sends `flows.<domain>/webhook/*` to a gate in the worker that checks `X-Shopify-Hmac-Sha256` over the raw body with the client's `SHOPIFY_CLIENT_SECRET_<SLUG>` (constant-time) and forwards only verified webhooks to n8n | Flows | Seal each client's Shopify app client secret (operator guide) |
 | 26 | Every client needs `META_PAGE_ID_<SLUG>`, or launches are refused. The launch measurement window is a fixed 14 days | `launch_ads` | Keep the refusal; decide whether the window becomes per-client |
 | 27 | Resolved by PR-27a (#44): Console engine writes (Listmonk campaign schedule, pause and test send; n8n flow pause and parameter edits; Twenty new segment) now run as worker jobs, so engine tokens stay worker-only. Nothing left for the owner to decide | Campaigns, Flows, Contacts | — |
 
@@ -125,6 +126,7 @@ The full list is in [`known-limits.md`](known-limits.md). The main items:
 
 - The live agent eval was never run (no API key in the build). Instructions are untuned against a model.
 - Platform MCP servers (Google Ads, Meta Ads, GA4, CiteLadder): the managed runtime sends them the per-run bearer token, and the install points at one URL per platform, not per client. Real servers need a gateway that accepts the token and maps the client to its account.
+- Security review fixed (PR-security-hardening): Metabase reads the warehouse as the read-only `warehouse_reader` role (reporting schemas only) and Temporal has its own login; ad copy runs through `AgentRuntime`; the media generator token is sealed only by its CLI; Shopify webhook HMACs are checked before n8n.
 - Production configuration gaps found at handover are fixed: Console engine writes run as worker jobs (PR-27a), and the worker receives its per-client settings, the engine bootstrap accepts client ids with underscores, and upgrades seal `MEDIA_*` tokens (PR-fix-production-wiring). The platform MCP gateway remains open.
 - Nothing writes per-flow orders and revenue, `connections.last_sync_at` and `state` (wizard-added connections stay "Off"), segment membership from rules, or segment AI notes.
 - No worker schedule pulls Meta Ad Library ads yet. Competitor ads come from the seeded data until that schedule exists.

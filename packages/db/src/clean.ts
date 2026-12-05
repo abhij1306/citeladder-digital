@@ -7,6 +7,7 @@ import { z } from "zod";
 import { CLEAN_TEMPLATE_SCHEMA, cleanTables, type CleanTables } from "./clean-schema.ts";
 import type { Database } from "./connection.ts";
 import { cleanMigrations, clients } from "./schema.ts";
+import { grantWarehouseReader } from "./warehouse-reader.ts";
 
 type Executor = Pick<Database, "execute">;
 
@@ -114,6 +115,7 @@ export async function applyCleanSchema(tx: Executor, slug: string): Promise<read
   const schema = sql.identifier(schemaName);
   const role = sql.identifier(`agent_ro_${slug}`);
   await tx.execute(sql`grant select on all tables in schema ${schema} to ${role}`);
+  await grantWarehouseReader(tx, slug);
   return pending.map((migration) => migration.tag);
 }
 
