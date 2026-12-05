@@ -1,4 +1,4 @@
-import { LIMITS, paiseSchema } from "@citeladder/core";
+import { LIMITS, paiseSchema, parseCsv } from "@citeladder/core";
 import { z } from "zod";
 
 export const COST_COLUMNS = { product: "product_id", title: "title", cost: "cost_inr" } as const;
@@ -27,43 +27,6 @@ const RUPEES = /^\d+(\.\d{1,2})?$/;
 const PAISE_PER_RUPEE = 100;
 const QUOTE = '"';
 
-type SheetRecord = { readonly row: number; readonly cells: readonly string[] };
-
-function splitRecords(text: string): SheetRecord[] {
-  const records: string[][] = [];
-  let record: string[] = [];
-  let cell = "";
-  let quoted = false;
-  for (let index = 0; index < text.length; index += 1) {
-    const char = text.charAt(index);
-    if (quoted) {
-      if (char === QUOTE && text.charAt(index + 1) === QUOTE) {
-        cell += QUOTE;
-        index += 1;
-      } else if (char === QUOTE) {
-        quoted = false;
-      } else {
-        cell += char;
-      }
-    } else if (char === QUOTE) {
-      quoted = true;
-    } else if (char === ",") {
-      record.push(cell);
-      cell = "";
-    } else if (char === "\n") {
-      records.push([...record, cell]);
-      record = [];
-      cell = "";
-    } else if (char !== "\r") {
-      cell += char;
-    }
-  }
-  records.push([...record, cell]);
-  return records
-    .map((cells, index) => ({ row: index + 1, cells }))
-    .filter((record) => record.cells.some((value) => value.trim() !== ""));
-}
-
 function rupeesToPaise(raw: string): number | null {
   const plain = raw.replaceAll(/[₹,\s]/g, "");
   if (!RUPEES.test(plain)) return null;
@@ -88,7 +51,14 @@ function checkRow(check: RowCheck, seen: Map<string, number>): CostProblem | She
 }
 
 export function parseCostSheet(text: string): CostSheet {
-  const [head, ...rows] = splitRecords(text.replace(/^\uFEFF/, ""));
+  const csv = parseCsv(text);
+  if (csv.kind === "unterminated") {
+    return {
+      kind: "rejected",
+      problems: [{ row: csv.row, message: `Row ${csv.row}: a quoted cell is never closed.` }],
+    };
+  }
+  const [head, ...rows] = csv.records;
   const columns = (head?.cells ?? []).map((name) => name.trim().toLowerCase());
   const productAt = columns.indexOf(COST_COLUMNS.product);
   const costAt = columns.indexOf(COST_COLUMNS.cost);
