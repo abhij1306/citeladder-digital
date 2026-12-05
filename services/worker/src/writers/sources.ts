@@ -26,7 +26,7 @@ function citeladderReader(env: NodeJS.ProcessEnv, settings: EngineSettings): Vis
 export function amazonSpConnectFromEnv(env: NodeJS.ProcessEnv, settings: EngineSettings): AmazonSpConnect {
   return ({ clientId, sellerId }) => {
     const credentials = amazonSpCredentialsFromEnv(env, clientId);
-    return credentials === null ? null : openAmazonSp(credentials, { sellerId, settings });
+    return credentials === null ? null : () => openAmazonSp(credentials, { sellerId, settings });
   };
 }
 

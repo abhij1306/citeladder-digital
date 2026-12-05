@@ -43,7 +43,9 @@ async function mockConnect(): Promise<AmazonSpConnect> {
     logger: createLogger("amazon-sp-ingest-test", () => undefined),
     retry: NO_WAIT,
   };
-  return ({ sellerId }) => openAmazonSp(credentials, { sellerId, settings });
+  return ({ sellerId }) =>
+    () =>
+      openAmazonSp(credentials, { sellerId, settings });
 }
 
 describe("Amazon fee mapping", () => {

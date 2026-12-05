@@ -11,6 +11,8 @@ import {
   type SpListing,
   type SpOrder,
   type SpOrderItem,
+  type SpOrderStatus,
+  type SpSettlement,
 } from "@citeladder/adapters/amazon-sp";
 import { DEFAULT_CURRENCY, LIMITS, type ListingStatus } from "@citeladder/core";
 import { cleanTablesFor, connectionRefs, type Database } from "@citeladder/db";
@@ -20,7 +22,7 @@ import { and, eq, inArray, lt, sql } from "drizzle-orm";
 export type AmazonSpConnect = (input: {
   readonly clientId: string;
   readonly sellerId: string;
-}) => Promise<AmazonSpConfig> | null;
+}) => (() => Promise<AmazonSpConfig>) | null;
 
 export type AmazonSpCounts = Readonly<Record<string, number | string>>;
 
@@ -29,6 +31,7 @@ export const AMAZON_SP_NOT_CONFIGURED =
   "AMAZON_SP_API_BASE, AMAZON_SP_CLIENT_ID, AMAZON_SP_CLIENT_SECRET or AMAZON_SP_REFRESH_TOKEN_<SLUG> is not set";
 
 const CHANNEL = "amazon" as const;
+const UNPRICED: ReadonlySet<SpOrderStatus> = new Set(["Pending", "PendingAvailability"]);
 
 export type FeeAmounts = {
   readonly commissionPaise: number;
@@ -88,10 +91,19 @@ function fitsText(text: string | null): string | null {
 
 type FetchedOrder = { readonly order: SpOrder; readonly items: readonly SpOrderItem[] };
 
+function inTurnForRateLimit<T, R>(items: readonly T[], work: (item: T) => Promise<R>): Promise<R[]> {
+  return items.reduce<Promise<R[]>>(async (previous, item) => {
+    const done = await previous;
+    return [...done, await work(item)];
+  }, Promise.resolve([]));
+}
+
 async function itemsOneAtATimeForRateLimit(cfg: AmazonSpConfig, orderIds: readonly string[]) {
-  const fetched = new Map<string, readonly SpOrderItem[]>();
-  for (const orderId of orderIds) fetched.set(orderId, await orderItems(cfg, orderId));
-  return fetched;
+  const pairs = await inTurnForRateLimit(
+    orderIds,
+    async (orderId) => [orderId, await orderItems(cfg, orderId)] as const,
+  );
+  return new Map<string, readonly SpOrderItem[]>(pairs);
 }
 
 function writable(item: SpOrderItem): boolean {
@@ -220,70 +232,73 @@ export function mergeFees(rows: readonly FeeRow[]): FeeRow[] {
   return [...merged.values()];
 }
 
-async function feeRowsInTurn(
-  cfg: AmazonSpConfig,
-  input: { clientId: string; db: Database; since: Date; lines: Map<string, Map<string, number>> },
-): Promise<FeeRow[]> {
+type FeeInput = { clientId: string; db: Database; since: Date; lines: Map<string, Map<string, number>> };
+
+async function feeRowsInTurn(cfg: AmazonSpConfig, input: FeeInput): Promise<FeeRow[]> {
   const groups = await listSettlements(cfg, input.since);
+  const perGroup = await inTurnForRateLimit(groups, (group) => groupFeeRows(cfg, { ...input, group }));
+  return mergeFees(perGroup.flat().filter((row) => fits(row.feeId) && fits(row.settlementRef ?? "")));
+}
+
+async function groupFeeRows(cfg: AmazonSpConfig, input: FeeInput & { group: SpSettlement }): Promise<FeeRow[]> {
+  const { group } = input;
   const rows: FeeRow[] = [];
-  for (const group of groups) {
-    const events = await settlementEvents(cfg, group.groupId);
-    const lineEvents: LineEvent[] = [
-      ...events.shipments.map((event) => ({ event, kind: "ship", amounts: shipmentFees(event.fees) })),
-      ...events.refunds.map((event) => ({ event, kind: "refund", amounts: refundFees(event.fees) })),
-    ].map(({ event, kind, amounts }) => ({
-      ...amounts,
-      feeId: `amzn:${event.orderId}:${event.ref}:${kind}:${event.postedAt.toISOString()}`,
-      orderId: event.orderId,
-      orderItemId: event.orderItemId,
-      postedAt: event.postedAt,
-    }));
-    const unresolved = lineEvents.filter((event) => !input.lines.has(event.orderId));
-    const stored = await storedLinks(input.db, {
-      clientId: input.clientId,
-      feeIds: unresolved.map((event) => event.feeId),
+  const events = await settlementEvents(cfg, group.groupId);
+  const lineEvents: LineEvent[] = [
+    ...events.shipments.map((event) => ({ event, kind: "ship", amounts: shipmentFees(event.fees) })),
+    ...events.refunds.map((event) => ({ event, kind: "refund", amounts: refundFees(event.fees) })),
+  ].map(({ event, kind, amounts }) => ({
+    ...amounts,
+    feeId: `amzn:${event.orderId}:${event.ref}:${kind}:${event.postedAt.toISOString()}`,
+    orderId: event.orderId,
+    orderItemId: event.orderItemId,
+    postedAt: event.postedAt,
+  }));
+  const unresolved = lineEvents.filter((event) => !input.lines.has(event.orderId));
+  const stored = await storedLinks(input.db, {
+    clientId: input.clientId,
+    feeIds: unresolved.map((event) => event.feeId),
+  });
+  const missing = [...new Set(unresolved.filter((event) => !stored.has(event.feeId)).map((event) => event.orderId))];
+  const known = await knownOrders(input.db, { clientId: input.clientId, orderIds: missing });
+  const fetched = await itemsOneAtATimeForRateLimit(cfg, known);
+  for (const [orderId, items] of fetched) input.lines.set(orderId, lineNumbers(items));
+  const settledAt = group.endedAt ?? group.startedAt ?? new Date(0);
+  for (const { orderId, orderItemId, ...event } of lineEvents) {
+    const lineNo = orderItemId === null ? undefined : input.lines.get(orderId)?.get(orderItemId);
+    const link = lineNo === undefined ? (stored.get(event.feeId) ?? null) : { orderId, lineNo };
+    rows.push({
+      ...event,
+      channel: CHANNEL,
+      orderId: link?.orderId ?? null,
+      lineNo: link?.lineNo ?? null,
+      settlementRef: group.groupId,
     });
-    const missing = [...new Set(unresolved.filter((event) => !stored.has(event.feeId)).map((event) => event.orderId))];
-    const known = await knownOrders(input.db, { clientId: input.clientId, orderIds: missing });
-    const fetched = await itemsOneAtATimeForRateLimit(cfg, known);
-    for (const [orderId, items] of fetched) input.lines.set(orderId, lineNumbers(items));
-    const settledAt = group.endedAt ?? group.startedAt ?? new Date(0);
-    for (const { orderId, orderItemId, ...event } of lineEvents) {
-      const lineNo = orderItemId === null ? undefined : input.lines.get(orderId)?.get(orderItemId);
-      const link = lineNo === undefined ? (stored.get(event.feeId) ?? null) : { orderId, lineNo };
-      rows.push({
-        ...event,
-        channel: CHANNEL,
-        orderId: link?.orderId ?? null,
-        lineNo: link?.lineNo ?? null,
-        settlementRef: group.groupId,
-      });
-    }
-    for (const event of events.serviceFees) {
-      rows.push({
-        ...shipmentFees(event.fees),
-        feeId: serviceFeeId(group.groupId, event),
-        channel: CHANNEL,
-        orderId: null,
-        lineNo: null,
-        settlementRef: group.groupId,
-        postedAt: settledAt,
-      });
-    }
-    for (const event of events.productAds) {
-      rows.push({
-        ...NO_FEES,
-        adDeductionPaise: Math.max(0, -event.paise),
-        feeId: `amzn:${group.groupId}:ads:${event.invoiceId}`,
-        channel: CHANNEL,
-        orderId: null,
-        lineNo: null,
-        settlementRef: group.groupId,
-        postedAt: event.postedAt,
-      });
-    }
   }
-  return mergeFees(rows.filter((row) => fits(row.feeId) && fits(row.settlementRef ?? "")));
+  for (const event of events.serviceFees) {
+    rows.push({
+      ...shipmentFees(event.fees),
+      feeId: serviceFeeId(group.groupId, event),
+      channel: CHANNEL,
+      orderId: null,
+      lineNo: null,
+      settlementRef: group.groupId,
+      postedAt: settledAt,
+    });
+  }
+  for (const event of events.productAds) {
+    rows.push({
+      ...NO_FEES,
+      adDeductionPaise: Math.max(0, -event.paise),
+      feeId: `amzn:${group.groupId}:ads:${event.invoiceId}`,
+      channel: CHANNEL,
+      orderId: null,
+      lineNo: null,
+      settlementRef: group.groupId,
+      postedAt: event.postedAt,
+    });
+  }
+  return rows;
 }
 
 async function listingRowsInTurn(cfg: AmazonSpConfig, input: { products: ReadonlyMap<string, string>; now: Date }) {
@@ -298,14 +313,13 @@ async function listingRowsInTurn(cfg: AmazonSpConfig, input: { products: Readonl
     seen.add(productId);
     return [{ listing, asin: listing.asin, productId, pricePaise }];
   });
-  const rows = [];
-  for (const entry of matched) {
+  const rows = await inTurnForRateLimit(matched, async (entry) => {
     const catalog = await catalogItem(cfg, entry.asin);
     const amazonStock = fulfillable.get(entry.asin);
     const known = [amazonStock, entry.listing.merchantQuantity ?? undefined].filter((value) => value !== undefined);
     const stock = known.length === 0 ? null : known.reduce((total, value) => total + value, 0);
     const status = listingStatus(entry.listing, stock);
-    rows.push({
+    return {
       channel: CHANNEL,
       productId: entry.productId,
       channelProductId: entry.asin,
@@ -318,8 +332,8 @@ async function listingRowsInTurn(cfg: AmazonSpConfig, input: { products: Readonl
       bulletPoints: [...entry.listing.bulletPoints],
       imageCount: catalog.imageCount,
       observedAt: input.now,
-    });
-  }
+    };
+  });
   const unmatched = listings.filter((listing) => listing.asin === null || !input.products.has(listing.asin));
   return { rows, listings, unmatched: unmatched.length };
 }
@@ -342,7 +356,7 @@ async function ingestSeller(
 ): Promise<SellerResult> {
   const { cfg, clientId } = input;
   const orders = await listOrders(cfg, input.ordersSince);
-  const ready = orders.filter((order) => order.status !== "Pending" && fits(order.orderId));
+  const ready = orders.filter((order) => !UNPRICED.has(order.status) && fits(order.orderId));
   const items = await itemsOneAtATimeForRateLimit(
     cfg,
     ready.map((order) => order.orderId),
@@ -480,11 +494,13 @@ export async function ingestAmazonSp(
   if (sellers.length === 0) return { skipped: NO_AMAZON_SP_CONNECTION };
   const totals = new Map<string, number>();
   const now = deps.now();
-  for (const sellerId of sellers) {
-    const opening = deps.connect({ clientId: input.clientId, sellerId });
-    if (opening === null) return { skipped: AMAZON_SP_NOT_CONFIGURED };
-    const result = await ingestSeller({ db: deps.db, now: () => now }, { ...input, cfg: await opening });
-    for (const [key, value] of Object.entries(result)) totals.set(key, (totals.get(key) ?? 0) + value);
+  const openers = sellers.map((sellerId) => deps.connect({ clientId: input.clientId, sellerId }));
+  if (openers.some((open) => open === null)) return { skipped: AMAZON_SP_NOT_CONFIGURED };
+  const results = await inTurnForRateLimit(openers, async (open) =>
+    open === null ? null : ingestSeller({ db: deps.db, now: () => now }, { ...input, cfg: await open() }),
+  );
+  for (const result of results) {
+    for (const [key, value] of Object.entries(result ?? {})) totals.set(key, (totals.get(key) ?? 0) + value);
   }
   const listings = cleanTablesFor(input.clientId).listings;
   const stale = await deps.db

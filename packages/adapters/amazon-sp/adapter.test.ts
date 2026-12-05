@@ -29,8 +29,9 @@ const NOVEMBER = new Date("2026-10-31T18:30:00Z");
 
 type Seen = { readonly method: string; readonly url: URL; readonly headers: Headers; readonly body: string };
 
-async function setup(scenario = "demo") {
+async function setup(scenario = "demo", throttled: string | null = null) {
   const app = createApp();
+  let throttle = throttled;
   await app.request(`/_admin/scenario/${scenario}`, { method: "POST" });
   const seen: Seen[] = [];
   const settings = {
@@ -41,6 +42,12 @@ async function setup(scenario = "demo") {
         headers: new Headers(init?.headers),
         body: typeof init?.body === "string" ? init.body : "",
       });
+      if (throttle !== null && new URL(url).pathname === throttle) {
+        throttle = null;
+        return new Response(JSON.stringify({ errors: [{ code: "QuotaExceeded", message: "throttled" }] }), {
+          status: 429,
+        });
+      }
       return app.request(url, init);
     },
     logger: createLogger("amazon-sp-test", () => undefined),
@@ -58,6 +65,12 @@ async function allOrders(cfg: AmazonSpConfig) {
 }
 
 describe("Amazon SP-API adapter contract (mock SP-API)", () => {
+  it("refuses plain http outside local and test hosts", () => {
+    expect(() =>
+      amazonSpCredentialsFromEnv({ ...ENV, AMAZON_SP_LWA_URL: "http://api.amazon.com/auth/o2/token" }, "demo"),
+    ).toThrow("AMAZON_SP_LWA_URL must use https");
+  });
+
   it("is not configured without the API base, the app credentials or the client's refresh token", () => {
     expect(amazonSpCredentialsFromEnv({ ...ENV, AMAZON_SP_REFRESH_TOKEN_DEMO: "" }, "demo")).toBeNull();
     expect(amazonSpCredentialsFromEnv({ ...ENV, AMAZON_SP_API_BASE: undefined }, "demo")).toBeNull();
@@ -147,8 +160,9 @@ describe("Amazon SP-API adapter contract (mock SP-API)", () => {
   });
 
   it("retries a throttled read and reports a refused token as down", async () => {
-    const { cfg } = await setup("throttled");
-    expect(await listOrders(cfg, NOVEMBER)).toEqual([]);
+    const { cfg, seen } = await setup("demo", "/amazon-sp/orders/v0/orders");
+    expect(await listOrders(cfg, NOVEMBER)).toHaveLength(187);
+    expect(seen.filter((call) => call.url.pathname === "/amazon-sp/orders/v0/orders")).toHaveLength(3);
     const credentials = amazonSpCredentialsFromEnv(ENV, "demo");
     if (credentials === null) throw new Error("not configured");
     const app = createApp();

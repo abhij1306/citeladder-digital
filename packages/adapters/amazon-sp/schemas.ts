@@ -7,8 +7,9 @@ export const amountPaise = z
   .transform((value) => Math.round(Number(value) * PAISE_PER_RUPEE))
   .refine((value) => Number.isSafeInteger(value), "amount out of range");
 
-const money = z.object({ CurrencyCode: z.string(), Amount: amountPaise });
-const currency = z.object({ CurrencyCode: z.string(), CurrencyAmount: amountPaise });
+const INR = z.literal("INR");
+const money = z.object({ CurrencyCode: INR, Amount: amountPaise });
+const currency = z.object({ CurrencyCode: INR, CurrencyAmount: amountPaise });
 
 export const ORDER_STATUSES = [
   "Pending",
@@ -91,7 +92,7 @@ export const listingSchema = z.object({
       z.object({
         marketplaceId: z.string(),
         offerType: z.string(),
-        price: z.object({ currencyCode: z.string(), amount: amountPaise }),
+        price: z.object({ currencyCode: INR, amount: amountPaise }),
       }),
     )
     .default([]),

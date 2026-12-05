@@ -3,12 +3,14 @@ import { DEFAULT_RETRY, fetchWithRetry } from "@citeladder/ingest";
 import type { z } from "zod";
 import {
   blankToNull,
+  DEFAULT_TIMEOUT_MS,
   EngineHttpError,
   engineHttp,
   health,
   parseBaseUrl,
   requestJson,
   type EngineHttp,
+  type Fetch,
   type HealthResult,
   type HttpSettings,
 } from "../kit/index.ts";
@@ -99,6 +101,15 @@ export type SpFinancialEvents = {
   readonly productAds: readonly { readonly invoiceId: string; readonly postedAt: Date; readonly paise: number }[];
 };
 
+const TOKEN_EARLY_REFRESH_MS = 60_000;
+
+function secureUrl(name: string, value: string): string {
+  const url = new URL(parseBaseUrl(name, value));
+  const local = !url.hostname.includes(".") || url.hostname.endsWith(".test") || url.hostname === "127.0.0.1";
+  if (url.protocol !== "https:" && !local) throw new Error(`${name} must use https`);
+  return value;
+}
+
 export function amazonSpCredentialsFromEnv(env: NodeJS.ProcessEnv, clientSlug: string): AmazonSpCredentials | null {
   const apiBase = blankToNull(env["AMAZON_SP_API_BASE"]);
   const clientId = blankToNull(env["AMAZON_SP_CLIENT_ID"]);
@@ -106,8 +117,8 @@ export function amazonSpCredentialsFromEnv(env: NodeJS.ProcessEnv, clientSlug: s
   const refreshToken = blankToNull(env[`AMAZON_SP_REFRESH_TOKEN_${clientSlug.toUpperCase().replaceAll("-", "_")}`]);
   if (apiBase === null || clientId === null || clientSecret === null || refreshToken === null) return null;
   return {
-    apiBase: parseBaseUrl("AMAZON_SP_API_BASE", apiBase),
-    tokenUrl: parseBaseUrl("AMAZON_SP_LWA_URL", blankToNull(env["AMAZON_SP_LWA_URL"]) ?? AMAZON_LWA_TOKEN_URL),
+    apiBase: secureUrl("AMAZON_SP_API_BASE", apiBase),
+    tokenUrl: secureUrl("AMAZON_SP_LWA_URL", blankToNull(env["AMAZON_SP_LWA_URL"]) ?? AMAZON_LWA_TOKEN_URL),
     clientId,
     clientSecret,
     refreshToken,
@@ -115,19 +126,16 @@ export function amazonSpCredentialsFromEnv(env: NodeJS.ProcessEnv, clientSlug: s
   };
 }
 
-export async function openAmazonSp(
-  credentials: AmazonSpCredentials,
-  input: { readonly sellerId: string; readonly settings: HttpSettings },
-): Promise<AmazonSpConfig> {
-  const { settings } = input;
+async function exchangeToken(credentials: AmazonSpCredentials, settings: HttpSettings) {
   const body = new URLSearchParams({
     grant_type: "refresh_token",
     refresh_token: credentials.refreshToken,
     client_id: credentials.clientId,
     client_secret: credentials.clientSecret,
   });
+  const timeoutMs = settings.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const response = await fetchWithRetry(
-    settings.fetch,
+    (url, init) => settings.fetch(url, { ...init, signal: AbortSignal.timeout(timeoutMs) }),
     {
       url: credentials.tokenUrl,
       init: {
@@ -149,10 +157,28 @@ export async function openAmazonSp(
     throw new EngineHttpError(response.status, { url: credentials.tokenUrl, body: "" });
   }
   const token = lwaTokenSchema.parse(await response.json());
+  return { value: token.access_token, expiresAt: Date.now() + token.expires_in * 1_000 - TOKEN_EARLY_REFRESH_MS };
+}
+
+export async function openAmazonSp(
+  credentials: AmazonSpCredentials,
+  input: { readonly sellerId: string; readonly settings: HttpSettings },
+): Promise<AmazonSpConfig> {
+  const { settings } = input;
+  let token = await exchangeToken(credentials, settings);
+  const current = async () => {
+    if (Date.now() >= token.expiresAt) token = await exchangeToken(credentials, settings);
+    return token.value;
+  };
+  const withToken: Fetch = async (url, init) => {
+    const headers = new Headers(init?.headers);
+    headers.set("x-amz-access-token", await current());
+    return settings.fetch(url, { ...init, headers });
+  };
   return {
     http: engineHttp(
-      { engine: "amazon_sp", baseUrl: credentials.apiBase, headers: { "x-amz-access-token": token.access_token } },
-      settings,
+      { engine: "amazon_sp", baseUrl: credentials.apiBase, headers: {} },
+      { ...settings, fetch: withToken },
     ),
     sellerId: input.sellerId,
     marketplaceId: credentials.marketplaceId,
@@ -166,7 +192,8 @@ async function allPages<T>(fetchPage: (token: string | null) => Promise<Page<T>>
   const step = async (token: string | null, count: number): Promise<T[]> => {
     const page = await fetchPage(token);
     rows.push(...page.rows);
-    if (page.next === null || count >= LIMITS.engineListPages) return rows;
+    if (page.next === null) return rows;
+    if (count >= LIMITS.engineListPages) throw new Error(`Amazon SP-API returned more than ${count} pages`);
     return step(page.next, count + 1);
   };
   return step(null, 1);
