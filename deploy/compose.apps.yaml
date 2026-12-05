@@ -189,9 +189,7 @@ services:
     <<: *app
     profiles: [worker]
     image: citeladder/worker:${APP_VERSION:-local}
-    env_file:
-      - path: ${CLIENT_SETTINGS_FILE:-/dev/null}
-        required: false
+    env_file: ["${CLIENT_SETTINGS_FILE:-/dev/null}"]
     environment:
       <<: [*mcp-env, *asset-env, *engine-urls]
       CHATWOOT_BASE_URL: http://chatwoot:3000

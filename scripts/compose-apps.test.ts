@@ -57,6 +57,11 @@ const unsetInProduction = new Map<string, string>([
   ["CONSOLE_ADMIN_EMAIL", "read by db:migrate, which runs in the migrate service"],
   ["console:META_GRAPH_BASE_URL", "the Console imports only manualSource from competitor-ads"],
   ["console:META_AD_LIBRARY_COUNTRIES", "the Console imports only manualSource from competitor-ads"],
+  ["console:INGEST_MODE", "the Console uses only the HTTP retry helpers of ingest, through the adapter kit"],
+  ["console:AIRBYTE_API_BASE", "the Console uses only the HTTP retry helpers of ingest, through the adapter kit"],
+  ["console:AIRBYTE_CLIENT_ID", "the Console uses only the HTTP retry helpers of ingest, through the adapter kit"],
+  ["console:AIRBYTE_CLIENT_SECRET", "the Console uses only the HTTP retry helpers of ingest, through the adapter kit"],
+  ["console:AIRBYTE_CONNECTIONS", "the Console uses only the HTTP retry helpers of ingest, through the adapter kit"],
 ]);
 
 function sourceFiles(dir: string): string[] {
@@ -71,12 +76,24 @@ function matches(files: readonly string[], pattern: RegExp): Set<string> {
   );
 }
 
+function packagesImported(files: readonly string[], seen: Set<string>): string[] {
+  const dirs = [...matches(files, PACKAGE_IMPORT)]
+    .map((name) => join("packages", name))
+    .filter((dir) => !seen.has(dir) && existsSync(join(root, dir)));
+  for (const dir of dirs) seen.add(dir);
+  return dirs;
+}
+
 function envNamesRead(appDir: string): Set<string> {
   const appFiles = sourceFiles(appDir);
-  const packages = [...matches(appFiles, PACKAGE_IMPORT)]
-    .map((name) => join("packages", name))
-    .filter((dir) => existsSync(join(root, dir)));
-  const files = [...appFiles, ...packages.flatMap((dir) => sourceFiles(dir))];
+  const seen = new Set<string>();
+  let files = appFiles;
+  let next = packagesImported(appFiles, seen);
+  while (next.length > 0) {
+    const packageFiles = next.flatMap((dir) => sourceFiles(dir));
+    files = [...files, ...packageFiles];
+    next = packagesImported(packageFiles, seen);
+  }
   return new Set(ENV_READS.flatMap((pattern) => [...matches(files, pattern)]));
 }
 
