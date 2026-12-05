@@ -404,7 +404,7 @@ export function cellText(column: string, value: unknown, format: ColumnFormat = 
   const number = numeric.safeParse(value);
   if (number.success && format === "money") return shown(formatInr(number.data));
   if (number.success && format === "share") return shown(`${Math.round(number.data * 100)}%`);
-  if (number.success && format !== "id") {
+  if (number.success && format === "number") {
     return shown(Number.isInteger(number.data) ? formatCount(number.data) : String(number.data));
   }
   return shown(typeof value === "string" || typeof value === "boolean" ? String(value) : JSON.stringify(value));

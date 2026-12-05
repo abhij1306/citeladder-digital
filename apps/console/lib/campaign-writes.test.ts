@@ -157,6 +157,9 @@ describe("campaign writes from the Console", () => {
       listmonkWrites: true,
       postiz: "https://social.example.test",
     });
-    expect(engineLinkBase(env, "N8N")).toBe("http://n8n:5678");
+    expect(engineLinkBase(env, "N8N")).toBeNull();
+    expect(engineLinkBase({ NODE_ENV: "test", N8N_BASE_URL: "http://127.0.0.1:5678" }, "N8N")).toBe(
+      "http://127.0.0.1:5678",
+    );
   });
 });

@@ -197,11 +197,11 @@ describe.skipIf(!dockerAvailable)("production compose", () => {
     },
   );
 
-  it("links the Console's engine buttons to the public engine hosts", () => {
+  it("passes the install's public engine links to the Console, blank for engines not installed", () => {
     const environment = appsConfig("console").console?.environment ?? {};
     expect(environment["LISTMONK_PUBLIC_URL"]).toBe("https://mail.citeladder.test");
     expect(environment["N8N_PUBLIC_URL"]).toBe("https://flows.citeladder.test");
-    expect(environment["POSTIZ_PUBLIC_URL"]).toBe("https://social.citeladder.test");
+    expect(environment["POSTIZ_PUBLIC_URL"]).toBe("");
   });
 
   it("gives each app profile to exactly its own service", () => {
@@ -223,6 +223,16 @@ describe("deploy/lib/common.sh", () => {
       const dir = profile === "console" ? "apps/console" : `services/${profile}`;
       expect(existsSync(join(root, dir, "package.json")), profile).toBe(true);
     }
+  });
+
+  it("links the Console only to the engines that are installed", () => {
+    const file = join(work, "links.env");
+    writeFileSync(file, "BASE_DOMAIN=example.test\nENGINES=mail,crm\n", { mode: 0o600 });
+    bash(`engine_links "${file}"`);
+    const lines = readFileSync(file, "utf8");
+    expect(lines).toContain("LISTMONK_PUBLIC_URL='https://mail.example.test'");
+    expect(lines).toMatch(/^N8N_PUBLIC_URL=''$/m);
+    expect(lines).toMatch(/^POSTIZ_PUBLIC_URL=''$/m);
   });
 
   it("joins app, engine and tunnel profiles", () => {

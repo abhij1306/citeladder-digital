@@ -40,9 +40,9 @@ x-engine-urls: &engine-urls
   POSTIZ_BASE_URL: http://postiz:5000
 
 x-engine-links: &engine-links
-  LISTMONK_PUBLIC_URL: https://mail.${BASE_DOMAIN:?}
-  N8N_PUBLIC_URL: https://flows.${BASE_DOMAIN:?}
-  POSTIZ_PUBLIC_URL: https://social.${BASE_DOMAIN:?}
+  LISTMONK_PUBLIC_URL: ${LISTMONK_PUBLIC_URL:-}
+  N8N_PUBLIC_URL: ${N8N_PUBLIC_URL:-}
+  POSTIZ_PUBLIC_URL: ${POSTIZ_PUBLIC_URL:-}
 
 x-app: &app
   restart: unless-stopped

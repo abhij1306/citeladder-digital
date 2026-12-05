@@ -88,7 +88,8 @@ export type WriteRequest = {
 export type LinkedEngine = "LISTMONK" | "POSTIZ" | "N8N";
 
 export function engineLinkBase(env: NodeJS.ProcessEnv, engine: LinkedEngine): string | null {
-  return blankToNull(env[`${engine}_PUBLIC_URL`]) ?? blankToNull(env[`${engine}_BASE_URL`]);
+  const link = env[`${engine}_PUBLIC_URL`];
+  return link === undefined ? blankToNull(env[`${engine}_BASE_URL`]) : blankToNull(link);
 }
 
 export function engineLinks(env: NodeJS.ProcessEnv, deps: Pick<WriteDeps, "fetch" | "logger">): EngineLinks {
