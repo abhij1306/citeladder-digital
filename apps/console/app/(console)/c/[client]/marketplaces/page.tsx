@@ -29,7 +29,7 @@ import { ChannelProductsTable } from "@/components/channel-products";
 import { MarketplaceAdsTable } from "@/components/marketplace-ads";
 import { requireClient } from "@/lib/clients";
 import { database } from "@/lib/db";
-import { insightWindow } from "@/lib/insights";
+import { formatCount, insightWindow } from "@/lib/insights";
 import {
   adRows,
   channelCards,
@@ -127,25 +127,32 @@ const LISTING_HEADS: readonly Head[] = [
   { label: "Issues" },
 ];
 
-function ListingsTab({ rows }: Readonly<{ rows: ReturnType<typeof listingRows> }>) {
+function ListingsTab({ rows, truncated }: Readonly<{ rows: ReturnType<typeof listingRows>; truncated: boolean }>) {
   if (rows.length === 0)
     return <Nothing title="No listings yet">Listings appear after the first Amazon or Flipkart sync.</Nothing>;
   return (
-    <DataTable label="Listing health" heads={LISTING_HEADS} minWidth={1040}>
-      {rows.map((row) => (
-        <TableRow key={row.key}>
-          <Identity text={row.title} />
-          <TableCell>{row.channel}</TableCell>
-          <TableCell className="font-mono text-[13px]">{row.channelId}</TableCell>
-          <TableCell numeric>{row.price}</TableCell>
-          <TableCell numeric>
-            <Value value={row.stock} />
-          </TableCell>
-          <TableCell>{row.status}</TableCell>
-          <TableCell>{row.issues}</TableCell>
-        </TableRow>
-      ))}
-    </DataTable>
+    <>
+      <DataTable label="Listing health" heads={LISTING_HEADS} minWidth={1040}>
+        {rows.map((row) => (
+          <TableRow key={row.key}>
+            <Identity text={row.title} />
+            <TableCell>{row.channel}</TableCell>
+            <TableCell className="font-mono text-[13px]">{row.channelId}</TableCell>
+            <TableCell numeric>{row.price}</TableCell>
+            <TableCell numeric>
+              <Value value={row.stock} />
+            </TableCell>
+            <TableCell>{row.status}</TableCell>
+            <TableCell>{row.issues}</TableCell>
+          </TableRow>
+        ))}
+      </DataTable>
+      {truncated ? (
+        <Text as="p" variant="caption" tone="secondary" className="m-0 border-t px-4 py-3">
+          First {formatCount(rows.length)} listings shown, problem listings first.
+        </Text>
+      ) : null}
+    </>
   );
 }
 
@@ -196,7 +203,11 @@ export default async function MarketplacesPage({
   const tabs = [
     { key: "products", label: "Products by channel", body: <ProductsTab rows={products} /> },
     { key: "ads", label: "Ads", body: <AdsTab rows={adRows(data.ads)} /> },
-    { key: "listings", label: "Listing health", body: <ListingsTab rows={listingRows(data.listings)} /> },
+    {
+      key: "listings",
+      label: "Listing health",
+      body: <ListingsTab rows={listingRows(data.listings)} truncated={data.listingsTruncated} />,
+    },
     { key: "imports", label: "Imports", body: <ImportsTab rows={importRows(data.imports)} /> },
   ];
   const sample = client.id === DEMO_CLIENT_SLUG ? " · Sample data" : "";

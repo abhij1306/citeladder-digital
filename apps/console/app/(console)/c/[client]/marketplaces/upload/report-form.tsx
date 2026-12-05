@@ -7,8 +7,10 @@ import { useState, type FormEvent } from "react";
 import { formatCount } from "@/lib/insights";
 import { reportResultSchema, rejectionText, type ReportOption, type ReportResult } from "@/lib/report-upload";
 
+type Problem = { readonly field: "dates" | "file"; readonly message: string };
+
 type Stage =
-  | { readonly kind: "idle"; readonly error?: string | undefined }
+  | { readonly kind: "idle"; readonly error?: Problem | undefined }
   | { readonly kind: "sending" }
   | { readonly kind: "done"; readonly result: ReportResult };
 
@@ -17,11 +19,21 @@ type Upload = { readonly channel: string; readonly reportType: string; readonly 
 const FAILED = "The report was not sent. Check your connection and try again.";
 const TOO_BIG = `The file is over ${formatCount(LIMITS.reportFileBytes / 1_000_000)} MB. Split the period and upload each part.`;
 
-function problemOf(form: { file: File | undefined; from: string; last: string }): string | undefined {
-  if (form.from === "" || form.last === "") return "Enter the first and last day the report covers.";
-  if (form.last < form.from) return "The last day must be on or after the first day.";
-  if (form.file === undefined) return "Choose the report's CSV file.";
-  return form.file.size > LIMITS.reportFileBytes ? TOO_BIG : undefined;
+function problemOf(form: { file: File | undefined; from: string; last: string }): Problem | undefined {
+  if (form.from === "" || form.last === "") {
+    return { field: "dates", message: "Enter the first and last day the report covers." };
+  }
+  if (form.last < form.from) return { field: "dates", message: "The last day must be on or after the first day." };
+  if (form.file === undefined) return { field: "file", message: "Choose the report's CSV file." };
+  return form.file.size > LIMITS.reportFileBytes ? { field: "file", message: TOO_BIG } : undefined;
+}
+
+function text(value: FormDataEntryValue | null): string {
+  return typeof value === "string" ? value : "";
+}
+
+function errorFor(stage: Stage, field: Problem["field"]): string | undefined {
+  return stage.kind === "idle" && stage.error?.field === field ? stage.error.message : undefined;
 }
 
 async function send(url: string, upload: Upload & { readonly csv: string }): Promise<Stage> {
@@ -38,10 +50,10 @@ async function send(url: string, upload: Upload & { readonly csv: string }): Pro
       }),
     });
     const parsed = reportResultSchema.safeParse(await response.json().catch(() => undefined));
-    if (!response.ok || !parsed.success) return { kind: "idle", error: FAILED };
+    if (!response.ok || !parsed.success) return { kind: "idle", error: { field: "file", message: FAILED } };
     return { kind: "done", result: parsed.data.result };
   } catch {
-    return { kind: "idle", error: FAILED };
+    return { kind: "idle", error: { field: "file", message: FAILED } };
   }
 }
 
@@ -82,8 +94,8 @@ export function ReportForm({ clientId, options }: Readonly<{ clientId: string; o
     const file = form.get("file");
     const upload = {
       file: file instanceof File && file.size > 0 ? file : undefined,
-      from: String(form.get("from") ?? ""),
-      last: String(form.get("last") ?? ""),
+      from: text(form.get("from")),
+      last: text(form.get("last")),
     };
     const problem = problemOf(upload);
     const [channel = "", reportType = ""] = chosen.split(":");
@@ -95,7 +107,10 @@ export function ReportForm({ clientId, options }: Readonly<{ clientId: string; o
     const next = await upload.file
       .text()
       .then((csv) => send(`/api/c/${clientId}/report-imports`, { channel, reportType, ...upload, csv }))
-      .catch((): Stage => ({ kind: "idle", error: "The file could not be read. Choose it again." }));
+      .catch((): Stage => ({
+        kind: "idle",
+        error: { field: "file", message: "The file could not be read. Choose it again." },
+      }));
     setStage(next);
     if (next.kind === "done") router.refresh();
   };
@@ -111,8 +126,14 @@ export function ReportForm({ clientId, options }: Readonly<{ clientId: string; o
         ))}
       </SelectField>
       <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
-        <Field id="report-from" name="from" type="date" label="First day" />
-        <Field id="report-last" name="last" type="date" label="Last day" />
+        <Field
+          id="report-from"
+          name="from"
+          type="date"
+          label="First day"
+          aria-describedby={errorFor(stage, "dates") === undefined ? undefined : "report-last-error"}
+        />
+        <Field id="report-last" name="last" type="date" label="Last day" error={errorFor(stage, "dates")} />
       </div>
       <Field
         id="report-file"
@@ -122,7 +143,7 @@ export function ReportForm({ clientId, options }: Readonly<{ clientId: string; o
         label="Report file"
         className="py-1"
         help={columns === undefined ? undefined : `Columns: ${columns}.`}
-        error={stage.kind === "idle" ? stage.error : undefined}
+        error={errorFor(stage, "file")}
       />
       {stage.kind === "done" ? <Outcome result={stage.result} /> : null}
       <div className="flex justify-end">

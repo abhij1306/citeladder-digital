@@ -1,12 +1,22 @@
+import { LIMITS } from "@citeladder/core";
 import { importReport, reportUploadSchema, schema } from "@citeladder/db";
 import { NextResponse } from "next/server";
-import { readJson } from "@/lib/api";
+import { problem, readJson } from "@/lib/api";
 import { clientRequest } from "@/lib/insight-api";
 import type { ReportResult } from "@/lib/report-upload";
+
+const MAX_BODY_BYTES = LIMITS.reportFileBytes * 2;
+
+function declaredBytes(request: Request): number | null {
+  const length = Number(request.headers.get("content-length") ?? Number.NaN);
+  return Number.isSafeInteger(length) && length >= 0 ? length : null;
+}
 
 export async function POST(request: Request, context: RouteContext<"/api/c/[client]/report-imports">) {
   const scoped = await clientRequest((await context.params).client);
   if (scoped.kind === "denied") return scoped.response;
+  const bytes = declaredBytes(request);
+  if (bytes === null || bytes > MAX_BODY_BYTES) return problem("invalid", ["csv"]);
   const body = await readJson(request, reportUploadSchema);
   if (body.kind === "denied") return body.response;
   const { db, client, user } = scoped.scope;

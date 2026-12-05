@@ -10,7 +10,14 @@ import {
   type MarketplaceChannel,
   type SalesChannel,
 } from "@citeladder/core";
-import type { ChannelMix, ChannelProduct, ListingRow, MarketplaceAd, ReportImportRow } from "@citeladder/db";
+import type {
+  ChannelMix,
+  ChannelProduct,
+  ImportedPeriod,
+  ListingRow,
+  MarketplaceAd,
+  ReportImportRow,
+} from "@citeladder/db";
 import { z } from "zod";
 import { formatCount } from "./insights";
 
@@ -250,13 +257,11 @@ export type MissingPeriod = {
   readonly period: string;
 };
 
-export function missingPeriods(rows: readonly ReportImportRow[], today: string): MissingPeriod[] {
-  const imported = rows
-    .filter((row) => row.state === "imported")
-    .toSorted((a, b) => a.periodFrom.localeCompare(b.periodFrom));
-  const keys = [...new Set(imported.map((row) => `${row.channel}:${row.reportType}`))];
+export function missingPeriods(rows: readonly ImportedPeriod[], today: string): MissingPeriod[] {
+  const sorted = rows.toSorted((a, b) => a.periodFrom.localeCompare(b.periodFrom));
+  const keys = [...new Set(sorted.map((row) => `${row.channel}:${row.reportType}`))];
   return keys.flatMap((key) => {
-    const group = imported.filter((row) => `${row.channel}:${row.reportType}` === key);
+    const group = sorted.filter((row) => `${row.channel}:${row.reportType}` === key);
     return group.flatMap((row, at) => {
       const covered = newest(group.slice(0, at + 1).map((earlier) => earlier.periodTo)) ?? row.periodTo;
       const next = group[at + 1]?.periodFrom ?? today;
@@ -307,9 +312,20 @@ export function channelKpis(
     {
       label: "Margin after fees and ads",
       value: compact(row?.marginPaise ?? null, "not_measured"),
-      hint: `Sales minus cost price, ${name} fees and ${name} ad spend, ${scope.window}.`,
+      hint: readsAds(scope.channel)
+        ? `Sales minus cost price, ${name} fees and ${name} ad spend, ${scope.window}.`
+        : `Sales minus cost price and ${name} fees, ${scope.window}. ${name} ads are not read, so no ad spend is taken off.`,
     },
   ];
+}
+
+function acosOf(
+  spend: number | null,
+  scope: { readonly sales: number | null; readonly noAds: "not_measured" | "not_connected" },
+): Display {
+  if (spend === null || scope.sales === null) return { kind: "absent", reason: scope.noAds };
+  if (scope.sales === 0) return { kind: "absent", reason: "not_applicable" };
+  return { kind: "shown", text: `${Math.round((spend / scope.sales) * PERCENT)}%` };
 }
 
 export function attributedKpis(
@@ -321,10 +337,7 @@ export function attributedKpis(
   const spend = ads.length === 0 ? null : ads.reduce((sum, ad) => sum + ad.spendPaise, 0);
   const sales = ads.length === 0 ? null : ads.reduce((sum, ad) => sum + ad.salesPaise, 0);
   const noAds = readsAds(scope.channel) ? "not_measured" : "not_connected";
-  const acos: Display =
-    spend === null || sales === null || sales === 0
-      ? { kind: "absent", reason: noAds }
-      : { kind: "shown", text: `${Math.round((spend / sales) * PERCENT)}%` };
+  const acos = acosOf(spend, { sales, noAds });
   return [
     {
       label: "Sales",

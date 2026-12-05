@@ -200,9 +200,9 @@ export default async function RevenueTruthPage({ params, searchParams }: Readonl
         <PageHeader
           title="Revenue truth"
           crumbs={[{ label: client.name, href: `/c/${client.id}` }, { label: "Insights" }]}
-          meta={data.hasOrders ? `${months.label} · ${basis}${sample}` : undefined}
+          meta={data.hasOrders || isMarketplace(channel) ? `${months.label} · ${basis}${sample}` : undefined}
           actions={
-            data.hasOrders && mix.length > 1 ? (
+            mix.length > 1 ? (
               <ChannelFilter
                 path={`/c/${client.id}/revenue`}
                 current={channel}
@@ -214,7 +214,7 @@ export default async function RevenueTruthPage({ params, searchParams }: Readonl
         />
       }
     >
-      {data.hasOrders && isMarketplace(channel) ? (
+      {isMarketplace(channel) ? (
         <MarketplaceTruth
           channel={channel}
           row={mix.find((row) => row.channel === channel)}
@@ -225,7 +225,7 @@ export default async function RevenueTruthPage({ params, searchParams }: Readonl
       {data.hasOrders && !isMarketplace(channel) ? (
         <RevenueTruth view={revenueView(data, { clientId: client.id, timeZone: client.timezone, window: months })} />
       ) : null}
-      {data.hasOrders ? null : (
+      {data.hasOrders || isMarketplace(channel) ? null : (
         <Card>
           <EmptyState
             title="No orders yet"

@@ -1,5 +1,5 @@
 import { localDate } from "@citeladder/core";
-import { REPORT_FORMATS, reportImports } from "@citeladder/db";
+import { importedPeriods, REPORT_FORMATS, reportImports } from "@citeladder/db";
 import {
   Card,
   CardBody,
@@ -35,8 +35,11 @@ const OPTIONS: readonly ReportOption[] = REPORT_FORMATS.map((format) => ({
 
 export default async function UploadReportPage({ params }: Readonly<PageProps<"/c/[client]/marketplaces/upload">>) {
   const client = await requireClient((await params).client);
-  const imports = await reportImports(database(), client.id);
-  const missing = missingPeriods(imports, localDate(new Date(), client.timezone));
+  const [imports, periods] = await Promise.all([
+    reportImports(database(), client.id),
+    importedPeriods(database(), client.id),
+  ]);
+  const missing = missingPeriods(periods, localDate(new Date(), client.timezone));
   const rejected = imports
     .filter((row) => row.state === "rejected")
     .flatMap((row) =>
@@ -71,7 +74,7 @@ export default async function UploadReportPage({ params }: Readonly<PageProps<"/
           <CardHeader titleId="missing-periods" title="Missing periods" meta="Days with no imported report" />
           {missing.length === 0 ? (
             <EmptyState title="No gaps">
-              {imports.every((row) => row.state === "rejected")
+              {periods.length === 0
                 ? "Gaps appear here once a report is imported."
                 : "Every imported report is up to date."}
             </EmptyState>

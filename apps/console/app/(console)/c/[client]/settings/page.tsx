@@ -138,7 +138,7 @@ function SalesChannelsCard({ days }: Readonly<{ days: readonly ChannelDay[] }>) 
         meta="Level of access and the newest day of data"
       />
       <CardFlush>
-        <Table minWidth={720}>
+        <Table minWidth={720} label="Sales channel levels">
           <TableHeader>
             <TableRow className="hover:bg-transparent">
               <TableHead identity>Channel</TableHead>

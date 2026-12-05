@@ -149,6 +149,7 @@ export type MarketplacesData = {
   readonly products: readonly ChannelProduct[];
   readonly ads: readonly MarketplaceAd[];
   readonly listings: readonly ListingRow[];
+  readonly listingsTruncated: boolean;
   readonly imports: readonly ReportImportRow[];
 };
 
@@ -188,15 +189,16 @@ export async function marketplaceAds(db: Database, query: InsightQuery): Promise
   return rows.map((row) => adSchema.parse(row));
 }
 
-async function listings(db: Database, clientId: string): Promise<ListingRow[]> {
+async function listings(db: Database, clientId: string): Promise<{ rows: ListingRow[]; truncated: boolean }> {
   const rows = await db.execute(sql`
     select l.channel, l.product_id, coalesce(l.title, p.title) as title, l.channel_product_id, l.price_paise,
       p.mrp_paise as site_price_paise, l.stock, l.status, l.image_count
     from ${cleanObject(clientId, "listings")} l
     join ${cleanObject(clientId, "products")} p using (product_id)
     order by l.channel, l.status <> 'active' desc, title
-    limit ${LISTING_ROWS}`);
-  return rows.map((row) => listingSchema.parse(row));
+    limit ${LISTING_ROWS + 1}`);
+  const parsed = rows.map((row) => listingSchema.parse(row));
+  return { rows: parsed.slice(0, LISTING_ROWS), truncated: parsed.length > LISTING_ROWS };
 }
 
 export async function reportImports(db: Database, clientId: string): Promise<ReportImportRow[]> {
@@ -231,6 +233,25 @@ export async function marketplaceDataDays(
   return parsed.toSorted((a, b) => MARKETPLACE_CHANNELS.indexOf(a.channel) - MARKETPLACE_CHANNELS.indexOf(b.channel));
 }
 
+const periodSchema = z
+  .object({ channel: z.enum(SALES_CHANNELS), report_type: z.string(), period_from: z.string(), period_to: z.string() })
+  .transform((row) => ({
+    channel: row.channel,
+    reportType: row.report_type,
+    periodFrom: row.period_from,
+    periodTo: row.period_to,
+  }));
+export type ImportedPeriod = z.output<typeof periodSchema>;
+
+export async function importedPeriods(db: Database, clientId: string): Promise<ImportedPeriod[]> {
+  const rows = await db.execute(sql`
+    select channel, report_type, period_from::text, period_to::text
+    from ${cleanObject(clientId, "report_imports")}
+    where state = 'imported'
+    order by channel, report_type, period_from`);
+  return rows.map((row) => periodSchema.parse(row));
+}
+
 export async function marketplacesData(db: Database, query: InsightQuery): Promise<MarketplacesData> {
   const [mix, products, ads, listed, imports] = await Promise.all([
     channelMix(db, query),
@@ -239,5 +260,5 @@ export async function marketplacesData(db: Database, query: InsightQuery): Promi
     listings(db, query.clientId),
     reportImports(db, query.clientId),
   ]);
-  return { mix, products, ads, listings: listed, imports };
+  return { mix, products, ads, listings: listed.rows, listingsTruncated: listed.truncated, imports };
 }

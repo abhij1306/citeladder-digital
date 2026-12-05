@@ -179,11 +179,11 @@ export default async function ProductsPage({ params, searchParams }: Readonly<Pa
         <PageHeader
           title="Products"
           crumbs={[{ label: client.name, href: `/c/${client.id}` }, { label: "Insights" }]}
-          meta={data.hasProducts ? `${meta}${sample}` : undefined}
+          meta={data.hasProducts || isMarketplace(channel) ? `${meta}${sample}` : undefined}
           actions={
             <>
               <RunSkillLink clientId={client.id} />
-              {data.hasProducts && mix.length > 1 ? (
+              {mix.length > 1 ? (
                 <ChannelFilter
                   path={`/c/${client.id}/products`}
                   current={channel}
@@ -197,7 +197,7 @@ export default async function ProductsPage({ params, searchParams }: Readonly<Pa
         />
       }
     >
-      {data.hasProducts && isMarketplace(channel) ? (
+      {isMarketplace(channel) ? (
         <ChannelProducts
           channel={channel}
           row={mix.find((row) => row.channel === channel)}
@@ -216,7 +216,7 @@ export default async function ProductsPage({ params, searchParams }: Readonly<Pa
           <ProductsTable rows={view.rows} />
         </>
       ) : null}
-      {data.hasProducts ? null : (
+      {data.hasProducts || isMarketplace(channel) ? null : (
         <Card>
           <EmptyState
             title="No products yet"

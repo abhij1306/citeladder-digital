@@ -240,11 +240,11 @@ export default async function ClientHomePage({ params, searchParams }: Readonly<
         <PageHeader
           title="Home"
           crumbs={[{ label: client.name }]}
-          meta={data.hasOrders ? `${months.comparison}${sample}` : undefined}
+          meta={data.hasOrders || isMarketplace(channel) ? `${months.comparison}${sample}` : undefined}
           actions={
             <>
               <RunSkillLink clientId={client.id} />
-              {data.hasOrders && mix.length > 1 ? (
+              {mix.length > 1 ? (
                 <ChannelFilter
                   path={`/c/${client.id}`}
                   current={channel}
@@ -261,7 +261,7 @@ export default async function ClientHomePage({ params, searchParams }: Readonly<
         />
       }
     >
-      {data.hasOrders ? (
+      {data.hasOrders || isMarketplace(channel) ? (
         <>
           <KpiRow>
             {kpis.map((kpi) => (

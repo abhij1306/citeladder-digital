@@ -37,14 +37,14 @@ describe("marketplace views", () => {
     expect(channelParam("amazon")).toBe("amazon");
   });
 
-  it("lists gaps between imported periods and since the last one, ignoring rejected uploads", () => {
+  it("lists gaps between imported periods and since the last one, also after an older period is re-uploaded", () => {
     const rows = [
-      imported("2026-11-01", "2026-11-08"),
-      imported("2026-11-08", "2026-11-12", "rejected"),
+      imported("2026-11-01", "2026-11-12"),
+      imported("2026-11-03", "2026-11-08"),
       imported("2026-11-15", "2026-11-22"),
     ];
     expect(missingPeriods(rows, "2026-11-24").map((gap) => [gap.channel, gap.report, gap.period])).toEqual([
-      ["Blinkit", "sales_daily", "8 Nov 2026 to 14 Nov 2026"],
+      ["Blinkit", "sales_daily", "12 Nov 2026 to 14 Nov 2026"],
       ["Blinkit", "sales_daily", "22 Nov 2026 to 23 Nov 2026"],
     ]);
     expect(missingPeriods([imported("2026-11-01", "2026-11-24")], "2026-11-24")).toEqual([]);
