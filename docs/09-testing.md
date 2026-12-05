@@ -15,7 +15,7 @@ For each screen, Playwright takes a screenshot of the demo client and the review
 
 ## Definition of done (every PR)
 
-- Code + tests squash-merged to `main` through a PR; CI green; `check:policy` clean; reviewer APPROVE; CodeAnt/Sonar findings fixed in one round.
+- Code + tests squash-merged to `main` through a PR; CI green (the aggregate `checks` job over the parallel CI jobs in `docs/07-infra-and-install.md`); `check:policy` clean; reviewer APPROVE; CodeAnt/Sonar findings fixed in one round.
 - Gate command in `docs/10-plan.md` passes in the session.
 - Reviewer approved.
 - `docs/progress.md` updated; decisions recorded.
