@@ -118,7 +118,7 @@ function adView(ad: CompetitorAdCard, scope: Scope, clientId: string): AdView {
 
 function isNewAngle(ad: CompetitorAdCard, scope: Scope): boolean {
   const start = ad.startDate;
-  if (start === null || start < scope.week || ad.tags.angles.length === 0) return false;
+  if (start === null || start < scope.week || combination(ad) === "|") return false;
   const since = addDays(start, -threshold(scope.board, "new_angle_days"));
   return !scope.board.ads.some(
     (other) =>
@@ -136,7 +136,7 @@ function testedHard(scope: Scope & { readonly asOf: string }): CompetitorBrief["
   const groups = new Map<string, CompetitorAdCard[]>();
   for (const ad of scope.board.ads) {
     const name = concept(ad);
-    if (name === "" || ad.startDate === null) continue;
+    if (name === "" || ad.startDate === null || ad.startDate >= scope.asOf) continue;
     const key = `${ad.competitorId}|${name}`;
     groups.set(key, [...(groups.get(key) ?? []), ad]);
   }
@@ -144,7 +144,7 @@ function testedHard(scope: Scope & { readonly asOf: string }): CompetitorBrief["
     const latest =
       group
         .map((ad) => ad.startDate ?? "")
-        .toSorted()
+        .toSorted((left, right) => left.localeCompare(right))
         .at(-1) ?? "";
     const recent = group.filter((ad) => (ad.startDate ?? "") > addDays(latest, -window));
     const first = group[0];
@@ -161,7 +161,7 @@ function sharedAngles(longRunners: readonly AdView[], board: CompetitorAdsBoard)
     angle: ANGLE_LABELS[angle],
     competitors: [
       ...new Set(longRunners.filter((ad) => ad.angles.includes(angle)).map((ad) => ad.competitor)),
-    ].toSorted(),
+    ].toSorted((left, right) => left.localeCompare(right)),
   }))
     .filter((row) => row.competitors.length >= threshold(board, "gap_min_competitors"))
     .toSorted((left, right) => right.competitors.length - left.competitors.length);

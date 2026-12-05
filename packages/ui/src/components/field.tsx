@@ -116,8 +116,19 @@ export type SelectFieldProps = Omit<ComponentPropsWithoutRef<"select">, "id"> & 
   error?: string | undefined;
 };
 
-export function SelectField({ id, label, error, className, children, ...props }: Readonly<SelectFieldProps>) {
+export function SelectField({
+  id,
+  label,
+  error,
+  className,
+  children,
+  "aria-describedby": extraDescription,
+  ...props
+}: Readonly<SelectFieldProps>) {
   const errorId = `${id}-error`;
+  const describedBy = [error === undefined ? undefined : errorId, extraDescription]
+    .filter((part) => part !== undefined && part !== "")
+    .join(" ");
   return (
     <div className="flex min-w-0 flex-col gap-1">
       <Text as="label" variant="label" htmlFor={id}>
@@ -127,9 +138,9 @@ export function SelectField({ id, label, error, className, children, ...props }:
         {...props}
         id={id}
         aria-invalid={error === undefined ? undefined : true}
-        aria-describedby={error === undefined ? undefined : errorId}
+        aria-describedby={describedBy === "" ? undefined : describedBy}
         className={cn(
-          "h-8 w-full min-w-0 rounded-md bg-card px-2 text-sm leading-5 text-foreground shadow-control aria-[invalid=true]:shadow-none aria-[invalid=true]:ring-1 aria-[invalid=true]:ring-negative",
+          "h-8 w-full min-w-0 rounded-md border border-input bg-card px-2 text-sm leading-5 text-foreground aria-[invalid=true]:border-negative",
           className,
         )}
       >

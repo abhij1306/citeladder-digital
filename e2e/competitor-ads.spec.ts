@@ -72,6 +72,7 @@ test.describe("Competitor ads on the demo client", () => {
     );
     const ad = before[0];
     if (ad === undefined) throw new Error("demo towel ad is not seeded");
+    const started = new Date();
     try {
       await signIn(page);
       await page.goto(screen);
@@ -92,7 +93,7 @@ test.describe("Competitor ads on the demo client", () => {
       await expect(page.getByRole("button", { name: "Re-check due (1)" })).toBeVisible();
     } finally {
       await withDatabase(async (sql) => {
-        await sql`delete from core.competitor_ad_checks where competitor_ad_id = ${ad.id}::uuid and source = 'manual' and checked_by <> 'system'`;
+        await sql`delete from core.competitor_ad_checks where competitor_ad_id = ${ad.id}::uuid and source = 'manual' and checked_by <> 'system' and checked_at >= ${started}`;
         await sql`update core.competitor_ads set status = ${ad.status}, last_seen_active = ${ad.last_seen_active}::date where id = ${ad.id}::uuid`;
       });
     }
@@ -128,8 +129,13 @@ test.describe("Competitor ads on the demo client", () => {
       await expect(dialog.getByRole("status")).toContainText("Ad added.");
       await dialog.getByRole("button", { name: "Done" }).click();
       await expect(page.getByRole("banner")).toContainText("41 ads from 4 competitors");
-      const added = ads(page).filter({ hasText: "Softloom Home" }).filter({ hasText: "Not tagged yet" });
+      const saved = await withDatabase(
+        (sql) => sql<{ id: string }[]>`select id::text from core.competitor_ads where external_ref = ${adUrl}`,
+      );
+      const added = ads(page).filter({ has: page.locator(`img[src*="${saved[0]?.id ?? "missing"}"]`) });
       await expect(added).toHaveCount(1);
+      await expect(added).toContainText("Softloom Home");
+      await added.scrollIntoViewIfNeeded();
       await expect(added.getByRole("img")).toHaveJSProperty("complete", true);
     } finally {
       await withDatabase(async (sql) => {
@@ -159,13 +165,16 @@ test("a client with no competitors sees one empty state", async ({ page }) => {
     data: { name: `E2E competitors ${id}`, slug: id, timezone: "Asia/Kolkata" },
   });
   expect(created.ok()).toBe(true);
-  await page.goto(`/c/${id}/competitor-ads`);
-  await expect(page.getByRole("heading", { name: "No competitors yet" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Add ad" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: /Re-check due/ })).toHaveCount(0);
-  await expectNoAxeViolations(page);
-  const archived = await page.request.patch(`/api/admin/clients/${id}`, { data: { active: false } });
-  expect(archived.ok()).toBe(true);
+  try {
+    await page.goto(`/c/${id}/competitor-ads`);
+    await expect(page.getByRole("heading", { name: "No competitors yet" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Add ad" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /Re-check due/ })).toHaveCount(0);
+    await expectNoAxeViolations(page);
+  } finally {
+    const archived = await page.request.patch(`/api/admin/clients/${id}`, { data: { active: false } });
+    expect(archived.ok()).toBe(true);
+  }
 });
 
 for (const width of [390, 320]) {

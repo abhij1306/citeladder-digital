@@ -33,14 +33,21 @@ const DUPLICATE = "This ad is already in the library.";
 const FIELD_ORDER = Object.keys(FIELD_ERRORS);
 
 const answerSchema = z.union([
-  z.object({ tagging: z.enum(["queued", "unconfirmed", "unavailable", "no_copy"]) }),
+  z.object({
+    tagging: z.enum(["queued", "unconfirmed", "unavailable", "no_copy"]),
+    asset: z.enum(["saved", "failed", "none"]),
+  }),
   z.object({ error: z.object({ code: z.string(), fields: z.array(z.string()).default([]) }) }),
 ]);
 
 type Outcome =
   | { readonly kind: "idle" }
   | { readonly kind: "invalid"; readonly errors: Readonly<Record<string, string>> }
-  | { readonly kind: "added"; readonly tagging: "queued" | "unconfirmed" | "unavailable" | "no_copy" }
+  | {
+      readonly kind: "added";
+      readonly tagging: "queued" | "unconfirmed" | "unavailable" | "no_copy";
+      readonly assetLost: boolean;
+    }
   | { readonly kind: "failed" };
 
 const ADDED: Readonly<Record<Extract<Outcome, { kind: "added" }>["tagging"], string>> = {
@@ -55,7 +62,9 @@ async function send(clientId: string, form: FormData): Promise<Outcome> {
     const response = await fetch(`/api/c/${clientId}/competitor-ads`, { method: "POST", body: form });
     const answer = answerSchema.safeParse(await response.json().catch(() => undefined));
     if (!answer.success) return { kind: "failed" };
-    if ("tagging" in answer.data) return { kind: "added", tagging: answer.data.tagging };
+    if ("tagging" in answer.data) {
+      return { kind: "added", tagging: answer.data.tagging, assetLost: answer.data.asset === "failed" };
+    }
     const { code, fields } = answer.data.error;
     if (code !== "invalid" && code !== "conflict") return { kind: "failed" };
     const errors = Object.fromEntries(
@@ -90,6 +99,7 @@ function AddAdForm({ clientId, competitors }: Readonly<{ clientId: string; compe
       <div className="flex flex-col gap-4">
         <Text as="p" role="status" className="m-0">
           {ADDED[outcome.tagging]}
+          {outcome.assetLost ? " The file was not saved, so the card shows no image or video." : ""}
         </Text>
         <div className="flex justify-end">
           <DialogClose asChild>
@@ -101,10 +111,14 @@ function AddAdForm({ clientId, competitors }: Readonly<{ clientId: string; compe
   }
   return (
     <form noValidate onSubmit={submit} className="flex flex-col gap-4">
+      <Text as="p" variant="caption" tone="secondary" className="m-0">
+        Competitor and the ad link are required. Everything else is optional.
+      </Text>
       <SelectField
         id="ad-competitor"
         name="competitorId"
         label="Competitor"
+        aria-required
         defaultValue=""
         error={errors["competitorId"]}
       >
@@ -117,7 +131,7 @@ function AddAdForm({ clientId, competitors }: Readonly<{ clientId: string; compe
           </option>
         ))}
       </SelectField>
-      <Field id="ad-url" name="adUrl" type="url" label="Ad Library or ad link" error={errors["adUrl"]} />
+      <Field id="ad-url" name="adUrl" type="url" label="Ad Library or ad link" aria-required error={errors["adUrl"]} />
       <div className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-2">
         <SelectField
           id="ad-platform"

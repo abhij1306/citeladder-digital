@@ -92,22 +92,28 @@ function AssetMedia({
   asset,
   competitor,
   className,
-}: Readonly<{ asset: NonNullable<AdView["asset"]>; competitor: string; className: string }>) {
+  preview,
+}: Readonly<{ asset: NonNullable<AdView["asset"]>; competitor: string; className: string; preview: boolean }>) {
   return asset.kind === "video" ? (
     <video
       src={asset.src}
       muted
-      controls
+      controls={!preview}
       preload="metadata"
       aria-label={`Ad from ${competitor}`}
       className={`bg-muted object-cover ${className}`}
     />
   ) : (
-    <img src={asset.src} alt={`Ad from ${competitor}`} className={`bg-muted object-cover ${className}`} />
+    <img
+      src={asset.src}
+      alt={`Ad from ${competitor}`}
+      loading={preview ? "lazy" : "eager"}
+      className={`bg-muted object-cover ${className}`}
+    />
   );
 }
 
-function Asset({ ad, className }: Readonly<{ ad: AdView; className: string }>) {
+function Asset({ ad, className, preview }: Readonly<{ ad: AdView; className: string; preview: boolean }>) {
   return ad.asset === null ? (
     <div className={`flex items-center justify-center bg-muted ${className}`}>
       <Text variant="caption" tone="secondary">
@@ -115,7 +121,7 @@ function Asset({ ad, className }: Readonly<{ ad: AdView; className: string }>) {
       </Text>
     </div>
   ) : (
-    <AssetMedia asset={ad.asset} competitor={ad.competitor} className={className} />
+    <AssetMedia asset={ad.asset} competitor={ad.competitor} className={className} preview={preview} />
   );
 }
 
@@ -123,7 +129,7 @@ function AdCard({ ad, onOpen }: Readonly<{ ad: AdView; onOpen: () => void }>) {
   return (
     <Card className="overflow-hidden">
       <button type="button" onClick={onOpen} className="flex w-full min-w-0 flex-col text-left">
-        <Asset ad={ad} className="pointer-events-none aspect-video w-full" />
+        <Asset ad={ad} preview className="pointer-events-none aspect-video w-full" />
         <div className="flex min-w-0 flex-col gap-2 p-4">
           <div className="flex min-w-0 items-baseline justify-between gap-2">
             <Text as="h3" variant="heading" className="m-0 min-w-0 truncate">
@@ -195,7 +201,7 @@ function Recheck({ ad, clientId }: Readonly<{ ad: AdView; clientId: string }>) {
 function AdDetail({ ad, clientId }: Readonly<{ ad: AdView; clientId: string }>) {
   return (
     <div className="flex flex-col gap-4">
-      <Asset ad={ad} className="max-h-80 w-full rounded-md object-contain" />
+      <Asset ad={ad} preview={false} className="max-h-80 w-full rounded-md object-contain" />
       <Marks ad={ad} />
       {ad.copyText === null ? null : (
         <Text as="p" variant="prose" className="m-0">
@@ -265,7 +271,7 @@ function matches(ad: AdView, filters: Filters, due: boolean): boolean {
     (!due || ad.recheckDue) &&
     (filters.competitor === ALL || ad.competitorId === filters.competitor) &&
     (filters.status === ALL || ad.status === filters.status) &&
-    (filters.angle === ALL || ad.angles.some((angle) => angle === filters.angle)) &&
+    (filters.angle === ALL || new Set<string>(ad.angles).has(filters.angle)) &&
     (filters.format === ALL || ad.format === filters.format)
   );
 }

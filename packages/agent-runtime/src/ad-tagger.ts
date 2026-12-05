@@ -45,7 +45,7 @@ function finish(tags: z.infer<typeof modelTagsSchema>): CompetitorAdTags {
 }
 
 const ANGLE_WORDS: readonly (readonly [CompetitorAdAngle, RegExp])[] = [
-  ["price", /\b(\d+\s?%\s?off|off|sale|free|price|cost|less|from \d|for \d|buy \d)\b/i],
+  ["price", /\b(\d+\s?%\s?off|sale|free|price|cost|less|(from|for|buy) \d)\b/i],
   ["quality", /\b(woven|cotton|percale|sateen|thread count|organic|lasts?|soft|crisp|hand-loomed|feel)\b/i],
   ["gifting", /\b(gift|gifts|gifting|wrapped)\b/i],
   ["festival", /\b(diwali|christmas|rakhi|navratri|holi|eid|festive|festival)\b/i],
@@ -53,7 +53,13 @@ const ANGLE_WORDS: readonly (readonly [CompetitorAdAngle, RegExp])[] = [
   ["problem_solution", /(\?|\b(never|no more|too hot|cold|slip|stay cool)\b)/i],
 ];
 
-const OFFER = /\b(flat \d+\s?% off[^.,:]*|\d+\s?% off[^.,:]*|buy \d get \d free|free [a-z ]+?(?=[.,:]|$))/i;
+const PERCENT_OFF = /\b(flat )?\d+\s?% off[^.,:]*/i;
+const BUY_GET = /\bbuy \d get \d free\b/i;
+const FREE_THING = /\bfree [a-z ]+?(?=[.,:]|$)/im;
+
+function offerIn(copyText: string): string | null {
+  return (PERCENT_OFF.exec(copyText) ?? BUY_GET.exec(copyText) ?? FREE_THING.exec(copyText))?.[0] ?? null;
+}
 
 export const rulesTagger: AdTagger = {
   kind: "rules",
@@ -61,9 +67,9 @@ export const rulesTagger: AdTagger = {
     Promise.resolve(
       finish({
         angles: ANGLE_WORDS.flatMap(([angle, words]) => (words.test(copyText) ? [angle] : [])),
-        offer: OFFER.exec(copyText)?.[0] ?? null,
+        offer: offerIn(copyText),
         product_category: null,
-        hook: copyText.split(/(?<=[.!?:])\s/)[0] ?? null,
+        hook: copyText.split(/(?<=[.!?:])\s|\n/)[0] ?? null,
       }),
     ),
 };

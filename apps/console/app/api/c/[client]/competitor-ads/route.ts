@@ -8,12 +8,16 @@ import {
   CompetitorAdExistsError,
   CompetitorNotFoundError,
   schema,
+  type Database,
 } from "@citeladder/db";
+import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { agentQueue, queueAdTagging } from "@/lib/agent-queue";
 import { problem, readForm } from "@/lib/api";
 import { assetStore } from "@/lib/assets";
 import { clientRequest } from "@/lib/insight-api";
+
+const FORM_OVERHEAD_BYTES = 65_536;
 
 const TEXT_FIELDS = ["competitorId", "adUrl", "platform", "format", "startDate", "copyText", "landingUrl"] as const;
 
@@ -22,10 +26,9 @@ function textOf(form: FormData, name: string): string | null {
   return typeof value === "string" && value.trim() !== "" ? value.trim() : null;
 }
 
-type Upload =
-  | { readonly kind: "none" }
-  | { readonly kind: "file"; readonly body: Uint8Array; readonly contentType: AssetContentType }
-  | { readonly kind: "invalid" };
+type StoredUpload = { readonly kind: "file"; readonly body: Uint8Array; readonly contentType: AssetContentType };
+
+type Upload = { readonly kind: "none" } | StoredUpload | { readonly kind: "invalid" };
 
 async function uploadOf(form: FormData): Promise<Upload> {
   const file = form.get("asset");
@@ -42,6 +45,19 @@ function refusal(error: unknown) {
   throw error;
 }
 
+async function storeAsset(
+  db: Database,
+  ad: { readonly id: string; readonly key: string; readonly upload: StoredUpload },
+) {
+  try {
+    await assetStore().put(ad.key, { body: ad.upload.body, contentType: ad.upload.contentType });
+    return "saved";
+  } catch {
+    await db.update(schema.competitorAds).set({ assetRef: null }).where(eq(schema.competitorAds.id, ad.id));
+    return "failed";
+  }
+}
+
 async function queueTagging(ad: { readonly clientId: string; readonly adId: string }) {
   const queue = agentQueue(process.env);
   return queue === undefined ? "unavailable" : queueAdTagging(queue, ad);
@@ -50,7 +66,7 @@ async function queueTagging(ad: { readonly clientId: string; readonly adId: stri
 export async function POST(request: Request, context: RouteContext<"/api/c/[client]/competitor-ads">) {
   const scoped = await clientRequest((await context.params).client);
   if (scoped.kind === "denied") return scoped.response;
-  const form = await readForm(request);
+  const form = await readForm(request, LIMITS.competitorAdAssetBytes + FORM_OVERHEAD_BYTES);
   if (form.kind === "denied") return form.response;
   const parsed = manualSource.parse(Object.fromEntries(TEXT_FIELDS.map((name) => [name, textOf(form.data, name)])));
   const upload = await uploadOf(form.data);
@@ -74,15 +90,14 @@ export async function POST(request: Request, context: RouteContext<"/api/c/[clie
   } catch (error) {
     return refusal(error);
   }
-  if (upload.kind === "file" && assetRef !== null) {
-    await assetStore().put(assetRef, { body: upload.body, contentType: upload.contentType });
-  }
+  const asset =
+    upload.kind === "file" && assetRef !== null ? await storeAsset(db, { id, key: assetRef, upload }) : "none";
   const tagging = parsed.capture.copyText === null ? "no_copy" : await queueTagging({ clientId: client.id, adId: id });
   await db.insert(schema.auditLog).values({
     actor: user.email,
     verb: "competitor_ad.capture",
     target: `competitor_ad:${id}`,
-    payload: { clientId: client.id, tagging },
+    payload: { clientId: client.id, tagging, asset },
   });
-  return NextResponse.json({ id, tagging }, { status: 201 });
+  return NextResponse.json({ id, tagging, asset }, { status: 201 });
 }
