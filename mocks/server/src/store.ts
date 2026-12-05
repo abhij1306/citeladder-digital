@@ -53,7 +53,7 @@ export type MockStore = {
   readonly loadScenario: (name: string) => boolean;
 };
 
-export const PLATFORM_PREFIXES = ["/shopify", "/google-ads", "/meta", "/ga4", "/citeladder"] as const;
+export const PLATFORM_PREFIXES = ["/shopify", "/google-ads", "/meta", "/ga4", "/citeladder", "/flipkart"] as const;
 
 const FIRST_ID = 900_000_001;
 

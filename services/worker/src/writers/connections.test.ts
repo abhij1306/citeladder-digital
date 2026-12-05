@@ -1,6 +1,6 @@
 import { NO_WAIT } from "@citeladder/adapters/kit/testing";
 import { createLogger, LIMITS, type ConnectionKind } from "@citeladder/core";
-import { addConnection, boundedError, clientConnections, createClient } from "@citeladder/db";
+import { addConnection, boundedError, clientConnections, createClient, importReport } from "@citeladder/db";
 import { testDatabaseUrl } from "@citeladder/db/testing";
 import { createApp } from "@citeladder/mocks-server";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -172,6 +172,53 @@ describe.skipIf(adminUrl === undefined)("check_connections writer", () => {
     expect(await tokenOnly(target)).toEqual({
       kind: "down",
       reason: `Set META_GRAPH_BASE_URL and META_AD_ACCOUNT_${demo.clientId.toUpperCase()} for this Meta token`,
+    });
+  });
+
+  it("checks Flipkart through the Seller API and report uploads by the newest imported period", async () => {
+    const db = demo.database.db;
+    const suffix = demo.clientId.toUpperCase();
+    const target = (kind: "flipkart_seller" | "report_upload", externalRef: string) => ({
+      clientId: demo.clientId,
+      kind,
+      externalRef,
+      timeZone: "Asia/Kolkata",
+    });
+    const bare = connectionProbeFromEnv({}, { db, settings, contactKeySecret: "x".repeat(16) });
+    expect(await bare(target("flipkart_seller", "seller-1"))).toEqual({
+      kind: "not_configured",
+      reason: `Not configured: set FLIPKART_APP_ID_${suffix} and FLIPKART_CLIENT_SECRET_${suffix}`,
+    });
+    const probe = connectionProbeFromEnv(
+      {
+        FLIPKART_API_BASE: `${ORIGIN}/flipkart`,
+        [`FLIPKART_APP_ID_${suffix}`]: "app",
+        [`FLIPKART_CLIENT_SECRET_${suffix}`]: "secret",
+      },
+      { db, settings, contactKeySecret: "x".repeat(16) },
+    );
+    expect(await probe(target("flipkart_seller", "seller-1"))).toMatchObject({ kind: "ok" });
+    expect(await probe(target("report_upload", "walmart"))).toEqual({
+      kind: "down",
+      reason: `"walmart" is not a marketplace channel`,
+    });
+    expect(await probe(target("report_upload", "zepto"))).toEqual({
+      kind: "down",
+      reason: "No zepto report imported yet",
+    });
+    await importReport(db, {
+      clientId: demo.clientId,
+      channel: "zepto",
+      reportType: "sales_daily",
+      periodFrom: "2026-11-01",
+      periodTo: "2026-11-08",
+      csv: "Date,SKU Number,City,Units Sold,GMV\n2026-11-02,ZEPTO-DHT-00005,Pune,1,799\n",
+      uploadedBy: "test",
+    });
+    expect(await probe(target("report_upload", "Zepto"))).toEqual({
+      kind: "fresh",
+      detail: "zepto reports up to 2026-11-07",
+      dataAt: new Date("2026-11-07T00:00:00+05:30"),
     });
   });
 

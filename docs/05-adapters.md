@@ -30,11 +30,15 @@ Every adapter: typed request/response (zod), retries with backoff on 429/5xx, id
 | `competitorAds` (`competitor-ads`) | Per client competitor list | Manual capture, Meta Ad Library `ads_archive`, provider stub → `competitor_ads` | none | Ad Library URL | Mock server |
 | `mediaGenerator` (`media-generator`) | Install-level | — | `generate` (`api`: `POST <endpoint>/v1/images/generations`; `mcp`: one tool call), person-started only | — | Mock server |
 | `assetStore` (`asset-store`) | Prefix per client in the backup bucket | Private competitor and ad-draft assets | `put`, `get` | — | Unit tests |
+| `flipkartSeller` (`flipkart-seller`) | Seller account per client (self-access app) | Seller-fulfilled order lines (no buyer data), listing price, MRP and stock | none | — | Mock server |
 | `whatsappCloud` (no separate adapter) | WABA per client, connected in Chatwoot | Template approval status (not read yet) | none (sends go through the Chatwoot adapter) | — | Chatwoot adapter tests |
 
 `@citeladder/adapters/meta-ads` writes with a state re-check first (`drifted` / `unchanged` / `refused` / `applied`), Ads Manager links in `links.ts`, contract tests against the in-process mock and its `/_admin/log`. `createAds` (`create-ads.ts`): `POST act_<id>/adimages` (`bytes`), `adcreatives` (`object_story_spec.link_data` on the client's page, `META_PAGE_ID_<SLUG>`), `ads` (`status: PAUSED`), read-back, then `status: ACTIVE`; it stops at the first refused ad and reports live and paused ads.
 
 `@citeladder/adapters/citeladder` reads `GET /v1/projects/<project>/visibility[?week=]` with a bearer token (`CITELADDER_API_BASE`, `CITELADDER_API_TOKEN` sealed in `core.secrets`); a week with no run answers `null`. `citeladderHealth` reads the latest run. Contract test against the in-process mock.
+
+
+`@citeladder/adapters/flipkart-seller` gets a token from `GET <base>/oauth-service/oauth/token?grant_type=client_credentials&scope=Seller_Api` with the client's app id and secret (Basic; `FLIPKART_APP_ID_<SLUG>`, `FLIPKART_CLIENT_SECRET_<SLUG>` sealed in `core.secrets`, `FLIPKART_API_BASE` default `https://api.flipkart.net`), then reads `POST /sellers/v3/shipments/filter/` (`postDispatch` SHIPPED/DELIVERED and `cancelled`, by order date, pages of 20 through `nextPageUrl`) and `GET /sellers/listings/v3/<up to 10 SKUs>` (price, MRP, stock summed over locations). The order filter skips Flipkart Advantage orders; those come from report uploads. Contract test against the in-process mock.
 
 ## Deep links
 
