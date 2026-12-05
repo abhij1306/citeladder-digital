@@ -59,7 +59,7 @@ One row per merged PR (GitHub number in brackets). Builders add their row inside
 | PR-live-eval (#53) | 2026-12-05 | Live writer eval and prompt limit fix |
 | PR-ci-parallel (#54) | 2026-12-05 | CI as parallel jobs behind the `checks` aggregate |
 | PR-mock-cleanup (#55) | 2026-12-05 | Test-only mock server; design HTML and screenshots removed |
-| PR-docs-trim | 2026-12-05 | Docs trimmed to current content; `11-additions` merged; M7 Marketplaces planned |
+| PR-docs-trim (#56) | 2026-12-05 | Docs trimmed to current content; `11-additions` merged; M7 Marketplaces planned |
 
 ## Blocked
 
