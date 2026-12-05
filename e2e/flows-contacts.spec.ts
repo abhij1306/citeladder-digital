@@ -138,7 +138,7 @@ test.describe("contacts and segments on the demo client", () => {
     await page.screenshot({ path: `${shots}/contacts-light.png`, fullPage: true });
   });
 
-  test("validates a new segment and reports that Twenty is not connected", async ({ page }) => {
+  test("validates a new segment and audits the worker's not connected answer", async ({ page }) => {
     await signIn(page);
     await page.goto(`/c/${demo}/contacts`);
     await page.getByRole("button", { name: "New segment" }).click();
@@ -155,6 +155,15 @@ test.describe("contacts and segments on the demo client", () => {
     await expect(dialog.getByRole("alert")).toHaveText("Twenty is not connected for this client, so nothing changed.");
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
+    await page.goto("/admin");
+    await page.getByRole("tab", { name: "Audit log" }).click();
+    await expect(
+      page
+        .getByRole("row")
+        .filter({ hasText: `segment:${demo}:Pune buyers` })
+        .filter({ hasText: "segment.create" })
+        .first(),
+    ).toContainText("admin@cube27.local");
   });
 
   test("renders in dark mode and at phone width without sideways scroll", async ({ page }) => {

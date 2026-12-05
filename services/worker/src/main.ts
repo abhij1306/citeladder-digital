@@ -8,6 +8,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { executionTargetsFromEnv } from "./actions/targets.ts";
 import { adJobDepsFromEnv, createAdWorker } from "./ads/worker.ts";
 import { configFromEnv } from "./config.ts";
+import { createEngineWriteWorker, engineWriteDepsFromEnv } from "./engine-writes/worker.ts";
 import { crmSocialSourcesFromEnv, messagingSourcesFromEnv } from "./engine-sources.ts";
 import { listenHealth } from "./health.ts";
 import { withStoredSecrets } from "./secret-env.ts";
@@ -69,9 +70,15 @@ const workers = createWorkers(
   },
   queues,
 );
-const adWorker = createAdWorker(settings, adJobDepsFromEnv(connection.db, { env: engineEnv, logger }));
+const consoleWorkers = [
+  createAdWorker(settings, adJobDepsFromEnv(connection.db, { env: engineEnv, logger })),
+  createEngineWriteWorker(
+    settings,
+    engineWriteDepsFromEnv(connection.db, { env: engineEnv, logger, fetch, contactKeySecret: config.contactKeySecret }),
+  ),
+];
 const logBullmqError = (error: Error) => logger.error("bullmq error", { error: error.message });
-for (const worker of [...workers, adWorker]) worker.on("error", logBullmqError);
+for (const worker of [...workers, ...consoleWorkers]) worker.on("error", logBullmqError);
 for (const queue of Object.values(queues)) queue.on("error", logBullmqError);
 
 async function syncActiveSchedules(): Promise<void> {
@@ -113,7 +120,7 @@ const resync = setInterval(() => {
 }, SCHEDULE_SYNC_MS);
 const health = await listenHealth(config.healthPort, async () => {
   await connection.db.execute(sql`select 1`);
-  return [...workers, adWorker].every((worker) => worker.isRunning());
+  return [...workers, ...consoleWorkers].every((worker) => worker.isRunning());
 });
 logger.info("worker started", {
   ingest: config.ingestMode,
@@ -127,7 +134,7 @@ async function shutdown(signal: string): Promise<void> {
   logger.info("worker stopping", { signal });
   clearInterval(resync);
   health.close();
-  await closeAll([...workers, adWorker]);
+  await closeAll([...workers, ...consoleWorkers]);
   await closeAll(Object.values(queues));
   await connection.close();
   process.exit(0);

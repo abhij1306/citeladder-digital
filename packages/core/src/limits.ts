@@ -98,6 +98,7 @@ export const LIMITS = {
   adDraftAssets: 60,
   adDraftProducts: 500,
   adCopyStaleSeconds: 120,
+  engineWriteMaxAgeSeconds: 300,
   adUtmReserveBytes: 256,
   adAssetBytes: 20_971_520,
   adPromptChars: 1_000,

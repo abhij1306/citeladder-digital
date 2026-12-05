@@ -1,5 +1,4 @@
-import { LIMITS, localDate } from "@citeladder/core";
-import { z } from "zod";
+import { LIMITS, localDate, testRecipientsSchema } from "@citeladder/core";
 import {
   blankToNull,
   engineHttp,
@@ -347,8 +346,6 @@ export async function pauseCampaign(cfg: ListmonkConfig, input: PauseCampaign): 
   await setStatus(cfg, { id: campaign.id, status: "paused", key: input.idempotencyKey });
   return { kind: "applied", ref: String(campaign.id) };
 }
-
-export const testRecipientsSchema = z.array(z.email()).min(1).max(LIMITS.testSendRecipients);
 
 export type SendTest = { readonly campaignId: number; readonly to: readonly string[]; readonly idempotencyKey: string };
 

@@ -117,7 +117,7 @@ These are visible design or product choices that were recorded as "proposed, nee
 | 24 | Higgsfield's MCP signs in with OAuth, so its token has to be stored by hand under the generator's `secret_ref` | Media generator | Decide where that sign-in token is kept |
 | 25 | The Shopify webhook HMAC is not verified inside n8n. This is mitigated by a secret webhook path, re-reading the customer and consent from Shopify, and pinning links to the shop domain | n8n flow templates | Add a Crypto-node HMAC check |
 | 26 | Every client needs `META_PAGE_ID_<SLUG>`, or launches are refused. The launch measurement window is a fixed 14 days | `launch_ads` | Keep the refusal; decide whether the window becomes per-client |
-| 27 | Console engine writes (Listmonk campaign schedule, pause and test send; n8n flow pause and parameter edits; Twenty new segment) need engine tokens that only the worker holds. Moving them to worker jobs was in progress at handover on branch `pr/fix-console-engine-writes` (see `known-limits.md`) | Campaigns, Flows, Contacts | Worker jobs (keeps tokens worker-only) |
+| 27 | Resolved by PR-27a (#44): Console engine writes (Listmonk campaign schedule, pause and test send; n8n flow pause and parameter edits; Twenty new segment) now run as worker jobs, so engine tokens stay worker-only. Nothing left for the owner to decide | Campaigns, Flows, Contacts | — |
 
 ## 5. Deferred work and known limits (summary)
 
@@ -125,7 +125,7 @@ The full list is in [`known-limits.md`](known-limits.md). The main items:
 
 - The live agent eval was never run (no API key in the build). Instructions are untuned against a model.
 - Platform MCP servers (Google Ads, Meta Ads, GA4, CiteLadder): the managed runtime sends them the per-run bearer token, and the install points at one URL per platform, not per client. Real servers need a gateway that accepts the token and maps the client to its account.
-- Production configuration gaps: the worker container does not receive the per-client non-secret settings, and Console engine writes are being moved to worker jobs.
+- Production configuration gaps: the worker container does not receive the per-client non-secret settings.
 - Client ids: the engine bootstrap accepts only lowercase letters, digits and hyphens, and the Console only lowercase letters, digits and underscores, so use letters and digits only. Media generator credentials must be sealed with `secrets.ts put`.
 - Nothing writes per-flow orders and revenue, `connections.last_sync_at` and `state` (wizard-added connections stay "Off"), segment membership from rules, or segment AI notes.
 - No worker schedule pulls Meta Ad Library ads yet. Competitor ads come from the seeded data until that schedule exists.

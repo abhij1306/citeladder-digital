@@ -165,7 +165,6 @@ services:
       CF_ACCESS_TEAM_DOMAIN: ${CF_ACCESS_TEAM_DOMAIN:-}
       CF_ACCESS_AUD: ${CF_ACCESS_AUD:-}
       CONSOLE_ADMIN_EMAIL: ${ADMIN_EMAIL:?}
-      CONTACT_KEY_SECRET: ${CONTACT_KEY_SECRET:?}
       INR_PER_USD: ${INR_PER_USD:-}
     volumes:
       - competitor-assets:/data/competitor-assets

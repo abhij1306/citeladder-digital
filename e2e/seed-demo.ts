@@ -13,7 +13,7 @@ export default function seedDemo(): (() => void) | undefined {
   if (!process.env["REDIS_URL"]) return undefined;
   const children = [
     start("mocks/server/src/main.ts", { MOCKS_PORT: E2E_MOCKS_PORT, MOCKS_HOST: "127.0.0.1" }),
-    start("services/worker/src/bin/ad-worker.ts", { ...E2E_GENERATOR_SECRETS, AGENT_RUNTIME: "fake" }),
+    start("services/worker/src/bin/console-workers.ts", { ...E2E_GENERATOR_SECRETS, AGENT_RUNTIME: "fake" }),
   ];
   return () => {
     for (const child of children) child.kill("SIGTERM");

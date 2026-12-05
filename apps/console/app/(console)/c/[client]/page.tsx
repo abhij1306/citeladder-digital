@@ -1,5 +1,5 @@
 import { newCampaignUrl } from "@citeladder/adapters/listmonk";
-import { createLogger, DEMO_CLIENT_SLUG, localDate } from "@citeladder/core";
+import { DEMO_CLIENT_SLUG, localDate } from "@citeladder/core";
 import { homeData } from "@citeladder/db";
 import {
   Badge,
@@ -23,7 +23,7 @@ import {
 } from "@citeladder/ui";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { engineLinks } from "@/lib/campaign-writes";
+import { engineLinks } from "@/lib/engine-links";
 import { requireClient } from "@/lib/clients";
 import { database } from "@/lib/db";
 import { homeView, type HomeView } from "@/lib/home";
@@ -33,8 +33,6 @@ import { ShareReport } from "./share-report";
 import { RunSkillLink } from "@/components/run-skill-link";
 
 export const metadata: Metadata = { title: "Home" };
-
-const logger = createLogger("console:home");
 
 function single(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
@@ -219,7 +217,7 @@ export default async function ClientHomePage({ params, searchParams }: Readonly<
     period: months.period,
     previous: months.previous,
   });
-  const links = engineLinks(process.env, { fetch, logger });
+  const links = engineLinks(process.env);
   const view = homeView(data, months);
   const sample = client.id === DEMO_CLIENT_SLUG ? " · Sample data" : "";
   return (

@@ -1,10 +1,10 @@
-import { AD_COPY_JOB, adCopyResultSchema } from "@citeladder/core";
+import { AD_COPY_JOB, AD_QUEUE, adCopyResultSchema } from "@citeladder/core";
 import { failCopy, setCopyWriting } from "@citeladder/db";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { problem, readJson } from "@/lib/api";
 import { COPY_WAIT_MS, draftRequest } from "@/lib/ad-draft-api";
-import { runAdJob } from "@/lib/agent-queue";
+import { runWaitedJob } from "@/lib/agent-queue";
 
 export async function POST(request: Request, context: RouteContext<"/api/c/[client]/ad-drafts/[id]/copy">) {
   const scoped = await draftRequest(await context.params);
@@ -14,9 +14,14 @@ export async function POST(request: Request, context: RouteContext<"/api/c/[clie
   const { db, client, draft } = scoped.scope;
   const scope = { clientId: client.id, draftId: draft.id };
   if (!(await setCopyWriting(db, scope))) return NextResponse.json({ outcome: { kind: "pending" } });
-  const answer = await runAdJob(
+  const answer = await runWaitedJob(
     process.env,
-    { name: AD_COPY_JOB, data: scope, jobId: `${AD_COPY_JOB}--${client.id}--${draft.id}--${Date.now()}` },
+    {
+      queue: AD_QUEUE,
+      name: AD_COPY_JOB,
+      data: scope,
+      jobId: `${AD_COPY_JOB}--${client.id}--${draft.id}--${Date.now()}`,
+    },
     COPY_WAIT_MS,
   );
   switch (answer.kind) {
@@ -26,6 +31,9 @@ export async function POST(request: Request, context: RouteContext<"/api/c/[clie
     }
     case "pending":
       return NextResponse.json({ outcome: { kind: "pending" } });
+    case "job_failed":
+      await failCopy(db, { ...scope, reason: "The copy job failed. Try again in a minute." });
+      return problem("unavailable");
     case "unavailable":
       await failCopy(db, { ...scope, reason: "The job queue did not answer. Try again in a minute." });
       return problem("unavailable");

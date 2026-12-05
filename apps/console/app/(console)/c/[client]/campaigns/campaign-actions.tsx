@@ -15,27 +15,23 @@ import {
   Text,
 } from "@citeladder/ui";
 import { ChevronDown, ExternalLink, MoreHorizontal } from "lucide-react";
+import { engineAnswerSchema, type EngineAnswer } from "@citeladder/core";
 import { useRef, useState, type FormEvent } from "react";
 import { z } from "zod";
 import type { RowMenu } from "@/lib/campaigns";
+import { freshKey, keyForChange, queuedText, type HeldKey } from "@/lib/send-write";
 
 const VERBS = ["schedule", "pause", "test"] as const;
 type Verb = (typeof VERBS)[number];
 type CampaignTarget = { readonly ref: string; readonly name: string };
 
-const outcomeSchema = z.object({
-  outcome: z.discriminatedUnion("kind", [
-    z.object({ kind: z.enum(["applied", "unchanged"]), ref: z.string() }),
-    z.object({ kind: z.enum(["drifted", "refused"]), note: z.string() }),
-    z.object({ kind: z.enum(["not_connected", "unsupported", "past", "failed"]) }),
-  ]),
-});
 const problemSchema = z.object({ error: z.object({ fields: z.array(z.string()).default([]) }) });
 
 type Sent =
   | { readonly kind: "done" }
   | { readonly kind: "field"; readonly text: string }
-  | { readonly kind: "notice"; readonly text: string };
+  | { readonly kind: "notice"; readonly text: string }
+  | { readonly kind: "waiting"; readonly text: string };
 
 const FAILED = "The change was not sent. Check your connection and try again.";
 const DONE = "Listmonk has the change. This table shows it after the next engine sync.";
@@ -70,16 +66,16 @@ async function sendChange(url: string, body: unknown, verb: Verb): Promise<Sent>
       const fields = problemSchema.safeParse(json);
       return fields.success && fields.data.error.fields.length > 0
         ? { kind: "field", text: copy[verb].invalid }
-        : { kind: "notice", text: FAILED };
+        : { kind: "waiting", text: FAILED };
     }
-    const parsed = outcomeSchema.safeParse(json);
-    return parsed.success ? outcomeText(parsed.data.outcome) : { kind: "notice", text: FAILED };
+    const parsed = engineAnswerSchema.safeParse(json);
+    return parsed.success ? outcomeText(parsed.data.outcome) : { kind: "waiting", text: FAILED };
   } catch {
-    return { kind: "notice", text: FAILED };
+    return { kind: "waiting", text: FAILED };
   }
 }
 
-function outcomeText(outcome: z.output<typeof outcomeSchema>["outcome"]): Sent {
+function outcomeText(outcome: EngineAnswer): Sent {
   switch (outcome.kind) {
     case "applied":
     case "unchanged":
@@ -99,6 +95,18 @@ function outcomeText(outcome: z.output<typeof outcomeSchema>["outcome"]): Sent {
       };
     case "past":
       return { kind: "field", text: "Choose a valid time in the future." };
+    case "expired":
+      return {
+        kind: "notice",
+        text: "The change waited too long for the worker, so nothing changed. Send it again if it is still wanted.",
+      };
+    case "queued":
+      return { kind: "waiting", text: queuedText("Listmonk") };
+    case "unavailable":
+      return {
+        kind: "waiting",
+        text: "The worker did not take the change. Reload the page to check the campaign before trying again.",
+      };
     default: {
       const unreachable: never = outcome;
       return unreachable;
@@ -106,19 +114,18 @@ function outcomeText(outcome: z.output<typeof outcomeSchema>["outcome"]): Sent {
   }
 }
 
-function bodyFor(verb: Verb, input: { value: string; key: string }) {
+function bodyFor(verb: Verb, value: string) {
   switch (verb) {
     case "schedule":
-      return { at: input.value, key: input.key };
+      return { at: value };
     case "pause":
-      return { key: input.key };
+      return {};
     case "test":
       return {
-        to: input.value
+        to: value
           .split(",")
           .map((address) => address.trim())
           .filter((address) => address !== ""),
-        key: input.key,
       };
     default: {
       const unreachable: never = verb;
@@ -131,9 +138,15 @@ function ChangeForm({
   verb,
   url,
   timeZone,
-  onPending,
-}: Readonly<{ verb: Verb; url: string; timeZone: string; onPending: (pending: boolean) => void }>) {
-  const [key] = useState(() => crypto.randomUUID());
+  held,
+  onSent,
+}: Readonly<{
+  verb: Verb;
+  url: string;
+  timeZone: string;
+  held: HeldKey;
+  onSent: (sent: { pending: boolean; held?: HeldKey }) => void;
+}>) {
   const [value, setValue] = useState("");
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Sent | undefined>();
@@ -146,10 +159,12 @@ function ChangeForm({
       return;
     }
     setBusy(true);
-    onPending(true);
-    const sent = await sendChange(url, bodyFor(verb, { value, key }), verb);
+    onSent({ pending: true });
+    const body = bodyFor(verb, value);
+    const used = keyForChange(held, { verb, body });
+    const sent = await sendChange(url, { ...body, key: used.key }, verb);
     setBusy(false);
-    onPending(false);
+    onSent({ pending: false, held: sent.kind === "waiting" ? used : freshKey() });
     setResult(sent);
     if (sent.kind === "field") document.getElementById(fieldId)?.focus();
   };
@@ -201,6 +216,11 @@ function ChangeForm({
           {notice}
         </Text>
       ) : null}
+      {result?.kind === "waiting" ? (
+        <Text as="p" role="status" className="m-0">
+          {result.text}
+        </Text>
+      ) : null}
       <div className="flex justify-end gap-2">
         <DialogClose asChild>
           <Button variant="ghost" disabled={busy}>
@@ -235,7 +255,12 @@ export function CampaignRowActions({
   const trigger = useRef<HTMLButtonElement>(null);
   const [verb, setVerb] = useState<Verb | undefined>();
   const [pending, setPending] = useState(false);
+  const [held, setHeld] = useState(freshKey);
   if (menu.kind === "none") return null;
+  const sentChange = (sent: { pending: boolean; held?: HeldKey }) => {
+    setPending(sent.pending);
+    if (sent.held !== undefined) setHeld(sent.held);
+  };
   const url = (chosen: Verb) => `/api/c/${clientId}/campaigns/${encodeURIComponent(campaign.ref)}/${chosen}`;
   return (
     <>
@@ -285,7 +310,7 @@ export function CampaignRowActions({
               trigger.current?.focus();
             }}
           >
-            <ChangeForm verb={verb} url={url(verb)} timeZone={timeZone} onPending={setPending} />
+            <ChangeForm verb={verb} url={url(verb)} timeZone={timeZone} held={held} onSent={sentChange} />
           </DialogContent>
         )}
       </Dialog>
