@@ -252,6 +252,35 @@
   }
 }
 
+@property --edge-fade-start {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --edge-fade-end {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@keyframes cl-edge-fade {
+  from {
+    --edge-fade-start: 0px;
+    --edge-fade-end: var(--edge-fade);
+  }
+  8% {
+    --edge-fade-start: var(--edge-fade);
+  }
+  92% {
+    --edge-fade-end: var(--edge-fade);
+  }
+  to {
+    --edge-fade-start: var(--edge-fade);
+    --edge-fade-end: 0px;
+  }
+}
+
 @keyframes cl-pulse {
   50% {
     opacity: 0.35;
@@ -285,6 +314,19 @@
 
   .live-mark {
     animation: cl-pulse 1.6s ease-in-out infinite;
+  }
+
+  .edge-fade-x {
+    --edge-fade: 32px;
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      #000 var(--edge-fade-start),
+      #000 calc(100% - var(--edge-fade-end)),
+      transparent
+    );
+    animation: cl-edge-fade linear both;
+    animation-timeline: scroll(x self);
   }
 
   .primary-depth {

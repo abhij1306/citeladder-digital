@@ -33,6 +33,17 @@ x-asset-env: &asset-env
   BACKUP_S3_PREFIX: ${BACKUP_S3_PREFIX:-}
   ASSET_LOCAL_DIR: /data/competitor-assets
 
+x-engine-urls: &engine-urls
+  LISTMONK_BASE_URL: http://listmonk:9000
+  N8N_BASE_URL: http://n8n:5678
+  TWENTY_BASE_URL: http://twenty:3000
+  POSTIZ_BASE_URL: http://postiz:5000
+
+x-engine-links: &engine-links
+  LISTMONK_PUBLIC_URL: https://mail.${BASE_DOMAIN:?}
+  N8N_PUBLIC_URL: https://flows.${BASE_DOMAIN:?}
+  POSTIZ_PUBLIC_URL: https://social.${BASE_DOMAIN:?}
+
 x-app: &app
   restart: unless-stopped
   init: true
@@ -149,7 +160,7 @@ services:
     profiles: [console]
     image: citeladder/console:${APP_VERSION:-local}
     environment:
-      <<: [*app-env, *asset-env]
+      <<: [*app-env, *asset-env, *engine-urls, *engine-links]
       AUTH_MODE: access
       CF_ACCESS_TEAM_DOMAIN: ${CF_ACCESS_TEAM_DOMAIN:-}
       CF_ACCESS_AUD: ${CF_ACCESS_AUD:-}
@@ -179,7 +190,8 @@ services:
     profiles: [worker]
     image: citeladder/worker:${APP_VERSION:-local}
     environment:
-      <<: [*mcp-env, *asset-env]
+      <<: [*mcp-env, *asset-env, *engine-urls]
+      CHATWOOT_BASE_URL: http://chatwoot:3000
       APP_ENCRYPTION_KEY: ${APP_ENCRYPTION_KEY:?}
       CONTACT_KEY_SECRET: ${CONTACT_KEY_SECRET:?}
       INGEST_MODE: ${INGEST_MODE:-fixture}

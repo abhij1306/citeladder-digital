@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import {
   campaignRefSchema,
   changeSchemas,
+  engineLinkBase,
   engineLinks,
   localTimeToInstant,
   NOBODY_CONSENTED,
@@ -140,5 +141,22 @@ describe("campaign writes from the Console", () => {
       listmonkWrites: true,
       postiz: "https://social.test",
     });
+  });
+
+  it("links the browser to public engine addresses while writes keep the internal one", () => {
+    const env = {
+      ...ENV,
+      LISTMONK_PUBLIC_URL: "https://mail.example.test",
+      POSTIZ_BASE_URL: "http://postiz:5000",
+      POSTIZ_PUBLIC_URL: "https://social.example.test",
+      N8N_BASE_URL: "http://n8n:5678",
+      N8N_PUBLIC_URL: " ",
+    };
+    expect(engineLinks(env, { fetch, logger })).toEqual({
+      listmonk: "https://mail.example.test",
+      listmonkWrites: true,
+      postiz: "https://social.example.test",
+    });
+    expect(engineLinkBase(env, "N8N")).toBe("http://n8n:5678");
   });
 });

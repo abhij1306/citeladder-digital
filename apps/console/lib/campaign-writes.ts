@@ -85,11 +85,17 @@ export type WriteRequest = {
   readonly change: CampaignChange;
 };
 
+export type LinkedEngine = "LISTMONK" | "POSTIZ" | "N8N";
+
+export function engineLinkBase(env: NodeJS.ProcessEnv, engine: LinkedEngine): string | null {
+  return blankToNull(env[`${engine}_PUBLIC_URL`]) ?? blankToNull(env[`${engine}_BASE_URL`]);
+}
+
 export function engineLinks(env: NodeJS.ProcessEnv, deps: Pick<WriteDeps, "fetch" | "logger">): EngineLinks {
   return {
-    listmonk: blankToNull(env["LISTMONK_BASE_URL"]),
+    listmonk: engineLinkBase(env, "LISTMONK"),
     listmonkWrites: listmonkHttpFromEnv(env, deps) !== null,
-    postiz: blankToNull(env["POSTIZ_BASE_URL"]),
+    postiz: engineLinkBase(env, "POSTIZ"),
   };
 }
 

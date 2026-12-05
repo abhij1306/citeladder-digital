@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
@@ -14,7 +14,7 @@ const serviceSchema = z.object({
   restart: z.string().optional(),
   profiles: z.array(z.string()).optional(),
   healthcheck: z.object({ test: z.array(z.string()) }).optional(),
-  ports: z.array(z.object({ host_ip: z.string().optional() })).optional(),
+  ports: z.array(z.object({ host_ip: z.string().optional(), target: z.number().optional() })).optional(),
   build: z.object({ dockerfile: z.string(), args: z.record(z.string(), z.string()).optional() }).optional(),
   environment: z.record(z.string(), z.string().nullable()).optional(),
 });
@@ -23,6 +23,33 @@ const composeSchema = z.object({
   secrets: z.record(z.string(), z.object({ file: z.string() })).optional(),
 });
 const packageSchema = z.object({ name: z.string(), scripts: z.record(z.string(), z.string()).optional() });
+
+const appSources = { console: "apps/console", worker: "services/worker" } as const;
+const ENGINE_URL_READ = /env\[\s*"([A-Z0-9]+)_BASE_URL"\s*\]/g;
+const ADAPTER_IMPORT = /@citeladder\/adapters\/([a-z0-9-]+)/g;
+
+function sourceFiles(dir: string): string[] {
+  return readdirSync(join(root, dir), { recursive: true, encoding: "utf8" })
+    .filter((file) => /\.tsx?$/.test(file) && !file.includes("node_modules") && !/\.test\.tsx?$/.test(file))
+    .map((file) => join(dir, file));
+}
+
+function matches(files: readonly string[], pattern: RegExp): Set<string> {
+  return new Set(
+    files.flatMap((file) => [...readFileSync(join(root, file), "utf8").matchAll(pattern)].map((m) => m[1] ?? "")),
+  );
+}
+
+function engineUrlsRead(appDir: string): Set<string> {
+  const appFiles = sourceFiles(appDir);
+  const adapters = [...matches(appFiles, ADAPTER_IMPORT)].filter((name) =>
+    existsSync(join(root, "packages/adapters", name)),
+  );
+  return matches(
+    [...appFiles, ...adapters.flatMap((name) => sourceFiles(join("packages/adapters", name)))],
+    ENGINE_URL_READ,
+  );
+}
 
 const dockerAvailable = spawnSync("docker", ["compose", "version"]).status === 0;
 
@@ -149,6 +176,32 @@ describe.skipIf(!dockerAvailable)("production compose", () => {
     for (const name of ["listmonk", "n8n", "twenty", "chatwoot", "postiz", "metabase"]) {
       expect(env("engine-db", `ENGINE_DB_PASSWORD_${name.toUpperCase()}`), name).toBe(`ci-only-${name}-db`);
     }
+  });
+
+  it.each(Object.entries(appSources))(
+    "points every engine base URL %s reads at the engine's compose service and port",
+    (app, dir) => {
+      const services = appsConfig("*");
+      const environment = services[app]?.environment ?? {};
+      const engines = [...engineUrlsRead(dir)].filter((name) => services[name.toLowerCase()] !== undefined);
+      expect(engines.length, app).toBeGreaterThan(0);
+      for (const name of engines) {
+        const value = environment[`${name}_BASE_URL`];
+        expect(value, `${app} ${name}_BASE_URL`).toEqual(expect.stringMatching(/^http:\/\//));
+        const url = new URL(value ?? "");
+        const service = name.toLowerCase();
+        expect(url.hostname, `${app} ${name}_BASE_URL`).toBe(service);
+        const targets = (services[service]?.ports ?? []).map((port) => String(port.target));
+        expect(targets, `${app} ${name}_BASE_URL`).toContain(url.port);
+      }
+    },
+  );
+
+  it("links the Console's engine buttons to the public engine hosts", () => {
+    const environment = appsConfig("console").console?.environment ?? {};
+    expect(environment["LISTMONK_PUBLIC_URL"]).toBe("https://mail.citeladder.test");
+    expect(environment["N8N_PUBLIC_URL"]).toBe("https://flows.citeladder.test");
+    expect(environment["POSTIZ_PUBLIC_URL"]).toBe("https://social.citeladder.test");
   });
 
   it("gives each app profile to exactly its own service", () => {

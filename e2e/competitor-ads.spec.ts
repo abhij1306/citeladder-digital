@@ -45,7 +45,7 @@ test.describe("Competitor ads on the demo client", () => {
     await expect(page.getByRole("heading", { level: 1, name: "Competitor ads" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Competitor ads" })).toHaveAttribute("aria-current", "page");
     await expect(page.getByRole("banner")).toContainText("40 ads from 4 competitors · Sample data");
-    await expect(brief(page)).toContainText("24 Nov 2026 to 30 Nov 2026");
+    await expect(brief(page)).toContainText("24–30 Nov 2026");
     await expect(brief(page)).toContainText(/Long runners\s*8/);
     await expect(brief(page)).toContainText("Social proof: Cosy Weave, Little Nest Store, Rival Linen Co");
     await expect(brief(page)).toContainText("Cosy Weave: Festival and Gifting, Free Christmas gift tag");

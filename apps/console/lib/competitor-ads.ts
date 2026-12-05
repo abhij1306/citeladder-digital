@@ -11,6 +11,7 @@ import {
   type Display,
 } from "@citeladder/core";
 import type { CompetitorAdCard, CompetitorAdsBoard, CompetitorBriefAction } from "@citeladder/db";
+import { rangeLabel } from "./campaigns";
 import { ANGLE_LABELS } from "./competitor-labels";
 
 const DAY_MS = 86_400_000;
@@ -187,7 +188,7 @@ export function competitorAdsView(
     competitors: board.competitors,
     recheckDue: ads.filter((ad) => ad.recheckDue).length,
     brief: {
-      week: `${formatLocalDate(week)} to ${formatLocalDate(addDays(board.asOf, -1))}`,
+      week: rangeLabel({ from: week, to: addDays(board.asOf, -1) }),
       thin: seen === 0,
       seen,
       longRunners,

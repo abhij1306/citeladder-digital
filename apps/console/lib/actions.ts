@@ -378,7 +378,7 @@ export function executorNote(proposal: Proposal): string {
 
 export type EvidenceTable = {
   readonly key: string;
-  readonly columns: readonly { readonly key: string; readonly label: string }[];
+  readonly columns: readonly { readonly key: string; readonly label: string; readonly numeric: boolean }[];
   readonly rows: readonly (readonly Display[])[];
   readonly source: string;
 };
@@ -393,10 +393,17 @@ export const SOURCE_NAMES: Readonly<Record<Evidence["source"], string>> = {
 
 const numeric = z.union([z.number(), z.string().regex(/^-?\d+(\.\d+)?$/)]).transform(Number);
 
+const SHARE_KEY = /(^|_)(share|lost_budget|lost_rank)$/;
+const ID_KEY = /(^|_)id$/;
+
 export function cellText(column: string, value: unknown): Display {
   if (value === null || value === undefined) return { kind: "absent", reason: "not_measured" };
+  if (ID_KEY.test(column)) return shown(String(value));
   const number = numeric.safeParse(value);
   if (number.success && MONEY_KEY.test(column)) return shown(formatInr(number.data));
+  if (number.success && SHARE_KEY.test(column) && Math.abs(number.data) <= 1) {
+    return shown(`${Math.round(number.data * 100)}%`);
+  }
   if (number.success) return shown(Number.isInteger(number.data) ? formatCount(number.data) : String(number.data));
   return shown(typeof value === "string" || typeof value === "boolean" ? String(value) : JSON.stringify(value));
 }
@@ -406,11 +413,29 @@ function tableOf(
   meta: { key: string; source: string },
 ): EvidenceTable {
   const columns = [...new Set(records.flatMap((record) => Object.keys(record)))];
+  const isNumeric = (column: string) => {
+    const values = records.map((record) => record[column]).filter((value) => value !== null && value !== undefined);
+    return !ID_KEY.test(column) && values.length > 0 && values.every((value) => numeric.safeParse(value).success);
+  };
   return {
     ...meta,
-    columns: columns.map((column) => ({ key: column, label: humanize(column) })),
+    columns: columns.map((column) => ({ key: column, label: humanize(column), numeric: isNumeric(column) })),
     rows: records.map((record) => columns.map((column) => cellText(column, record[column]))),
   };
+}
+
+const recordSchema = z.record(z.string(), z.unknown());
+
+function scalars(record: Readonly<Record<string, unknown>>): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(record).filter(([, value]) => value === null || typeof value !== "object"));
+}
+
+function platformRecords(result: Readonly<Record<string, unknown>>): Record<string, unknown>[] {
+  for (const value of Object.values(result)) {
+    const rows = z.array(recordSchema).min(1).safeParse(value);
+    if (rows.success) return rows.data.map(scalars);
+  }
+  return [scalars(result)];
 }
 
 export function evidenceTables(evidence: readonly Evidence[]): EvidenceTable[] {
@@ -419,10 +444,7 @@ export function evidenceTables(evidence: readonly Evidence[]): EvidenceTable[] {
     if (item.source === "sql") {
       return tableOf(item.snapshot, { key, source: `${SOURCE_NAMES.sql} (${formatCount(item.rows)} rows)` });
     }
-    const flat = Object.fromEntries(
-      Object.entries(item.result).filter(([, value]) => value === null || typeof value !== "object"),
-    );
-    return tableOf([flat], { key, source: `${SOURCE_NAMES[item.source]} (${item.call})` });
+    return tableOf(platformRecords(item.result), { key, source: `${SOURCE_NAMES[item.source]} (${item.call})` });
   });
 }
 

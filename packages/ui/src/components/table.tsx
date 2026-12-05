@@ -7,7 +7,10 @@ export function Table({ className, minWidth, label, style, ...props }: Readonly<
   const scrolls = minWidth !== undefined;
   return (
     <div
-      className="min-w-0 overflow-x-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+      className={cn(
+        "min-w-0 overflow-x-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+        scrolls && "edge-fade-x",
+      )}
       {...(scrolls ? { tabIndex: 0 } : {})}
       {...(scrolls && label !== undefined ? { role: "region", "aria-label": label } : {})}
     >

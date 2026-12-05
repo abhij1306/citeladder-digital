@@ -105,7 +105,7 @@ function EvidenceCard({ detail }: Readonly<{ detail: ActionDetail }>) {
                 <TableHeader>
                   <TableRow className="hover:bg-transparent">
                     {table.columns.map((column, index) => (
-                      <TableHead key={column.key} identity={index === 0}>
+                      <TableHead key={column.key} identity={index === 0} numeric={index > 0 && column.numeric}>
                         {column.label}
                       </TableHead>
                     ))}
@@ -115,7 +115,11 @@ function EvidenceCard({ detail }: Readonly<{ detail: ActionDetail }>) {
                   {table.rows.map((cells, row) => (
                     <TableRow key={`${table.key}-${row}`}>
                       {cells.map((cell, index) => (
-                        <TableCell key={table.columns[index]?.key} identity={index === 0} numeric={index > 0}>
+                        <TableCell
+                          key={table.columns[index]?.key}
+                          identity={index === 0}
+                          numeric={index > 0 && table.columns[index]?.numeric === true}
+                        >
                           {index === 0 && cell.kind === "shown" ? (
                             <span className="block truncate" title={cell.text}>
                               {cell.text}

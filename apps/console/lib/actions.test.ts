@@ -144,6 +144,39 @@ describe("Action detail view", () => {
     ]);
   });
 
+  it("shows a platform result's rows, with shares as percentages and text columns left-aligned", () => {
+    const [table] = evidenceTables([
+      {
+        source: "google_ads",
+        call: "google_ads.impression_share",
+        result: {
+          window: { start_date: "2026-11-17", end_date: "2026-11-30" },
+          campaigns: [
+            {
+              name: "Shopping: knitted bed cover sets",
+              campaign_id: "5000001001",
+              lost_budget: 0.2179,
+              days_measured: 14,
+            },
+            { name: "Search: brand", campaign_id: "5000001002", lost_budget: null, days_measured: 14 },
+          ],
+        },
+      },
+    ]);
+    expect(table?.columns).toEqual([
+      { key: "name", label: "Name", numeric: false },
+      { key: "campaign_id", label: "Campaign id", numeric: false },
+      { key: "lost_budget", label: "Lost budget", numeric: true },
+      { key: "days_measured", label: "Days measured", numeric: true },
+    ]);
+    expect(table?.rows[0]?.slice(1, 3)).toEqual([
+      { kind: "shown", text: "5000001001" },
+      { kind: "shown", text: "22%" },
+    ]);
+    expect(table?.rows[1]?.[2]).toEqual({ kind: "absent", reason: "not_measured" });
+    expect(table?.source).toBe("Google Ads MCP (google_ads.impression_share)");
+  });
+
   it("renders evidence as tables with sources and the timeline newest first", () => {
     const [sql, meta] = evidenceTables(detail.evidence);
     expect(sql?.columns.map((column) => column.label)).toEqual(["Campaign", "Spend", "Orders"]);
@@ -156,6 +189,7 @@ describe("Action detail view", () => {
     ]);
     expect(sql?.source).toBe("Warehouse query (2 rows)");
     expect(meta?.columns.map((column) => column.label)).toEqual(["Orders"]);
+    expect(sql?.columns.map((column) => column.numeric)).toEqual([false, true, true]);
     expect(timeline(detail, TZ)).toEqual([
       {
         id: "e2",

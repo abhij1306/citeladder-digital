@@ -202,7 +202,7 @@ export function calendarDays(
   });
 }
 
-function rangeLabel(range: PeriodRange): string {
+export function rangeLabel(range: Readonly<Pick<PeriodRange, "from" | "to">>): string {
   const from = utcDay(range.from);
   const to = utcDay(range.to);
   const sameMonth = from.getUTCMonth() === to.getUTCMonth() && from.getUTCFullYear() === to.getUTCFullYear();
