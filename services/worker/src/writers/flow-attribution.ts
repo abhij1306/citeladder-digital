@@ -3,6 +3,7 @@ import { cleanObject, cleanTablesFor, type Database } from "@citeladder/db";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 import { isCountedOrder } from "../match/rules.ts";
+import { landingParams } from "../refresh/shopify.ts";
 import { FLOW_SEND_STEPS, type SendStep } from "@citeladder/adapters/n8n";
 
 export type AttributionFlow = {
@@ -178,9 +179,8 @@ const orderSchema = z.object({
   cancelled: z.boolean(),
 });
 
-function utmContentOf(landingSite: string | null): string | null {
-  const query = landingSite?.split("?")[1];
-  return query === undefined ? null : new URLSearchParams(query).get("utm_content");
+export function utmContentOf(landingSite: string | null): string | null {
+  return landingParams(landingSite).get("utm_content");
 }
 
 export type AttributionScope = { readonly clientId: string; readonly timeZone: string; readonly now: Date };

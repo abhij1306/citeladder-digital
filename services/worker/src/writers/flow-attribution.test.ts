@@ -3,7 +3,7 @@ import { testDatabaseUrl } from "@citeladder/db/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { runJob } from "../jobs.ts";
 import { createDemoClient, demoDeps, runInline, TEST_NOW, type DemoClient } from "../test-support.ts";
-import { attributeFlowOrders, type AttributionOrder, type FlowStepDayRow } from "./flow-attribution.ts";
+import { attributeFlowOrders, utmContentOf, type AttributionOrder, type FlowStepDayRow } from "./flow-attribution.ts";
 
 const adminUrl = testDatabaseUrl();
 
@@ -95,6 +95,12 @@ describe("flow attribution rule", () => {
     ]);
     expect(credited({ utmCampaign: "abandoned_checkout", utmContent: "banner" })).toEqual(["Email offer"]);
     expect(credited({ codes: ["CART5"], utmContent: "whatsapp_reminder" })).toEqual(["Email offer"]);
+  });
+
+  it("reads utm_content from the landing link without its fragment", () => {
+    expect(utmContentOf("/products/a?utm_campaign=x&utm_content=whatsapp_reminder#reviews")).toBe("whatsapp_reminder");
+    expect(utmContentOf("/products/a#top")).toBeNull();
+    expect(utmContentOf(null)).toBeNull();
   });
 
   it("counts only orders within 7 days after a day the flow sent, and none before it", () => {

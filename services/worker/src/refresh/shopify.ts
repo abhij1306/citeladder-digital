@@ -83,7 +83,7 @@ function parseAll<T>(rows: readonly RawRow[], schema: z.ZodType<T>): T[] {
   return rows.map((row) => schema.parse(row.data));
 }
 
-function landingParams(landingSite: string | null): URLSearchParams {
+export function landingParams(landingSite: string | null): URLSearchParams {
   if (landingSite === null) return new URLSearchParams();
   try {
     return new URL(landingSite, "https://shop.invalid").searchParams;
