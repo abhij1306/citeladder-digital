@@ -1,5 +1,5 @@
 import { addDays, CHECK_NAMES, LIMITS, localDate, zonedMidnight } from "@citeladder/core";
-import { actionDetail, editableFields, type ActionDetail } from "@citeladder/db";
+import { actionDetail, draftChoices, editableFields, type ActionDetail } from "@citeladder/db";
 import {
   Badge,
   Card,
@@ -35,6 +35,7 @@ import {
 } from "@/lib/actions";
 import { requireClient } from "@/lib/clients";
 import { database } from "@/lib/db";
+import { NewDraft } from "../../creatives/new-draft";
 import { MarkDone, ReviewDecision, type EditableAmount } from "./decision";
 
 export const metadata: Metadata = { title: "Action" };
@@ -257,6 +258,17 @@ export default async function ActionDetailPage({ params }: Readonly<PageProps<"/
     : null;
   if (detail === null) notFound();
   const timeZone = client.timezone;
+  const choices = detail.proposal.type === "creative_brief" ? await draftChoices(database(), client.id) : null;
+  const newDraft =
+    detail.proposal.type === "creative_brief" && choices !== null && choices.campaigns.length > 0 ? (
+      <NewDraft
+        clientId={client.id}
+        campaigns={choices.campaigns}
+        products={choices.products}
+        brief={detail.proposal.brief}
+        briefActionId={detail.id}
+      />
+    ) : null;
   return (
     <PageFrame
       width="reading"
@@ -279,7 +291,7 @@ export default async function ActionDetailPage({ params }: Readonly<PageProps<"/
         </div>
         <aside aria-label="Change and decision" className="flex min-w-0 flex-col gap-4">
           <Card aria-labelledby="action-change">
-            <CardHeader titleId="action-change" title="Proposed change" />
+            <CardHeader titleId="action-change" title="Proposed change" actions={newDraft ?? undefined} />
             <CardBody>
               <Rows rows={proposedRows(detail)} />
             </CardBody>

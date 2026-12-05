@@ -6,6 +6,7 @@ import { chatwootPlatform, chatwootRoutes, listmonkPlatform, listmonkRoutes } fr
 import { ga4Platform, ga4Routes } from "./routes/ga4.ts";
 import { MOCK_MCP_PREFIX, mockMcpRoutes } from "./mcp/routes.ts";
 import { googleAdsPlatform, googleAdsRoutes } from "./routes/google-ads.ts";
+import { MEDIA_PREFIX, mediaRoutes } from "./routes/media.ts";
 import { metaPlatform, metaRoutes } from "./routes/meta.ts";
 import { shopifyPlatform, shopifyRoutes } from "./routes/shopify.ts";
 import { whatsappPlatform, whatsappRoutes } from "./routes/whatsapp.ts";
@@ -45,6 +46,7 @@ export function createApp(store: MockStore = createStore(), options: AppOptions 
   }
 
   app.route(MOCK_MCP_PREFIX, mockMcpRoutes(store));
+  app.route(MEDIA_PREFIX, mediaRoutes());
 
   app.notFound((c) => c.json({ error: "not_found", path: c.req.path }, 404));
 

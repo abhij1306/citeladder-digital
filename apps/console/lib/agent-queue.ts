@@ -1,4 +1,5 @@
 import {
+  AD_QUEUE,
   AGENT_QUEUE,
   AGENT_RUN_JOB,
   createLogger,
@@ -12,7 +13,7 @@ import {
   tagCompetitorAdPayloadSchema,
   type CheckKey,
 } from "@citeladder/core";
-import { Queue } from "bullmq";
+import { Queue, QueueEvents } from "bullmq";
 import { z } from "zod";
 
 const envSchema = z.object({ REDIS_URL: z.url({ protocol: /^rediss?$/ }) });
@@ -25,10 +26,13 @@ export type RunQueue = Pick<Queue, "addBulk">;
 export type RunRequest = { readonly clientId: string; readonly checks: readonly CheckKey[]; readonly at: Date };
 export type QueueOutcome = "queued" | "unavailable" | "unconfirmed";
 
-const holder = globalThis as typeof globalThis & { citeladderAgentQueue?: Queue };
+const holder = globalThis as typeof globalThis & {
+  citeladderAgentQueue?: Queue;
+  citeladderAdQueue?: { readonly queue: Queue; readonly events: QueueEvents };
+};
 
-function createQueue(url: string): Queue {
-  const queue = new Queue(AGENT_QUEUE, {
+function createQueue(url: string, name = AGENT_QUEUE): Queue {
+  const queue = new Queue(name, {
     connection: { url, maxRetriesPerRequest: 1, connectTimeout: QUEUE_ANSWER_MS },
     prefix: QUEUE_PREFIX,
   });
@@ -93,6 +97,46 @@ export function queueCreativeBrief(queue: RunQueue, clientId: string): Promise<Q
       },
     },
   ]);
+}
+
+export type AdJob = { readonly name: string; readonly data: unknown; readonly jobId: string };
+export type AdJobAnswer =
+  | { readonly kind: "finished"; readonly value: unknown }
+  | { readonly kind: "pending" }
+  | { readonly kind: "unavailable" };
+
+function adQueue(env: NodeJS.ProcessEnv) {
+  const parsed = envSchema.safeParse(env);
+  if (!parsed.success) return undefined;
+  if (holder.citeladderAdQueue === undefined) {
+    const events = new QueueEvents(AD_QUEUE, {
+      connection: { url: parsed.data.REDIS_URL, maxRetriesPerRequest: 1, connectTimeout: QUEUE_ANSWER_MS },
+      prefix: QUEUE_PREFIX,
+    });
+    events.on("error", (error: Error) => logger.error("ad queue events error", { error: error.message }));
+    holder.citeladderAdQueue = { queue: createQueue(parsed.data.REDIS_URL, AD_QUEUE), events };
+  }
+  return holder.citeladderAdQueue;
+}
+
+export async function runAdJob(env: NodeJS.ProcessEnv, job: AdJob, waitMs: number): Promise<AdJobAnswer> {
+  const ad = adQueue(env);
+  if (ad === undefined) return { kind: "unavailable" };
+  try {
+    if ((await within(ad.events.waitUntilReady(), QUEUE_ANSWER_MS)) === TIMED_OUT) return { kind: "unavailable" };
+    const added = await ad.queue.add(job.name, job.data, {
+      jobId: job.jobId,
+      attempts: 1,
+      removeOnComplete: { age: KEEP_DONE_SECONDS },
+      removeOnFail: { age: KEEP_FAILED_SECONDS },
+    });
+    const value: unknown = await added.waitUntilFinished(ad.events, waitMs);
+    return { kind: "finished", value };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    logger.warn("ad job not finished", { job: job.name, error: message });
+    return message.includes("timed out") ? { kind: "pending" } : { kind: "unavailable" };
+  }
 }
 
 export function queueSkillRun(queue: RunQueue, run: { readonly clientId: string; readonly runId: string }) {

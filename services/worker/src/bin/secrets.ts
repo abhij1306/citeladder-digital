@@ -3,11 +3,11 @@ import { connect, INSTALL_ACTOR, putSecret, secretAges, type Database, type Secr
 import { text } from "node:stream/consumers";
 import { z } from "zod";
 import { configFromEnv } from "../config.ts";
-import { boxFromEnv, importLines, STORED_SECRET_PATTERN } from "../secret-env.ts";
+import { boxFromEnv, importLines, isStoredSecretName } from "../secret-env.ts";
 
 const ACTOR = "cli";
 const usage = "usage: secrets.ts put <NAME> (value on stdin) | import (NAME=value lines on stdin) | list";
-const nameSchema = z.string().regex(STORED_SECRET_PATTERN, "not a platform or engine token name");
+const nameSchema = z.string().refine(isStoredSecretName, "not a platform or engine token name");
 
 type Command =
   { readonly kind: "put"; readonly name: string } | { readonly kind: "import" } | { readonly kind: "list" };

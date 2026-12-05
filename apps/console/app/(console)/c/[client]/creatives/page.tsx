@@ -1,13 +1,41 @@
 import { DEMO_CLIENT_SLUG } from "@citeladder/core";
-import { competitorBriefs, creativesData, type CompetitorBriefAction } from "@citeladder/db";
-import { Badge, Button, Card, cn, EmptyState, PageFrame, PageHeader, Text, Value } from "@citeladder/ui";
+import {
+  competitorBriefs,
+  creativesData,
+  draftChoices,
+  listAdDrafts,
+  type AdDraftSummary,
+  type CompetitorBriefAction,
+} from "@citeladder/db";
+import {
+  Badge,
+  Button,
+  Card,
+  CardFlush,
+  CardHeader,
+  cn,
+  EmptyState,
+  PageFrame,
+  PageHeader,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+  TableRowLink,
+  Text,
+  Value,
+} from "@citeladder/ui";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { SummaryBanner } from "@/components/summary-banner";
+import { DRAFT_STATUS_WORDS, draftTitle } from "@/lib/ad-drafts";
 import { requireClient } from "@/lib/clients";
 import { creativesView, type CreativeCard } from "@/lib/creatives";
 import { database } from "@/lib/db";
 import { DraftBrief } from "./draft-brief";
+import { NewDraft } from "./new-draft";
 
 export const metadata: Metadata = { title: "Creatives" };
 
@@ -75,6 +103,45 @@ function CreativeTile({ card }: Readonly<{ card: CreativeCard }>) {
   );
 }
 
+function DraftsCard({
+  drafts,
+  clientId,
+  timeZone,
+}: Readonly<{ drafts: readonly AdDraftSummary[]; clientId: string; timeZone: string }>) {
+  const when = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone });
+  return (
+    <Card aria-labelledby="ad-drafts">
+      <CardHeader titleId="ad-drafts" title={`Ad drafts (${drafts.length})`} />
+      <CardFlush>
+        <Table minWidth={640} label="Ad drafts">
+          <TableHeader>
+            <tr>
+              <TableHead identity>Brief</TableHead>
+              <TableHead numeric>Ads</TableHead>
+              <TableHead>Status</TableHead>
+              <TableHead>Updated</TableHead>
+            </tr>
+          </TableHeader>
+          <TableBody>
+            {drafts.map((draft) => (
+              <TableRow key={draft.id}>
+                <TableCell identity>
+                  <TableRowLink href={`/c/${clientId}/creatives/drafts/${draft.id}`}>{draftTitle(draft)}</TableRowLink>
+                </TableCell>
+                <TableCell numeric>{draft.items}</TableCell>
+                <TableCell>
+                  <Badge tone="neutral">{DRAFT_STATUS_WORDS[draft.status]}</Badge>
+                </TableCell>
+                <TableCell className="whitespace-nowrap">{when.format(draft.updatedAt)}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </CardFlush>
+    </Card>
+  );
+}
+
 function CompetitorBriefs({
   briefs,
   clientId,
@@ -108,13 +175,22 @@ function CompetitorBriefs({
 
 export default async function CreativesPage({ params }: Readonly<PageProps<"/c/[client]/creatives">>) {
   const client = await requireClient((await params).client);
-  const [data, briefs] = await Promise.all([
-    creativesData(database(), client.id),
-    competitorBriefs(database(), client.id),
+  const db = database();
+  const [data, briefs, drafts, choices] = await Promise.all([
+    creativesData(db, client.id),
+    competitorBriefs(db, client.id),
+    listAdDrafts(db, client.id),
+    draftChoices(db, client.id),
   ]);
+  const newDraft =
+    choices.campaigns.length === 0 ? null : (
+      <NewDraft clientId={client.id} campaigns={choices.campaigns} products={choices.products} />
+    );
   const view = creativesView(data, { clientId: client.id, timeZone: client.timezone });
   const filled = view.cards.length > 0;
   const sample = client.id === DEMO_CLIENT_SLUG ? " · Sample data" : "";
+  const draftsCard =
+    drafts.length === 0 ? null : <DraftsCard drafts={drafts} clientId={client.id} timeZone={client.timezone} />;
   return (
     <PageFrame
       header={
@@ -122,7 +198,16 @@ export default async function CreativesPage({ params }: Readonly<PageProps<"/c/[
           title="Creatives"
           crumbs={[{ label: client.name, href: `/c/${client.id}` }, { label: "Insights" }]}
           meta={filled ? `${view.meta}${sample}` : undefined}
-          actions={filled ? <DraftBrief clientId={client.id} /> : undefined}
+          actions={
+            filled ? (
+              <>
+                {newDraft}
+                <DraftBrief clientId={client.id} />
+              </>
+            ) : (
+              (newDraft ?? undefined)
+            )
+          }
         />
       }
     >
@@ -135,21 +220,25 @@ export default async function CreativesPage({ params }: Readonly<PageProps<"/c/[
               <CreativeTile key={card.key} card={card} />
             ))}
           </div>
+          {draftsCard}
         </>
       ) : (
-        <Card>
-          <EmptyState
-            title={data.hasCreatives ? "No creative ran in the last 7 weeks" : "No creatives yet"}
-            action={
-              <Button asChild variant="primary">
-                <Link href={`/c/${client.id}/settings`}>Open Connections and agents</Link>
-              </Button>
-            }
-          >
-            Creative health compares each ad creative&apos;s weekly click rate. Cards fill in after the Meta or Google
-            Ads sync brings ad results.
-          </EmptyState>
-        </Card>
+        <>
+          <Card>
+            <EmptyState
+              title={data.hasCreatives ? "No creative ran in the last 7 weeks" : "No creatives yet"}
+              action={
+                <Button asChild variant="primary">
+                  <Link href={`/c/${client.id}/settings`}>Open Connections and agents</Link>
+                </Button>
+              }
+            >
+              Creative health compares each ad creative&apos;s weekly click rate. Cards fill in after the Meta or Google
+              Ads sync brings ad results.
+            </EmptyState>
+          </Card>
+          {draftsCard}
+        </>
       )}
     </PageFrame>
   );

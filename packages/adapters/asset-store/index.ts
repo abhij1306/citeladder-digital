@@ -40,6 +40,16 @@ export function competitorAssetKey(input: {
   return key;
 }
 
+export function adAssetKey(input: {
+  readonly clientId: string;
+  readonly assetId: string;
+  readonly contentType: AssetContentType;
+}): string {
+  const key = `ad-assets/${input.clientId}/${input.assetId}.${assetExtension(input.contentType) ?? ""}`;
+  if (assetContentType(key) !== input.contentType) throw new AssetKeyError(key);
+  return key;
+}
+
 function checked(key: string, asset?: StoredAsset): AssetContentType {
   const type = assetContentType(key);
   if (type === null || (asset !== undefined && asset.contentType !== type)) throw new AssetKeyError(key);

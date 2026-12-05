@@ -1,0 +1,312 @@
+import { COPY_FIELD_NAMES, COPY_FIELDS, type CopyVariants } from "@citeladder/core";
+import {
+  adDraftById,
+  draftChoices,
+  generationUsage,
+  mediaGeneratorConfig,
+  type AdAssetRow,
+  type AdDraftDetail,
+} from "@citeladder/db";
+import {
+  Badge,
+  Button,
+  Card,
+  CardBody,
+  CardFlush,
+  CardHeader,
+  PageFrame,
+  PageHeader,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+  Text,
+} from "@citeladder/ui";
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { z } from "zod";
+import {
+  DRAFT_STATUS_WORDS,
+  draftMeta,
+  draftTitle,
+  generatorView,
+  itemViews,
+  type GeneratorView,
+  rsaExport,
+} from "@/lib/ad-drafts";
+import { requireClient } from "@/lib/clients";
+import { database } from "@/lib/db";
+import { AddAd, AssetDecision, Generate, UploadVisual, WriteCopy, type VisualOption } from "./draft-actions";
+
+export const metadata: Metadata = { title: "Ad draft" };
+
+type Scope = { readonly clientId: string; readonly draftId: string };
+
+function CopyList({ copy }: Readonly<{ copy: CopyVariants }>) {
+  return (
+    <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-3">
+      {COPY_FIELDS.map((field) => (
+        <section key={field} aria-label={COPY_FIELD_NAMES[field]} className="flex min-w-0 flex-col gap-2">
+          <Text as="h3" variant="subheading" className="m-0">
+            {`${COPY_FIELD_NAMES[field]} (${copy[field].length})`}
+          </Text>
+          <ol className="m-0 flex list-none flex-col gap-2 p-0">
+            {copy[field].map((variant) => (
+              <li key={variant.text} className="flex min-w-0 flex-col gap-1 border-l-2 border-border pl-3">
+                <Text className="[overflow-wrap:anywhere] whitespace-pre-line">{variant.text}</Text>
+                {variant.note === null ? null : (
+                  <Text variant="caption" tone="secondary">
+                    {variant.note}
+                  </Text>
+                )}
+              </li>
+            ))}
+          </ol>
+        </section>
+      ))}
+    </div>
+  );
+}
+
+function CopyBody({ draft }: Readonly<{ draft: AdDraftDetail }>) {
+  switch (draft.copyState) {
+    case "none":
+      return (
+        <Text tone="secondary">
+          No copy yet. Claude writes 3 to 5 variants each of primary text, headline and description.
+        </Text>
+      );
+    case "writing":
+      return (
+        <Text as="p" role="status" className="m-0 flex items-center gap-2">
+          <span aria-hidden className="size-2 animate-pulse rounded-full bg-accent motion-reduce:animate-none" />
+          {"Claude is writing the copy. Reload the page in a minute."}
+        </Text>
+      );
+    case "failed":
+      return (
+        <Text as="p" role="alert" className="m-0 text-negative">
+          {draft.copyError ?? "Copy was not written."}
+        </Text>
+      );
+    case "ready":
+      return draft.copy === null ? null : <CopyList copy={draft.copy} />;
+    default: {
+      const unreachable: never = draft.copyState;
+      return unreachable;
+    }
+  }
+}
+
+function visualLabel(assets: readonly AdAssetRow[], id: string): string {
+  return `Visual ${assets.findIndex((asset) => asset.id === id) + 1}`;
+}
+
+function AssetTile({ asset, scope, label }: Readonly<{ asset: AdAssetRow; scope: Scope; label: string }>) {
+  const src = `/api/c/${scope.clientId}/ad-drafts/${scope.draftId}/assets/${asset.id}`;
+  const pending = asset.origin === "generated" && !asset.accepted && !asset.discarded;
+  return (
+    <li aria-label={label} className="flex min-w-0 flex-col gap-2 rounded-md bg-muted p-3">
+      {asset.kind === "image" ? (
+        <img src={src} alt={label} loading="lazy" decoding="async" className="aspect-square w-full object-cover" />
+      ) : (
+        <video
+          src={src}
+          controls
+          muted
+          preload="metadata"
+          className="aspect-square w-full object-cover"
+          aria-label={label}
+        />
+      )}
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
+        <Text variant="label">{label}</Text>
+        {asset.origin === "generated" ? <Badge tone="ai">AI-generated</Badge> : <Badge tone="neutral">Uploaded</Badge>}
+      </div>
+      {asset.origin === "generated" ? (
+        <Text variant="caption" tone="secondary" className="[overflow-wrap:anywhere]" title={asset.prompt ?? undefined}>
+          {asset.model}
+        </Text>
+      ) : null}
+      {pending ? <AssetDecision scope={scope} assetId={asset.id} /> : null}
+      {asset.discarded ? (
+        <Text variant="caption" tone="secondary">
+          Discarded
+        </Text>
+      ) : null}
+      {asset.origin === "generated" && asset.accepted ? (
+        <Text variant="caption" tone="secondary">
+          Accepted
+        </Text>
+      ) : null}
+    </li>
+  );
+}
+
+function VisualsCard({
+  draft,
+  scope,
+  generator,
+}: Readonly<{ draft: AdDraftDetail; scope: Scope; generator: GeneratorView }>) {
+  return (
+    <Card aria-labelledby="draft-visuals">
+      <CardHeader
+        titleId="draft-visuals"
+        title="Visuals"
+        meta={generator.kind === "on" ? generator.usage : undefined}
+        actions={<UploadVisual scope={scope} />}
+      />
+      <CardBody className="flex flex-col gap-4">
+        {generator.kind === "on" ? <Generate scope={scope} disabled={generator.disabled} /> : null}
+        {draft.assets.length === 0 ? (
+          <Text tone="secondary">No visuals yet. Upload images or videos made by the designers.</Text>
+        ) : (
+          <ul className="m-0 grid list-none grid-cols-2 gap-4 p-0 sm:grid-cols-4 lg:grid-cols-6">
+            {draft.assets.map((asset) => (
+              <AssetTile key={asset.id} asset={asset} scope={scope} label={visualLabel(draft.assets, asset.id)} />
+            ))}
+          </ul>
+        )}
+      </CardBody>
+    </Card>
+  );
+}
+
+function AdsCard({ draft, scope, defaultUrl }: Readonly<{ draft: AdDraftDetail; scope: Scope; defaultUrl: string }>) {
+  const visuals: VisualOption[] = draft.assets
+    .filter((asset) => asset.accepted && !asset.discarded)
+    .map((asset) => ({ id: asset.id, label: visualLabel(draft.assets, asset.id) }));
+  const items = itemViews(draft);
+  const ready = draft.copy !== null && visuals.length > 0;
+  return (
+    <Card aria-labelledby="draft-ads">
+      <CardHeader
+        titleId="draft-ads"
+        title={`Ads (${items.length})`}
+        meta="Pre-score is a guide; weak ads are flagged, never blocked"
+      />
+      <CardBody>
+        {ready && draft.copy !== null ? (
+          <AddAd scope={scope} copy={draft.copy} visuals={visuals} defaultUrl={defaultUrl} />
+        ) : (
+          <Text tone="secondary">Write copy and add an accepted visual to assemble ads.</Text>
+        )}
+      </CardBody>
+      {items.length === 0 ? null : (
+        <CardFlush>
+          <Table minWidth={760} label="Ads in this draft">
+            <TableHeader>
+              <tr>
+                <TableHead identity>Headline</TableHead>
+                <TableHead>Visual</TableHead>
+                <TableHead numeric>Pre-score</TableHead>
+                <TableHead>Critique</TableHead>
+                <TableHead>Status</TableHead>
+              </tr>
+            </TableHeader>
+            <TableBody>
+              {items.map((item) => (
+                <TableRow key={item.id}>
+                  <TableCell identity>
+                    <span className="block truncate" title={item.url}>
+                      {item.headline}
+                    </span>
+                  </TableCell>
+                  <TableCell>{visualLabel(draft.assets, item.assetId)}</TableCell>
+                  <TableCell numeric title={item.basis}>
+                    <span className="flex flex-col items-end">
+                      <span>{item.score}</span>
+                      <Text variant="caption" tone="secondary" className="whitespace-normal">
+                        {item.basis}
+                      </Text>
+                    </span>
+                  </TableCell>
+                  <TableCell className="min-w-60">{item.critique ?? "No notes"}</TableCell>
+                  <TableCell>
+                    <Badge tone="neutral">Paused</Badge>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </CardFlush>
+      )}
+    </Card>
+  );
+}
+
+export default async function AdDraftPage({ params }: Readonly<PageProps<"/c/[client]/creatives/drafts/[id]">>) {
+  const { client: slug, id } = await params;
+  const client = await requireClient(slug);
+  const parsed = z.uuid().safeParse(id);
+  const db = database();
+  const draft = parsed.success ? await adDraftById(db, { clientId: client.id, draftId: parsed.data }) : null;
+  if (draft === null) notFound();
+  const [config, usage, choices] = await Promise.all([
+    mediaGeneratorConfig(db),
+    generationUsage(db, { clientId: client.id, at: new Date() }),
+    draftChoices(db, client.id),
+  ]);
+  const scope = { clientId: client.id, draftId: draft.id };
+  const product = choices.products.find((row) => row.id === draft.brief.product_id);
+  const campaign = choices.campaigns.find((row) => row.ref === draft.campaignRef);
+  const exportable = rsaExport(draft)?.kind === "ok";
+  return (
+    <PageFrame
+      width="reading"
+      header={
+        <PageHeader
+          title={draftTitle(draft)}
+          crumbs={[
+            { label: client.name, href: `/c/${client.id}` },
+            { label: "Creatives", href: `/c/${client.id}/creatives` },
+          ]}
+          meta={DRAFT_STATUS_WORDS[draft.status]}
+          actions={
+            exportable ? (
+              <Button asChild>
+                <a href={`/api/c/${client.id}/ad-drafts/${draft.id}/rsa`} download>
+                  Export Google RSA CSV
+                </a>
+              </Button>
+            ) : undefined
+          }
+        />
+      }
+    >
+      <Card aria-labelledby="draft-brief">
+        <CardHeader titleId="draft-brief" title="Brief" meta={draftMeta(draft)} />
+        <CardBody className="flex flex-col gap-2">
+          <Text as="p" className="m-0 [text-wrap:pretty] whitespace-pre-line">
+            {draft.brief.text}
+          </Text>
+          <Text variant="caption" tone="secondary">
+            {`${campaign?.name ?? draft.campaignRef} · ${product?.title ?? "No single product"}`}
+          </Text>
+          {draft.briefActionId === null ? null : (
+            <a
+              href={`/c/${client.id}/actions/${draft.briefActionId}`}
+              className="text-sm leading-5 font-medium text-foreground underline underline-offset-2"
+            >
+              Open the creative brief Action
+            </a>
+          )}
+        </CardBody>
+      </Card>
+      <Card aria-labelledby="draft-copy">
+        <CardHeader
+          titleId="draft-copy"
+          title="Copy"
+          actions={<WriteCopy scope={scope} again={draft.copy !== null} />}
+        />
+        <CardBody>
+          <CopyBody draft={draft} />
+        </CardBody>
+      </Card>
+      <VisualsCard draft={draft} scope={scope} generator={generatorView(config, usage)} />
+      <AdsCard draft={draft} scope={scope} defaultUrl={product?.url ?? ""} />
+    </PageFrame>
+  );
+}
