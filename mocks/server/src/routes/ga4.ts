@@ -102,13 +102,17 @@ export function ga4Routes(store: MockStore) {
       groups.set(id, group);
     }
     const byKeys = [...groups.entries()].toSorted(([a], [b]) => a.localeCompare(b)).map(([, group]) => group);
-    const order = request.orderBys[0];
-    const metric = order === undefined ? undefined : METRICS.get(order.metric.metricName);
-    const direction = order?.desc === true ? -1 : 1;
-    const ordered =
-      metric === undefined
-        ? byKeys
-        : byKeys.toSorted((a, b) => direction * (sumBy(a.rows, metric) - sumBy(b.rows, metric)));
+    const orders = request.orderBys.flatMap((order) => {
+      const metric = METRICS.get(order.metric.metricName);
+      return metric === undefined ? [] : [{ metric, direction: order.desc ? -1 : 1 }];
+    });
+    const ordered = byKeys.toSorted((a, b) => {
+      for (const { metric, direction } of orders) {
+        const difference = sumBy(a.rows, metric) - sumBy(b.rows, metric);
+        if (difference !== 0) return direction * difference;
+      }
+      return 0;
+    });
     const rows = ordered.slice(request.offset, request.offset + request.limit).map((group) => ({
       dimensionValues: group.keys.map((value) => ({ value })),
       metricValues: metrics.map((metric) => ({ value: String(sumBy(group.rows, metric.read)) })),

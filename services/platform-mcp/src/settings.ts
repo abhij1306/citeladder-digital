@@ -37,11 +37,10 @@ export function cachedSettings(input: {
 }): SettingsSource {
   const now = input.now ?? Date.now;
   let cached: { readonly at: number; readonly settings: Settings } | null = null;
-  return async () => {
-    if (input.load === null) return input.env;
-    if (cached !== null && now() - cached.at < input.ttlMs) return cached.settings;
+  let pending: Promise<Settings> | null = null;
+  const refresh = async (load: () => Promise<Settings>): Promise<Settings> => {
     try {
-      cached = { at: now(), settings: overlay(input.env, await input.load()) };
+      cached = { at: now(), settings: overlay(input.env, await load()) };
     } catch (error) {
       input.logger.error("stored platform tokens could not be read", {
         error: error instanceof Error ? error.message : String(error),
@@ -50,5 +49,13 @@ export function cachedSettings(input: {
       cached = { at: now(), settings: cached.settings };
     }
     return cached.settings;
+  };
+  return () => {
+    if (input.load === null) return Promise.resolve(input.env);
+    if (cached !== null && now() - cached.at < input.ttlMs) return Promise.resolve(cached.settings);
+    pending ??= refresh(input.load).finally(() => {
+      pending = null;
+    });
+    return pending;
   };
 }

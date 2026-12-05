@@ -21,7 +21,7 @@ export type GoogleAdsTarget = { readonly customerId: string; readonly http: () =
 const int64 = z.union([z.string(), z.number()]).transform(Number);
 const rowSchema = z.object({
   campaign: z.object({
-    id: int64.transform(String),
+    id: z.union([z.string(), z.number()]).transform(String),
     name: z.string().optional(),
     status: z.string().optional(),
     advertisingChannelType: z.string().optional(),
@@ -211,7 +211,7 @@ export const googleAdsPlatform = definePlatform<GoogleAdsTarget>({
       const page = cappedRows(terms, input.limit);
       return {
         terms: page.rows,
-        total_rows: page.total_rows,
+        total_rows: capped ? null : page.total_rows,
         truncated: page.truncated || capped,
         ...(capped ? { total_rows_basis: `the ${LIMITS.platformReadRows} highest-spend rows` } : {}),
       };

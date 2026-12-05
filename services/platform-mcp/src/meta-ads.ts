@@ -1,5 +1,5 @@
 import { memoryLedger, requestJson } from "@citeladder/adapters/kit";
-import { accountPath, listEdge, metaAdsTargetFromEnv, type MetaAdsConfig } from "@citeladder/adapters/meta-ads";
+import { accountPath, metaAdsTargetFromEnv, type MetaAdsConfig } from "@citeladder/adapters/meta-ads";
 import { cappedRows, dayBefore, LIMITS, toolRatio, windowSplitDate, type ToolWindow } from "@citeladder/core";
 import { z } from "zod";
 import { byKey, definePlatform, readCapError, requireSettings, type ConnectContext } from "./host.ts";
@@ -33,10 +33,12 @@ const insightSchema = z.object({
   action_values: actionList,
 });
 type Insight = z.infer<typeof insightSchema>;
-const insightPage = z.object({
-  data: z.array(insightSchema),
-  paging: z.object({ cursors: z.object({ after: z.string() }).optional(), next: z.string().optional() }).optional(),
-});
+function pageOf<T extends z.ZodType>(row: T) {
+  return z.object({
+    data: z.array(row),
+    paging: z.object({ cursors: z.object({ after: z.string() }).optional(), next: z.string().optional() }).optional(),
+  });
+}
 
 function connect(env: Settings, context: ConnectContext) {
   const suffix = context.clientId.toUpperCase();
@@ -52,32 +54,40 @@ function connect(env: Settings, context: ConnectContext) {
   return { kind: "connected" as const, target: { ...target, ledger: memoryLedger() } };
 }
 
-async function insights(
+async function readEdge<T>(
+  cfg: MetaAdsConfig,
+  input: { readonly edge: string; readonly query: readonly (readonly [string, string])[]; readonly row: z.ZodType<T> },
+): Promise<T[]> {
+  const schema = pageOf(input.row);
+  const page = async (after: string | null, rows: readonly T[]): Promise<T[]> => {
+    const response = await requestJson(cfg.http, {
+      method: "GET",
+      path: accountPath(cfg, input.edge),
+      query: [...input.query, ["limit", PAGE_SIZE], ...(after === null ? [] : [["after", after] as const])],
+      schema,
+    });
+    const all = [...rows, ...response.data];
+    if (all.length > LIMITS.platformReadRows) throw readCapError("Meta");
+    const next = response.paging?.next === undefined ? undefined : response.paging.cursors?.after;
+    return next === undefined ? all : page(next, all);
+  };
+  return page(null, []);
+}
+
+function insights(
   cfg: MetaAdsConfig,
   query: { readonly level: "campaign" | "ad"; readonly since: string; readonly until: string },
 ): Promise<Insight[]> {
-  if (query.since > query.until) return [];
-  const fields = `${query.level}_id,spend,impressions,clicks,actions,action_values`;
-  const page = async (after: string | null, rows: readonly Insight[], pages: number): Promise<Insight[]> => {
-    const response = await requestJson(cfg.http, {
-      method: "GET",
-      path: accountPath(cfg, "insights"),
-      query: [
-        ["level", query.level],
-        ["time_range", JSON.stringify({ since: query.since, until: query.until })],
-        ["fields", fields],
-        ["limit", PAGE_SIZE],
-        ...(after === null ? [] : [["after", after] as const]),
-      ],
-      schema: insightPage,
-    });
-    const all = [...rows, ...response.data];
-    const next = response.paging?.next === undefined ? undefined : response.paging.cursors?.after;
-    if (all.length > LIMITS.platformReadRows) throw readCapError("Meta");
-    if (next === undefined || pages >= LIMITS.engineListPages) return all;
-    return page(next, all, pages + 1);
-  };
-  return page(null, [], 1);
+  if (query.since > query.until) return Promise.resolve([]);
+  return readEdge(cfg, {
+    edge: "insights",
+    query: [
+      ["level", query.level],
+      ["time_range", JSON.stringify({ since: query.since, until: query.until })],
+      ["fields", `${query.level}_id,spend,impressions,clicks,actions,action_values`],
+    ],
+    row: insightSchema,
+  });
 }
 
 function actionTotal(list: Insight["actions"], parse: (value: string) => number): number {
@@ -108,8 +118,12 @@ export const metaAdsPlatform = definePlatform<MetaAdsConfig>({
   register: (register) => {
     register("meta_ads.campaign_insights", async (cfg, input) => {
       const [campaigns, adsets, rows] = await Promise.all([
-        listEdge(cfg, { edge: "campaigns", fields: "id,name,status,objective,daily_budget", schema: campaignSchema }),
-        listEdge(cfg, { edge: "adsets", fields: "id,campaign_id,daily_budget", schema: adsetSchema }),
+        readEdge(cfg, {
+          edge: "campaigns",
+          query: [["fields", "id,name,status,objective,daily_budget"]],
+          row: campaignSchema,
+        }),
+        readEdge(cfg, { edge: "adsets", query: [["fields", "id,campaign_id,daily_budget"]], row: adsetSchema }),
         insights(cfg, { level: "campaign", ...whole(input) }),
       ]);
       const byCampaign = byKey(rows, (row) => row.campaign_id ?? "");
@@ -142,8 +156,8 @@ export const metaAdsPlatform = definePlatform<MetaAdsConfig>({
     register("meta_ads.creative_insights", async (cfg, input) => {
       const split = windowSplitDate(input);
       const [ads, creatives, rows, first, second] = await Promise.all([
-        listEdge(cfg, { edge: "ads", fields: "id,creative", schema: adSchema }),
-        listEdge(cfg, { edge: "adcreatives", fields: "id,name,object_type", schema: creativeSchema }),
+        readEdge(cfg, { edge: "ads", query: [["fields", "id,creative"]], row: adSchema }),
+        readEdge(cfg, { edge: "adcreatives", query: [["fields", "id,name,object_type"]], row: creativeSchema }),
         insights(cfg, { level: "ad", ...whole(input) }),
         insights(cfg, { level: "ad", since: input.start_date, until: dayBefore(split) }),
         insights(cfg, { level: "ad", since: split, until: input.end_date }),

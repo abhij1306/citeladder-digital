@@ -72,5 +72,12 @@ describe("MCP server URLs", () => {
     expect(() => mcpServerUrls({ NODE_ENV: "production", MOCKS_BASE_URL: "http://mocks:4010" })).toThrow(
       /PLATFORM_MCP_URL is not set/,
     );
+    expect(() =>
+      mcpServerUrls({
+        NODE_ENV: "production",
+        PLATFORM_MCP_URL: "https://mcp.example.test/platform",
+        GA4_MCP_URL: "https://elsewhere.example.test/mcp",
+      }),
+    ).toThrow(/dev only/);
   });
 });

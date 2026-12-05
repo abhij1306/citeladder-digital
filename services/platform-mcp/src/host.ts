@@ -106,8 +106,8 @@ export function createRateLimiter(input: {
   };
 }
 
-const EMAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
-const PHONE = /\+?\d(?:[\s-]?\d){9,}/g;
+const EMAIL = /[\w.+-]{1,64}@[\w-]{1,63}(?:\.[\w-]{1,63}){1,8}/g;
+const PHONE = /\+?\d(?:[\s-]?\d){9,14}/g;
 const PHONE_FIELDS = new Set(["search_term"]);
 const REDACTED = "[redacted]";
 

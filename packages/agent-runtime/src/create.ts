@@ -98,6 +98,12 @@ function withTrailingSlash(url: string): string {
 export function mcpServerUrls(rawEnv: Readonly<Record<string, string | undefined>>): Record<McpServerName, string> {
   const env = urlEnvSchema.parse(rawEnv);
   const gateway = env.PLATFORM_MCP_URL;
+  const overrides = [env.GOOGLE_ADS_MCP_URL, env.META_ADS_MCP_URL, env.GA4_MCP_URL, env.CITELADDER_MCP_URL];
+  if (env.NODE_ENV === "production" && overrides.some((url) => url !== undefined)) {
+    throw new Error(
+      "GOOGLE_ADS_MCP_URL, META_ADS_MCP_URL, GA4_MCP_URL and CITELADDER_MCP_URL are dev only: production reads platforms through PLATFORM_MCP_URL",
+    );
+  }
   const platform = (path: PlatformMcpServer) => {
     if (gateway !== undefined) return new URL(`${path}/mcp`, withTrailingSlash(gateway)).href;
     if (env.NODE_ENV === "production") {
