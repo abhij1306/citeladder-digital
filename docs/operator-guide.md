@@ -1,0 +1,174 @@
+# Operator guide
+
+A runbook for the Cube27 admin who runs CiteLadder Digital in production. Install and first steps are in [`HANDOVER.md`](HANDOVER.md). Limits are in [`known-limits.md`](known-limits.md).
+
+Conventions:
+
+- The install directory is `/opt/citeladder-digital` (`--dir` on every script changes it). Settings live in `/opt/citeladder-digital/.env` (mode 600).
+- Commands run as root from the repository checkout that was used to install.
+- `deploy/apps.sh` wraps `docker compose` for the production stack: `up`, `build`, `pull`, `down`, `exec`, `restart`, `ps`, `logs`, `config`.
+- `<slug>` is the client id (`[a-z0-9_]`, 2 to 32 characters). `<SLUG>` is the same id in upper case, used as an env suffix: client `acme_home` uses `META_PAGE_ID_ACME_HOME`.
+- Never paste a token on the command line. Read it into a variable first: `read -rs T` (then paste and press Enter), and pipe `"$T"` into the command.
+
+## Everyday checks
+
+| What | How |
+| --- | --- |
+| Services healthy | `sudo deploy/apps.sh ps`; Uptime Kuma at `https://status.<domain>` |
+| Worker logs (JSON, start/finish/counts per job) | `sudo deploy/apps.sh logs --since 1h worker` |
+| Stored tokens and their age | `sudo deploy/apps.sh exec worker node src/bin/secrets.ts list` (`rotate` marks tokens older than 90 days) |
+| Backup timers | `systemctl list-timers 'citeladder-*'`; failures post to `SLACK_WEBHOOK_URL` |
+| Who changed what | Console → Admin → Audit log |
+
+Schedules run in Asia/Kolkata (`docs/02-data-model.md`, `docs/03-ai-layer.md`). Client time zones are used for display and period boundaries only.
+
+## Users
+
+The first admin comes from `ADMIN_EMAIL`. `db:migrate` creates it on every start, so changing `ADMIN_EMAIL` and running `sudo deploy/apps.sh up` adds another admin. Use Console → Admin → Invite a user for the others (roles `admin` and `marketer`). Each address must also be allowed by the Cloudflare Access policy. Deactivate leavers in Admin and remove them from Access.
+
+## Add a client
+
+1. Console → Admin → **Add a client**: name, client id (`<slug>`, which cannot be changed later) and time zone (default Asia/Kolkata). This creates `raw_<slug>`, `c_<slug>`, the agent role `agent_ro_<slug>`, the default checks with their schedules, and an audit row.
+2. Create the client's engine containers: a Listmonk list, an n8n tag `client:<slug>`, a Twenty workspace, a Chatwoot account, a Postiz organisation and a Metabase collection.
+
+   ```sh
+   sudo ENGINE_EXEC_SCRIPT=deploy/apps.sh bash deploy/engines/bootstrap.sh mail flows crm wa social bi \
+     --client <slug> --env-file /opt/citeladder-digital/.env --non-interactive
+   ```
+
+   List only the engines in `ENGINES`. The script is safe to re-run. It writes `TWENTY_API_KEY_<SLUG>`, `CHATWOOT_ACCOUNT_ID_<SLUG>` and `POSTIZ_API_KEY_<SLUG>` to `.env`.
+3. Seal the new tokens and restart the worker. Either run `sudo deploy/upgrade.sh`, which also backs up and rebuilds, or run:
+
+   ```sh
+   grep -E '^(TWENTY|POSTIZ|CHATWOOT|LISTMONK|N8N)_' /opt/citeladder-digital/.env \
+     | sudo deploy/apps.sh exec worker node src/bin/secrets.ts import
+   sudo deploy/apps.sh restart worker
+   ```
+
+4. With Airbyte, run `sudo deploy/airbyte/install-airbyte.sh --warehouse-only` so the loader can write `raw_<slug>`. Then connect the client's sources (next section).
+5. Open the client in the Console. Screens show "not connected" or "not measured" until data arrives. Nothing is invented.
+
+Archive a client from the row menu in Admin. Offboarding rules (delete schemas, engine data and backups older than 30 days) are in `docs/08-security.md`. Deleting is a manual step today (see `known-limits.md`).
+
+## Connect real accounts
+
+Each connection has two parts. The credential goes where the engine or worker reads it: Airbyte, `core.secrets`, or the engine's own UI. The record goes in Console → client → Connections and agents → **Add connection** (admins only), which shows the source, the account reference and the access level. A row stays "Off" until a sync writer exists (see `known-limits.md`).
+
+### Shopify
+
+1. In the store admin, create a custom app with read access to orders, products, customers and inventory. Keep the Admin API access token.
+2. Airbyte: fill `shopify_shop` and `shopify_api_password` in a copy of `deploy/airbyte/templates/values.example.json`, kept outside the repository. Then follow `deploy/airbyte/README.md` step 3: `airbyte:connect --client <slug> --source shopify`, replace `AIRBYTE_CONNECTIONS` in `.env`, set `INGEST_MODE=airbyte` and run `sudo deploy/apps.sh up`.
+3. Flows: create a Shopify credential in n8n (`https://flows.<domain>`) and register Shopify webhooks to the flow's `https://flows.<domain>/webhook/...` path. That path bypasses Access. Put the n8n credential ids in `N8N_FLOW_CREDENTIALS_<SLUG>` (JSON with `shopify`, `chatwoot`, `listmonk`, `meta`) and the flow settings in `N8N_FLOW_SETTINGS_<SLUG>`. Approved `create_flow` Actions are refused until both are set.
+4. Connections → Add connection → Shopify, with the shop domain.
+
+### Google Ads (read only)
+
+1. You need a Google Ads developer token, an OAuth client (id and secret) and a refresh token for a user with access to the client's account. Keep the customer id without dashes.
+2. Airbyte: fill the `google_*` values, then run `airbyte:connect --client <slug> --source google_ads`, and update `AIRBYTE_CONNECTIONS` as for Shopify.
+3. Agents read Google Ads through `GOOGLE_ADS_MCP_URL`. See `known-limits.md` for what that server must accept.
+4. Connections → Add connection → Google Ads, with the customer id.
+
+### Meta Ads (read, plus approved writes and launches)
+
+1. In Business Manager, create a system user with `ads_management` on the client's ad account and page, and keep its access token. The write scope is used only by `execute_action` and `launch_ads`.
+2. Airbyte: fill `facebook_account_ids` (without `act_`) and `facebook_access_token`, then run `airbyte:connect --client <slug> --source facebook_marketing`.
+3. Worker writes: in `.env`, set
+   - `META_GRAPH_BASE_URL=https://graph.facebook.com/v27.0` (once per install)
+   - `META_ACCESS_TOKEN_<SLUG>` (sealed by `upgrade.sh`, or with `secrets.ts put`)
+   - `META_AD_ACCOUNT_<SLUG>` (`act_<id>` or `<id>`)
+   - `META_PAGE_ID_<SLUG>` (the page new ads run as; launches are refused without it)
+
+   Check the "Production configuration gaps" section of `known-limits.md` first: on `main` at handover, the worker container does not yet receive the non-secret values.
+4. Competitor ads (install level): `META_AD_LIBRARY_TOKEN` from an identity-verified Meta app, optionally `META_AD_LIBRARY_COUNTRIES`.
+5. Connections → Add connection → Meta Ads, with the ad account id.
+
+Every Meta write re-reads current state first, and stops with a note when the budget or status has drifted since approval.
+
+### WhatsApp
+
+WhatsApp goes through each client's Chatwoot account. No WhatsApp token is held by the worker.
+
+1. In Meta Business Manager, set up the WhatsApp Business account and phone number, approve the message templates, and create a system user token with WhatsApp permissions.
+2. In Chatwoot (`https://wa.<domain>`, the client's account), add a **WhatsApp** inbox of the WhatsApp Cloud type with the phone number id, the business account id and that token. Set the webhook in the Meta app to Chatwoot's `https://wa.<domain>/webhooks/whatsapp/...` URL (it bypasses Access) with the verify token Chatwoot shows.
+3. Connections → Add connection → WhatsApp Business (phone number id) and Chatwoot inbox (inbox id).
+4. Sends go only to contacts with a stored WhatsApp opt-in (`docs/08-security.md`). Flows also re-check consent in Shopify before each send.
+
+### GA4 and CiteLadder
+
+Agents read both through MCP only. Set `GA4_MCP_URL` and `CITELADDER_MCP_URL` to servers reachable from Anthropic over HTTPS (see `known-limits.md`), run `sudo deploy/apps.sh up`, then add the connections with the property id and the CiteLadder workspace id. The Console does not read CiteLadder visibility yet, so Home's AI answers row stays "not connected".
+
+### Email (Listmonk) and social (Postiz)
+
+- Listmonk sends through the SMTP server from install (`SMTP_*`). To change it, edit `.env` and re-run `sudo deploy/install.sh`. Add the connection with the client's list id.
+- Postiz: in `https://social.<domain>`, open the client's organisation and connect Instagram and Pinterest there (OAuth in the Postiz UI). Add the connection with the organisation id.
+
+### Claude (agent runtime)
+
+Set `ANTHROPIC_API_KEY` in `.env` and run `sudo deploy/install.sh` (it switches `AGENT_RUNTIME` to `managed` and sets the public MCP URLs when a tunnel exists). Optional: `AGENT_MODEL`, `AGENT_MAX_RUN_SECONDS`, `AGENT_USD_PER_MILLION_TOKENS_CAP`, `INR_PER_USD`. Then run the live eval once from a checkout with the same key: `AGENT_RUNTIME=managed pnpm --filter @citeladder/agents eval -- --live`. It needs public URLs for the MCP servers and the mock server (`docs/03-ai-layer.md`, "Check files and scenarios (as built)"). Record the result in `docs/eval-report.md`.
+
+## Rotate tokens
+
+Platform and engine tokens are sealed in `core.secrets` with `APP_ENCRYPTION_KEY`. Only the worker can read them. A token older than 90 days shows `rotate` in `secrets.ts list`.
+
+1. Create the new token on the platform. Keep the old one working until step 3 is done.
+2. Store it:
+
+   ```sh
+   read -rs T
+   printf '%s' "$T" | sudo deploy/apps.sh exec worker node src/bin/secrets.ts put META_ACCESS_TOKEN_<SLUG>
+   unset T
+   sudo deploy/apps.sh restart worker
+   ```
+
+   A value put this way is not overwritten by later `upgrade.sh` imports from `.env`. Also update or delete the old line in `.env` so the two do not disagree.
+3. For tokens Airbyte uses (Shopify, Google, Meta), update `values.json` and re-run `airbyte:connect` for that source. The re-run updates the existing source.
+4. Engine credentials (Chatwoot WhatsApp token, n8n credentials, Postiz channels) are rotated in the engine's own UI.
+5. Revoke the old token. Check the next run of the worker job that uses it in the logs.
+
+Install-level secrets (`POSTGRES_PASSWORD`, `REDIS_PASSWORD`, `MCP_RUN_TOKEN_SECRET`, engine secrets) are generated by `install.sh`. Do not rotate `APP_ENCRYPTION_KEY` or `CONTACT_KEY_SECRET` in place: the first seals every stored token, and the second keys every `contact_key`. Changing either needs a re-seal or re-key migration, which does not exist yet.
+
+## Backups and restore
+
+`citeladder-backup.timer` runs `deploy/backup/backup.sh` at 21:00 UTC (02:30 IST). It writes a `pg_dumpall` as the postgres superuser (`postgres.sql.gz`), a per-table row-count manifest (`tables.tsv`), a tar of each engine volume, and sha256 sums. The set goes to `<bucket>/<BACKUP_S3_PREFIX>/<UTC stamp>/`, or to `BACKUP_LOCAL_DIR` without a bucket, and is kept `BACKUP_KEEP_DAYS` (30). `citeladder-restore-test.timer` runs `restore-test.sh` on Sundays and restores into a throwaway container without touching live data. `upgrade.sh` also writes `backups/pre-upgrade-<stamp>.sql.gz`.
+
+`.env` is not in the set. Keep a copy in the password manager.
+
+### Restore for real
+
+1. Fetch and verify the set. `--keep` leaves it on disk:
+
+   ```sh
+   sudo deploy/backup/restore-test.sh --set <UTC stamp> --keep
+   ```
+
+   It ends with `restore test passed: set <stamp>, ...`. The verified set is in `/opt/citeladder-digital/backups/restore-test.*/set/`, and a scratch container named `citeladder-restore-test-*` is left running. Remove it with `docker rm -f` when done.
+2. Make sure `/opt/citeladder-digital/.env` is the one that matches the backup (same `APP_ENCRYPTION_KEY`, `CONTACT_KEY_SECRET` and passwords). Restore it from the password manager on a new host.
+3. Stop the stack and replace the database volume:
+
+   ```sh
+   sudo deploy/apps.sh down
+   docker volume rm citeladder_postgres-data      # <COMPOSE_PROJECT_NAME>_postgres-data
+   sudo deploy/apps.sh up postgres
+   gunzip -c /opt/citeladder-digital/backups/restore-test.*/set/postgres.sql.gz \
+     | sudo deploy/apps.sh exec postgres psql -U postgres -d postgres
+   ```
+
+   The errors `role "postgres" already exists` and `database "citeladder" already exists` are expected. Any other `ERROR` line needs a look.
+4. Restore engine volumes while the stack is down. Do this for each `set/volumes/<name>.tar.gz` you need, for example `n8n-data`, `chatwoot-data`, `twenty-data`, `postiz-uploads`, `competitor-assets`, `uptime-kuma-data` or `redis-data`:
+
+   ```sh
+   sudo deploy/apps.sh down
+   docker run --rm -v citeladder_<name>:/data -v /opt/citeladder-digital/backups/restore-test.<id>/set/volumes:/in:ro \
+     <POSTGRES_IMAGE> sh -c 'find /data -mindepth 1 -delete && tar -xzf /in/<name>.tar.gz -C /data'
+   ```
+
+   `<POSTGRES_IMAGE>` is the value in `deploy/versions.env`; any image with `sh` and `tar` works.
+5. Start everything: `sudo deploy/apps.sh up`. Migrations run first, and the worker reloads the sealed tokens. Check `apps.sh ps`, sign in, and open a client's Home and Actions.
+6. Remove the downloaded set: `sudo rm -rf /opt/citeladder-digital/backups/restore-test.*`.
+
+To roll back a failed upgrade, `upgrade.sh` already restores the previous images and settings and prints the exact `gunzip | psql` command for its pre-upgrade dump.
+
+## Upgrade and uninstall
+
+- Upgrade: `git pull` then `sudo deploy/upgrade.sh`.
+- Uninstall: `sudo deploy/uninstall.sh` removes containers and timers and keeps data; `--purge` also deletes every volume, the images and the install directory with its `.env`.
