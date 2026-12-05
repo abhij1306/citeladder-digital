@@ -150,8 +150,6 @@ jobs:
           shopt -s nullglob
           files=(deploy/*.sh deploy/*/*.sh scripts/*.sh)
           if [ ${#files[@]} -gt 0 ]; then shellcheck "${files[@]}"; fi
-      - name: Throwaway failure
-        run: exit 1
 
   checks:
     needs: [detect, security, static, unit, eval, e2e, deploy-lint]
