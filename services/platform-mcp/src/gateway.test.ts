@@ -73,6 +73,7 @@ function settings(): Settings {
       ga4: "555000003",
       project: "bravo_project",
     }),
+    ...clientSettings("DELTA", { google: "12/34", meta: "12a", ga4: "properties/x1", project: "delta" }),
   };
 }
 
@@ -266,6 +267,20 @@ describe("client scoping", () => {
       expect(result.content, tool).toMatchObject({ code: "not_connected" });
     }
     expect(upstream).toEqual([]);
+  });
+
+  it("treats malformed account ids as not connected or a clear error, never a crash", async () => {
+    const results = await Promise.all([
+      call("google-ads", { run: runFor("delta"), tool: "google_ads.campaign_performance" }),
+      call("meta-ads", { run: runFor("delta"), tool: "meta_ads.campaign_insights" }),
+      call("ga4", { run: runFor("delta"), tool: "ga4.landing_pages" }),
+    ]);
+    expect(results.map((result) => result.content["code"])).toEqual([
+      "not_connected",
+      "upstream_error",
+      "not_connected",
+    ]);
+    expect(upstream.filter((url) => !url.endsWith("/token"))).toEqual([]);
   });
 
   it("limits calls per client and platform", async () => {

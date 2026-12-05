@@ -2,7 +2,7 @@ import { memoryLedger, requestJson } from "@citeladder/adapters/kit";
 import { accountPath, listEdge, metaAdsTargetFromEnv, type MetaAdsConfig } from "@citeladder/adapters/meta-ads";
 import { cappedRows, dayBefore, LIMITS, toolRatio, windowSplitDate, type ToolWindow } from "@citeladder/core";
 import { z } from "zod";
-import { byKey, definePlatform, requireSettings, type ConnectContext } from "./host.ts";
+import { byKey, definePlatform, readCapError, requireSettings, type ConnectContext } from "./host.ts";
 import type { Settings } from "./settings.ts";
 
 const PAGE_SIZE = "500";
@@ -73,8 +73,7 @@ async function insights(
     });
     const all = [...rows, ...response.data];
     const next = response.paging?.next === undefined ? undefined : response.paging.cursors?.after;
-    if (all.length > LIMITS.platformReadRows)
-      throw new Error(`Meta returned more than ${LIMITS.platformReadRows} rows`);
+    if (all.length > LIMITS.platformReadRows) throw readCapError("Meta");
     if (next === undefined || pages >= LIMITS.engineListPages) return all;
     return page(next, all, pages + 1);
   };

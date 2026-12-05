@@ -52,7 +52,7 @@ describe.skipIf(adminUrl === undefined)("stored platform tokens", () => {
     let clock = 0;
     const source = cachedSettings({
       env: { META_ACCESS_TOKEN_ACME: "from-env" },
-      load: storedSecretsLoader(database.db, box),
+      load: storedSecretsLoader(database.db, { box, logger }),
       ttlMs: 1_000,
       logger,
       now: () => clock,

@@ -45,6 +45,9 @@ const reportBody = z.object({
   metrics: z.array(z.object({ name: z.string() })).min(1),
   limit: z.coerce.number().int().positive().default(DEFAULT_LIMIT),
   offset: z.coerce.number().int().nonnegative().default(0),
+  orderBys: z
+    .array(z.object({ metric: z.object({ metricName: z.string() }), desc: z.boolean().default(false) }))
+    .default([]),
 });
 
 function readerOf<T>(
@@ -98,7 +101,14 @@ export function ga4Routes(store: MockStore) {
       group.rows.push(row);
       groups.set(id, group);
     }
-    const ordered = [...groups.entries()].toSorted(([a], [b]) => a.localeCompare(b)).map(([, group]) => group);
+    const byKeys = [...groups.entries()].toSorted(([a], [b]) => a.localeCompare(b)).map(([, group]) => group);
+    const order = request.orderBys[0];
+    const metric = order === undefined ? undefined : METRICS.get(order.metric.metricName);
+    const direction = order?.desc === true ? -1 : 1;
+    const ordered =
+      metric === undefined
+        ? byKeys
+        : byKeys.toSorted((a, b) => direction * (sumBy(a.rows, metric) - sumBy(b.rows, metric)));
     const rows = ordered.slice(request.offset, request.offset + request.limit).map((group) => ({
       dimensionValues: group.keys.map((value) => ({ value })),
       metricValues: metrics.map((metric) => ({ value: String(sumBy(group.rows, metric.read)) })),

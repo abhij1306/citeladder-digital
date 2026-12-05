@@ -29,7 +29,7 @@ const fetch = createGatewayFetch({
   deps: {
     settings: cachedSettings({
       env: process.env,
-      load: key === "" ? null : storedSecretsLoader(connection.db, secretBox(key)),
+      load: key === "" ? null : storedSecretsLoader(connection.db, { box: secretBox(key), logger }),
       ttlMs: LIMITS.platformSettingsTtlSeconds * 1000,
       logger,
     }),

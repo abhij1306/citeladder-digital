@@ -2,12 +2,19 @@ import { blankToNull, engineHttp, parseBaseUrl, requestJson, type EngineHttp } f
 import { cappedRows, LIMITS, toolRatio, type ToolWindow } from "@citeladder/core";
 import { z } from "zod";
 import { DEFAULT_GOOGLE_TOKEN_URL } from "./google-oauth.ts";
-import { byKey, definePlatform, requireSettings, ToolInputError, type ConnectContext } from "./host.ts";
+import {
+  byKey,
+  definePlatform,
+  NUMERIC_ID,
+  readCapError,
+  requireSettings,
+  ToolInputError,
+  type ConnectContext,
+} from "./host.ts";
 import type { Settings } from "./settings.ts";
 
 export const DEFAULT_GOOGLE_ADS_API_BASE = "https://googleads.googleapis.com/v26";
 const MICROS_PER_PAISE = 10_000;
-const NUMERIC_ID = /^\d{1,20}$/;
 
 export type GoogleAdsTarget = { readonly customerId: string; readonly http: () => Promise<EngineHttp> };
 
@@ -40,13 +47,16 @@ function connect(env: Settings, context: ConnectContext) {
   const suffix = context.clientId.toUpperCase();
   const customer = `GOOGLE_ADS_CUSTOMER_ID_${suffix}`;
   const refresh = `GOOGLE_ADS_REFRESH_TOKEN_${suffix}`;
-  const settings = requireSettings({
-    GOOGLE_ADS_DEVELOPER_TOKEN: env["GOOGLE_ADS_DEVELOPER_TOKEN"],
-    GOOGLE_ADS_CLIENT_ID: env["GOOGLE_ADS_CLIENT_ID"],
-    GOOGLE_ADS_CLIENT_SECRET: env["GOOGLE_ADS_CLIENT_SECRET"],
-    [customer]: env[customer],
-    [refresh]: env[refresh],
-  });
+  const settings = requireSettings(
+    {
+      GOOGLE_ADS_DEVELOPER_TOKEN: env["GOOGLE_ADS_DEVELOPER_TOKEN"],
+      GOOGLE_ADS_CLIENT_ID: env["GOOGLE_ADS_CLIENT_ID"],
+      GOOGLE_ADS_CLIENT_SECRET: env["GOOGLE_ADS_CLIENT_SECRET"],
+      [customer]: env[customer],
+      [refresh]: env[refresh],
+    },
+    [customer],
+  );
   if (settings.missing.length > 0) return { kind: "not_connected" as const, missing: settings.missing };
   const baseUrl = parseBaseUrl(
     "GOOGLE_ADS_API_BASE",
@@ -76,17 +86,21 @@ function connect(env: Settings, context: ConnectContext) {
   return { kind: "connected" as const, target: { customerId, http } };
 }
 
-async function search(target: GoogleAdsTarget, query: string): Promise<Row[]> {
+async function searchCapped(target: GoogleAdsTarget, query: string) {
   const batches = await requestJson(await target.http(), {
     method: "POST",
     path: `/customers/${target.customerId}/googleAds:searchStream`,
-    body: { query },
+    body: { query: `${query} LIMIT ${LIMITS.platformReadRows + 1}` },
     schema: streamSchema,
   });
   const rows = batches.flatMap((batch) => batch.results ?? []);
-  if (rows.length > LIMITS.platformReadRows)
-    throw new Error(`Google Ads returned more than ${LIMITS.platformReadRows} rows`);
-  return rows;
+  return { rows: rows.slice(0, LIMITS.platformReadRows), capped: rows.length > LIMITS.platformReadRows };
+}
+
+async function search(target: GoogleAdsTarget, query: string): Promise<Row[]> {
+  const read = await searchCapped(target, query);
+  if (read.capped) throw readCapError("Google Ads");
+  return read.rows;
 }
 
 function during(window: ToolWindow): string {
@@ -124,11 +138,12 @@ export const googleAdsPlatform = definePlatform<GoogleAdsTarget>({
         listCampaigns(target),
         search(
           target,
-          `SELECT campaign.id, metrics.cost_micros, metrics.impressions, metrics.clicks, metrics.conversions, metrics.conversions_value FROM campaign WHERE ${during(input)}`,
+          `SELECT campaign.id, campaign.name, campaign.status, campaign.advertising_channel_type, campaign_budget.amount_micros, metrics.cost_micros, metrics.impressions, metrics.clicks, metrics.conversions, metrics.conversions_value FROM campaign WHERE ${during(input)}`,
         ),
       ]);
       const totals = byKey(metrics, (row) => row.campaign.id);
-      const rows = campaigns
+      const listed = new Map([...campaigns, ...metrics].map((row) => [row.campaign.id, row]));
+      const rows = [...listed.values()]
         .map((row) => {
           const own = totals.get(row.campaign.id) ?? [];
           return {
@@ -179,9 +194,9 @@ export const googleAdsPlatform = definePlatform<GoogleAdsTarget>({
     });
 
     register("google_ads.search_terms", async (target, input) => {
-      const rows = await search(
+      const { rows, capped } = await searchCapped(
         target,
-        `SELECT campaign.id, search_term_view.search_term, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions FROM search_term_view WHERE ${during(input)}${campaignFilter(input.campaign_id)}`,
+        `SELECT campaign.id, search_term_view.search_term, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions FROM search_term_view WHERE ${during(input)}${campaignFilter(input.campaign_id)} ORDER BY metrics.cost_micros DESC`,
       );
       const terms = [...byKey(rows, (row) => JSON.stringify([row.campaign.id, row.searchTermView?.searchTerm ?? ""]))]
         .map(([, group]) => ({
@@ -194,7 +209,12 @@ export const googleAdsPlatform = definePlatform<GoogleAdsTarget>({
         }))
         .toSorted((a, b) => b.spend_paise - a.spend_paise);
       const page = cappedRows(terms, input.limit);
-      return { terms: page.rows, total_rows: page.total_rows, truncated: page.truncated };
+      return {
+        terms: page.rows,
+        total_rows: page.total_rows,
+        truncated: page.truncated || capped,
+        ...(capped ? { total_rows_basis: `the ${LIMITS.platformReadRows} highest-spend rows` } : {}),
+      };
     });
   },
 });

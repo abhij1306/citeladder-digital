@@ -1,5 +1,6 @@
 import { blankToNull, EngineHttpError, type HttpSettings } from "@citeladder/adapters/kit";
 import {
+  LIMITS,
   PLATFORM_TOOL_ANNOTATIONS,
   PLATFORM_TOOLS,
   toolWindowInput,
@@ -53,9 +54,17 @@ export type MountPlatform = (
   scope: { readonly run: RunContext; readonly deps: GatewayDeps },
 ) => void;
 
+export const NUMERIC_ID = /^\d{1,20}$/;
+
 export class ToolInputError extends Error {}
 
 export class NoDataError extends Error {}
+
+export function readCapError(label: string): ToolInputError {
+  return new ToolInputError(
+    `${label} returned more than ${LIMITS.platformReadRows} rows; narrow the window or filter to one campaign`,
+  );
+}
 
 export function byKey<T>(rows: readonly T[], key: (row: T) => string): Map<string, T[]> {
   const groups = new Map<string, T[]>();
@@ -68,9 +77,11 @@ export function byKey<T>(rows: readonly T[], key: (row: T) => string): Map<strin
   return groups;
 }
 
-export function requireSettings(values: Settings) {
+export function requireSettings(values: Settings, ids: readonly string[] = []) {
   const present = new Map(Object.entries(values).map(([name, value]) => [name, blankToNull(value)]));
-  const missing = [...present].filter(([, value]) => value === null).map(([name]) => name);
+  const invalid = (name: string) =>
+    ids.includes(name) && !NUMERIC_ID.test((present.get(name) ?? "").replaceAll("-", ""));
+  const missing = [...present].filter(([name, value]) => value === null || invalid(name)).map(([name]) => name);
   return { value: (name: string) => present.get(name) ?? "", missing };
 }
 
@@ -97,12 +108,13 @@ export function createRateLimiter(input: {
 
 const EMAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
 const PHONE = /\+?\d(?:[\s-]?\d){9,}/g;
+const PHONE_FIELDS = new Set(["search_term"]);
 const REDACTED = "[redacted]";
 
 function scrubValue(value: unknown, key: string): unknown {
   if (typeof value === "string") {
     const noEmail = value.replace(EMAIL, REDACTED);
-    return key.endsWith("_id") ? noEmail : noEmail.replace(PHONE, REDACTED);
+    return PHONE_FIELDS.has(key) ? noEmail.replace(PHONE, REDACTED) : noEmail;
   }
   if (Array.isArray(value)) return value.map((item) => scrubValue(item, key));
   if (typeof value === "object" && value !== null) return scrubPersonalData({ ...value });
@@ -145,26 +157,29 @@ async function runTool<T, N extends PlatformToolName>(
       ms: Date.now() - started,
       ...fields,
     });
+  const window = toolWindowInput.safeParse(input);
+  const invalid = window.success ? windowError(window.data) : undefined;
+  if (invalid !== undefined) {
+    audit("invalid_input", { error: invalid });
+    return toolError({ code: "invalid_input", error: invalid });
+  }
   if (!deps.limiter.take(`${run.clientId}:${definition.kind}`)) {
     audit("rate_limited");
     return toolError({ code: "rate_limited", error: `Too many ${definition.label} calls this minute; wait and retry` });
   }
-  const window = toolWindowInput.safeParse(input);
-  const invalid = window.success ? windowError(window.data) : undefined;
-  if (invalid !== undefined) return toolError({ code: "invalid_input", error: invalid });
-  const access = definition.connect(await deps.settings(), {
-    clientId: run.clientId,
-    http: deps.http,
-    tokens: deps.tokens,
-  });
-  if (access.kind === "not_connected") {
-    audit("not_connected", { missing: access.missing.join(",") });
-    return toolError({
-      code: "not_connected",
-      error: `${definition.label} is not connected for this client. Do not call its tools again in this run.`,
-    });
-  }
   try {
+    const access = definition.connect(await deps.settings(), {
+      clientId: run.clientId,
+      http: deps.http,
+      tokens: deps.tokens,
+    });
+    if (access.kind === "not_connected") {
+      audit("not_connected", { missing: access.missing.join(",") });
+      return toolError({
+        code: "not_connected",
+        error: `${definition.label} is not connected for this client. Do not call its tools again in this run.`,
+      });
+    }
     const data = await handler(access.target, input);
     audit("ok", { rows: totalRows(data) });
     return toolResult(scrubPersonalData(window.success ? { window: window.data, ...data } : data));

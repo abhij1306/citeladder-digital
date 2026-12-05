@@ -10,9 +10,15 @@ export function isGatewaySecretName(name: string): boolean {
   return GATEWAY_SECRET.test(name);
 }
 
-export function storedSecretsLoader(db: Database, box: SecretBox): () => Promise<Settings> {
-  return async () => {
-    const stored = await loadSecrets(db, box);
+export function storedSecretsLoader(db: Database, input: { readonly box: SecretBox; readonly logger: Logger }) {
+  return async (): Promise<Settings> => {
+    const stored = await loadSecrets(db, input.box);
+    const unreadable = stored.unreadable.filter((name) => isGatewaySecretName(name));
+    if (unreadable.length > 0) {
+      input.logger.error("stored platform tokens cannot be decrypted with APP_ENCRYPTION_KEY", {
+        names: unreadable.join(","),
+      });
+    }
     return Object.fromEntries(Object.entries(stored.values).filter(([name]) => isGatewaySecretName(name)));
   };
 }
@@ -41,6 +47,7 @@ export function cachedSettings(input: {
         error: error instanceof Error ? error.message : String(error),
       });
       if (cached === null) return input.env;
+      cached = { at: now(), settings: cached.settings };
     }
     return cached.settings;
   };
