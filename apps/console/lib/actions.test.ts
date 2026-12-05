@@ -2,7 +2,16 @@ import { proposalSchema, measurementSchema } from "@citeladder/core";
 import type { ActionBoard, ActionDetail, ActionListRow } from "@citeladder/db";
 import { describe, expect, it } from "vitest";
 import { approveSchema, declineSchema } from "./action-decision-schema";
-import { boardView, evidenceTables, formatWhen, measureRows, proposedRows, tabFrom, timeline } from "./actions";
+import {
+  boardView,
+  evidenceTables,
+  findingLabel,
+  formatWhen,
+  measureRows,
+  proposedRows,
+  tabFrom,
+  timeline,
+} from "./actions";
 
 const TZ = "Asia/Kolkata";
 
@@ -161,6 +170,8 @@ describe("Action detail view", () => {
       "Raised by the Keyword audit skill",
     );
     expect(timeline({ ...detail, fromAdDraft: true }, TZ).at(-1)?.title).toBe("Sent for approval from an ad draft");
+    expect(findingLabel(detail)).toBe("AI finding");
+    expect(findingLabel({ ...detail, fromAdDraft: true })).toBe("Sent for approval");
   });
 });
 

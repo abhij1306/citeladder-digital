@@ -44,6 +44,10 @@ export function raiserPhrase(raiser: Raiser): string {
   return raiser.skillTitle === null ? `${CHECK_NAMES[raiser.checkKey]} check` : `${raiser.skillTitle} skill`;
 }
 
+export function findingLabel(raiser: Raiser): string {
+  return raiser.fromAdDraft ? "Sent for approval" : "AI finding";
+}
+
 function createdTitle(raiser: Raiser): string {
   return raiser.fromAdDraft ? "Sent for approval from an ad draft" : `Raised by the ${raiserPhrase(raiser)}`;
 }

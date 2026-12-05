@@ -250,7 +250,7 @@ test.describe("Ad drafts on the demo client", () => {
     );
     const decision = page.getByRole("region", { name: "Decision" });
     await expect(decision).toContainText("To review");
-    await expect(page.getByText(/^Ad draft · /)).toBeVisible();
+    await expect(page.getByRole("region", { name: "Sent for approval" })).toContainText("Ad draft · ");
     await expectNoAxeViolations(page);
     await page.screenshot({ path: `${shots}/ad-launch-review-light.png`, fullPage: true });
     await decision.getByRole("button", { name: "Approve" }).click();
