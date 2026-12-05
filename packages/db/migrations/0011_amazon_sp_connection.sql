@@ -1,0 +1,2 @@
+ALTER TABLE "core"."connections" DROP CONSTRAINT "connections_kind";--> statement-breakpoint
+ALTER TABLE "core"."connections" ADD CONSTRAINT "connections_kind" CHECK ("kind" in ('shopify', 'google_ads', 'meta_ads', 'ga4', 'citeladder', 'listmonk', 'chatwoot', 'twenty', 'n8n', 'postiz', 'whatsapp', 'flipkart_seller', 'report_upload', 'amazon_sp'));

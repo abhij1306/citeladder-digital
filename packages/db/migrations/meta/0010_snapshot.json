@@ -1,5 +1,5 @@
 {
-  "id": "b001db5c-7810-4251-953c-4a843d21164c",
+  "id": "2a256cc3-5895-460b-8ed0-26dab706c356",
   "prevId": "7fa87922-eaff-4fdb-9ba7-8203d2961efb",
   "version": "7",
   "dialect": "postgresql",
@@ -2163,7 +2163,7 @@
       "checkConstraints": {
         "connections_kind": {
           "name": "connections_kind",
-          "value": "\"kind\" in ('shopify', 'google_ads', 'meta_ads', 'ga4', 'citeladder', 'listmonk', 'chatwoot', 'twenty', 'n8n', 'postiz', 'whatsapp', 'amazon_sp')"
+          "value": "\"kind\" in ('shopify', 'google_ads', 'meta_ads', 'ga4', 'citeladder', 'listmonk', 'chatwoot', 'twenty', 'n8n', 'postiz', 'whatsapp', 'flipkart_seller', 'report_upload')"
         },
         "connections_state": {
           "name": "connections_state",

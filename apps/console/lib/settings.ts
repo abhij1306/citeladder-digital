@@ -35,6 +35,24 @@ export type ConnectionInfo = {
 };
 
 export const CONNECTION_INFO: Readonly<Record<ConnectionKind, ConnectionInfo>> = {
+  flipkart_seller: {
+    source: "Flipkart Seller",
+    through: "Flipkart Seller API",
+    access: "Read",
+    method: "api",
+    scopes: ["read"],
+    refLabel: "Seller ID",
+    refHelp: "From Seller Dashboard, Manage Profile",
+  },
+  report_upload: {
+    source: "Portal reports",
+    through: "Report upload",
+    access: "Read",
+    method: "upload",
+    scopes: ["read"],
+    refLabel: "Channel",
+    refHelp: "blinkit, zepto, instamart, myntra, nykaa or flipkart (ads)",
+  },
   shopify: {
     source: "Shopify",
     through: "Airbyte",

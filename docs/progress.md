@@ -2,7 +2,7 @@
 
 One row per merged PR (GitHub number in brackets). Builders add their row inside their own PR. The PR plan is in `docs/10-plan.md`; details of each PR are in its description on GitHub.
 
-**Current milestone:** M7 (Marketplaces), MP-1 merged. M0 to M6 passed; final acceptance passed 2026-12-05.
+**Current milestone:** M7 (Marketplaces), MP-1 and MP-4 merged. M0 to M6 passed; final acceptance passed 2026-12-05.
 
 | PR | Date | Summary |
 | --- | --- | --- |
@@ -61,7 +61,8 @@ One row per merged PR (GitHub number in brackets). Builders add their row inside
 | PR-mock-cleanup (#55) | 2026-12-05 | Test-only mock server; design HTML and screenshots removed |
 | PR-docs-trim (#56) | 2026-12-05 | Docs trimmed to current content; `11-additions` merged; M7 Marketplaces planned |
 | MP-1 (#57) | 2026-12-05 | Marketplace channel data model (`orders.channel`, product map, listings, fees, report imports, search terms, marketplace ad platforms), channel views (`v_home_kpis_by_channel`, `v_product_margin_by_channel`, `v_channel_mix`, `v_stock_cover`), demo channel data; Shopify numbers and 12 Actions unchanged |
-| MP-2 | 2026-12-05 | T081: `amazonSp` adapter (LWA token; orders, items, FBA inventory, listings, settlements and events, catalog; no writes), `ingest_amazon_sp` job (hourly :10 IST) filling orders, lines, fees, listings and new ASINs with no buyer data, mock SP-API routes, connection kind `amazon_sp` (migration 0010) |
+| MP-4 | 2026-12-05 | T083: `flipkartSeller` adapter (token, seller-fulfilled order lines, listings with price, MRP and stock; no writes) with mock Seller API routes; `importReport` with one zod format per report (Flipkart ads, Blinkit, Zepto, Instamart, Myntra, Nykaa) and sample files, whole-file rejection with reasons, period replace without duplicates; connection kinds `flipkart_seller`, `report_upload` with checks. Deferred: scheduled Flipkart pull job (adapter only) |
+| MP-2 | 2026-12-05 | T081: `amazonSp` adapter (LWA token; orders, items, FBA inventory, listings, settlements and events, catalog; no writes), `ingest_amazon_sp` job (hourly :10 IST) filling orders, lines, fees, listings and new ASINs with no buyer data, mock SP-API routes, connection kind `amazon_sp` (migration 0011) |
 
 ## Blocked
 

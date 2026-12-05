@@ -4,6 +4,7 @@ import { adminRoutes, type AdminOptions } from "./routes/admin.ts";
 import { amazonSpPlatform, amazonSpRoutes } from "./routes/amazon-sp.ts";
 import { citeladderPlatform, citeladderRoutes } from "./routes/citeladder.ts";
 import { chatwootPlatform, chatwootRoutes, listmonkPlatform, listmonkRoutes } from "./routes/engines.ts";
+import { flipkartPlatform, flipkartRoutes } from "./routes/flipkart.ts";
 import { ga4Platform, ga4Routes } from "./routes/ga4.ts";
 import { MOCK_MCP_PREFIX, mockMcpRoutes } from "./mcp/routes.ts";
 import { googleAdsPlatform, googleAdsRoutes } from "./routes/google-ads.ts";
@@ -39,6 +40,7 @@ export function createApp(store: MockStore = createStore(), options: AppOptions 
     [citeladderPlatform, citeladderRoutes(store)],
     [chatwootPlatform, chatwootRoutes(store)],
     [listmonkPlatform, listmonkRoutes(store)],
+    [flipkartPlatform, flipkartRoutes()],
     [amazonSpPlatform, amazonSpRoutes(store)],
   ];
   for (const [platform, routes] of platforms) {

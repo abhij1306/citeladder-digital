@@ -17,6 +17,7 @@
     "./asset-store": "./asset-store/index.ts",
     "./media-generator": "./media-generator/index.ts",
     "./citeladder": "./citeladder/index.ts",
+    "./flipkart-seller": "./flipkart-seller/index.ts",
     "./amazon-sp": "./amazon-sp/index.ts"
   },
   "scripts": {

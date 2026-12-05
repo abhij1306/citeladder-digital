@@ -14,6 +14,7 @@ In memory, one typed dataset (`src/dataset.ts`, zod-parsed; money in paise, date
 | `/mcp/{google-ads,meta-ads,ga4,citeladder}` | Platform MCP servers (same tools as `services/platform-mcp`) | `pnpm eval`, agent and skill run tests, demo seed, `pnpm dev` |
 | `/media/v1/images/generations`, `/media/mcp` | Media generator (`api`, `mcp`) | Media generator tests, `e2e/ad-drafts.spec.ts` |
 | `POST /google/oauth2/token` | Google OAuth token refresh | Platform MCP gateway test |
+| `/flipkart/oauth-service/oauth/token`, `/flipkart/sellers/v3/shipments/filter/` (POST, then GET `nextPageUrl`), `/flipkart/sellers/listings/v3/:skus` | Flipkart Seller API (Flipkart's demo orders and listings from `generateMarketplaceDemo`) | Flipkart Seller adapter tests, connection check test |
 | `/shopify/admin/api/:version/customers.json`, `POST …/webhooks.json`; `/chatwoot/api/v1/accounts/:id/{contacts,conversations}`; `POST /listmonk/api/tx` | Shopify Admin REST, Chatwoot, Listmonk | n8n flow run (`deploy/n8n/flow-e2e.sh`, gate T044) only |
 | `/amazon-sp/{auth/o2/token, orders/v0/orders[/:id/orderItems], fba/inventory/v1/summaries, listings/2021-08-01/items/:sellerId, finances/v0/financialEventGroups[/:id/financialEvents], catalog/2022-04-01/items/:asin, sellers/v1/marketplaceParticipations}` | Amazon LWA and Selling Partner API (seller `A2DEMOSELLER01`; `demo` scenario serves the Amazon rows of `generateMarketplaceDemo`, two November settlements with one refund, one subscription fee and ad deductions; buyer e-mail and postal code present to prove they are dropped) | Amazon SP adapter and `ingest_amazon_sp` tests |
 | `GET /_admin/log?prefix=`, `POST /_admin/scenario/:name`, `POST /_admin/emit/shopify` | — | Write log for assertions; scenarios `default` (`mocks/fixtures/seed.json`), `empty`, `throttled` (each prefix answers 429 once), `demo`; signed Shopify webhooks |
@@ -31,6 +32,8 @@ In memory, one typed dataset (`src/dataset.ts`, zod-parsed; money in paise, date
 - Contacts: 18,420; email opt-in 12,900; WhatsApp 6,100; segments as on Contacts.
 - CiteLadder: 9 topics with visibility (bed cover sets 50 %, cushion covers 25 %, baby gifts 25 %, blankets 10 %, others 0 %).
 - Marketplaces (`mocks/fixtures/marketplaces.ts`, its own seeded RNG, loaded by `pnpm db:seed` after the Shopify jobs, so Shopify figures and the 12 Actions are unchanged): November sales as new channel rows, about 35 % Amazon (187 orders, ₹6.7L), 10 % Flipkart (92, ₹1.89L) and 5 % quick commerce (Blinkit, Zepto, Instamart) next to Shopify's ₹9.6L, with fees per line, listings, product map, Amazon and Flipkart ad campaigns and Amazon search terms. Planted (pinned by `marketplaces.test.ts` and `reconcile.test.ts`): Zig Zag Kelp Brown profitable on Shopify but losing money on Amazon after fees and ads; Amazon search terms with spend and no sales ("free bed sheet", "cotton bedsheet double cheap", "sofa cushion"); the AC blanket with 4 days of Amazon stock while its ads run; cushion covers 15 % cheaper on Flipkart than on Shopify.
+
+Sample portal reports, one per report format (Flipkart ads; Blinkit, Zepto and Instamart daily sales; Myntra and Nykaa orders), live in `mocks/fixtures/reports/<channel>-<report type>.csv`; the report import tests read them.
 
 Do not use real brand or person names anywhere in fixtures. Contacts are "Customer 10001" to "Customer 28420".
 

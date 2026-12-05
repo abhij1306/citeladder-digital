@@ -14,6 +14,7 @@ export const STORED_SECRET_OWNERS = [
   "WHATSAPP",
   "MEDIA",
   "CITELADDER",
+  "FLIPKART",
   "AMAZON",
 ] as const;
 export const CLIENT_SETTING_PREFIXES = [
@@ -25,6 +26,7 @@ export const CLIENT_SETTING_PREFIXES = [
   "GOOGLE_ADS_CUSTOMER_ID",
   "GA4_PROPERTY_ID",
   "CITELADDER_PROJECT_ID",
+  "FLIPKART_APP_ID",
 ] as const;
 const STORED_SECRET_SHAPE = /^(?:[A-Z0-9]+_)+(?:TOKEN|API_KEY|API_USER|CLIENT_SECRET)(?:_[A-Z0-9]+)*$/;
 
