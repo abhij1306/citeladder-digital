@@ -1,5 +1,5 @@
 import { DEMO_CLIENT_SLUG } from "@citeladder/core";
-import { creativesData } from "@citeladder/db";
+import { competitorBriefs, creativesData, type CompetitorBriefAction } from "@citeladder/db";
 import { Badge, Button, Card, cn, EmptyState, PageFrame, PageHeader, Text, Value } from "@citeladder/ui";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -75,9 +75,43 @@ function CreativeTile({ card }: Readonly<{ card: CreativeCard }>) {
   );
 }
 
+function CompetitorBriefs({
+  briefs,
+  clientId,
+}: Readonly<{ briefs: readonly CompetitorBriefAction[]; clientId: string }>) {
+  return (
+    <Card aria-labelledby="competitor-briefs" className="flex flex-col gap-2 p-4">
+      <Text as="h2" id="competitor-briefs" variant="heading">
+        Briefs from competitor gaps
+      </Text>
+      <ul className="m-0 flex list-none flex-col gap-1 p-0">
+        {briefs.map((brief) => (
+          <li key={brief.id}>
+            <Link
+              href={`/c/${clientId}/actions/${brief.id}`}
+              className="text-sm leading-5 font-medium text-foreground no-underline hover:underline focus-visible:underline"
+            >
+              {brief.title}
+            </Link>
+          </li>
+        ))}
+      </ul>
+      <Link
+        href={`/c/${clientId}/competitor-ads`}
+        className="text-sm leading-5 text-muted-foreground no-underline hover:underline focus-visible:underline"
+      >
+        Open Competitor ads
+      </Link>
+    </Card>
+  );
+}
+
 export default async function CreativesPage({ params }: Readonly<PageProps<"/c/[client]/creatives">>) {
   const client = await requireClient((await params).client);
-  const data = await creativesData(database(), client.id);
+  const [data, briefs] = await Promise.all([
+    creativesData(database(), client.id),
+    competitorBriefs(database(), client.id),
+  ]);
   const view = creativesView(data, { clientId: client.id, timeZone: client.timezone });
   const filled = view.cards.length > 0;
   const sample = client.id === DEMO_CLIENT_SLUG ? " · Sample data" : "";
@@ -92,6 +126,7 @@ export default async function CreativesPage({ params }: Readonly<PageProps<"/c/[
         />
       }
     >
+      {briefs.length === 0 ? null : <CompetitorBriefs briefs={briefs} clientId={client.id} />}
       {filled ? (
         <>
           {view.summary === null ? null : <SummaryBanner summary={view.summary} />}

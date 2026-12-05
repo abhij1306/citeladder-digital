@@ -131,7 +131,7 @@ describe.skipIf(adminUrl === undefined)("Action decisions", () => {
     const board = await actionBoard(database.db, { clientId, now: AT });
     expect(board.decided).toEqual({ approved: 1, declined: 1 });
     expect(board.verified).toEqual({ count: 0, gainPaise: 0 });
-    expect(board.checks).toBe(9);
+    expect(board.checks).toBe(10);
     expect(board.rows.filter((row) => row.status === "to_review")).toHaveLength(2);
     const [approved] = board.rows.filter((row) => row.status === "approved");
     const detail = await actionDetail(database.db, { clientId, actionId: approved?.id ?? "" });

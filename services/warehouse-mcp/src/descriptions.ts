@@ -40,4 +40,6 @@ export const DESCRIPTIONS: Readonly<Record<string, string>> = {
     "Per product for the period: MRP, cost, stock, units, revenue, allocated ad spend, margin and return rate.",
   v_creative_health:
     "Per creative: spend, impressions, clicks and the weekly CTR array for the p_weeks weeks up to p_to.",
+  competitor_ads:
+    "Competitors' ads the team captured: competitor, platform, format, status, start, first seen and last seen active dates (client-local), days running, angle tags, offer, product category, hook, copy and the last check day.",
 };

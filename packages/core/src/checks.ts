@@ -68,6 +68,19 @@ export const CHECK_DEFAULTS: Readonly<Record<CheckKey, CheckDefaults>> = {
     tokenBudget: DEFAULT_TOKEN_BUDGET,
     thresholds: { min_history_weeks: 104, min_channel_spend_share_pct: 20, share_window_days: 91 },
   },
+  competitor_ads: {
+    scheduleCron: "0 7 * * 1",
+    tokenBudget: DEFAULT_TOKEN_BUDGET,
+    thresholds: {
+      long_runner_days: 30,
+      new_angle_days: 90,
+      tested_variants: 5,
+      tested_window_days: 14,
+      gap_min_competitors: 3,
+      recheck_days: 7,
+      max_briefs: 2,
+    },
+  },
 };
 
 export function thresholdsFor(checkKey: CheckKey, stored: Thresholds): Thresholds {
@@ -84,4 +97,5 @@ export const CHECK_NAMES: Readonly<Record<CheckKey, string>> = {
   lifecycle_gaps: "Lifecycle gaps",
   budget_anomalies: "Budget pacing and anomalies",
   incrementality_plan: "Incrementality plan",
+  competitor_ads: "Competitor ads",
 };

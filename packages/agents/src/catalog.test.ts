@@ -26,7 +26,7 @@ const REQUIRED_SECTIONS = [
 ];
 
 describe("check catalog", () => {
-  it("installs all nine checks", () => {
+  it("installs every check", () => {
     expect(keys).toEqual(CHECK_KEYS);
   });
 

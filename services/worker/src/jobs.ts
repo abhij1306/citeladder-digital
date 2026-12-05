@@ -3,12 +3,15 @@ import {
   agentRunPayloadSchema,
   clientSlugSchema,
   LIMITS,
+  tagCompetitorAdPayloadSchema,
   localDate,
   skillRunPayloadSchema,
   zonedMidnight,
+  type AgentRunPayload,
   type CheckKey,
   type Logger,
 } from "@citeladder/core";
+import type { AdTagger } from "@citeladder/agent-runtime";
 import { cleanTablesFor, contactKeyer, type CleanTables, type Database } from "@citeladder/db";
 import {
   INGEST_TARGETS,
@@ -29,6 +32,7 @@ import { hasAdData } from "./agents/as-of.ts";
 import { checksNeverRun, runAgentCheck, type AgentDeps } from "./agents/run.ts";
 import { runSkillJob } from "./skills/run.ts";
 import { activeClient, clientTimeZone } from "./clients.ts";
+import { tagCompetitorAd, tagUntaggedCompetitorAdsInTurn } from "./competitors.ts";
 import { fixtureCrmSocial, pullCrmSocial, type CrmSocialResult, type CrmSocialSources } from "./crm-social.ts";
 import {
   pullEngineFixtures,
@@ -50,6 +54,7 @@ export const JOB_NAMES = [
   "match_orders",
   "agent_run",
   "skill_run",
+  "tag_competitor_ad",
   "actions_sweep",
   "execute_action",
   "measure_action",
@@ -90,6 +95,7 @@ export type JobDeps = {
   readonly ingestor: Ingestor;
   readonly tracking: SyncTracking;
   readonly agents: AgentDeps;
+  readonly tagger: AdTagger;
   readonly engineFixtures: EngineFixtureSource;
   readonly messagingSources: MessagingSources;
   readonly crmSocialSources: CrmSocialSources;
@@ -283,6 +289,13 @@ async function matchThenStartChecks(deps: JobDeps, run: ClientRun): Promise<JobC
   return { ...matched, firstChecks: first.length };
 }
 
+async function runCheck(deps: JobDeps, payload: AgentRunPayload): Promise<JobCounts> {
+  const tagged =
+    payload.checkKey === "competitor_ads" ? await tagUntaggedCompetitorAdsInTurn(deps, payload.clientId) : 0;
+  const counts = await runAgentCheck(deps, payload);
+  return tagged === 0 ? counts : { ...counts, tagged };
+}
+
 async function dispatch(deps: JobDeps, run: ClientRun): Promise<JobCounts> {
   switch (run.name) {
     case "ingest_shopify":
@@ -297,7 +310,9 @@ async function dispatch(deps: JobDeps, run: ClientRun): Promise<JobCounts> {
     case "match_orders":
       return matchThenStartChecks(deps, run);
     case "agent_run":
-      return runAgentCheck(deps, agentRunPayloadSchema.parse(run.payload));
+      return runCheck(deps, agentRunPayloadSchema.parse(run.payload));
+    case "tag_competitor_ad":
+      return tagCompetitorAd(deps, tagCompetitorAdPayloadSchema.parse(run.payload));
     case "skill_run":
       return runSkillJob(deps, skillRunPayloadSchema.parse(run.payload));
     case "actions_sweep":
