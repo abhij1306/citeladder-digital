@@ -35,13 +35,13 @@
 
 ## Shell
 
-- Left sidebar (232 px, an owner ruling that overrides the 248 px `sidebar-width` token, collapses to icon rail under 1280 px): client switcher (top), Home, Actions (count), **Insights**: Revenue truth, Products, Creatives, Skills, AI visibility (deep link to CiteLadder); **Run**: Campaigns, Flows, Contacts and segments; **Settings**: Connections and agents.
+- Left sidebar (232 px, an owner ruling that overrides the 248 px `sidebar-width` token, collapses to icon rail under 1280 px): client switcher (top), Home, Actions (count), **Insights**: Revenue truth, Products, Creatives, Skills, Competitor ads, AI visibility (deep link to CiteLadder); **Run**: Campaigns, Flows, Contacts and segments; **Settings**: Connections and agents.
 - Top bar 56 px: breadcrumbs, page title (20/28 regular display face), period selector where relevant, page actions identical on every tab of a page.
 - Client switcher scopes every page and API call (`/c/[client]/...`). Last client remembered per user.
 
 ## Screens
 
-This table fixes each screen's content (facts, columns, labels); demo numbers are those pinned in `services/worker/src/reconcile.test.ts`, `mocks/fixtures/generate.test.ts` and the e2e specs. The mockup HTML files were removed (owner, 2026-12-05). Every screen follows `docs/design/direction.md` (new design inspired by BoardUI; owner decision 2026-12-04).
+This table fixes each screen's content (facts, columns, labels); demo numbers are those pinned in `services/worker/src/reconcile.test.ts`, `mocks/fixtures/generate.test.ts` and the e2e specs. Every screen follows `docs/design/direction.md`.
 
 | Route | Content | Data |
 | --- | --- | --- |
@@ -51,6 +51,7 @@ This table fixes each screen's content (facts, columns, labels); demo numbers ar
 | `/c/[client]/revenue` | AI summary; KPIs; claimed vs matched bars per channel; by-channel table (over-claim badge); orders with no campaign | `v_revenue_truth` |
 | `/c/[client]/products` | AI summary; KPIs; products by margin after ads with "AI says" badge; cost sheet upload | `v_product_margin` |
 | `/c/[client]/creatives` | AI summary; briefs from competitor gaps (when open); creative cards with 14-day CTR bars, status Fresh/Tiring/Tired, spend, AI note; "Draft a creative brief" | `v_creative_health`, actions |
+| `/c/[client]/creatives/drafts/[id]` | Ad draft: brief, copy variants (write or rewrite), visuals (upload; Generate only when a generator is connected, with the cap), ads (visual, copy, URL with UTM, ad set, placement), pre-score with basis and critique, Send for approval, RSA CSV export | ad_drafts, ad_draft_items, ad_assets, media_generator |
 | `/c/[client]/competitor-ads` | This week's brief (long runners, angles run long by several competitors, new angle or offer, tested hard, open briefs); filters by competitor, status, angle, format; Re-check due (count); ad grid (asset, competitor, days running, angles, status); ad detail drawer (asset, copy, dates, tags, re-check, check history); Add ad | competitor_ads, competitor_ad_checks, actions |
 | `/c/[client]/campaigns` | Tabs by channel with counts; week calendar; campaigns table; actions: schedule, pause, send test (adapters); "Open in Listmonk/Postiz" deep links | campaigns, messaging_daily, social_posts |
 | `/c/[client]/flows/[id]` | Steps with counts; results by step; step settings (wait times, offer values editable); on/off; "Open in n8n" | flow_steps_daily + n8n adapter |
@@ -77,6 +78,7 @@ Empty, loading and error states for every screen, per the `design-head` skill: s
 | GET `/api/c/:client/revenue|products|creatives|campaigns|contacts` | Screen payloads | marketer |
 | POST `/api/c/:client/competitor-ads` | Add ad (multipart: capture fields + optional asset) → queue `tag_competitor_ad` | marketer |
 | POST `/api/c/:client/competitor-ads/:id/checks` | Re-check `{status: running|stopped}` | marketer |
+| POST `/api/c/:client/ad-drafts`; `/api/c/:client/ad-drafts/:id/(copy|assets|generate|items|submit)`; GET `…/:id/rsa` | New draft, write copy, upload or generate visuals, assemble ads, send for approval (`launch_ads`), RSA CSV | marketer |
 | POST `/api/c/:client/campaigns/:ref/(schedule|pause|test)` | Adapter writes | marketer |
 | PATCH `/api/c/:client/flows/:ref` | On/off, step params | marketer |
 | POST `/api/c/:client/segments` | Create segment in Twenty; optional ad audience sync | marketer |
