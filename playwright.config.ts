@@ -11,6 +11,7 @@ const chromium = {
   ...(chromiumPath ? { launchOptions: { executablePath: chromiumPath } } : {}),
 };
 const DEMO_WRITERS = /\/(skills|ad-drafts)\.spec\.ts$/;
+const AFTER_WRITERS = /\/final-reports\.spec\.ts$/;
 
 export default defineConfig({
   testDir: "e2e",
@@ -23,8 +24,9 @@ export default defineConfig({
     trace: "retain-on-failure",
   },
   projects: [
-    { name: "chromium", testIgnore: DEMO_WRITERS, use: chromium },
+    { name: "chromium", testIgnore: [DEMO_WRITERS, AFTER_WRITERS], use: chromium },
     { name: "demo-writers", testMatch: DEMO_WRITERS, dependencies: ["chromium"], use: chromium },
+    { name: "after-writers", testMatch: AFTER_WRITERS, dependencies: ["demo-writers"], use: chromium },
   ],
   ...(externalBaseUrl
     ? {}

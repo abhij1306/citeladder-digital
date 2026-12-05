@@ -94,6 +94,18 @@ refresh_profiles() {
   local root="$1" env_file="$2" tunnel=false
   if [[ -n "$(env_get "$env_file" CLOUDFLARE_TUNNEL_TOKEN)" ]]; then tunnel=true; fi
   env_set "$env_file" COMPOSE_PROFILES "$(compose_profiles "$root" "$(env_get "$env_file" ENGINES)" "$tunnel")"
+  engine_links "$env_file"
+}
+
+engine_links() {
+  local env_file="$1" engines link profile url
+  engines=",$(env_get "$env_file" ENGINES),"
+  for link in LISTMONK:mail N8N:flows POSTIZ:social; do
+    profile="${link#*:}"
+    url=""
+    if [[ "$engines" == *",$profile,"* ]]; then url="https://$profile.$(env_get "$env_file" BASE_DOMAIN)"; fi
+    env_set "$env_file" "${link%%:*}_PUBLIC_URL" "$url"
+  done
 }
 
 validate_engines() {

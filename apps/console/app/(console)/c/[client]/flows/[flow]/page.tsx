@@ -1,9 +1,9 @@
-import { blankToNull } from "@citeladder/adapters/kit";
 import { workflowCanvasUrl } from "@citeladder/adapters/n8n";
 import { localDate } from "@citeladder/core";
 import { flowByRef, stepTotals } from "@citeladder/db";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { engineLinkBase } from "@/lib/campaign-writes";
 import { monthWindow } from "@/lib/campaigns";
 import { requireClient } from "@/lib/clients";
 import { database } from "@/lib/db";
@@ -23,7 +23,7 @@ export default async function FlowPage({ params }: Readonly<PageProps<"/c/[clien
     stepTotals(db, { clientId: client.id, range: window.range, flowRef: ref }),
   ]);
   if (flow === undefined) notFound();
-  const n8nBase = blankToNull(process.env["N8N_BASE_URL"]);
+  const n8nBase = engineLinkBase(process.env, "N8N");
   return (
     <FlowScreen
       key={flow.flowRef}

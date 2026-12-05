@@ -144,7 +144,7 @@ function ChannelCard({ view, monthName }: Readonly<{ view: HomeView; monthName: 
     <Card aria-labelledby="home-channels">
       <CardHeader titleId="home-channels" title="By channel" meta={`${monthName} · last-click on UTM or coupon`} />
       <CardFlush>
-        <Table minWidth={880}>
+        <Table minWidth={880} label="Channel figures">
           <TableHeader>
             <TableRow className="hover:bg-transparent">
               <TableHead identity>Channel</TableHead>

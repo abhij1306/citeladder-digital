@@ -42,7 +42,7 @@ describe("competitor ads brief", () => {
   it("flags the demo signals for the week before the data's as-of day", () => {
     const view = competitorAdsView(board("2026-12-01"), scope);
     const { brief } = view;
-    expect(brief.week).toBe("24 Nov 2026 to 30 Nov 2026");
+    expect(brief.week).toBe("24–30 Nov 2026");
     expect(brief.thin).toBe(false);
     expect(brief.longRunners).toHaveLength(8);
     expect(brief.longRunners[0]).toMatchObject({ competitor: "Rival Linen Co", daysRunning: 68 });

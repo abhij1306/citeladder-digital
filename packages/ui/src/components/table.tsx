@@ -5,17 +5,23 @@ type TableProps = ComponentPropsWithoutRef<"table"> & { minWidth?: number; label
 
 export function Table({ className, minWidth, label, style, ...props }: Readonly<TableProps>) {
   const scrolls = minWidth !== undefined;
+  const table = (
+    <table
+      className={cn("w-full border-collapse text-left text-sm leading-5", className)}
+      style={minWidth === undefined ? style : { minWidth, ...style }}
+      {...props}
+    />
+  );
+  if (!scrolls) return <div className="min-w-0 overflow-x-auto">{table}</div>;
   return (
-    <div
-      className="min-w-0 overflow-x-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
-      {...(scrolls ? { tabIndex: 0 } : {})}
-      {...(scrolls && label !== undefined ? { role: "region", "aria-label": label } : {})}
-    >
-      <table
-        className={cn("w-full border-collapse text-left text-sm leading-5", className)}
-        style={minWidth === undefined ? style : { minWidth, ...style }}
-        {...props}
-      />
+    <div className="min-w-0 has-[>:focus-visible]:outline-2 has-[>:focus-visible]:-outline-offset-2 has-[>:focus-visible]:outline-ring">
+      <div
+        className="edge-fade-x min-w-0 overflow-x-auto focus-visible:outline-none"
+        tabIndex={0}
+        {...(label === undefined ? {} : { role: "region", "aria-label": label })}
+      >
+        {table}
+      </div>
     </div>
   );
 }
