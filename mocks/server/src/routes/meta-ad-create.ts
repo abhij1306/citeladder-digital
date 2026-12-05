@@ -9,7 +9,8 @@ type Meta = MockDataset["meta"];
 type MetaError = (status: 400, message: string) => { readonly error: Record<string, unknown> };
 
 const numericId = z.string().regex(/^\d{1,30}$/);
-const jsonParam = <T extends z.ZodType>(schema: T) => z.union([jsonText, z.record(z.string(), z.unknown())]).pipe(schema);
+const jsonParam = <T extends z.ZodType>(schema: T) =>
+  z.union([jsonText, z.record(z.string(), z.unknown())]).pipe(schema);
 
 const imageBody = z.object({ bytes: z.base64().min(1) });
 

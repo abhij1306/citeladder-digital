@@ -82,4 +82,32 @@ describe.skipIf(adminUrl === undefined)("ad draft launch", () => {
       await launchBatch(database.db, { ...scope, actionId, itemIds: [ITEM, "0a5d1b8e-6666-4c55-8f3e-2a8d4f1c7e90"] }),
     ).toMatchObject({ kind: "drifted", note: "1 approved ads are gone or lost their accepted visual" });
   });
+
+  it("refuses to send a draft whose ads use a video", async () => {
+    const draftId = await newDraft();
+    const scope = { clientId: clientA, draftId };
+    const video = "0a5d1b8e-7777-4c55-8f3e-2a8d4f1c7e90";
+    await insertAdAssets(database.db, {
+      ...scope,
+      actor,
+      assets: [{ origin: "upload", id: video, kind: "video", storageRef: `ad-assets/${clientA}/${video}.mp4` }],
+    });
+    await addAdItem(database.db, {
+      ...scope,
+      actor,
+      item: {
+        id: "0a5d1b8e-8888-4c55-8f3e-2a8d4f1c7e90",
+        assetId: video,
+        primaryText: "Soft cotton",
+        headline: "Sleep cooler",
+        description: "Free delivery",
+        url: "https://shop.example/p",
+        utm: "utm_content=ad",
+        score: { kind: "not_enough_history", ads: 3 },
+        critique: null,
+      },
+    });
+    expect(await submitAdDraft(database.db, { ...scope, actor })).toEqual({ kind: "unlaunchable" });
+    expect((await adDraftById(database.db, scope))?.status).toBe("draft");
+  });
 });

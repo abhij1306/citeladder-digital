@@ -11,14 +11,17 @@ export type NewAd = {
   readonly link: string;
 };
 
+export type PlacedAd = { readonly key: string; readonly adId: string; readonly creativeId: string };
+
+export type Progress = { readonly ad: PlacedAd; readonly live: boolean };
+
 export type CreateAds = {
   readonly campaignId: string;
   readonly adSetId: string;
   readonly ads: readonly NewAd[];
   readonly idempotencyKey: string;
+  readonly onProgress: (progress: Progress) => Promise<void>;
 };
-
-export type PlacedAd = { readonly key: string; readonly adId: string; readonly creativeId: string };
 
 export type CreateAdsResult =
   | { readonly kind: "launched"; readonly live: readonly PlacedAd[] }
@@ -34,7 +37,12 @@ export type CreateAdsResult =
 
 const liveStatus = z.enum(["ACTIVE", "PAUSED", "ARCHIVED", "DELETED", "IN_PROCESS", "WITH_ISSUES"]);
 const adSetSchema = z.object({ id: numericId, campaign_id: numericId, status: liveStatus });
-const namedSchema = z.object({ id: numericId, name: z.string() });
+const listedAdSchema = z.object({
+  id: numericId,
+  name: z.string(),
+  status: liveStatus,
+  creative: z.object({ id: numericId }),
+});
 const placedSchema = z.object({
   id: numericId,
   status: liveStatus,
@@ -42,9 +50,7 @@ const placedSchema = z.object({
   creative: z.object({ id: numericId }),
 });
 const createdSchema = z.object({ id: numericId });
-const imageSchema = z.object({
-  images: z.record(z.string(), z.object({ hash: z.string().min(1) })),
-});
+const imageSchema = z.object({ images: z.record(z.string(), z.object({ hash: z.string().min(1) })) });
 const successSchema = z.object({ success: z.literal(true) });
 
 export function launchName(key: string): string {
@@ -58,20 +64,28 @@ function rejectedNote(error: unknown): string | null {
   return `Meta answered ${error.status}: ${error.body.slice(0, 300)}`;
 }
 
-type Existing = { readonly ads: ReadonlyMap<string, string>; readonly creatives: ReadonlyMap<string, string> };
+type Existing = ReadonlyMap<string, { readonly adId: string; readonly creativeId: string }>;
 
-async function existingByName(cfg: MetaAdsConfig): Promise<Existing> {
-  const [ads, creatives] = await Promise.all([
-    listEdge(cfg, { edge: "ads", fields: "id,name", schema: namedSchema }),
-    listEdge(cfg, { edge: "adcreatives", fields: "id,name", schema: namedSchema }),
-  ]);
-  return {
-    ads: new Map(ads.map((row) => [row.name, row.id])),
-    creatives: new Map(creatives.map((row) => [row.name, row.id])),
-  };
+async function existingInAdSet(cfg: MetaAdsConfig, adSetId: string): Promise<Existing> {
+  const ads = await listEdge(cfg, {
+    node: adSetId,
+    edge: "ads",
+    fields: "id,name,status,creative",
+    schema: listedAdSchema,
+  });
+  return new Map(
+    ads
+      .filter((ad) => ad.status !== "ARCHIVED" && ad.status !== "DELETED")
+      .map((ad) => [ad.name, { adId: ad.id, creativeId: ad.creative.id }]),
+  );
 }
 
-type Ctx = { readonly cfg: MetaAdsConfig; readonly input: CreateAds; readonly pageId: string; readonly existing: Existing };
+type Ctx = {
+  readonly cfg: MetaAdsConfig;
+  readonly input: CreateAds;
+  readonly pageId: string;
+  readonly existing: Existing;
+};
 
 async function uploadImage(ctx: Ctx, ad: NewAd): Promise<string> {
   const uploaded = imageSchema.parse(
@@ -86,9 +100,7 @@ async function uploadImage(ctx: Ctx, ad: NewAd): Promise<string> {
   return first.hash;
 }
 
-async function creativeFor(ctx: Ctx, ad: NewAd): Promise<string> {
-  const known = ctx.existing.creatives.get(launchName(ad.key));
-  if (known !== undefined) return known;
+async function createCreative(ctx: Ctx, ad: NewAd): Promise<string> {
   const imageHash = await uploadImage(ctx, ad);
   const created = createdSchema.parse(
     await postNode(ctx.cfg, {
@@ -113,49 +125,62 @@ async function creativeFor(ctx: Ctx, ad: NewAd): Promise<string> {
   return created.id;
 }
 
-type Placed = { readonly kind: "placed"; readonly ad: PlacedAd; readonly active: boolean };
-type Failed = { readonly kind: "failed"; readonly note: string };
+async function createPausedAd(ctx: Ctx, ad: NewAd): Promise<PlacedAd> {
+  const known = ctx.existing.get(launchName(ad.key));
+  if (known !== undefined) return { key: ad.key, ...known };
+  const creativeId = await createCreative(ctx, ad);
+  const created = createdSchema.parse(
+    await postNode(ctx.cfg, {
+      path: accountPath(ctx.cfg, "ads"),
+      body: {
+        name: launchName(ad.key),
+        adset_id: ctx.input.adSetId,
+        creative: { creative_id: creativeId },
+        status: "PAUSED",
+      },
+      idempotencyKey: `${ctx.input.idempotencyKey}:${ad.key}:ad`,
+    }),
+  );
+  return { key: ad.key, adId: created.id, creativeId };
+}
 
-async function placePaused(ctx: Ctx, ad: NewAd): Promise<Placed | Failed> {
-  const creativeId = await creativeFor(ctx, ad);
-  const adId =
-    ctx.existing.ads.get(launchName(ad.key)) ??
-    createdSchema.parse(
-      await postNode(ctx.cfg, {
-        path: accountPath(ctx.cfg, "ads"),
-        body: {
-          name: launchName(ad.key),
-          adset_id: ctx.input.adSetId,
-          creative: { creative_id: creativeId },
-          status: "PAUSED",
-        },
-        idempotencyKey: `${ctx.input.idempotencyKey}:${ad.key}:ad`,
-      }),
-    ).id;
-  const read = await readNode(ctx.cfg, { id: adId, fields: "id,status,adset_id,creative", schema: placedSchema });
-  const placed = { key: ad.key, adId, creativeId };
-  if (read === null) return { kind: "failed", note: `ad ${adId} did not read back from Meta` };
-  if (read.adset_id !== ctx.input.adSetId || read.creative.id !== creativeId) {
-    return { kind: "failed", note: `ad ${adId} reads back in ad set ${read.adset_id} with creative ${read.creative.id}` };
+type Placed = { readonly kind: "placed"; readonly ad: PlacedAd; readonly active: boolean };
+type Failed = { readonly kind: "failed"; readonly note: string; readonly left: PlacedAd | null };
+
+async function readBack(ctx: Ctx, placed: PlacedAd): Promise<Placed | Failed> {
+  const read = await readNode(ctx.cfg, {
+    id: placed.adId,
+    fields: "id,status,adset_id,creative",
+    schema: placedSchema,
+  });
+  const failed = (note: string): Failed => ({ kind: "failed", note, left: placed });
+  if (read === null) return failed(`ad ${placed.adId} did not read back from Meta`);
+  if (read.adset_id !== ctx.input.adSetId || read.creative.id !== placed.creativeId) {
+    return failed(`ad ${placed.adId} reads back in ad set ${read.adset_id} with creative ${read.creative.id}`);
   }
   if (read.status !== "PAUSED" && read.status !== "ACTIVE") {
-    return { kind: "failed", note: `ad ${adId} reads back as ${read.status}, expected PAUSED` };
+    return failed(`ad ${placed.adId} reads back as ${read.status}, expected PAUSED`);
   }
   return { kind: "placed", ad: placed, active: read.status === "ACTIVE" };
 }
 
-async function guarded<T>(run: () => Promise<T>): Promise<T | Failed> {
+async function guarded<T>(run: () => Promise<T>): Promise<{ readonly kind: "ok"; readonly value: T } | Failed> {
   try {
-    return await run();
+    return { kind: "ok", value: await run() };
   } catch (error) {
     const note = rejectedNote(error);
     if (note === null) throw error;
-    return { kind: "failed", note };
+    return { kind: "failed", note, left: null };
   }
 }
 
-function isFailed<T>(value: T | Failed): value is Failed {
-  return typeof value === "object" && value !== null && "kind" in value && value.kind === "failed";
+async function placePaused(ctx: Ctx, ad: NewAd): Promise<Placed | Failed> {
+  const created = await guarded(() => createPausedAd(ctx, ad));
+  if (created.kind === "failed") return created;
+  await ctx.input.onProgress({ ad: created.value, live: false });
+  const read = await guarded(() => readBack(ctx, created.value));
+  if (read.kind === "failed") return { ...read, left: created.value };
+  return read.value;
 }
 
 async function adSetDrift(cfg: MetaAdsConfig, input: CreateAds): Promise<string | null> {
@@ -168,32 +193,47 @@ async function adSetDrift(cfg: MetaAdsConfig, input: CreateAds): Promise<string 
   return null;
 }
 
+type Stop = { readonly key: string; readonly note: string };
+
 async function placeAllPausedInOrder(ctx: Ctx) {
   const placed: Placed[] = [];
   for (const ad of ctx.input.ads) {
-    const result = await guarded(() => placePaused(ctx, ad));
-    if (isFailed(result)) return { placed, failed: { key: ad.key, note: result.note } };
+    const result = await placePaused(ctx, ad);
+    if (result.kind === "failed") {
+      const left = result.left === null ? [] : [{ kind: "placed" as const, ad: result.left, active: false }];
+      return { placed: [...placed, ...left], failed: { key: ad.key, note: result.note } satisfies Stop };
+    }
     placed.push(result);
   }
   return { placed, failed: null };
 }
 
+async function setActive(ctx: Ctx, entry: Placed): Promise<Failed | null> {
+  if (entry.active) return null;
+  const result = await guarded(() =>
+    postNode(ctx.cfg, {
+      path: `/${entry.ad.adId}`,
+      body: { status: "ACTIVE" },
+      idempotencyKey: `${ctx.input.idempotencyKey}:${entry.ad.key}:activate`,
+    }),
+  );
+  if (result.kind === "failed") return result;
+  return successSchema.safeParse(result.value).success
+    ? null
+    : { kind: "failed", note: `Meta did not confirm activating ad ${entry.ad.adId}`, left: null };
+}
+
+async function activate(ctx: Ctx, entry: Placed): Promise<Failed | null> {
+  const failed = await setActive(ctx, entry);
+  if (failed === null) await ctx.input.onProgress({ ad: entry.ad, live: true });
+  return failed;
+}
+
 async function activateAllInOrder(ctx: Ctx, placed: readonly Placed[]) {
   const live: PlacedAd[] = [];
   for (const entry of placed) {
-    if (!entry.active) {
-      const result = await guarded(() =>
-        postNode(ctx.cfg, {
-          path: `/${entry.ad.adId}`,
-          body: { status: "ACTIVE" },
-          idempotencyKey: `${ctx.input.idempotencyKey}:${entry.ad.key}:activate`,
-        }),
-      );
-      if (isFailed(result) || !successSchema.safeParse(result).success) {
-        const note = isFailed(result) ? result.note : `Meta did not confirm activating ad ${entry.ad.adId}`;
-        return { live, failed: { key: entry.ad.key, note } };
-      }
-    }
+    const failed = await activate(ctx, entry);
+    if (failed !== null) return { live, failed: { key: entry.ad.key, note: failed.note } satisfies Stop };
     live.push(entry.ad);
   }
   return { live, failed: null };
@@ -203,7 +243,7 @@ export async function createAds(cfg: MetaAdsConfig, input: CreateAds): Promise<C
   if (cfg.pageId === null) return { kind: "refused", note: "no Facebook page is set for this client's ads" };
   const drift = await adSetDrift(cfg, input);
   if (drift !== null) return { kind: "drifted", note: drift };
-  const ctx: Ctx = { cfg, input, pageId: cfg.pageId, existing: await existingByName(cfg) };
+  const ctx: Ctx = { cfg, input, pageId: cfg.pageId, existing: await existingInAdSet(cfg, input.adSetId) };
   const created = await placeAllPausedInOrder(ctx);
   if (created.failed !== null) {
     const live = created.placed.filter((entry) => entry.active).map((entry) => entry.ad);

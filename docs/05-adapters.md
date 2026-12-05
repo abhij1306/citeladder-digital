@@ -22,14 +22,14 @@ Every adapter: typed request/response (zod), retries with backoff on 429/5xx, id
 | `twenty` | One workspace per client | People (hashed into `contacts`), segments (views/filters) → `segments` | `createSegment`, `updateConsent` | Person record | Real container if memory allows, else fixtures |
 | `n8n` | Workflows tagged `client:<slug>`; templates in `deploy/n8n/templates/` | Executions per node → `flow_steps_daily` | `setActive`, `updateParams` (wait durations, offer code/value via workflow static data), `createFromTemplate` | Workflow canvas | Real container (light) |
 | `postiz` | One organisation per client | Posts + stats → `social_posts` | `schedulePost`, `pausePost` | Post editor | Fixtures (heavier image) |
-| `metaAds` | Ad account per client | Via ingestion; creative stats → `creative_daily` | `applyBudget(campaign, daily_budget_paise)`, `pauseAd`, `retireCreative`, `syncCustomAudience(segment)` | Ads Manager URL | Mock server |
+| `metaAds` | Ad account per client | Via ingestion; creative stats → `creative_daily` | `applyBudget(campaign, daily_budget_paise)`, `pauseAd`, `retireCreative`, `syncCustomAudience(segment)`, `createAds(ad set, ads)` | Ads Manager URL | Mock server |
 | `googleAds` | Ad account per client | Via ingestion; impression share, search terms | none (manual) | Google Ads URL | Mock server |
 | `shopify` | Store per client | Via ingestion (Airbyte in prod); webhooks → n8n | none | Admin order/product URL | Mock server |
 | `ga4` | Property per client | AI referral sessions → `ai_referrals_daily` | none | — | Mock server |
 | `citeladder` | Project per client | Topic visibility → `visibility_weekly`; objections for `customer_voice_copy` | none | CiteLadder project URL | Mock server |
 | `whatsappCloud` | WABA per client | Template approval status | none (sends go through Chatwoot) | — | Mock server |
 
-As built (PR-11): `@citeladder/adapters/meta-ads` writes with a state re-check first (`drifted` / `unchanged` / `refused` / `applied`), Ads Manager links in `links.ts`, contract tests against the in-process mock and its `/_admin/log`. Details in `docs/decisions.md`.
+As built (PR-11): `@citeladder/adapters/meta-ads` writes with a state re-check first (`drifted` / `unchanged` / `refused` / `applied`), Ads Manager links in `links.ts`, contract tests against the in-process mock and its `/_admin/log`. Details in `docs/decisions.md`. PR-34 adds `createAds` (`create-ads.ts`): `POST act_<id>/adimages` (`bytes`), `adcreatives` (`object_story_spec.link_data` on the client's page, `META_PAGE_ID_<SLUG>`), `ads` (`status: PAUSED`), read-back, then `status: ACTIVE`; it stops at the first refused ad and reports live and paused ads.
 
 ## Deep links
 

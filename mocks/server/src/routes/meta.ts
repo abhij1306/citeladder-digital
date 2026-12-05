@@ -401,6 +401,13 @@ export function metaRoutes(store: MockStore) {
 
   app.get("/:version/:node/:edge", (c) => {
     const data = store.state().data;
+    const adset = data.meta.adsets.find((row) => row.id === c.req.param("node"));
+    if (adset !== undefined && c.req.param("edge") === "ads") {
+      const rows = data.meta.ads
+        .filter((ad) => ad.adsetId === adset.id)
+        .map((ad) => adJson(ad, data.accounts.metaAdAccountId));
+      return c.json(paged(c, rows, ["id", ...splitFields(c.req.query("fields"), [])]));
+    }
     const account = accountOf(c, data);
     if (account === undefined) return missing(c, c.req.param("node"));
     if (c.req.param("edge") === "insights") {

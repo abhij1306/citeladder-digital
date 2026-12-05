@@ -4,7 +4,7 @@ import { scheduleCampaign } from "@citeladder/adapters/listmonk";
 import { applyBudget, pauseAd, retireCreative, type MetaAdsConfig } from "@citeladder/adapters/meta-ads";
 import { createFromTemplate, setActive, templateDefaults } from "@citeladder/adapters/n8n";
 import { LIMITS, type ExecutionInput, type Logger } from "@citeladder/core";
-import { cleanTablesFor, consentGate, contactKeyer, recordLaunch, type Database } from "@citeladder/db";
+import { cleanTablesFor, consentGate, contactKeyer, finishLaunch, type Database } from "@citeladder/db";
 import { z } from "zod";
 import { clientTimeZone } from "../clients.ts";
 import { launchAds } from "./launch.ts";
@@ -308,6 +308,7 @@ async function automatic(deps: ActionDeps, run: Run, plan: Ready): Promise<Outco
           clientId: run.action.clientId,
           actionId: run.action.id,
           key: run.key("launch"),
+          step: (step) => run.log.push(step),
         },
         plan,
       );
@@ -387,7 +388,7 @@ async function finish(
   const { ref, plan, outcome } = input;
   const done = outcome.kind === "executed";
   if (!done && plan.kind === "meta_launch") {
-    await recordLaunch(deps.db, { ...ref, draftId: plan.draftId, placed: [], complete: false });
+    await finishLaunch(deps.db, { ...ref, draftId: plan.draftId, complete: false });
   }
   await transition(deps.db, ref, {
     from: ["executing"],

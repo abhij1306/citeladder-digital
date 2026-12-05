@@ -9,7 +9,8 @@ export const LAUNCH_FALLBACK_CHECK: CheckKey = "creative_fatigue";
 export type SubmitResult =
   | { readonly kind: "submitted"; readonly actionId: string }
   | { readonly kind: "not_found" }
-  | { readonly kind: "empty" };
+  | { readonly kind: "empty" }
+  | { readonly kind: "unlaunchable" };
 
 type Tx = Parameters<Parameters<Database["transaction"]>[0]>[0];
 
@@ -39,12 +40,17 @@ export function submitAdDraft(db: Database, input: DraftScope & { readonly actor
       .for("update");
     if (draft === undefined) return { kind: "not_found" };
     const items = await tx
-      .select({ id: adDraftItems.id })
+      .select({
+        id: adDraftItems.id,
+        launchable: sql<boolean>`${adAssets.kind} = 'image' and ${adAssets.acceptedAt} is not null and ${adAssets.discardedAt} is null`,
+      })
       .from(adDraftItems)
+      .innerJoin(adAssets, and(eq(adAssets.clientId, adDraftItems.clientId), eq(adAssets.id, adDraftItems.assetId)))
       .where(and(eq(adDraftItems.clientId, input.clientId), eq(adDraftItems.draftId, input.draftId)))
       .orderBy(asc(adDraftItems.createdAt), asc(adDraftItems.id))
       .limit(LIMITS.adDraftItems);
     if (items.length === 0) return { kind: "empty" };
+    if (items.some((item) => !item.launchable)) return { kind: "unlaunchable" };
     const proposal: Proposal = {
       type: "launch_ads",
       executor: "meta_mcp",
@@ -131,7 +137,10 @@ export async function launchBatch(
     .where(ownDraft(input));
   if (draft === undefined) return { kind: "drifted", note: `ad draft ${input.draftId} no longer exists` };
   if (draft.status !== "in_review" || draft.launchActionId !== input.actionId) {
-    return { kind: "drifted", note: `ad draft ${input.draftId} is ${draft.status} and no longer waits for this launch` };
+    return {
+      kind: "drifted",
+      note: `ad draft ${input.draftId} is ${draft.status} and no longer waits for this launch`,
+    };
   }
   const rows = await db
     .select({
@@ -162,36 +171,33 @@ export async function launchBatch(
   return { kind: "ready", items: input.itemIds.flatMap((id) => byId.get(id) ?? []) };
 }
 
-export type LaunchedItem = { readonly itemId: string; readonly platformAdId: string; readonly live: boolean };
+export type PlacedItem = DraftScope & {
+  readonly itemId: string;
+  readonly platformAdId: string;
+  readonly live: boolean;
+};
 
-export function recordLaunch(
-  db: Database,
-  input: DraftScope & {
-    readonly actionId: string;
-    readonly placed: readonly LaunchedItem[];
-    readonly complete: boolean;
-  },
-): Promise<void> {
-  return db.transaction(async (tx) => {
-    await Promise.all(
-      input.placed.map((item) =>
-        tx
-          .update(adDraftItems)
-          .set({ platformAdId: item.platformAdId, adStatus: item.live ? "active" : "paused" })
-          .where(
-            and(
-              eq(adDraftItems.clientId, input.clientId),
-              eq(adDraftItems.draftId, input.draftId),
-              eq(adDraftItems.id, item.itemId),
-            ),
-          ),
+export async function recordPlacedAd(db: Database, input: PlacedItem): Promise<void> {
+  await db
+    .update(adDraftItems)
+    .set({ platformAdId: input.platformAdId, adStatus: input.live ? "active" : "paused" })
+    .where(
+      and(
+        eq(adDraftItems.clientId, input.clientId),
+        eq(adDraftItems.draftId, input.draftId),
+        eq(adDraftItems.id, input.itemId),
       ),
     );
-    await tx
-      .update(adDrafts)
-      .set({ status: input.complete ? "launched" : "draft", updatedAt: sql`now()` })
-      .where(and(ownDraft(input), eq(adDrafts.launchActionId, input.actionId), eq(adDrafts.status, "in_review")));
-  });
+}
+
+export async function finishLaunch(
+  db: Database,
+  input: DraftScope & { readonly actionId: string; readonly complete: boolean },
+): Promise<void> {
+  await db
+    .update(adDrafts)
+    .set({ status: input.complete ? "launched" : "draft", updatedAt: sql`now()` })
+    .where(and(ownDraft(input), eq(adDrafts.launchActionId, input.actionId), eq(adDrafts.status, "in_review")));
 }
 
 export async function declineLaunch(

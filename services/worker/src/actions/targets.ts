@@ -48,6 +48,17 @@ function jsonEnv<T>(env: NodeJS.ProcessEnv, input: { readonly name: string; read
   return raw === null ? null : input.schema.parse(JSON.parse(raw));
 }
 
+function adAssetStore(env: NodeJS.ProcessEnv, settings: HttpSettings): AssetStore | null {
+  try {
+    return assetStoreFromEnv(env, settings.fetch);
+  } catch (error) {
+    settings.logger.warn("ad asset store is not configured", {
+      reason: error instanceof Error ? error.message : String(error),
+    });
+    return null;
+  }
+}
+
 export function executionTargetsFromEnv(
   env: NodeJS.ProcessEnv,
   settings: HttpSettings & { readonly now: () => Date },
@@ -56,7 +67,7 @@ export function executionTargetsFromEnv(
   const listmonkHttp = listmonkHttpFromEnv(env, settings);
   const chatwootHttp = chatwootHttpFromEnv(env, settings);
   const n8nHttp = n8nHttpFromEnv(env, settings);
-  const adAssets = assetStoreFromEnv(env, settings.fetch);
+  const adAssets = adAssetStore(env, settings);
   return ({ clientId, timeZone }) => {
     const meta = metaAdsTargetFromEnv(env, { clientSlug: clientId, settings });
     const account = chatwootAccount(env, clientId);

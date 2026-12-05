@@ -119,7 +119,11 @@ describe.skipIf(adminUrl === undefined)("Launching an approved ad draft on Meta"
     const storageRef = adAssetKey({ clientId: demo.clientId, assetId, contentType: "image/png" });
     await localAssetStore(assetDir).put(storageRef, { body: PNG, contentType: "image/png" });
     const scope = { clientId: demo.clientId, draftId };
-    await insertAdAssets(db, { ...scope, actor, assets: [{ origin: "upload", id: assetId, kind: "image", storageRef }] });
+    await insertAdAssets(db, {
+      ...scope,
+      actor,
+      assets: [{ origin: "upload", id: assetId, kind: "image", storageRef }],
+    });
     await saveCopy(db, { ...scope, copy: COPY });
     const itemIds = Array.from({ length: count }, () => crypto.randomUUID());
     for (const [index, id] of itemIds.entries()) {
@@ -233,9 +237,7 @@ describe.skipIf(adminUrl === undefined)("Launching an approved ad draft on Meta"
     expect(note).toContain(`stopped at ad ${itemIds[2] ?? ""}`);
     expect(note).toContain(`Went live: ${live.map((item) => `${item.id} as ${item.platformAdId ?? ""}`).join(", ")}.`);
     expect(draft?.status).toBe("draft");
-    expect(draft?.items.filter((item) => item.adStatus === "paused").map((item) => item.id)).toEqual(
-      itemIds.slice(2),
-    );
+    expect(draft?.items.filter((item) => item.adStatus === "paused").map((item) => item.id)).toEqual(itemIds.slice(2));
   });
 
   it("declining the launch declines the draft and writes nothing to Meta", async () => {

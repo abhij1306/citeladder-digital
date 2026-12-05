@@ -5,7 +5,7 @@ import { z } from "zod";
 import { engineHttp, memoryLedger } from "../kit/index.ts";
 import { NO_WAIT } from "../kit/testing.ts";
 import type { MetaAdsConfig } from "./adapter.ts";
-import { createAds, launchName, type NewAd } from "./create-ads.ts";
+import { createAds, launchName, type NewAd, type Progress } from "./create-ads.ts";
 
 const BASE = "http://mocks.test/meta/v27.0";
 const ACCOUNT = "100000000001";
@@ -31,7 +31,10 @@ async function setup(input: { readonly pageId?: string | null; readonly fail?: F
         const fail = input.fail;
         if (fail !== undefined && init?.method === "POST" && url.endsWith(fail.path) && fail.when(body)) {
           return Promise.resolve(
-            Response.json({ error: { message: "Invalid parameter", type: "OAuthException", code: 100 } }, { status: 400 }),
+            Response.json(
+              { error: { message: "Invalid parameter", type: "OAuthException", code: 100 } },
+              { status: 400 },
+            ),
           );
         }
         return Promise.resolve(app.request(url, init));
@@ -65,17 +68,25 @@ function ad(key: string): NewAd {
   };
 }
 
+const progress: string[] = [];
+
 const batch = (keys: readonly string[]) => ({
   campaignId: CAMPAIGN,
   adSetId: AD_SET,
   ads: keys.map(ad),
   idempotencyKey: "action:1:launch",
+  onProgress: ({ ad: placed, live }: Progress) => {
+    progress.push(`${placed.key} ${live ? "live" : "paused"}`);
+    return Promise.resolve();
+  },
 });
 
 describe("Meta createAds contract (mock Marketing API v27.0)", () => {
   it("uploads, creates creatives and paused ads, reads them back, then activates, once", async () => {
     const { cfg, writes, status } = await setup();
+    progress.length = 0;
     const result = await createAds(cfg, batch(["a1", "a2"]));
+    expect(progress).toEqual(["a1 paused", "a2 paused", "a1 live", "a2 live"]);
     expect(result.kind).toBe("launched");
     const live = result.kind === "launched" ? result.live : [];
     expect(live.map((placed) => placed.key)).toEqual(["a1", "a2"]);
@@ -134,6 +145,32 @@ describe("Meta createAds contract (mock Marketing API v27.0)", () => {
     expect(report?.paused.map((placed) => placed.key)).toEqual(["d2", "d3"]);
     expect(await status(report?.live[0]?.adId ?? "")).toBe("ACTIVE");
     expect(await status(report?.paused[0]?.adId ?? "")).toBe("PAUSED");
+  });
+
+  it("keeps an ad that Meta created but that read back wrong among the paused ads it reports", async () => {
+    const { cfg, status } = await setup();
+    let readBacks = 0;
+    const realFetch = cfg.http.fetch;
+    const result = await createAds(
+      {
+        ...cfg,
+        http: {
+          ...cfg.http,
+          fetch: async (url, init) => {
+            const response = await realFetch(url, init);
+            if (init?.method !== "GET" || !url.includes("fields=id%2Cstatus%2Cadset_id%2Ccreative")) return response;
+            readBacks += 1;
+            const body = z.record(z.string(), z.unknown()).parse(await response.json());
+            return Response.json(readBacks === 2 ? { ...body, status: "WITH_ISSUES" } : body);
+          },
+        },
+      },
+      batch(["f1", "f2", "f3"]),
+    );
+    expect(result).toMatchObject({ kind: "stopped", failedKey: "f2", live: [] });
+    const paused = result.kind === "stopped" ? result.paused : [];
+    expect(paused.map((placed) => placed.key)).toEqual(["f1", "f2"]);
+    expect(await status(paused[1]?.adId ?? "")).toBe("PAUSED");
   });
 
   it("aborts before writing when the ad set drifted, and refuses without a Facebook page", async () => {

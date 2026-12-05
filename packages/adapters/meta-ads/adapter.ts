@@ -99,13 +99,17 @@ export async function readNode<T>(cfg: MetaAdsConfig, input: { id: string; field
   }
 }
 
-export async function listEdge<T>(cfg: MetaAdsConfig, input: { edge: string; fields: string; schema: z.ZodType<T> }) {
+export async function listEdge<T>(
+  cfg: MetaAdsConfig,
+  input: { edge: string; fields: string; schema: z.ZodType<T>; node?: string },
+) {
   const schema = pageSchema(input.schema);
+  const path = input.node === undefined ? accountPath(cfg, input.edge) : `/${input.node}/${input.edge}`;
   const rows: T[] = [];
   const page = async (after: string | null, count: number): Promise<T[]> => {
     const response = await requestJson(cfg.http, {
       method: "GET",
-      path: accountPath(cfg, input.edge),
+      path,
       query: [
         ["fields", input.fields],
         ["limit", String(PAGE_SIZE)],
@@ -116,8 +120,7 @@ export async function listEdge<T>(cfg: MetaAdsConfig, input: { edge: string; fie
     rows.push(...response.data);
     const next = response.paging?.next === undefined ? undefined : response.paging.cursors?.after;
     if (next === undefined) return rows;
-    if (count >= LIMITS.engineListPages)
-      throw new Error(`act_${cfg.adAccountId}/${input.edge} has more pages than the adapter reads`);
+    if (count >= LIMITS.engineListPages) throw new Error(`${path} has more pages than the adapter reads`);
     return page(next, count + 1);
   };
   return page(null, 1);
