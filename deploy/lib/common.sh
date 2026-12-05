@@ -52,7 +52,8 @@ random_hex() {
 }
 
 CITELADDER_ENGINE_DB_ROLES=(listmonk n8n twenty chatwoot postiz metabase)
-CITELADDER_TOKEN_PREFIXES='META|GOOGLE_ADS|SHOPIFY|GA4|LISTMONK|CHATWOOT|N8N|TWENTY|POSTIZ|WHATSAPP'
+CITELADDER_TOKEN_PREFIXES='META|GOOGLE_ADS|SHOPIFY|GA4|LISTMONK|CHATWOOT|N8N|TWENTY|POSTIZ|WHATSAPP|MEDIA'
+CITELADDER_CLIENT_SETTING_PREFIXES='META_AD_ACCOUNT|META_PAGE_ID|N8N_FLOW_SETTINGS|N8N_FLOW_CREDENTIALS|CHATWOOT_ACCOUNT_ID'
 
 ensure_engine_db_passwords() {
   local env_file="$1" role key
@@ -73,6 +74,17 @@ store_platform_tokens() {
     log "restarting the worker to load $changed new or rotated tokens"
     bash "$root/deploy/apps.sh" restart worker || return 1
   fi
+}
+
+client_settings() {
+  local env_file="$1" out="$2" tmp lock
+  exec {lock}<"$env_file"
+  flock "$lock"
+  tmp="$(mktemp "$out.XXXXXX")"
+  chmod 600 "$tmp"
+  { grep -E "^(${CITELADDER_CLIENT_SETTING_PREFIXES})_[A-Z0-9_]+=" "$env_file" || true; } >"$tmp"
+  mv "$tmp" "$out"
+  exec {lock}<&-
 }
 
 app_profiles() {

@@ -7,7 +7,7 @@ Conventions:
 - The install directory is `/opt/citeladder-digital` (`--dir` on every script changes it). Settings live in `/opt/citeladder-digital/.env` (mode 600).
 - Commands run as root from the repository checkout that was used to install.
 - `deploy/apps.sh` wraps `docker compose` for the production stack: `up`, `build`, `pull`, `down`, `exec`, `restart`, `ps`, `logs`, `config`.
-- `<slug>` is the client id (`[a-z0-9_]`, 2 to 32 characters). `<SLUG>` is the same id in upper case, used as an env suffix: client `acmehome` uses `META_PAGE_ID_ACMEHOME`. Use lowercase letters and digits only: the engine bootstrap rejects underscores, and the Console rejects hyphens.
+- `<slug>` is the client id (`[a-z0-9_]`, 2 to 32 characters), accepted by both the Console and the engine bootstrap. `<SLUG>` is the same id in upper case, used as an env suffix: client `acme_home` uses `META_PAGE_ID_ACME_HOME`.
 - Never paste a token on the command line. Read it into a variable first: `read -rs T` (then paste and press Enter), and pipe `"$T"` into the command.
 
 ## Everyday checks
@@ -36,17 +36,23 @@ The first admin comes from `ADMIN_EMAIL`. `db:migrate` creates it on every start
      --client <slug> --env-file /opt/citeladder-digital/.env --non-interactive
    ```
 
-   List only the engines in `ENGINES`. The script is safe to re-run and rejects client ids containing an underscore. It writes `TWENTY_API_KEY_<SLUG>`, `CHATWOOT_ACCOUNT_ID_<SLUG>` and `POSTIZ_API_KEY_<SLUG>` to `.env`.
-3. Seal the new tokens and restart the worker. Either run `sudo deploy/upgrade.sh`, which also backs up and rebuilds, or run:
+   List only the engines in `ENGINES`. The script is safe to re-run. The Twenty workspace is named with hyphens for underscores (`acme-home` for `acme_home`); everything else uses the client id. It writes `TWENTY_API_KEY_<SLUG>`, `CHATWOOT_ACCOUNT_ID_<SLUG>` and `POSTIZ_API_KEY_<SLUG>` to `.env`.
+3. Seal the new tokens and recreate the worker so it loads them and the new `CHATWOOT_ACCOUNT_ID_<SLUG>`. Either run `sudo deploy/upgrade.sh`, which also backs up and rebuilds, or run:
 
    ```sh
    grep -E '^(TWENTY|POSTIZ|CHATWOOT|LISTMONK|N8N)_' /opt/citeladder-digital/.env \
      | sudo deploy/apps.sh exec worker node src/bin/secrets.ts import
-   sudo deploy/apps.sh restart worker
+   sudo deploy/apps.sh up --force-recreate worker
    ```
 
 4. With Airbyte, run `sudo deploy/airbyte/install-airbyte.sh --warehouse-only` so the loader can write `raw_<slug>`. Then connect the client's sources (next section).
 5. Open the client in the Console. Screens show "not connected" or "not measured" until data arrives. Nothing is invented.
+
+### Per-client settings
+
+The worker reads some non-secret values per client: `META_AD_ACCOUNT_<SLUG>`, `META_PAGE_ID_<SLUG>`, `N8N_FLOW_SETTINGS_<SLUG>`, `N8N_FLOW_CREDENTIALS_<SLUG>` and `CHATWOOT_ACCOUNT_ID_<SLUG>`. Keep them in `.env` like every other setting. Write JSON values in single quotes, for example `N8N_FLOW_CREDENTIALS_ACME_HOME='{"shopify":"12","chatwoot":"13","listmonk":"14","meta":"15"}'`.
+
+Every `deploy/apps.sh` command copies exactly those lines from `.env` to `/opt/citeladder-digital/client-settings.env` (mode 600), and only the worker container loads that file. Tokens never go there: they are sealed in `core.secrets`. After changing a value, run `sudo deploy/apps.sh up`, which recreates the worker when the file changed. `restart` does not reload it. Do not edit `client-settings.env` by hand, because the next `apps.sh` command overwrites it.
 
 Archive a client from the row menu in Admin. Offboarding rules (delete schemas, engine data and backups older than 30 days) are in `docs/08-security.md`. Deleting is a manual step today (see `known-limits.md`).
 
@@ -85,7 +91,7 @@ Each connection has two parts. The credential goes where the engine or worker re
    - `META_AD_ACCOUNT_<SLUG>` (`act_<id>` or `<id>`)
    - `META_PAGE_ID_<SLUG>` (the page new ads run as; launches are refused without it)
 
-   Check the "Production configuration gaps" section of `known-limits.md` first: on `main` at handover, the worker container does not yet receive the non-secret values.
+   `META_GRAPH_BASE_URL` goes to the worker directly. The account and page ids reach it through `client-settings.env` (see "Per-client settings"). Run `sudo deploy/apps.sh up` after setting them.
 4. Competitor ads (install level): `META_AD_LIBRARY_TOKEN` from an identity-verified Meta app, optionally `META_AD_LIBRARY_COUNTRIES`.
 5. Connections → Add connection → Meta Ads, with the ad account id.
 
@@ -127,7 +133,7 @@ Platform and engine tokens are sealed in `core.secrets` with `APP_ENCRYPTION_KEY
    sudo deploy/apps.sh restart worker
    ```
 
-   A value put this way is not overwritten by later `upgrade.sh` imports from `.env`. Also update or delete the old line in `.env` so the two do not disagree.
+   A value put this way is not overwritten by later `upgrade.sh` imports from `.env`. `upgrade.sh` and `install.sh` import every token name the worker stores (`META`, `GOOGLE_ADS`, `SHOPIFY`, `GA4`, `LISTMONK`, `CHATWOOT`, `N8N`, `TWENTY`, `POSTIZ`, `WHATSAPP` and `MEDIA`). Also update or delete the old line in `.env` so the two do not disagree.
 3. For tokens Airbyte uses (Shopify, Google, Meta), update `values.json` and re-run `airbyte:connect` for that source. The re-run updates the existing source.
 4. Engine credentials (Chatwoot WhatsApp token, n8n credentials, Postiz channels) are rotated in the engine's own UI.
 5. Revoke the old token. Check the next run of the worker job that uses it in the logs.
