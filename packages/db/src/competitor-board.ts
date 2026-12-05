@@ -98,7 +98,7 @@ export async function competitorAdsBoard(
   const { clientId, today } = scope;
   const [asOf, owners, ads, thresholds, briefs] = await Promise.all([
     db.execute(sql`
-      select least(${today}::date, coalesce((select max(date) + 1 from ${cleanObject(clientId, "ad_daily")}), ${today}::date))::text as as_of`),
+      select least(${today}::date, coalesce((select max(date) + 1 from ${cleanObject(clientId, "ad_daily")} where platform in ('meta', 'google')), ${today}::date))::text as as_of`),
     db
       .select({ id: competitors.id, name: competitors.name })
       .from(competitors)

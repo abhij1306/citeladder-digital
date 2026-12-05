@@ -339,7 +339,7 @@ function orders(drafts: readonly Draft[], people: Shopify["customers"], rng: Rng
         lines: [
           {
             id: lineId,
-            productId: String(8_000_000_101 + draft.product),
+            productId: shopifyProductId(draft.product),
             variantId: String(8_100_000_101 + draft.product),
             title: product.title,
             sku: skuOf(draft.product),
@@ -363,13 +363,17 @@ function orders(drafts: readonly Draft[], people: Shopify["customers"], rng: Rng
     });
 }
 
+export function shopifyProductId(product: number): string {
+  return String(8_000_000_101 + product);
+}
+
 function skuOf(product: number): string {
   return `DHT-${String(product + 1).padStart(3, "0")}`;
 }
 
 function products(): Shopify["products"] {
   return PRODUCTS.map((product, index) => ({
-    id: String(8_000_000_101 + index),
+    id: shopifyProductId(index),
     title: product.title,
     handle: product.handle,
     productType: product.type,

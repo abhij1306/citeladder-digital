@@ -25,7 +25,8 @@ as $$
     from period
   ),
   ads as (
-    select sum(spend_paise)::bigint as spend from c_template.ad_daily where date >= p_from and date < p_to
+    select sum(spend_paise)::bigint as spend from c_template.ad_daily
+    where platform in ('meta', 'google') and date >= p_from and date < p_to
   ),
   messages as (
     select sum(cost_paise)::bigint as cost from c_template.messaging_daily where date >= p_from and date < p_to

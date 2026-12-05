@@ -1,14 +1,21 @@
 import {
-  AD_PLATFORMS,
+  CAMPAIGN_PLATFORMS,
+  CHANNEL_MATCH_STATUSES,
   CHANNELS,
   COST_SOURCES,
   CONTACT_KEY_PATTERN,
   DEFAULT_CURRENCY,
   LANDING_SOURCES,
   LIMITS,
+  LISTING_STATUSES,
+  MARKETPLACE_AD_PLATFORMS,
+  MARKETPLACE_CHANNELS,
   MATCH_METHODS,
   MESSAGING_CHANNELS,
   PLATFORMS,
+  REPORT_IMPORT_STATES,
+  SALES_CHANNELS,
+  WAREHOUSE_AD_PLATFORMS,
 } from "@citeladder/core";
 import { sql } from "drizzle-orm";
 import {
@@ -25,8 +32,10 @@ import {
   primaryKey,
   text,
   timestamp,
+  uniqueIndex,
+  uuid,
 } from "drizzle-orm/pg-core";
-import { matches, maxBytes, nonNegative, oneOf } from "./sql-checks.ts";
+import { literal, matches, maxBytes, nonNegative, oneOf } from "./sql-checks.ts";
 
 export const CLEAN_TEMPLATE_SCHEMA = "c_template";
 
@@ -44,6 +53,8 @@ type Named = { readonly name: string };
 function idBound(prefix: string, column: Named) {
   return check(`${prefix}_${column.name}_bytes`, maxBytes(column, LIMITS.externalIdBytes));
 }
+
+const MARKETPLACE_AD_LIST = MARKETPLACE_AD_PLATFORMS.map(literal).join(", ");
 
 function rate(prefix: string, column: Named) {
   return check(`${prefix}_${column.name}_rate`, sql.raw(`"${column.name}" between 0 and 1`));
@@ -69,9 +80,20 @@ export function cleanTables(schemaName: string) {
       customerKey: text("customer_key"),
       financialStatus: text("financial_status").notNull(),
       cancelledAt: instant("cancelled_at"),
+      channel: text("channel", { enum: SALES_CHANNELS }).notNull().default("shopify"),
+      regionState: text("region_state"),
     },
     (t) => [
       idBound("orders", t.orderId),
+      check("orders_channel", oneOf(t.channel, SALES_CHANNELS)),
+      check("orders_region_state_bytes", maxBytes(t.regionState, LIMITS.externalIdBytes)),
+      check(
+        "orders_marketplace_buyer_free",
+        sql.raw(
+          `"channel" = 'shopify' or ("customer_key" is null and "landing_site" is null and "referrer_domain" is null)`,
+        ),
+      ),
+      index("orders_channel_created_at").on(t.channel, t.createdAt),
       check("orders_money", nonNegative(t.totalPaise, t.discountPaise)),
       check("orders_customer_key", matches(t.customerKey, CONTACT_KEY_PATTERN)),
       check("orders_landing_site_bytes", maxBytes(t.landingSite, LIMITS.externalTextBytes)),
@@ -124,7 +146,7 @@ export function cleanTables(schemaName: string) {
   const campaigns = clean.table(
     "campaigns",
     {
-      platform: text("platform", { enum: PLATFORMS }).notNull(),
+      platform: text("platform", { enum: CAMPAIGN_PLATFORMS }).notNull(),
       campaignId: text("campaign_id").notNull(),
       name: text("name").notNull(),
       objective: text("objective"),
@@ -137,7 +159,7 @@ export function cleanTables(schemaName: string) {
     },
     (t) => [
       primaryKey({ name: "campaigns_pk", columns: [t.platform, t.campaignId] }),
-      check("campaigns_platform", oneOf(t.platform, PLATFORMS)),
+      check("campaigns_platform", oneOf(t.platform, CAMPAIGN_PLATFORMS)),
       idBound("campaigns", t.campaignId),
       check("campaigns_utm_bytes", maxBytes(t.utmCampaign, LIMITS.externalIdBytes)),
       check("campaigns_coupon_bytes", maxBytes(t.couponCode, LIMITS.externalIdBytes)),
@@ -151,7 +173,7 @@ export function cleanTables(schemaName: string) {
   const adDaily = clean.table(
     "ad_daily",
     {
-      platform: text("platform", { enum: AD_PLATFORMS }).notNull(),
+      platform: text("platform", { enum: WAREHOUSE_AD_PLATFORMS }).notNull(),
       campaignId: text("campaign_id").notNull(),
       adId: text("ad_id").notNull(),
       date: day("date").notNull(),
@@ -162,10 +184,13 @@ export function cleanTables(schemaName: string) {
       platformOrders: doublePrecision("platform_orders").notNull(),
       platformRevenuePaise: paise("platform_revenue_paise").notNull(),
       impressionShareLostBudget: doublePrecision("impression_share_lost_budget"),
+      productId: text("product_id"),
     },
     (t) => [
       primaryKey({ name: "ad_daily_pk", columns: [t.platform, t.campaignId, t.adId, t.date] }),
-      check("ad_daily_platform", oneOf(t.platform, AD_PLATFORMS)),
+      check("ad_daily_platform", oneOf(t.platform, WAREHOUSE_AD_PLATFORMS)),
+      check("ad_daily_product", sql.raw(`"product_id" is null or "platform" in (${MARKETPLACE_AD_LIST})`)),
+      idBound("ad_daily", t.productId),
       check(
         "ad_daily_metrics",
         nonNegative(t.spendPaise, t.impressions, t.clicks, t.platformOrders, t.platformRevenuePaise),
@@ -416,6 +441,166 @@ export function cleanTables(schemaName: string) {
     ],
   );
 
+  const productChannelMap = clean.table(
+    "product_channel_map",
+    {
+      channel: text("channel", { enum: MARKETPLACE_CHANNELS }).notNull(),
+      channelProductId: text("channel_product_id").notNull(),
+      productId: text("product_id"),
+      matchStatus: text("match_status", { enum: CHANNEL_MATCH_STATUSES }).notNull(),
+      updatedAt: instant("updated_at").notNull().defaultNow(),
+    },
+    (t) => [
+      primaryKey({ name: "product_channel_map_pk", columns: [t.channel, t.channelProductId] }),
+      foreignKey({
+        name: "product_channel_map_product_fk",
+        columns: [t.productId],
+        foreignColumns: [products.productId],
+      }),
+      check("product_channel_map_channel", oneOf(t.channel, MARKETPLACE_CHANNELS)),
+      check("product_channel_map_status", oneOf(t.matchStatus, CHANNEL_MATCH_STATUSES)),
+      check("product_channel_map_matched", sql.raw(`("match_status" = 'unmatched') = ("product_id" is null)`)),
+      idBound("product_channel_map", t.channelProductId),
+      index("product_channel_map_product").on(t.productId, t.channel),
+    ],
+  );
+
+  const listings = clean.table(
+    "listings",
+    {
+      channel: text("channel", { enum: MARKETPLACE_CHANNELS }).notNull(),
+      productId: text("product_id").notNull(),
+      channelProductId: text("channel_product_id").notNull(),
+      pricePaise: paise("price_paise").notNull(),
+      mrpPaise: paise("mrp_paise").notNull(),
+      stock: integer("stock"),
+      status: text("status", { enum: LISTING_STATUSES }).notNull(),
+      available: boolean("available"),
+      title: text("title"),
+      bulletPoints: texts("bullet_points"),
+      imageCount: integer("image_count"),
+      observedAt: instant("observed_at").notNull(),
+    },
+    (t) => [
+      primaryKey({ name: "listings_pk", columns: [t.channel, t.productId] }),
+      foreignKey({ name: "listings_product_fk", columns: [t.productId], foreignColumns: [products.productId] }),
+      check("listings_channel", oneOf(t.channel, MARKETPLACE_CHANNELS)),
+      check("listings_status", oneOf(t.status, LISTING_STATUSES)),
+      check("listings_money", nonNegative(t.pricePaise, t.mrpPaise)),
+      check("listings_counts", nonNegative(t.stock, t.imageCount)),
+      check("listings_title_bytes", maxBytes(t.title, LIMITS.externalTextBytes)),
+      idBound("listings", t.channelProductId),
+    ],
+  );
+
+  const marketplaceFees = clean.table(
+    "marketplace_fees",
+    {
+      feeId: text("fee_id").primaryKey(),
+      channel: text("channel", { enum: MARKETPLACE_CHANNELS }).notNull(),
+      orderId: text("order_id"),
+      lineNo: integer("line_no"),
+      settlementRef: text("settlement_ref"),
+      postedAt: instant("posted_at").notNull(),
+      commissionPaise: paise("commission_paise").notNull().default(0),
+      fixedFeePaise: paise("fixed_fee_paise").notNull().default(0),
+      shippingPaise: paise("shipping_paise").notNull().default(0),
+      returnsPaise: paise("returns_paise").notNull().default(0),
+      adDeductionPaise: paise("ad_deduction_paise").notNull().default(0),
+      taxOnFeesPaise: paise("tax_on_fees_paise").notNull().default(0),
+    },
+    (t) => [
+      foreignKey({
+        name: "marketplace_fees_line_fk",
+        columns: [t.orderId, t.lineNo],
+        foreignColumns: [orderLines.orderId, orderLines.lineNo],
+      }),
+      check("marketplace_fees_channel", oneOf(t.channel, MARKETPLACE_CHANNELS)),
+      check(
+        "marketplace_fees_target",
+        sql.raw(
+          `("order_id" is not null and "line_no" is not null) or ("order_id" is null and "line_no" is null and "settlement_ref" is not null)`,
+        ),
+      ),
+      check(
+        "marketplace_fees_money",
+        nonNegative(
+          t.commissionPaise,
+          t.fixedFeePaise,
+          t.shippingPaise,
+          t.returnsPaise,
+          t.adDeductionPaise,
+          t.taxOnFeesPaise,
+        ),
+      ),
+      idBound("marketplace_fees", t.feeId),
+      idBound("marketplace_fees", t.settlementRef),
+      index("marketplace_fees_order").on(t.orderId, t.lineNo),
+      index("marketplace_fees_posted_at").on(t.channel, t.postedAt),
+    ],
+  );
+
+  const reportImports = clean.table(
+    "report_imports",
+    {
+      importId: uuid("import_id").primaryKey().defaultRandom(),
+      channel: text("channel", { enum: SALES_CHANNELS }).notNull(),
+      reportType: text("report_type").notNull(),
+      periodFrom: day("period_from").notNull(),
+      periodTo: day("period_to").notNull(),
+      state: text("state", { enum: REPORT_IMPORT_STATES }).notNull(),
+      rowsRead: integer("rows_read").notNull(),
+      rowsRejected: integer("rows_rejected").notNull(),
+      rejections: jsonb("rejections").notNull().default([]),
+      uploadedBy: text("uploaded_by").notNull(),
+      uploadedAt: instant("uploaded_at").notNull().defaultNow(),
+    },
+    (t) => [
+      check("report_imports_channel", oneOf(t.channel, SALES_CHANNELS)),
+      check("report_imports_state", oneOf(t.state, REPORT_IMPORT_STATES)),
+      check("report_imports_period", sql.raw(`"period_to" > "period_from"`)),
+      check("report_imports_rows", sql.raw(`"rows_rejected" between 0 and "rows_read"`)),
+      check(
+        "report_imports_rejections",
+        sql.raw(
+          `jsonb_typeof("rejections") = 'array' and jsonb_array_length("rejections") <= ${LIMITS.reportRejectedRows}`,
+        ),
+      ),
+      idBound("report_imports", t.reportType),
+      idBound("report_imports", t.uploadedBy),
+      uniqueIndex("report_imports_period_once")
+        .on(t.channel, t.reportType, t.periodFrom, t.periodTo)
+        .where(sql.raw(`"state" = 'imported'`)),
+    ],
+  );
+
+  const searchTermDaily = clean.table(
+    "search_term_daily",
+    {
+      platform: text("platform", { enum: WAREHOUSE_AD_PLATFORMS }).notNull(),
+      campaignId: text("campaign_id").notNull(),
+      searchTerm: text("search_term").notNull(),
+      date: day("date").notNull(),
+      spendPaise: paise("spend_paise").notNull(),
+      impressions: bigint("impressions", { mode: "number" }).notNull(),
+      clicks: bigint("clicks", { mode: "number" }).notNull(),
+      platformOrders: doublePrecision("platform_orders").notNull(),
+      platformRevenuePaise: paise("platform_revenue_paise").notNull(),
+    },
+    (t) => [
+      primaryKey({ name: "search_term_daily_pk", columns: [t.platform, t.campaignId, t.searchTerm, t.date] }),
+      check("search_term_daily_platform", oneOf(t.platform, WAREHOUSE_AD_PLATFORMS)),
+      check(
+        "search_term_daily_metrics",
+        nonNegative(t.spendPaise, t.impressions, t.clicks, t.platformOrders, t.platformRevenuePaise),
+      ),
+      check("search_term_daily_orders_finite", sql.raw(`"platform_orders" < 'Infinity'::double precision`)),
+      idBound("search_term_daily", t.campaignId),
+      idBound("search_term_daily", t.searchTerm),
+      index("search_term_daily_date").on(t.date),
+    ],
+  );
+
   return {
     orders,
     orderLines,
@@ -434,6 +619,11 @@ export function cleanTables(schemaName: string) {
     feedIssues,
     visibilityWeekly,
     aiReferralsDaily,
+    productChannelMap,
+    listings,
+    marketplaceFees,
+    reportImports,
+    searchTermDaily,
   };
 }
 

@@ -4,7 +4,8 @@ language sql stable
 as $$
   select c.platform, c.campaign_id, c.name, null::text, c.scheduled_at
   from c_template.campaigns c
-  where c.scheduled_at >= (p_from::timestamp at time zone p_tz)
+  where c.platform not in ('amazon_ads', 'flipkart_ads')
+    and c.scheduled_at >= (p_from::timestamp at time zone p_tz)
     and c.scheduled_at < (p_to::timestamp at time zone p_tz)
   union all
   select 'social', s.post_id, s.title, s.channel, s.scheduled_at

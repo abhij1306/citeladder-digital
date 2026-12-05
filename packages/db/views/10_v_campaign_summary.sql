@@ -16,7 +16,7 @@ as $$
   with ads as (
     select platform, campaign_id, sum(spend_paise)::bigint as spend, sum(clicks)::bigint as clicks
     from c_template.ad_daily
-    where date >= p_from and date < p_to
+    where platform in ('meta', 'google') and date >= p_from and date < p_to
     group by platform, campaign_id
   ),
   messages as (
@@ -57,6 +57,7 @@ as $$
   left join messages on messages.platform = c.platform and messages.campaign_id = c.campaign_id
   left join social on social.platform = c.platform and social.campaign_id = c.campaign_id
   left join matched on matched.platform = c.platform and matched.campaign_id = c.campaign_id
+  where c.platform not in ('amazon_ads', 'flipkart_ads')
   order by
     array_position(array['live', 'scheduled', 'paused', 'draft', 'ended'], c.status) nulls last,
     10 desc nulls last,

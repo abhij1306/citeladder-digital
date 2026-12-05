@@ -1,0 +1,2305 @@
+{
+  "id": "046ce57c-de4f-43c8-a209-e10ef8c01238",
+  "prevId": "20c9e4f8-24f5-4618-8e79-733a0d8bca36",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "c_template.ad_daily": {
+      "name": "ad_daily",
+      "schema": "c_template",
+      "columns": {
+        "platform": {
+          "name": "platform",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "campaign_id": {
+          "name": "campaign_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ad_id": {
+          "name": "ad_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "date": {
+          "name": "date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "spend_paise": {
+          "name": "spend_paise",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "impressions": {
+          "name": "impressions",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reach": {
+          "name": "reach",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "clicks": {
+          "name": "clicks",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "platform_orders": {
+          "name": "platform_orders",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "platform_revenue_paise": {
+          "name": "platform_revenue_paise",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "impression_share_lost_budget": {
+          "name": "impression_share_lost_budget",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "product_id": {
+          "name": "product_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "ad_daily_date": {
+          "name": "ad_daily_date",
+          "columns": [
+            {
+              "expression": "date",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "ad_daily_pk": {
+          "name": "ad_daily_pk",
+          "columns": [
+            "platform",
+            "campaign_id",
+            "ad_id",
+            "date"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "ad_daily_platform": {
+          "name": "ad_daily_platform",
+          "value": "\"platform\" in ('meta', 'google', 'amazon_ads', 'flipkart_ads')"
+        },
+        "ad_daily_product": {
+          "name": "ad_daily_product",
+          "value": "\"product_id\" is null or \"platform\" in ('amazon_ads', 'flipkart_ads')"
+        },
+        "ad_daily_product_id_bytes": {
+          "name": "ad_daily_product_id_bytes",
+          "value": "octet_length(\"product_id\") <= 128"
+        },
+        "ad_daily_metrics": {
+          "name": "ad_daily_metrics",
+          "value": "\"spend_paise\" >= 0 and \"impressions\" >= 0 and \"clicks\" >= 0 and \"platform_orders\" >= 0 and \"platform_revenue_paise\" >= 0"
+        },
+        "ad_daily_reach": {
+          "name": "ad_daily_reach",
+          "value": "\"reach\" >= 0"
+        },
+        "ad_daily_platform_orders_finite": {
+          "name": "ad_daily_platform_orders_finite",
+          "value": "\"platform_orders\" < 'Infinity'::double precision"
+        },
+        "ad_daily_impression_share_lost_budget_rate": {
+          "name": "ad_daily_impression_share_lost_budget_rate",
+          "value": "\"impression_share_lost_budget\" between 0 and 1"
+        },
+        "ad_daily_ad_id_bytes": {
+          "name": "ad_daily_ad_id_bytes",
+          "value": "octet_length(\"ad_id\") <= 128"
+        },
+        "ad_daily_campaign_id_bytes": {
+          "name": "ad_daily_campaign_id_bytes",
+          "value": "octet_length(\"campaign_id\") <= 128"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "c_template.ai_referrals_daily": {
+      "name": "ai_referrals_daily",
+      "schema": "c_template",
+      "columns": {
+        "source_domain": {
+          "name": "source_domain",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "date": {
+          "name": "date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sessions": {
+          "name": "sessions",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "orders": {
+          "name": "orders",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "ai_referrals_daily_pk": {
+          "name": "ai_referrals_daily_pk",
+          "columns": [
+            "source_domain",
+            "date"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "ai_referrals_daily_source_domain_bytes": {
+          "name": "ai_referrals_daily_source_domain_bytes",
+          "value": "octet_length(\"source_domain\") <= 128"
+        },
+        "ai_referrals_daily_metrics": {
+          "name": "ai_referrals_daily_metrics",
+          "value": "\"sessions\" >= 0 and \"orders\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "c_template.campaigns": {
+      "name": "campaigns",
+      "schema": "c_template",
+      "columns": {
+        "platform": {
+          "name": "platform",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "campaign_id": {
+          "name": "campaign_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "objective": {
+          "name": "objective",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "daily_budget_paise": {
+          "name": "daily_budget_paise",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "utm_campaign": {
+          "name": "utm_campaign",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "coupon_code": {
+          "name": "coupon_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "audience": {
+          "name": "audience",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "scheduled_at": {
+          "name": "scheduled_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "campaigns_utm": {
+          "name": "campaigns_utm",
+          "columns": [
+            {
+              "expression": "lower(\"utm_campaign\")",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "campaigns_coupon": {
+          "name": "campaigns_coupon",
+          "columns": [
+            {
+              "expression": "upper(\"coupon_code\")",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "campaigns_pk": {
+          "name": "campaigns_pk",
+          "columns": [
+            "platform",
+            "campaign_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "campaigns_platform": {
+          "name": "campaigns_platform",
+          "value": "\"platform\" in ('meta', 'google', 'whatsapp', 'email', 'social', 'amazon_ads', 'flipkart_ads')"
+        },
+        "campaigns_campaign_id_bytes": {
+          "name": "campaigns_campaign_id_bytes",
+          "value": "octet_length(\"campaign_id\") <= 128"
+        },
+        "campaigns_utm_bytes": {
+          "name": "campaigns_utm_bytes",
+          "value": "octet_length(\"utm_campaign\") <= 128"
+        },
+        "campaigns_coupon_bytes": {
+          "name": "campaigns_coupon_bytes",
+          "value": "octet_length(\"coupon_code\") <= 128"
+        },
+        "campaigns_budget": {
+          "name": "campaigns_budget",
+          "value": "\"daily_budget_paise\" >= 0"
+        },
+        "campaigns_audience_bytes": {
+          "name": "campaigns_audience_bytes",
+          "value": "octet_length(\"audience\") <= 2048"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "c_template.contacts": {
+      "name": "contacts",
+      "schema": "c_template",
+      "columns": {
+        "contact_key": {
+          "name": "contact_key",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "email_opt_in": {
+          "name": "email_opt_in",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "wa_opt_in": {
+          "name": "wa_opt_in",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "consent_at": {
+          "name": "consent_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "consent_source": {
+          "name": "consent_source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "orders_count": {
+          "name": "orders_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "spent_paise": {
+          "name": "spent_paise",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "last_order_at": {
+          "name": "last_order_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "city": {
+          "name": "city",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "segments": {
+          "name": "segments",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::text[]"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "contacts_contact_key": {
+          "name": "contacts_contact_key",
+          "value": "\"contact_key\" ~ '^[0-9a-f]{64}$'"
+        },
+        "contacts_totals": {
+          "name": "contacts_totals",
+          "value": "\"orders_count\" >= 0 and \"spent_paise\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "c_template.creative_daily": {
+      "name": "creative_daily",
+      "schema": "c_template",
+      "columns": {
+        "platform": {
+          "name": "platform",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "creative_id": {
+          "name": "creative_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "date": {
+          "name": "date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "spend_paise": {
+          "name": "spend_paise",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "impressions": {
+          "name": "impressions",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "clicks": {
+          "name": "clicks",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ctr": {
+          "name": "ctr",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "creative_daily_creative_fk": {
+          "name": "creative_daily_creative_fk",
+          "tableFrom": "creative_daily",
+          "tableTo": "creatives",
+          "schemaTo": "c_template",
+          "columnsFrom": [
+            "platform",
+            "creative_id"
+          ],
+          "columnsTo": [
+            "platform",
+            "creative_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "creative_daily_pk": {
+          "name": "creative_daily_pk",
+          "columns": [
+            "platform",
+            "creative_id",
+            "date"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "creative_daily_metrics": {
+          "name": "creative_daily_metrics",
+          "value": "\"spend_paise\" >= 0 and \"impressions\" >= 0 and \"clicks\" >= 0"
+        },
+        "creative_daily_ctr_rate": {
+          "name": "creative_daily_ctr_rate",
+          "value": "\"ctr\" between 0 and 1"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "c_template.creatives": {
+      "name": "creatives",
+      "schema": "c_template",
+      "columns": {
+        "platform": {
+          "name": "platform",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "creative_id": {
+          "name": "creative_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "format": {
+          "name": "format",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "channel": {
+          "name": "channel",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "first_seen": {
+          "name": "first_seen",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "asset_url": {
+          "name": "asset_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "creatives_pk": {
+          "name": "creatives_pk",
+          "columns": [
+            "platform",
+            "creative_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "creatives_platform": {
+          "name": "creatives_platform",
+          "value": "\"platform\" in ('meta', 'google', 'whatsapp', 'email', 'social')"
+        },
+        "creatives_channel": {
+          "name": "creatives_channel",
+          "value": "\"channel\" in ('meta_ads', 'google_ads', 'whatsapp', 'email', 'social')"
+        },
+        "creatives_creative_id_bytes": {
+          "name": "creatives_creative_id_bytes",
+          "value": "octet_length(\"creative_id\") <= 128"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "c_template.feed_issues": {
+      "name": "feed_issues",
+      "schema": "c_template",
+      "columns": {
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "item_ref": {
+          "name": "item_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "issue": {
+          "name": "issue",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "detail": {
+          "name": "detail",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "first_seen": {
+          "name": "first_seen",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "last_seen": {
+          "name": "last_seen",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "feed_issues_pk": {
+          "name": "feed_issues_pk",
+          "columns": [
+            "source",
+            "item_ref",
+            "issue"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "feed_issues_source_bytes": {
+          "name": "feed_issues_source_bytes",
+          "value": "octet_length(\"source\") <= 128"
+        },
+        "feed_issues_item_ref_bytes": {
+          "name": "feed_issues_item_ref_bytes",
+          "value": "octet_length(\"item_ref\") <= 128"
+        },
+        "feed_issues_issue_bytes": {
+          "name": "feed_issues_issue_bytes",
+          "value": "octet_length(\"issue\") <= 128"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "c_template.flow_steps_daily": {
+      "name": "flow_steps_daily",
+      "schema": "c_template",
+      "columns": {
+        "flow_ref": {
+          "name": "flow_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "step_ref": {
+          "name": "step_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "date": {
+          "name": "date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "entered": {
+          "name": "entered",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "completed": {
+          "name": "completed",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "orders": {
+          "name": "orders",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "revenue_paise": {
+          "name": "revenue_paise",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "flow_steps_daily_pk": {
+          "name": "flow_steps_daily_pk",
+          "columns": [
+            "flow_ref",
+            "step_ref",
+            "date"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "flow_steps_daily_metrics": {
+          "name": "flow_steps_daily_metrics",
+          "value": "\"entered\" >= 0 and \"completed\" >= 0 and \"orders\" >= 0 and \"revenue_paise\" >= 0"
+        },
+        "flow_steps_daily_flow_ref_bytes": {
+          "name": "flow_steps_daily_flow_ref_bytes",
+          "value": "octet_length(\"flow_ref\") <= 128"
+        },
+        "flow_steps_daily_step_ref_bytes": {
+          "name": "flow_steps_daily_step_ref_bytes",
+          "value": "octet_length(\"step_ref\") <= 128"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "c_template.flows": {
+      "name": "flows",
+      "schema": "c_template",
+      "columns": {
+        "flow_ref": {
+          "name": "flow_ref",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "workflow_id": {
+          "name": "workflow_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "template": {
+          "name": "template",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "active": {
+          "name": "active",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "params": {
+          "name": "params",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "synced_at": {
+          "name": "synced_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "flows_flow_ref_bytes": {
+          "name": "flows_flow_ref_bytes",
+          "value": "octet_length(\"flow_ref\") <= 128"
+        },
+        "flows_workflow_id_bytes": {
+          "name": "flows_workflow_id_bytes",
+          "value": "octet_length(\"workflow_id\") <= 128"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "c_template.listings": {
+      "name": "listings",
+      "schema": "c_template",
+      "columns": {
+        "channel": {
+          "name": "channel",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "product_id": {
+          "name": "product_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "channel_product_id": {
+          "name": "channel_product_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "price_paise": {
+          "name": "price_paise",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "mrp_paise": {
+          "name": "mrp_paise",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "stock": {
+          "name": "stock",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "available": {
+          "name": "available",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "bullet_points": {
+          "name": "bullet_points",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::text[]"
+        },
+        "image_count": {
+          "name": "image_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "observed_at": {
+          "name": "observed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "listings_product_fk": {
+          "name": "listings_product_fk",
+          "tableFrom": "listings",
+          "tableTo": "products",
+          "schemaTo": "c_template",
+          "columnsFrom": [
+            "product_id"
+          ],
+          "columnsTo": [
+            "product_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "listings_pk": {
+          "name": "listings_pk",
+          "columns": [
+            "channel",
+            "product_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "listings_channel": {
+          "name": "listings_channel",
+          "value": "\"channel\" in ('amazon', 'flipkart', 'blinkit', 'zepto', 'instamart', 'myntra', 'nykaa')"
+        },
+        "listings_status": {
+          "name": "listings_status",
+          "value": "\"status\" in ('active', 'inactive', 'suppressed', 'out_of_stock')"
+        },
+        "listings_money": {
+          "name": "listings_money",
+          "value": "\"price_paise\" >= 0 and \"mrp_paise\" >= 0"
+        },
+        "listings_counts": {
+          "name": "listings_counts",
+          "value": "\"stock\" >= 0 and \"image_count\" >= 0"
+        },
+        "listings_title_bytes": {
+          "name": "listings_title_bytes",
+          "value": "octet_length(\"title\") <= 2048"
+        },
+        "listings_channel_product_id_bytes": {
+          "name": "listings_channel_product_id_bytes",
+          "value": "octet_length(\"channel_product_id\") <= 128"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "c_template.marketplace_fees": {
+      "name": "marketplace_fees",
+      "schema": "c_template",
+      "columns": {
+        "fee_id": {
+          "name": "fee_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "channel": {
+          "name": "channel",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "order_id": {
+          "name": "order_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "line_no": {
+          "name": "line_no",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "settlement_ref": {
+          "name": "settlement_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "posted_at": {
+          "name": "posted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "commission_paise": {
+          "name": "commission_paise",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "fixed_fee_paise": {
+          "name": "fixed_fee_paise",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "shipping_paise": {
+          "name": "shipping_paise",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "returns_paise": {
+          "name": "returns_paise",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "ad_deduction_paise": {
+          "name": "ad_deduction_paise",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "tax_on_fees_paise": {
+          "name": "tax_on_fees_paise",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        }
+      },
+      "indexes": {
+        "marketplace_fees_order": {
+          "name": "marketplace_fees_order",
+          "columns": [
+            {
+              "expression": "order_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "line_no",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "marketplace_fees_posted_at": {
+          "name": "marketplace_fees_posted_at",
+          "columns": [
+            {
+              "expression": "channel",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "posted_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "marketplace_fees_line_fk": {
+          "name": "marketplace_fees_line_fk",
+          "tableFrom": "marketplace_fees",
+          "tableTo": "order_lines",
+          "schemaTo": "c_template",
+          "columnsFrom": [
+            "order_id",
+            "line_no"
+          ],
+          "columnsTo": [
+            "order_id",
+            "line_no"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "marketplace_fees_channel": {
+          "name": "marketplace_fees_channel",
+          "value": "\"channel\" in ('amazon', 'flipkart', 'blinkit', 'zepto', 'instamart', 'myntra', 'nykaa')"
+        },
+        "marketplace_fees_target": {
+          "name": "marketplace_fees_target",
+          "value": "(\"order_id\" is not null and \"line_no\" is not null) or (\"order_id\" is null and \"line_no\" is null and \"settlement_ref\" is not null)"
+        },
+        "marketplace_fees_money": {
+          "name": "marketplace_fees_money",
+          "value": "\"commission_paise\" >= 0 and \"fixed_fee_paise\" >= 0 and \"shipping_paise\" >= 0 and \"returns_paise\" >= 0 and \"ad_deduction_paise\" >= 0 and \"tax_on_fees_paise\" >= 0"
+        },
+        "marketplace_fees_fee_id_bytes": {
+          "name": "marketplace_fees_fee_id_bytes",
+          "value": "octet_length(\"fee_id\") <= 128"
+        },
+        "marketplace_fees_settlement_ref_bytes": {
+          "name": "marketplace_fees_settlement_ref_bytes",
+          "value": "octet_length(\"settlement_ref\") <= 128"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "c_template.messaging_daily": {
+      "name": "messaging_daily",
+      "schema": "c_template",
+      "columns": {
+        "channel": {
+          "name": "channel",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "campaign_ref": {
+          "name": "campaign_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "date": {
+          "name": "date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sent": {
+          "name": "sent",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "delivered": {
+          "name": "delivered",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "opened": {
+          "name": "opened",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "clicked": {
+          "name": "clicked",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "orders": {
+          "name": "orders",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "revenue_paise": {
+          "name": "revenue_paise",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "cost_paise": {
+          "name": "cost_paise",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "messaging_daily_pk": {
+          "name": "messaging_daily_pk",
+          "columns": [
+            "channel",
+            "campaign_ref",
+            "date"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "messaging_daily_channel": {
+          "name": "messaging_daily_channel",
+          "value": "\"channel\" in ('email', 'whatsapp')"
+        },
+        "messaging_daily_metrics": {
+          "name": "messaging_daily_metrics",
+          "value": "\"sent\" >= 0 and \"delivered\" >= 0 and \"clicked\" >= 0 and \"orders\" >= 0 and \"revenue_paise\" >= 0 and \"cost_paise\" >= 0"
+        },
+        "messaging_daily_opened": {
+          "name": "messaging_daily_opened",
+          "value": "\"opened\" >= 0"
+        },
+        "messaging_daily_campaign_ref_bytes": {
+          "name": "messaging_daily_campaign_ref_bytes",
+          "value": "octet_length(\"campaign_ref\") <= 128"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "c_template.order_attribution": {
+      "name": "order_attribution",
+      "schema": "c_template",
+      "columns": {
+        "order_id": {
+          "name": "order_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "channel": {
+          "name": "channel",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "platform": {
+          "name": "platform",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "campaign_id": {
+          "name": "campaign_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "method": {
+          "name": "method",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "landing_source": {
+          "name": "landing_source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "order_attribution_order_fk": {
+          "name": "order_attribution_order_fk",
+          "tableFrom": "order_attribution",
+          "tableTo": "orders",
+          "schemaTo": "c_template",
+          "columnsFrom": [
+            "order_id"
+          ],
+          "columnsTo": [
+            "order_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "order_attribution_channel": {
+          "name": "order_attribution_channel",
+          "value": "\"channel\" in ('meta_ads', 'google_ads', 'whatsapp', 'email', 'social')"
+        },
+        "order_attribution_platform": {
+          "name": "order_attribution_platform",
+          "value": "\"platform\" in ('meta', 'google', 'whatsapp', 'email', 'social')"
+        },
+        "order_attribution_method": {
+          "name": "order_attribution_method",
+          "value": "\"method\" in ('coupon', 'utm', 'none')"
+        },
+        "order_attribution_landing": {
+          "name": "order_attribution_landing",
+          "value": "\"landing_source\" in ('direct', 'organic', 'referral', 'ai_assistant', 'email', 'whatsapp', 'social')"
+        },
+        "order_attribution_matched": {
+          "name": "order_attribution_matched",
+          "value": "(\"method\" = 'none' and \"campaign_id\" is null and \"channel\" is null) or (\"method\" <> 'none' and \"campaign_id\" is not null and \"channel\" is not null and \"platform\" is not null)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "c_template.order_lines": {
+      "name": "order_lines",
+      "schema": "c_template",
+      "columns": {
+        "order_id": {
+          "name": "order_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "line_no": {
+          "name": "line_no",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "product_id": {
+          "name": "product_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "variant_id": {
+          "name": "variant_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "qty": {
+          "name": "qty",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "price_paise": {
+          "name": "price_paise",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "refunded_qty": {
+          "name": "refunded_qty",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        }
+      },
+      "indexes": {
+        "order_lines_product": {
+          "name": "order_lines_product",
+          "columns": [
+            {
+              "expression": "product_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "order_lines_order_fk": {
+          "name": "order_lines_order_fk",
+          "tableFrom": "order_lines",
+          "tableTo": "orders",
+          "schemaTo": "c_template",
+          "columnsFrom": [
+            "order_id"
+          ],
+          "columnsTo": [
+            "order_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "order_lines_pk": {
+          "name": "order_lines_pk",
+          "columns": [
+            "order_id",
+            "line_no"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "order_lines_qty": {
+          "name": "order_lines_qty",
+          "value": "\"qty\" > 0 and \"refunded_qty\" between 0 and \"qty\""
+        },
+        "order_lines_money": {
+          "name": "order_lines_money",
+          "value": "\"price_paise\" >= 0"
+        },
+        "order_lines_product_id_bytes": {
+          "name": "order_lines_product_id_bytes",
+          "value": "octet_length(\"product_id\") <= 128"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "c_template.orders": {
+      "name": "orders",
+      "schema": "c_template",
+      "columns": {
+        "order_id": {
+          "name": "order_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "total_paise": {
+          "name": "total_paise",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "discount_paise": {
+          "name": "discount_paise",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "discount_codes": {
+          "name": "discount_codes",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::text[]"
+        },
+        "currency": {
+          "name": "currency",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'INR'"
+        },
+        "landing_site": {
+          "name": "landing_site",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "utm_source": {
+          "name": "utm_source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "utm_medium": {
+          "name": "utm_medium",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "utm_campaign": {
+          "name": "utm_campaign",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "referrer_domain": {
+          "name": "referrer_domain",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "customer_key": {
+          "name": "customer_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "financial_status": {
+          "name": "financial_status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cancelled_at": {
+          "name": "cancelled_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "channel": {
+          "name": "channel",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'shopify'"
+        },
+        "region_state": {
+          "name": "region_state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "orders_channel_created_at": {
+          "name": "orders_channel_created_at",
+          "columns": [
+            {
+              "expression": "channel",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "orders_created_at": {
+          "name": "orders_created_at",
+          "columns": [
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "orders_order_id_bytes": {
+          "name": "orders_order_id_bytes",
+          "value": "octet_length(\"order_id\") <= 128"
+        },
+        "orders_channel": {
+          "name": "orders_channel",
+          "value": "\"channel\" in ('shopify', 'amazon', 'flipkart', 'blinkit', 'zepto', 'instamart', 'myntra', 'nykaa')"
+        },
+        "orders_region_state_bytes": {
+          "name": "orders_region_state_bytes",
+          "value": "octet_length(\"region_state\") <= 128"
+        },
+        "orders_marketplace_buyer_free": {
+          "name": "orders_marketplace_buyer_free",
+          "value": "\"channel\" = 'shopify' or (\"customer_key\" is null and \"landing_site\" is null and \"referrer_domain\" is null)"
+        },
+        "orders_money": {
+          "name": "orders_money",
+          "value": "\"total_paise\" >= 0 and \"discount_paise\" >= 0"
+        },
+        "orders_customer_key": {
+          "name": "orders_customer_key",
+          "value": "\"customer_key\" ~ '^[0-9a-f]{64}$'"
+        },
+        "orders_landing_site_bytes": {
+          "name": "orders_landing_site_bytes",
+          "value": "octet_length(\"landing_site\") <= 2048"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "c_template.product_channel_map": {
+      "name": "product_channel_map",
+      "schema": "c_template",
+      "columns": {
+        "channel": {
+          "name": "channel",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "channel_product_id": {
+          "name": "channel_product_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "product_id": {
+          "name": "product_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "match_status": {
+          "name": "match_status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "product_channel_map_product": {
+          "name": "product_channel_map_product",
+          "columns": [
+            {
+              "expression": "product_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "channel",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "product_channel_map_product_fk": {
+          "name": "product_channel_map_product_fk",
+          "tableFrom": "product_channel_map",
+          "tableTo": "products",
+          "schemaTo": "c_template",
+          "columnsFrom": [
+            "product_id"
+          ],
+          "columnsTo": [
+            "product_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "product_channel_map_pk": {
+          "name": "product_channel_map_pk",
+          "columns": [
+            "channel",
+            "channel_product_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "product_channel_map_channel": {
+          "name": "product_channel_map_channel",
+          "value": "\"channel\" in ('amazon', 'flipkart', 'blinkit', 'zepto', 'instamart', 'myntra', 'nykaa')"
+        },
+        "product_channel_map_status": {
+          "name": "product_channel_map_status",
+          "value": "\"match_status\" in ('confirmed', 'suggested', 'unmatched')"
+        },
+        "product_channel_map_matched": {
+          "name": "product_channel_map_matched",
+          "value": "(\"match_status\" = 'unmatched') = (\"product_id\" is null)"
+        },
+        "product_channel_map_channel_product_id_bytes": {
+          "name": "product_channel_map_channel_product_id_bytes",
+          "value": "octet_length(\"channel_product_id\") <= 128"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "c_template.products": {
+      "name": "products",
+      "schema": "c_template",
+      "columns": {
+        "product_id": {
+          "name": "product_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "handle": {
+          "name": "handle",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "mrp_paise": {
+          "name": "mrp_paise",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cost_paise": {
+          "name": "cost_paise",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cost_source": {
+          "name": "cost_source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "stock": {
+          "name": "stock",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "image_url": {
+          "name": "image_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "url": {
+          "name": "url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "products_product_id_bytes": {
+          "name": "products_product_id_bytes",
+          "value": "octet_length(\"product_id\") <= 128"
+        },
+        "products_money": {
+          "name": "products_money",
+          "value": "\"mrp_paise\" >= 0 and \"cost_paise\" >= 0"
+        },
+        "products_cost_source": {
+          "name": "products_cost_source",
+          "value": "\"cost_source\" in ('shopify', 'sheet')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "c_template.report_imports": {
+      "name": "report_imports",
+      "schema": "c_template",
+      "columns": {
+        "import_id": {
+          "name": "import_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "channel": {
+          "name": "channel",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "report_type": {
+          "name": "report_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "period_from": {
+          "name": "period_from",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "period_to": {
+          "name": "period_to",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "state": {
+          "name": "state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rows_read": {
+          "name": "rows_read",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rows_rejected": {
+          "name": "rows_rejected",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rejections": {
+          "name": "rejections",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        "uploaded_by": {
+          "name": "uploaded_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "uploaded_at": {
+          "name": "uploaded_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "report_imports_period_once": {
+          "name": "report_imports_period_once",
+          "columns": [
+            {
+              "expression": "channel",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "report_type",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "period_from",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "period_to",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"state\" = 'imported'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "report_imports_channel": {
+          "name": "report_imports_channel",
+          "value": "\"channel\" in ('shopify', 'amazon', 'flipkart', 'blinkit', 'zepto', 'instamart', 'myntra', 'nykaa')"
+        },
+        "report_imports_state": {
+          "name": "report_imports_state",
+          "value": "\"state\" in ('imported', 'rejected')"
+        },
+        "report_imports_period": {
+          "name": "report_imports_period",
+          "value": "\"period_to\" > \"period_from\""
+        },
+        "report_imports_rows": {
+          "name": "report_imports_rows",
+          "value": "\"rows_rejected\" between 0 and \"rows_read\""
+        },
+        "report_imports_rejections": {
+          "name": "report_imports_rejections",
+          "value": "jsonb_typeof(\"rejections\") = 'array' and jsonb_array_length(\"rejections\") <= 200"
+        },
+        "report_imports_report_type_bytes": {
+          "name": "report_imports_report_type_bytes",
+          "value": "octet_length(\"report_type\") <= 128"
+        },
+        "report_imports_uploaded_by_bytes": {
+          "name": "report_imports_uploaded_by_bytes",
+          "value": "octet_length(\"uploaded_by\") <= 128"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "c_template.search_term_daily": {
+      "name": "search_term_daily",
+      "schema": "c_template",
+      "columns": {
+        "platform": {
+          "name": "platform",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "campaign_id": {
+          "name": "campaign_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "search_term": {
+          "name": "search_term",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "date": {
+          "name": "date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "spend_paise": {
+          "name": "spend_paise",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "impressions": {
+          "name": "impressions",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "clicks": {
+          "name": "clicks",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "platform_orders": {
+          "name": "platform_orders",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "platform_revenue_paise": {
+          "name": "platform_revenue_paise",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "search_term_daily_date": {
+          "name": "search_term_daily_date",
+          "columns": [
+            {
+              "expression": "date",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "search_term_daily_pk": {
+          "name": "search_term_daily_pk",
+          "columns": [
+            "platform",
+            "campaign_id",
+            "search_term",
+            "date"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "search_term_daily_platform": {
+          "name": "search_term_daily_platform",
+          "value": "\"platform\" in ('meta', 'google', 'amazon_ads', 'flipkart_ads')"
+        },
+        "search_term_daily_metrics": {
+          "name": "search_term_daily_metrics",
+          "value": "\"spend_paise\" >= 0 and \"impressions\" >= 0 and \"clicks\" >= 0 and \"platform_orders\" >= 0 and \"platform_revenue_paise\" >= 0"
+        },
+        "search_term_daily_orders_finite": {
+          "name": "search_term_daily_orders_finite",
+          "value": "\"platform_orders\" < 'Infinity'::double precision"
+        },
+        "search_term_daily_campaign_id_bytes": {
+          "name": "search_term_daily_campaign_id_bytes",
+          "value": "octet_length(\"campaign_id\") <= 128"
+        },
+        "search_term_daily_search_term_bytes": {
+          "name": "search_term_daily_search_term_bytes",
+          "value": "octet_length(\"search_term\") <= 128"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "c_template.segments": {
+      "name": "segments",
+      "schema": "c_template",
+      "columns": {
+        "segment_id": {
+          "name": "segment_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rule": {
+          "name": "rule",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        },
+        "size": {
+          "name": "size",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "email_reachable": {
+          "name": "email_reachable",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "wa_reachable": {
+          "name": "wa_reachable",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ad_audience_ref": {
+          "name": "ad_audience_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "flows": {
+          "name": "flows",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::text[]"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "segments_segment_id_bytes": {
+          "name": "segments_segment_id_bytes",
+          "value": "octet_length(\"segment_id\") <= 128"
+        },
+        "segments_counts": {
+          "name": "segments_counts",
+          "value": "\"size\" >= 0 and \"email_reachable\" >= 0 and \"wa_reachable\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "c_template.social_posts": {
+      "name": "social_posts",
+      "schema": "c_template",
+      "columns": {
+        "post_id": {
+          "name": "post_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "channel": {
+          "name": "channel",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "campaign_ref": {
+          "name": "campaign_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "scheduled_at": {
+          "name": "scheduled_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "published_at": {
+          "name": "published_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reach": {
+          "name": "reach",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "clicks": {
+          "name": "clicks",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "social_posts_scheduled_at": {
+          "name": "social_posts_scheduled_at",
+          "columns": [
+            {
+              "expression": "scheduled_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "social_posts_post_id_bytes": {
+          "name": "social_posts_post_id_bytes",
+          "value": "octet_length(\"post_id\") <= 128"
+        },
+        "social_posts_campaign_ref_bytes": {
+          "name": "social_posts_campaign_ref_bytes",
+          "value": "octet_length(\"campaign_ref\") <= 128"
+        },
+        "social_posts_title_bytes": {
+          "name": "social_posts_title_bytes",
+          "value": "octet_length(\"title\") <= 2048"
+        },
+        "social_posts_metrics": {
+          "name": "social_posts_metrics",
+          "value": "\"reach\" >= 0 and \"clicks\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "c_template.visibility_weekly": {
+      "name": "visibility_weekly",
+      "schema": "c_template",
+      "columns": {
+        "topic": {
+          "name": "topic",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "week": {
+          "name": "week",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "mention_rate": {
+          "name": "mention_rate",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "owned_citation_rate": {
+          "name": "owned_citation_rate",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "top_competitor": {
+          "name": "top_competitor",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "competitor_rate": {
+          "name": "competitor_rate",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "visibility_weekly_pk": {
+          "name": "visibility_weekly_pk",
+          "columns": [
+            "topic",
+            "week"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "visibility_weekly_topic_bytes": {
+          "name": "visibility_weekly_topic_bytes",
+          "value": "octet_length(\"topic\") <= 128"
+        },
+        "visibility_weekly_mention_rate_rate": {
+          "name": "visibility_weekly_mention_rate_rate",
+          "value": "\"mention_rate\" between 0 and 1"
+        },
+        "visibility_weekly_owned_citation_rate_rate": {
+          "name": "visibility_weekly_owned_citation_rate_rate",
+          "value": "\"owned_citation_rate\" between 0 and 1"
+        },
+        "visibility_weekly_competitor_rate_rate": {
+          "name": "visibility_weekly_competitor_rate_rate",
+          "value": "\"competitor_rate\" between 0 and 1"
+        }
+      },
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {},
+  "schemas": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "views": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}

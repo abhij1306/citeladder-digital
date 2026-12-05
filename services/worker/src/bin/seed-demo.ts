@@ -18,6 +18,7 @@ import { listenMcp } from "@citeladder/mcp-host";
 import { createApp } from "@citeladder/mocks-server";
 import { airbyteStreams, demoData } from "@citeladder/mocks-server/airbyte";
 import { demoCompetitorData } from "@citeladder/mocks-server/competitors";
+import { generateMarketplaceDemo } from "@citeladder/mocks-server/marketplaces";
 import { createWarehouse, createWarehouseServer } from "@citeladder/warehouse-mcp";
 import { serve, type ServerType } from "@hono/node-server";
 import { randomBytes } from "node:crypto";
@@ -27,6 +28,7 @@ import { executionTargetsFromEnv, NO_TARGETS, type ExecutionTargetSource } from 
 import type { AgentDeps } from "../agents/run.ts";
 import { NO_CRM_SOCIAL } from "../crm-social.ts";
 import { seedDemoCompetitors } from "../demo/competitors.ts";
+import { seedDemoMarketplaces } from "../demo/marketplaces.ts";
 import { MISSING_CLIENT, runJob, type JobDeps, type JobName, type WriterSources } from "../jobs.ts";
 import { NO_PROBE } from "../writers/connections.ts";
 
@@ -237,11 +239,19 @@ async function seedDemo(deps: JobDeps) {
         }),
     Promise.resolve(),
   );
+  const marketplaces = await seedDemoMarketplaces(db, {
+    clientId: DEMO_CLIENT_SLUG,
+    data: generateMarketplaceDemo(),
+  });
   const competitors = await seedDemoCompetitors(
     { db, assets: assetStoreFromEnv(process.env, fetch) },
     { clientId: DEMO_CLIENT_SLUG, data: demoCompetitorData() },
   );
-  logger.info("demo client data and agent runs loaded", { clientId: DEMO_CLIENT_SLUG, ...competitors });
+  logger.info("demo client data and agent runs loaded", {
+    clientId: DEMO_CLIENT_SLUG,
+    ...competitors,
+    marketplaceOrders: marketplaces.orders,
+  });
 }
 
 const closers: Closers = [];

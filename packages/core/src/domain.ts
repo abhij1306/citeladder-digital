@@ -110,6 +110,30 @@ export type AirbyteStream = {
   readonly records: readonly AirbyteRecord[];
 };
 
+export const MARKETPLACE_CHANNELS = ["amazon", "flipkart", "blinkit", "zepto", "instamart", "myntra", "nykaa"] as const;
+export type MarketplaceChannel = (typeof MARKETPLACE_CHANNELS)[number];
+
+export const SALES_CHANNELS = ["shopify", ...MARKETPLACE_CHANNELS] as const;
+export type SalesChannel = (typeof SALES_CHANNELS)[number];
+
+export const MARKETPLACE_AD_PLATFORMS = ["amazon_ads", "flipkart_ads"] as const;
+export type MarketplaceAdPlatform = (typeof MARKETPLACE_AD_PLATFORMS)[number];
+
+export const WAREHOUSE_AD_PLATFORMS = [...AD_PLATFORMS, ...MARKETPLACE_AD_PLATFORMS] as const;
+export type WarehouseAdPlatform = (typeof WAREHOUSE_AD_PLATFORMS)[number];
+
+export const CAMPAIGN_PLATFORMS = [...PLATFORMS, ...MARKETPLACE_AD_PLATFORMS] as const;
+export type CampaignPlatform = (typeof CAMPAIGN_PLATFORMS)[number];
+
+export const CHANNEL_MATCH_STATUSES = ["confirmed", "suggested", "unmatched"] as const;
+export type ChannelMatchStatus = (typeof CHANNEL_MATCH_STATUSES)[number];
+
+export const LISTING_STATUSES = ["active", "inactive", "suppressed", "out_of_stock"] as const;
+export type ListingStatus = (typeof LISTING_STATUSES)[number];
+
+export const REPORT_IMPORT_STATES = ["imported", "rejected"] as const;
+export type ReportImportState = (typeof REPORT_IMPORT_STATES)[number];
+
 export const COST_SOURCES = ["shopify", "sheet"] as const;
 export type CostSource = (typeof COST_SOURCES)[number];
 

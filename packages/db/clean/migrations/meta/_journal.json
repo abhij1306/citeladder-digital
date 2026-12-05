@@ -36,6 +36,13 @@
       "when": 1796406898674,
       "tag": "0004_product_cost_source",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796467668295,
+      "tag": "0005_marketplace_channels",
+      "breakpoints": true
     }
   ]
 }

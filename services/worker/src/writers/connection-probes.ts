@@ -35,7 +35,7 @@ function newestDayQuery(target: ConnectionTarget, kind: FreshnessKind): SQL {
   const table = (name: string) => cleanObject(target.clientId, name);
   switch (kind) {
     case "shopify":
-      return sql`select (max(created_at) at time zone ${target.timeZone})::date::text as newest from ${table("orders")}`;
+      return sql`select (max(created_at) at time zone ${target.timeZone})::date::text as newest from ${table("orders")} where channel = 'shopify'`;
     case "google_ads":
       return sql`select max(date)::text as newest from ${table("ad_daily")} where platform = 'google'`;
     case "meta_ads":

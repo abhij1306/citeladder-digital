@@ -10,6 +10,7 @@ as $$
   join c_template.orders o on o.order_id = l.order_id
   where o.created_at >= p_until - interval '90 days'
     and o.created_at < p_until
+    and o.channel = 'shopify'
     and o.cancelled_at is null
     and o.financial_status <> 'voided'
   group by l.product_id

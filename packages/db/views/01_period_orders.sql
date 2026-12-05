@@ -6,6 +6,7 @@ as $$
   from c_template.orders o
   where o.created_at >= (p_from::timestamp at time zone p_tz)
     and o.created_at < (p_to::timestamp at time zone p_tz)
+    and o.channel = 'shopify'
     and o.cancelled_at is null
     and o.financial_status not in ('refunded', 'voided')
 $$

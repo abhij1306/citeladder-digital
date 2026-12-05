@@ -180,7 +180,7 @@ function first<T>(rows: readonly unknown[], schema: z.ZodType<T>): T {
 
 async function hasOrders(db: Database, clientId: string): Promise<boolean> {
   const orders = cleanObject(clientId, "orders");
-  const rows = await db.execute(sql`select exists (select 1 from ${orders}) as has_orders`);
+  const rows = await db.execute(sql`select exists (select 1 from ${orders} where channel = 'shopify') as has_orders`);
   return first(rows, historySchema).has_orders;
 }
 
