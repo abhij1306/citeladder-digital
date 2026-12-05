@@ -9,7 +9,7 @@ export function createFixtureIngestor(db: Database, streamsFor: FixtureStreams):
   return {
     ingest: async ({ clientId, target }) => {
       const loaded = TARGET_SOURCES[target].map((source) => streamsFor(clientId, source));
-      if (loaded.some((streams) => streams === null)) return { kind: "skipped", reason: "no fixture for client" };
+      if (loaded.includes(null)) return { kind: "skipped", reason: "no fixture for client" };
       const extractedAt = new Date();
       const streams = loaded.flatMap((entry) => entry ?? []);
       const counts = await db.transaction((tx) =>

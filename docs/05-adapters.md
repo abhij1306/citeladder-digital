@@ -27,7 +27,7 @@ Every adapter: typed request/response (zod), retries with backoff on 429/5xx, id
 | `shopify` | Store per client | Via ingestion (Airbyte in prod); webhooks → n8n | none | Admin order/product URL | Demo seed (Airbyte records); n8n flow run |
 | `ga4` | Property per client | AI referral sessions → `ai_referrals_daily` | none | — | Test server (MCP tools; REST for the gateway test) |
 | `citeladder` | Project per client | Topic visibility → `visibility_weekly`; objections for `customer_voice_copy` | none | CiteLadder project URL | Mock server |
-| `whatsappCloud` | WABA per client | Template approval status | none (sends go through Chatwoot) | — | None (sends go through Chatwoot) |
+| `whatsappCloud` (no separate adapter) | WABA per client, connected in Chatwoot | Template approval status (not read yet) | none (sends go through the Chatwoot adapter) | — | Chatwoot adapter tests |
 
 As built (PR-11): `@citeladder/adapters/meta-ads` writes with a state re-check first (`drifted` / `unchanged` / `refused` / `applied`), Ads Manager links in `links.ts`, contract tests against the in-process mock and its `/_admin/log`. Details in `docs/decisions.md`. PR-34 adds `createAds` (`create-ads.ts`): `POST act_<id>/adimages` (`bytes`), `adcreatives` (`object_story_spec.link_data` on the client's page, `META_PAGE_ID_<SLUG>`), `ads` (`status: PAUSED`), read-back, then `status: ACTIVE`; it stops at the first refused ad and reports live and paused ads.
 
