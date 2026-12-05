@@ -1,4 +1,10 @@
 import {
+  AD_ASSET_KINDS,
+  AD_ASSET_ORIGINS,
+  AD_COPY_STATES,
+  AD_DRAFT_STATUSES,
+  AD_ITEM_STATUSES,
+  AD_PLACEMENTS,
   ACTION_EVENT_TYPES,
   ACTION_STATUSES,
   ASSET_KEY_PATTERN,
@@ -23,10 +29,15 @@ import {
   PRIORITIES,
   OPEN_SKILL_RUN_STATUSES,
   RUN_STATUSES,
+  META_REF_PATTERN,
+  MEDIA_GENERATOR_KINDS,
   SKILL_KEY_PATTERN,
   SKILL_RUN_STATUSES,
   USER_ROLES,
+  type AdBrief,
   type CompetitorAdTags,
+  type CopyVariants,
+  type PreScore,
   type SkillInputs,
   type SkillInputValues,
   type SkillReport,
@@ -43,6 +54,7 @@ import {
   jsonb,
   pgSchema,
   primaryKey,
+  smallint,
   text,
   timestamp,
   unique,
@@ -469,5 +481,176 @@ export const competitorAdChecks = core.table(
     check("competitor_ad_checks_status", oneOf(t.status, COMPETITOR_AD_STATUSES)),
     check("competitor_ad_checks_source", oneOf(t.source, COMPETITOR_AD_SOURCES)),
     check("competitor_ad_checks_checker", sql.raw(`("source" = 'manual') = ("checked_by" is not null)`)),
+  ],
+);
+
+export const adDrafts = core.table(
+  "ad_drafts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    clientId: text("client_id")
+      .notNull()
+      .references(() => clients.id),
+    briefActionId: uuid("brief_action_id"),
+    brief: jsonb("brief").$type<AdBrief>().notNull(),
+    campaignRef: text("campaign_ref").notNull(),
+    adSetRef: text("ad_set_ref").notNull(),
+    placement: text("placement", { enum: AD_PLACEMENTS }).notNull().default("automatic"),
+    status: text("status", { enum: AD_DRAFT_STATUSES }).notNull().default("draft"),
+    copyState: text("copy_state", { enum: AD_COPY_STATES }).notNull().default("none"),
+    copyVariants: jsonb("copy_variants").$type<CopyVariants>(),
+    copyError: text("copy_error"),
+    createdBy: uuid("created_by")
+      .notNull()
+      .references(() => users.id),
+    createdAt: createdAt(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique("ad_drafts_client_id").on(t.clientId, t.id),
+    foreignKey({
+      name: "ad_drafts_brief_action_fk",
+      columns: [t.clientId, t.briefActionId],
+      foreignColumns: [actions.clientId, actions.id],
+    }),
+    index("ad_drafts_client_updated").on(t.clientId, t.updatedAt.desc()),
+    check("ad_drafts_status", oneOf(t.status, AD_DRAFT_STATUSES)),
+    check("ad_drafts_placement", oneOf(t.placement, AD_PLACEMENTS)),
+    check("ad_drafts_copy_state", oneOf(t.copyState, AD_COPY_STATES)),
+    check("ad_drafts_campaign_ref", sql.raw(`"campaign_ref" ~ ${literal(META_REF_PATTERN.source)}`)),
+    check("ad_drafts_ad_set_ref", sql.raw(`"ad_set_ref" ~ ${literal(META_REF_PATTERN.source)}`)),
+    check("ad_drafts_brief_object", sql.raw(`jsonb_typeof("brief") = 'object'`)),
+    check("ad_drafts_copy_ready", sql.raw(`"copy_state" <> 'ready' or "copy_variants" is not null`)),
+    check("ad_drafts_copy_error", sql.raw(`("copy_state" = 'failed') = ("copy_error" is not null)`)),
+    check("ad_drafts_copy_error_bytes", maxBytes(t.copyError, LIMITS.externalTextBytes)),
+  ],
+);
+
+export const adAssets = core.table(
+  "ad_assets",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    clientId: text("client_id").notNull(),
+    draftId: uuid("draft_id").notNull(),
+    kind: text("kind", { enum: AD_ASSET_KINDS }).notNull(),
+    storageRef: text("storage_ref").notNull(),
+    origin: text("origin", { enum: AD_ASSET_ORIGINS }).notNull(),
+    generatorKind: text("generator_kind", { enum: MEDIA_GENERATOR_KINDS }),
+    model: text("model"),
+    prompt: text("prompt"),
+    costPaise: bigint("cost_paise", { mode: "number" }).notNull().default(0),
+    createdBy: uuid("created_by")
+      .notNull()
+      .references(() => users.id),
+    acceptedBy: uuid("accepted_by").references(() => users.id),
+    acceptedAt: timestamp("accepted_at", { withTimezone: true }),
+    discardedAt: timestamp("discarded_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    unique("ad_assets_client_id").on(t.clientId, t.id),
+    unique("ad_assets_storage_ref").on(t.storageRef),
+    foreignKey({
+      name: "ad_assets_draft_fk",
+      columns: [t.clientId, t.draftId],
+      foreignColumns: [adDrafts.clientId, adDrafts.id],
+    }),
+    index("ad_assets_client_generated").on(t.clientId, t.createdAt).where(sql.raw(`"origin" = 'generated'`)),
+    index("ad_assets_draft").on(t.draftId, t.createdAt),
+    check("ad_assets_kind", oneOf(t.kind, AD_ASSET_KINDS)),
+    check("ad_assets_origin", oneOf(t.origin, AD_ASSET_ORIGINS)),
+    check("ad_assets_storage_ref_key", sql.raw(`"storage_ref" ~ ${literal(ASSET_KEY_PATTERN.source)}`)),
+    check(
+      "ad_assets_origin_fields",
+      sql.raw(
+        `("origin" = 'upload' and "generator_kind" is null and "prompt" is null and "cost_paise" = 0) or ("origin" = 'generated' and "generator_kind" in ('mcp', 'api') and "model" is not null and "prompt" is not null and "cost_paise" >= 0)`,
+      ),
+    ),
+    check("ad_assets_accepted", sql.raw(`("accepted_by" is null) = ("accepted_at" is null)`)),
+    check("ad_assets_accepted_or_discarded", sql.raw(`"accepted_at" is null or "discarded_at" is null`)),
+    check("ad_assets_prompt_length", sql.raw(`char_length("prompt") <= ${LIMITS.adPromptChars}`)),
+    check("ad_assets_model_length", sql.raw(`char_length("model") <= ${LIMITS.actionRefChars}`)),
+  ],
+);
+
+export const adDraftItems = core.table(
+  "ad_draft_items",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    draftId: uuid("draft_id").notNull(),
+    clientId: text("client_id").notNull(),
+    assetId: uuid("asset_id").notNull(),
+    primaryText: text("primary_text").notNull(),
+    headline: text("headline").notNull(),
+    description: text("description").notNull(),
+    url: text("url").notNull(),
+    utm: text("utm").notNull(),
+    score: smallint("score"),
+    scoreBasis: jsonb("score_basis").$type<PreScore>().notNull(),
+    critique: text("critique"),
+    adStatus: text("ad_status", { enum: AD_ITEM_STATUSES }).notNull().default("paused"),
+    platformAdId: text("platform_ad_id"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    unique("ad_draft_items_client_id").on(t.clientId, t.id),
+    foreignKey({
+      name: "ad_draft_items_draft_fk",
+      columns: [t.clientId, t.draftId],
+      foreignColumns: [adDrafts.clientId, adDrafts.id],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "ad_draft_items_asset_fk",
+      columns: [t.clientId, t.assetId],
+      foreignColumns: [adAssets.clientId, adAssets.id],
+    }),
+    index("ad_draft_items_draft").on(t.draftId, t.createdAt),
+    check("ad_draft_items_ad_status", oneOf(t.adStatus, AD_ITEM_STATUSES)),
+    check("ad_draft_items_score", sql.raw(`"score" is null or "score" between 0 and 100`)),
+    check(
+      "ad_draft_items_score_basis",
+      sql.raw(`("score" is null) = (("score_basis" ->> 'kind') = 'not_enough_history')`),
+    ),
+    check(
+      "ad_draft_items_copy_length",
+      sql.raw(
+        `char_length("primary_text") between 1 and ${LIMITS.adPrimaryTextChars} and char_length("headline") between 1 and ${LIMITS.adHeadlineChars} and char_length("description") between 1 and ${LIMITS.adDescriptionChars}`,
+      ),
+    ),
+    check("ad_draft_items_url", sql.raw(`"url" ~ '^https?://' and octet_length("url") <= ${LIMITS.externalTextBytes}`)),
+    check("ad_draft_items_utm_bytes", maxBytes(t.utm, LIMITS.externalTextBytes)),
+    check("ad_draft_items_critique_bytes", maxBytes(t.critique, LIMITS.externalTextBytes)),
+    check("ad_draft_items_platform_ad_id", maxBytes(t.platformAdId, LIMITS.externalIdBytes)),
+  ],
+);
+
+export const mediaGenerator = core.table(
+  "media_generator",
+  {
+    id: smallint("id").primaryKey().default(1),
+    kind: text("kind", { enum: MEDIA_GENERATOR_KINDS }).notNull().default("none"),
+    endpoint: text("endpoint"),
+    tool: text("tool"),
+    model: text("model"),
+    secretRef: text("secret_ref"),
+    monthlyCountCap: integer("monthly_count_cap").notNull().default(0),
+    monthlyPaiseCap: bigint("monthly_paise_cap", { mode: "number" }).notNull().default(0),
+    costPerGenerationPaise: bigint("cost_per_generation_paise", { mode: "number" }).notNull().default(0),
+    enabled: boolean("enabled").notNull().default(false),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check("media_generator_single", sql.raw(`"id" = 1`)),
+    check("media_generator_kind", oneOf(t.kind, MEDIA_GENERATOR_KINDS)),
+    check(
+      "media_generator_connected",
+      sql.raw(
+        `"kind" = 'none' or ("endpoint" is not null and "model" is not null and "secret_ref" is not null and ("kind" <> 'mcp' or "tool" is not null))`,
+      ),
+    ),
+    check(
+      "media_generator_caps",
+      sql.raw(`"monthly_count_cap" >= 0 and "monthly_paise_cap" >= 0 and "cost_per_generation_paise" >= 0`),
+    ),
   ],
 );

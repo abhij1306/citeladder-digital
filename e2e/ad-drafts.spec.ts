@@ -1,0 +1,188 @@
+import { rm } from "node:fs/promises";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+import postgres from "postgres";
+import { E2E_MOCKS_PORT } from "./seed-demo.ts";
+
+const shots = "docs/screens/M5b";
+const demo = "demo_home_textiles";
+const media = `http://127.0.0.1:${E2E_MOCKS_PORT}/media`;
+const PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC",
+  "base64",
+);
+
+function database() {
+  return postgres(process.env["DATABASE_URL"] ?? "", { max: 1, onnotice: () => undefined });
+}
+
+async function setGenerator(row: Record<string, string | number | boolean | null>) {
+  const sql = database();
+  await sql`delete from core.media_generator`;
+  await sql`insert into core.media_generator ${sql(row)}`;
+  await sql.end();
+}
+
+type GeneratorRow = Record<string, unknown>;
+let savedGenerator: readonly GeneratorRow[] = [];
+
+function assetRoot(): string | null {
+  if ((process.env["BACKUP_S3_BUCKET"] ?? "").trim() !== "") return null;
+  const dir = (process.env["ASSET_LOCAL_DIR"] ?? "").trim();
+  return dir === "" ? join(homedir(), ".citeladder", "assets") : dir;
+}
+
+async function clearDrafts() {
+  const sql = database();
+  const refs = await sql<{ storage_ref: string }[]>`select storage_ref from core.ad_assets where client_id = ${demo}`;
+  await sql`delete from core.ad_draft_items where client_id = ${demo}`;
+  await sql`delete from core.ad_assets where client_id = ${demo}`;
+  await sql`delete from core.ad_drafts where client_id = ${demo}`;
+  await sql.end();
+  const root = assetRoot();
+  if (root !== null) await Promise.all(refs.map((row) => rm(join(root, row.storage_ref), { force: true })));
+}
+
+async function saveGenerator() {
+  const sql = database();
+  savedGenerator = await sql<GeneratorRow[]>`select * from core.media_generator`;
+  await sql`delete from core.media_generator`;
+  await sql.end();
+  await clearDrafts();
+}
+
+async function restoreGenerator() {
+  await clearDrafts();
+  const sql = database();
+  await sql`delete from core.media_generator`;
+  for (const row of savedGenerator) await sql`insert into core.media_generator ${sql(row as Record<string, string>)}`;
+  await sql.end();
+}
+
+async function signIn(page: Page) {
+  await page.goto("/");
+  await page.getByRole("button", { name: /Cube27 Admin/ }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+}
+
+async function expectNoAxeViolations(page: Page) {
+  const results = await new AxeBuilder({ page }).analyze();
+  expect(results.violations.map((violation) => `${violation.id}: ${violation.help}`)).toEqual([]);
+}
+
+const caps = { monthly_count_cap: 3, monthly_paise_cap: 50_000, cost_per_generation_paise: 5_000, enabled: true };
+
+test.describe.configure({ mode: "serial" });
+
+test.describe("Ad drafts on the demo client", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+  let draftUrl = "";
+
+  test.beforeAll(saveGenerator);
+  test.afterAll(restoreGenerator);
+
+  test("a draft gets Claude copy, an uploaded visual and a paused ad with no Generate control", async ({ page }) => {
+    await signIn(page);
+    await page.goto(`/c/${demo}/creatives`);
+    await page.getByRole("button", { name: "New ad draft" }).click();
+    const dialog = page.getByRole("dialog", { name: "New ad draft" });
+    await dialog.getByRole("button", { name: "Create draft" }).click();
+    await expect(dialog.getByText("Write what the ads should say and to whom.")).toBeVisible();
+    await dialog.getByLabel("Brief").fill("Cotton AC blankets that stay cool on summer nights.");
+    await dialog.getByLabel("Ad set id").fill("120000002001");
+    await dialog.getByRole("button", { name: "Create draft" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      "Cotton AC blankets that stay cool on summer nights.",
+    );
+    draftUrl = new URL(page.url()).pathname;
+    await expect(page.getByText("Automatic placements · Ad set 120000002001 · Ads start paused")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Generate" })).toHaveCount(0);
+    await expect(page.getByLabel("Direction for the prompt")).toHaveCount(0);
+
+    await page.getByRole("button", { name: "Write copy with Claude" }).click();
+    for (const field of ["Primary text", "Headline", "Description"]) {
+      await expect(page.getByRole("region", { name: field, exact: true }).getByRole("listitem")).toHaveCount(3);
+    }
+    await expect(page.getByRole("region", { name: "Primary text", exact: true })).toContainText(
+      "Cotton AC blankets that stay cool on summer nights.",
+    );
+
+    await page.getByLabel("Upload a visual").setInputFiles({ name: "blanket.png", mimeType: "image/png", buffer: PNG });
+    await expect(page.getByRole("listitem", { name: "Visual 1" })).toContainText("Uploaded");
+    await page.getByLabel("Destination URL").fill("https://demo-home-textiles.example/products/ac-blanket");
+    await page.getByRole("button", { name: "Add ad" }).click();
+    const row = page.getByRole("region", { name: "Ads in this draft" }).getByRole("row").nth(1);
+    await expect(row).toContainText("Not enough history");
+    await expect(row).toContainText("7 past ads with matched orders, 20 needed");
+    await expect(row).toContainText("Paused");
+    await expect(page.getByRole("heading", { name: "Ads (1)" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Export Google RSA CSV" })).toBeVisible();
+    await expectNoAxeViolations(page);
+    await page.screenshot({ path: `${shots}/ad-draft-light.png`, fullPage: true });
+  });
+
+  test("Generate with mock api and mcp generators returns AI-marked candidates and counts against the cap", async ({
+    page,
+  }) => {
+    await setGenerator({
+      id: 1,
+      kind: "api",
+      endpoint: media,
+      tool: null,
+      model: "mock-image-1",
+      secret_ref: "MEDIA_GENERATOR_API_KEY",
+      ...caps,
+    });
+    await signIn(page);
+    await page.goto(draftUrl);
+    await expect(page.getByText("0 of 3 generations this month · ₹0 of ₹500")).toBeVisible();
+    await page.getByRole("button", { name: "Generate" }).click();
+    await expect(page.getByText("2 candidates arrived. Accept the ones to use.")).toBeVisible();
+    await expect(page.getByText("2 of 3 generations this month · ₹100 of ₹500")).toBeVisible();
+    const generated = page.getByRole("listitem").filter({ hasText: "AI-generated" });
+    await expect(generated).toHaveCount(2);
+    await expect(generated.first()).toContainText("mock-image-1");
+    await generated.first().getByRole("button", { name: "Accept" }).click();
+    await expect(generated.first()).toContainText("Accepted");
+
+    await setGenerator({
+      id: 1,
+      kind: "mcp",
+      endpoint: `${media}/mcp`,
+      tool: "generate_image",
+      model: "mock-mcp-image",
+      secret_ref: "MEDIA_GENERATOR_TOKEN",
+      ...caps,
+    });
+    await page.reload();
+    await page.getByLabel("Direction for the prompt").fill("Morning light on a balcony.");
+    await page.getByRole("button", { name: "Generate" }).click();
+    await expect(page.getByText("1 candidate arrived. Accept it to use it.")).toBeVisible();
+    await expect(page.getByRole("listitem").filter({ hasText: "mock-mcp-image" })).toContainText("AI-generated");
+    await expect(page.getByText("3 of 3 generations this month · ₹150 of ₹500")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Generate" })).toBeDisabled();
+    await expect(page.getByText("This client reached its monthly generation cap.")).toBeVisible();
+    await expectNoAxeViolations(page);
+    await page.screenshot({ path: `${shots}/ad-draft-generator-light.png`, fullPage: true });
+  });
+
+  test.describe("dark theme", () => {
+    test.use({ colorScheme: "dark" });
+
+    test("the draft and the Creatives drafts table are axe clean", async ({ page }) => {
+      await signIn(page);
+      await page.goto(draftUrl);
+      await expect(page.getByRole("heading", { name: "Ads (1)" })).toBeVisible();
+      await page.getByRole("heading", { name: "Ads (1)" }).scrollIntoViewIfNeeded();
+      await expectNoAxeViolations(page);
+      await page.screenshot({ path: `${shots}/ad-draft-dark.png`, fullPage: true });
+      await page.goto(`/c/${demo}/creatives`);
+      const drafts = page.getByRole("region", { name: "Ad drafts" });
+      await expect(drafts.getByRole("row").nth(1)).toContainText("Cotton AC blankets");
+      await expectNoAxeViolations(page);
+      await page.screenshot({ path: `${shots}/creatives-drafts-dark.png`, fullPage: true });
+    });
+  });
+});

@@ -21,4 +21,5 @@ export * from "./settings-board.ts";
 export * from "./secrets.ts";
 export * from "./contact-key.ts";
 export * from "./consent-gate.ts";
+export * from "./ad-drafts.ts";
 export * from "./skills.ts";
