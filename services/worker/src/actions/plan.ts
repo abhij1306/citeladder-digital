@@ -14,6 +14,13 @@ export type Plan =
   | { readonly kind: "meta_source"; readonly from: string; readonly to: string; readonly dailyPaise: number }
   | { readonly kind: "meta_pause"; readonly adIds: readonly string[] }
   | { readonly kind: "meta_retire"; readonly creativeId: string }
+  | {
+      readonly kind: "meta_launch";
+      readonly draftId: string;
+      readonly campaignId: string;
+      readonly adSetId: string;
+      readonly itemIds: readonly string[];
+    }
   | { readonly kind: "n8n_flow"; readonly template: FlowTemplate; readonly segmentId: string }
   | { readonly kind: "messaging"; readonly engine: "listmonk" | "chatwoot"; readonly segmentId: string }
   | { readonly kind: "manual"; readonly detect: Detect }
@@ -67,6 +74,15 @@ function feedPlan(action: StoredAction): Plan {
     : MARKETER;
 }
 
+function launchPlan(proposal: Extract<Proposal, { type: "launch_ads" }>): Plan {
+  const campaignId = metaId(proposal.campaign);
+  const adSetId = metaId(proposal.ad_set);
+  if (campaignId === null || adSetId === null) {
+    return { kind: "refused", note: "a launch needs a Meta campaign and ad set (meta:<id>)" };
+  }
+  return { kind: "meta_launch", draftId: proposal.draft_id, campaignId, adSetId, itemIds: proposal.items };
+}
+
 export function planFor(action: StoredAction): Plan {
   const { proposal } = action;
   switch (proposal.type) {
@@ -92,6 +108,8 @@ export function planFor(action: StoredAction): Plan {
         : { kind: "refused", note: `${proposal.template} is not a shipped n8n flow template` };
     case "segment_campaign":
       return { kind: "messaging", engine: proposal.executor, segmentId: proposal.segment_id };
+    case "launch_ads":
+      return launchPlan(proposal);
     case "bid_change":
     case "add_negative":
     case "copy_change":

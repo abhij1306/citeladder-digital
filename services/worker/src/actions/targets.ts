@@ -1,3 +1,4 @@
+import { assetStoreFromEnv, type AssetStore } from "@citeladder/adapters/asset-store";
 import { chatwootAccount, chatwootHttpFromEnv, type ChatwootConfig } from "@citeladder/adapters/chatwoot";
 import { blankToNull, memoryLedger, type HttpSettings, type IdempotencyLedger } from "@citeladder/adapters/kit";
 import { listmonkHttpFromEnv, type ListmonkConfig } from "@citeladder/adapters/listmonk";
@@ -22,12 +23,13 @@ export type ExecutionTargets = {
   readonly listmonk: ListmonkConfig | null;
   readonly chatwoot: ChatwootConfig | null;
   readonly n8n: FlowTarget | null;
+  readonly adAssets: AssetStore | null;
 };
 
 export type TargetScope = { readonly clientId: string; readonly timeZone: string };
 export type ExecutionTargetSource = (scope: TargetScope) => ExecutionTargets;
 
-export const NO_TARGETS: ExecutionTargets = { meta: null, listmonk: null, chatwoot: null, n8n: null };
+export const NO_TARGETS: ExecutionTargets = { meta: null, listmonk: null, chatwoot: null, n8n: null, adAssets: null };
 
 const credentialId = z.string().min(1);
 const credentialsSchema = z.strictObject({
@@ -54,6 +56,7 @@ export function executionTargetsFromEnv(
   const listmonkHttp = listmonkHttpFromEnv(env, settings);
   const chatwootHttp = chatwootHttpFromEnv(env, settings);
   const n8nHttp = n8nHttpFromEnv(env, settings);
+  const adAssets = assetStoreFromEnv(env, settings.fetch);
   return ({ clientId, timeZone }) => {
     const meta = metaAdsTargetFromEnv(env, { clientSlug: clientId, settings });
     const account = chatwootAccount(env, clientId);
@@ -72,6 +75,7 @@ export function executionTargetsFromEnv(
         n8nHttp === null || flowSettings === null || credentials === null
           ? null
           : { cfg: { http: n8nHttp, ...scope }, settings: flowSettings, credentials },
+      adAssets,
     };
   };
 }

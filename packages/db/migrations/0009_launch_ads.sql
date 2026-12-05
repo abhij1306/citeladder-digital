@@ -1,0 +1,3 @@
+ALTER TABLE "core"."ad_drafts" ADD COLUMN "launch_action_id" uuid;--> statement-breakpoint
+ALTER TABLE "core"."ad_drafts" ADD CONSTRAINT "ad_drafts_launch_action_fk" FOREIGN KEY ("client_id","launch_action_id") REFERENCES "core"."actions"("client_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "core"."ad_drafts" ADD CONSTRAINT "ad_drafts_launch_action" CHECK ("status" = 'draft' or "launch_action_id" is not null);

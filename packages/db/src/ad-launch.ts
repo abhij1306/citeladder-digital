@@ -1,0 +1,211 @@
+import { LIMITS, type AdAssetKind, type CheckKey, type Proposal } from "@citeladder/core";
+import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
+import type { Database } from "./connection.ts";
+import type { Actor, DraftScope } from "./ad-drafts.ts";
+import { actionEvents, actions, adAssets, adDraftItems, adDrafts, auditLog } from "./schema.ts";
+
+export const LAUNCH_FALLBACK_CHECK: CheckKey = "creative_fatigue";
+
+export type SubmitResult =
+  | { readonly kind: "submitted"; readonly actionId: string }
+  | { readonly kind: "not_found" }
+  | { readonly kind: "empty" };
+
+type Tx = Parameters<Parameters<Database["transaction"]>[0]>[0];
+
+function ownDraft(scope: DraftScope) {
+  return and(eq(adDrafts.clientId, scope.clientId), eq(adDrafts.id, scope.draftId));
+}
+
+async function briefCheck(tx: Tx, input: { readonly clientId: string; readonly briefActionId: string | null }) {
+  if (input.briefActionId === null) return LAUNCH_FALLBACK_CHECK;
+  const [brief] = await tx
+    .select({ checkKey: actions.checkKey })
+    .from(actions)
+    .where(and(eq(actions.clientId, input.clientId), eq(actions.id, input.briefActionId)));
+  return brief?.checkKey ?? LAUNCH_FALLBACK_CHECK;
+}
+
+function launchTitle(count: number): string {
+  return count === 1 ? "Launch 1 ad on Meta" : `Launch ${count} ads on Meta`;
+}
+
+export function submitAdDraft(db: Database, input: DraftScope & { readonly actor: Actor }): Promise<SubmitResult> {
+  return db.transaction(async (tx) => {
+    const [draft] = await tx
+      .select()
+      .from(adDrafts)
+      .where(and(ownDraft(input), eq(adDrafts.status, "draft")))
+      .for("update");
+    if (draft === undefined) return { kind: "not_found" };
+    const items = await tx
+      .select({ id: adDraftItems.id })
+      .from(adDraftItems)
+      .where(and(eq(adDraftItems.clientId, input.clientId), eq(adDraftItems.draftId, input.draftId)))
+      .orderBy(asc(adDraftItems.createdAt), asc(adDraftItems.id))
+      .limit(LIMITS.adDraftItems);
+    if (items.length === 0) return { kind: "empty" };
+    const proposal: Proposal = {
+      type: "launch_ads",
+      executor: "meta_mcp",
+      draft_id: draft.id,
+      campaign: draft.campaignRef,
+      ad_set: draft.adSetRef,
+      items: items.map((item) => item.id),
+    };
+    const [row] = await tx
+      .insert(actions)
+      .values({
+        clientId: input.clientId,
+        checkKey: await briefCheck(tx, { clientId: input.clientId, briefActionId: draft.briefActionId }),
+        title: launchTitle(items.length),
+        priority: "medium",
+        estImpactPaiseMonth: null,
+        impactKind: "revenue",
+        confidence: "medium",
+        finding: `${items.length} assembled ads from an ad draft go into ad set ${draft.adSetRef}: created paused, read back, then activated.`,
+        evidence: [
+          {
+            source: "meta_ads",
+            call: "ad_draft",
+            result: { draft_id: draft.id, ads: items.length, campaign: draft.campaignRef, ad_set: draft.adSetRef },
+          },
+        ],
+        reasoning: [
+          "A marketer assembled these ads in the Console and sent them for approval.",
+          "The launch stops at the first ad Meta refuses and reports which ads went live.",
+        ],
+        proposal,
+        measurement: {
+          window_days: LIMITS.adLaunchMeasureDays,
+          metric: "matched_revenue",
+          query_id: "matched_rev_by_campaign",
+          params: { campaigns: [draft.campaignRef] },
+        },
+        fingerprint: `launch_ads:${draft.id}`,
+      })
+      .returning({ id: actions.id });
+    if (row === undefined) throw new Error("launch action insert returned no row");
+    await tx.insert(actionEvents).values({
+      clientId: input.clientId,
+      actionId: row.id,
+      type: "created",
+      actor: input.actor.id,
+      payload: { draft_id: draft.id },
+    });
+    await tx
+      .update(adDrafts)
+      .set({ status: "in_review", launchActionId: row.id, updatedAt: sql`now()` })
+      .where(ownDraft(input));
+    await tx.insert(auditLog).values({
+      actor: input.actor.email,
+      verb: "ad_draft.submit",
+      target: `ad_draft:${input.clientId}:${draft.id}`,
+      payload: { action_id: row.id, items: items.length },
+    });
+    return { kind: "submitted", actionId: row.id };
+  });
+}
+
+export type LaunchItem = {
+  readonly id: string;
+  readonly assetKind: AdAssetKind;
+  readonly storageRef: string;
+  readonly primaryText: string;
+  readonly headline: string;
+  readonly description: string;
+  readonly url: string;
+};
+
+export type LaunchBatch =
+  | { readonly kind: "ready"; readonly items: readonly LaunchItem[] }
+  | { readonly kind: "drifted"; readonly note: string };
+
+export async function launchBatch(
+  db: Database,
+  input: DraftScope & { readonly actionId: string; readonly itemIds: readonly string[] },
+): Promise<LaunchBatch> {
+  const [draft] = await db
+    .select({ status: adDrafts.status, launchActionId: adDrafts.launchActionId })
+    .from(adDrafts)
+    .where(ownDraft(input));
+  if (draft === undefined) return { kind: "drifted", note: `ad draft ${input.draftId} no longer exists` };
+  if (draft.status !== "in_review" || draft.launchActionId !== input.actionId) {
+    return { kind: "drifted", note: `ad draft ${input.draftId} is ${draft.status} and no longer waits for this launch` };
+  }
+  const rows = await db
+    .select({
+      id: adDraftItems.id,
+      assetKind: adAssets.kind,
+      storageRef: adAssets.storageRef,
+      primaryText: adDraftItems.primaryText,
+      headline: adDraftItems.headline,
+      description: adDraftItems.description,
+      url: adDraftItems.url,
+    })
+    .from(adDraftItems)
+    .innerJoin(adAssets, and(eq(adAssets.clientId, adDraftItems.clientId), eq(adAssets.id, adDraftItems.assetId)))
+    .where(
+      and(
+        eq(adDraftItems.clientId, input.clientId),
+        eq(adDraftItems.draftId, input.draftId),
+        inArray(adDraftItems.id, [...input.itemIds]),
+        isNull(adAssets.discardedAt),
+        sql`${adAssets.acceptedAt} is not null`,
+      ),
+    );
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  const missing = input.itemIds.filter((id) => !byId.has(id));
+  if (missing.length > 0) {
+    return { kind: "drifted", note: `${missing.length} approved ads are gone or lost their accepted visual` };
+  }
+  return { kind: "ready", items: input.itemIds.flatMap((id) => byId.get(id) ?? []) };
+}
+
+export type LaunchedItem = { readonly itemId: string; readonly platformAdId: string; readonly live: boolean };
+
+export function recordLaunch(
+  db: Database,
+  input: DraftScope & {
+    readonly actionId: string;
+    readonly placed: readonly LaunchedItem[];
+    readonly complete: boolean;
+  },
+): Promise<void> {
+  return db.transaction(async (tx) => {
+    await Promise.all(
+      input.placed.map((item) =>
+        tx
+          .update(adDraftItems)
+          .set({ platformAdId: item.platformAdId, adStatus: item.live ? "active" : "paused" })
+          .where(
+            and(
+              eq(adDraftItems.clientId, input.clientId),
+              eq(adDraftItems.draftId, input.draftId),
+              eq(adDraftItems.id, item.itemId),
+            ),
+          ),
+      ),
+    );
+    await tx
+      .update(adDrafts)
+      .set({ status: input.complete ? "launched" : "draft", updatedAt: sql`now()` })
+      .where(and(ownDraft(input), eq(adDrafts.launchActionId, input.actionId), eq(adDrafts.status, "in_review")));
+  });
+}
+
+export async function declineLaunch(
+  tx: Tx,
+  input: { readonly clientId: string; readonly actionId: string },
+): Promise<void> {
+  await tx
+    .update(adDrafts)
+    .set({ status: "declined", updatedAt: sql`now()` })
+    .where(
+      and(
+        eq(adDrafts.clientId, input.clientId),
+        eq(adDrafts.launchActionId, input.actionId),
+        eq(adDrafts.status, "in_review"),
+      ),
+    );
+}

@@ -2,6 +2,7 @@ import {
   actionSchema,
   LIMITS,
   OPEN_ACTION_STATUSES,
+  PERSON_ONLY_PROPOSALS,
   type ActionInput,
   type CheckKey,
   type RunStatus,
@@ -26,7 +27,8 @@ export type RuleCode =
   | "evidence_numbers"
   | "unknown_query_id"
   | "duplicate_open"
-  | "recently_declined";
+  | "recently_declined"
+  | "person_only";
 
 export type Rejection = { readonly rule: RuleCode; readonly reason: string };
 
@@ -274,6 +276,14 @@ function ownerRejections(action: ActionInput, clientId: string, checkKey: CheckK
             reason: `check must be "${checkKey}", the check whose Actions this run raises.`,
           },
         ]),
+    ...(PERSON_ONLY_PROPOSALS.has(action.proposal.type)
+      ? [
+          {
+            rule: "person_only" as const,
+            reason: `proposal.type "${action.proposal.type}" is created by a marketer in the Console, never by a run. Raise a creative_brief instead.`,
+          },
+        ]
+      : []),
   ];
 }
 

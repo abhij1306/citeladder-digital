@@ -316,3 +316,25 @@ export function AddAd({
     </form>
   );
 }
+
+export function SendForApproval({ scope, count }: Readonly<{ scope: Scope; count: number }>) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const send = async () => {
+    setBusy(true);
+    setMessage(null);
+    const result = await sendJson({ url: `${base(scope)}/submit`, method: "POST", body: {} });
+    setBusy(false);
+    if (result.kind === "ok") router.refresh();
+    else setMessage(failureText(result));
+  };
+  return (
+    <div className="flex flex-col items-end gap-2">
+      <Button variant="primary" disabled={busy} onClick={send}>
+        {busy ? "Sending" : `Send ${count === 1 ? "1 ad" : `${count} ads`} for approval`}
+      </Button>
+      <Said text={message} alert />
+    </div>
+  );
+}

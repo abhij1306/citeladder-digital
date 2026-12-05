@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { metaRefSchema } from "./ad-drafts.ts";
 import { CHECK_KEYS, CONFIDENCES, IMPACT_KINDS, PRIORITIES, clientSlugSchema } from "./domain.ts";
 import { LIMITS } from "./limits.ts";
 
@@ -18,6 +19,7 @@ export const PROPOSAL_TYPES = [
   "copy_change",
   "investigate",
   "test_plan",
+  "launch_ads",
 ] as const;
 export type ProposalType = (typeof PROPOSAL_TYPES)[number];
 
@@ -137,7 +139,21 @@ export const proposalSchema = z.discriminatedUnion("type", [
   }),
   z.object({ type: z.literal("investigate"), executor: z.literal("none"), ...briefFields }),
   z.object({ type: z.literal("test_plan"), executor: z.literal("none"), ...briefFields }),
+  z.object({
+    type: z.literal("launch_ads"),
+    executor: z.literal("meta_mcp"),
+    draft_id: z.uuid(),
+    campaign: metaRefSchema,
+    ad_set: metaRefSchema,
+    items: z
+      .array(z.uuid())
+      .min(1)
+      .max(LIMITS.adDraftItems)
+      .refine((items) => new Set(items).size === items.length, "items must not repeat"),
+  }),
 ]);
+
+export const PERSON_ONLY_PROPOSALS: ReadonlySet<ProposalType> = new Set(["launch_ads"]);
 export type Proposal = z.infer<typeof proposalSchema>;
 
 export const measurementSchema = z.object({

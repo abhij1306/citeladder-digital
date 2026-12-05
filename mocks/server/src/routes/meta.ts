@@ -17,6 +17,7 @@ import {
   type Platform,
 } from "../platform.ts";
 import type { MockStore } from "../store.ts";
+import { adCreationRoutes } from "./meta-ad-create.ts";
 
 type Json = Record<string, unknown>;
 type Meta = MockDataset["meta"];
@@ -432,6 +433,12 @@ export function metaRoutes(store: MockStore) {
     store.update((state) => ({ ...state, data: { ...state.data, meta: next.meta } }));
     store.record({ method: "POST", path: c.req.path, body: body.data });
     return c.json({ success: true });
+  });
+
+  adCreationRoutes(app, {
+    store,
+    metaError,
+    accountOf: (c) => accountOf(c, store.state().data) !== undefined,
   });
 
   app.post("/:version/:node/customaudiences", async (c) => {

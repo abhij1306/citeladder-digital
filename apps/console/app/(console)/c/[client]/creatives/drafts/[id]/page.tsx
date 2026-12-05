@@ -38,7 +38,15 @@ import {
 } from "@/lib/ad-drafts";
 import { requireClient } from "@/lib/clients";
 import { database } from "@/lib/db";
-import { AddAd, AssetDecision, Generate, UploadVisual, WriteCopy, type VisualOption } from "./draft-actions";
+import {
+  AddAd,
+  AssetDecision,
+  Generate,
+  SendForApproval,
+  UploadVisual,
+  WriteCopy,
+  type VisualOption,
+} from "./draft-actions";
 
 export const metadata: Metadata = { title: "Ad draft" };
 
@@ -179,19 +187,36 @@ function AdsCard({ draft, scope, defaultUrl }: Readonly<{ draft: AdDraftDetail; 
     .filter((asset) => asset.accepted && !asset.discarded)
     .map((asset) => ({ id: asset.id, label: visualLabel(draft.assets, asset.id) }));
   const items = itemViews(draft);
-  const ready = draft.copy !== null && visuals.length > 0;
+  const ready = draft.copy !== null && visuals.length > 0 && draft.status === "draft";
   return (
     <Card aria-labelledby="draft-ads">
       <CardHeader
         titleId="draft-ads"
         title={`Ads (${items.length})`}
         meta="Pre-score is a guide; weak ads are flagged, never blocked"
+        actions={
+          draft.status === "draft" && items.length > 0 ? (
+            <SendForApproval scope={scope} count={items.length} />
+          ) : undefined
+        }
       />
-      <CardBody>
+      <CardBody className="flex flex-col gap-2">
+        {draft.launchActionId === null ? null : (
+          <a
+            href={`/c/${scope.clientId}/actions/${draft.launchActionId}`}
+            className="self-start text-sm leading-5 font-medium text-foreground underline underline-offset-2"
+          >
+            Open the launch Action
+          </a>
+        )}
         {ready && draft.copy !== null ? (
           <AddAd scope={scope} copy={draft.copy} visuals={visuals} defaultUrl={defaultUrl} />
         ) : (
-          <Text tone="secondary">Write copy and add an accepted visual to assemble ads.</Text>
+          <Text tone="secondary">
+            {draft.status === "draft"
+              ? "Write copy and add an accepted visual to assemble ads."
+              : `${DRAFT_STATUS_WORDS[draft.status]}: ads can no longer be added to this draft.`}
+          </Text>
         )}
       </CardBody>
       {items.length === 0 ? null : (
@@ -224,8 +249,8 @@ function AdsCard({ draft, scope, defaultUrl }: Readonly<{ draft: AdDraftDetail; 
                     </span>
                   </TableCell>
                   <TableCell className="min-w-60">{item.critique ?? "No notes"}</TableCell>
-                  <TableCell>
-                    <Badge tone="neutral">Paused</Badge>
+                  <TableCell title={item.metaAdId === null ? undefined : `Meta ad ${item.metaAdId}`}>
+                    <Badge tone={item.live ? "positive" : "neutral"}>{item.live ? "Active" : "Paused"}</Badge>
                   </TableCell>
                 </TableRow>
               ))}

@@ -8,6 +8,7 @@ import {
   type Proposal,
 } from "@citeladder/core";
 import { and, desc, eq } from "drizzle-orm";
+import { declineLaunch } from "./ad-launch.ts";
 import type { Database } from "./connection.ts";
 import { actionEvents, actions, auditLog } from "./schema.ts";
 
@@ -203,6 +204,7 @@ export function decideAction(db: Database, input: DecisionInput, at: Date): Prom
     const plan = planFor(current, input.decision);
     if (plan === "conflict" || plan === "invalid") return plan;
     await apply(tx, { ...input, at }, plan);
+    if (plan.to === "declined" && proposal.data.type === "launch_ads") await declineLaunch(tx, input.ref);
     return "recorded";
   });
 }

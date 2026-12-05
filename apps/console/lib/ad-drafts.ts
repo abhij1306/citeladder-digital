@@ -115,6 +115,8 @@ export type ItemView = {
   readonly score: string;
   readonly basis: string;
   readonly critique: string | null;
+  readonly live: boolean;
+  readonly metaAdId: string | null;
 };
 
 export function itemViews(draft: AdDraftDetail): readonly ItemView[] {
@@ -128,6 +130,8 @@ export function itemViews(draft: AdDraftDetail): readonly ItemView[] {
     score: item.score.kind === "scored" ? String(item.score.score) : "Not enough history",
     basis: preScoreBasis(item.score),
     critique: item.critique,
+    live: item.adStatus === "active",
+    metaAdId: item.platformAdId,
   }));
 }
 
