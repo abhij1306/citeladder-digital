@@ -4,7 +4,7 @@
 
 | Host | Size (estimate) | Runs |
 | --- | --- | --- |
-| Apps | 8 vCPU, 32 GB RAM, 200 GB SSD, Ubuntu 24.04 | console, worker, actions-mcp, warehouse-mcp, postgres, redis, twenty, listmonk, chatwoot, postiz, n8n, metabase, caddy, cloudflared, uptime-kuma |
+| Apps | 8 vCPU, 32 GB RAM, 200 GB SSD, Ubuntu 24.04 | console, worker, actions-mcp, warehouse-mcp, platform-mcp, postgres, redis, twenty, listmonk, chatwoot, postiz, n8n, metabase, caddy, cloudflared, uptime-kuma |
 | Data | 4 vCPU, 8 GB RAM, 100 GB SSD | Airbyte via `abctl` (Airbyte recommends 4+ CPUs and 8 GB) |
 
 Both can be one host of 12 vCPU / 48 GB if preferred: `install.sh --single-host`.

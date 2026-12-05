@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 import { AUTH, mockApp } from "../testing.ts";
 
 const report = "/ga4/v1beta/properties/300000001:runReport";
@@ -8,6 +9,26 @@ function request(json: unknown) {
 }
 
 describe("GA4 data API mock", () => {
+  it("orders rows by a metric before the limit", async () => {
+    const { send } = mockApp();
+    const { body } = await send(
+      report,
+      request({
+        dateRanges: [{ startDate: "2026-11-01", endDate: "2026-11-30" }],
+        dimensions: [{ name: "landingPage" }],
+        metrics: [{ name: "sessions" }],
+        orderBys: [{ metric: { metricName: "sessions" }, desc: true }],
+        limit: 3,
+      }),
+    );
+    const sessions = z
+      .object({ rows: z.array(z.object({ metricValues: z.array(z.object({ value: z.coerce.number() })) })) })
+      .parse(body)
+      .rows.map((row) => row.metricValues[0]?.value ?? 0);
+    expect(sessions).toHaveLength(3);
+    expect(sessions).toEqual(sessions.toSorted((a, b) => b - a));
+  });
+
   it("reports sessions by source and landing page per day", async () => {
     const { send } = mockApp();
     const { body } = await send(
