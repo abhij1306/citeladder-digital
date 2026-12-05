@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
-const shots = "docs/screens/M3";
+const shots = "test-results/screens/M3";
 const demo = "demo_home_textiles";
 const products = `/c/${demo}/products?period=2026-11`;
 const creatives = `/c/${demo}/creatives`;

@@ -43,21 +43,21 @@ Agents: `infra`, `data`, `backend`, `ai`, `frontend`, `qa` (all in `.claude/agen
 | T027 | Execution and measurement | backend | T025, T026 | 03 | `execute_action` (all executors), drift re-check, manual detection, `measure_action`, guardrail alerts | e2e job test: approve → executed → measured (time-travel clock) |
 | T028 | Live eval | ai | T024, T025 | 03 | Run `pnpm eval` with `AGENT_RUNTIME=managed` if `ANTHROPIC_API_KEY` set; tune instructions to the quality bar; write `docs/eval-report.md` | report meets bar, or records why skipped |
 
-**M2 gate**: all tests; eval 100 % fake; demo client has the 12 Actions from `Actions.dc.html`.
+**M2 gate**: all tests; eval 100 % fake; demo client has the 12 demo Actions.
 
 ## M3 — Console core
 
 | ID | Title | Agent | Depends | Read | Delivers | Gate |
 | --- | --- | --- | --- | --- | --- | --- |
 | T030 | Shell, auth, admin | frontend | T005, T003 | 04, 08 | App shell, sidebar, client switcher, CF Access JWT auth + dev mode, `/admin` clients/users, audit log | e2e: login (dev), switch client, admin creates client |
-| T031 | Home | frontend | T030, T015, T025 | 04, Main mockup | Route + API per `04` | e2e + visual check vs `direction.md`; numbers from `Main.dc.html` |
+| T031 | Home | frontend | T030, T015, T025 | 04, Main mockup | Route + API per `04` | e2e + visual check vs `direction.md`; numbers pinned in `e2e/home-revenue.spec.ts` |
 | T032 | Actions and Action detail | frontend | T030, T027 | 04, mockups | List tabs/counts, detail, approve/edit/decline/done, event timeline | e2e approve → status changes; decline requires reason |
 | T033 | Revenue truth | frontend | T030, T015 | 04 | Screen + API | e2e + visual |
 | T034 | Products and cost upload | frontend | T030, T015 | 04 | Screen + CSV upload with validation | e2e + visual |
 | T035 | Creatives | frontend | T030, T025 | 04 | Screen + "Draft a creative brief" (raises a `creative_brief` Action via runtime) | e2e + visual |
 | T036 | Connections and agents | frontend | T030, T025 | 04 | Connections list/wizard, agents table with on/off, run now, cost | e2e |
 
-**M3 gate**: e2e for all M3 screens, axe clean, screenshots saved to `docs/screens/M3/`.
+**M3 gate**: e2e for all M3 screens, axe clean, screenshots saved to `test-results/screens/M3/`.
 
 ## M4 — Engines, adapters, run screens
 
@@ -73,7 +73,7 @@ Agents: `infra`, `data`, `backend`, `ai`, `frontend`, `qa` (all in `.claude/agen
 | T047 | Flows screen | frontend | T044 | 04 | Flow detail + param edits + on/off | e2e + visual |
 | T048 | Contacts and segments screen | frontend | T043 | 04 | Screen + create segment + audience sync | e2e + visual |
 
-**M4 gate**: all adapters' contract tests; e2e for every screen; screenshots `docs/screens/M4/`.
+**M4 gate**: all adapters' contract tests; e2e for every screen; screenshots `test-results/screens/M4/`.
 
 ## M5 — Production and install
 
@@ -101,13 +101,13 @@ Spec: `docs/11-additions.md`. Runs after PR-26 and before PR-27, so the final re
 | T074 | Ad drafts and media generator slot | frontend (+ ai) | T035, T027 | 11, 03, 04, 05, 08 | `ad_drafts`, `ad_draft_items`, `ad_assets`, install-level `media_generator`; New draft on Creatives and from `creative_brief` Actions; Claude copy variants (3–5 each of primary text, headline, description); uploads; assemble (visual, copy, URL, UTM, ad set, placement, paused); pre-score 0–100 with basis and critique ("not enough history" under 20 matched past ads); `MediaGenerator` kinds `none` (default), `mcp`, `api` with mock generators, per-client monthly cap, prompt checks, AI-generated marking and person acceptance; Google RSA CSV export | e2e: with kind `none` no Generate control appears; with a mock `mcp` and a mock `api` generator, Generate returns candidates, counts against the cap and marks assets AI-generated; pre-score test shows "not enough history" for a client with under 20 matched past ads; axe clean |
 | T075 | Launch ads on Meta | backend | T074, T054 | 11, 03, 05, 06 | `launch_ads` proposal type (executor `meta_mcp`, batch of 1–50 ads); Meta adapter `createAds` (asset upload, creative, ad created paused, re-read, activate) with idempotency keys per draft item; batch stops on first failure and reports which ads went live; measurement after 14 days on matched orders; mock Meta write routes | e2e on mocks: brief → draft with uploaded image and 3 copy variants → approve → mock Meta log shows creatives and ads created paused, then activated → measurement completes with the time-travel clock; test: a batch with one failing ad stops and reports the exact ads that went live |
 
-**M5b gate**: all tests; `pnpm eval` 100 % fake including skills and `competitor_ads`; e2e for Skills, Competitor ads and ad drafts to launch; screenshots `docs/screens/M5b/`.
+**M5b gate**: all tests; `pnpm eval` 100 % fake including skills and `competitor_ads`; e2e for Skills, Competitor ads and ad drafts to launch; screenshots `test-results/screens/M5b/`.
 
 ## M6 — Finish
 
 | ID | Title | Agent | Depends | Read | Delivers | Gate |
 | --- | --- | --- | --- | --- | --- | --- |
-| T060 | Full regression and visual pass | qa | all | 09 | Full e2e, axe, visual pass of all 10 screens plus the M5b screens (Skills, skill report, Competitor ads, ad drafts) vs `direction.md` (content and numbers vs mockups); fix list resolved | all green; screenshots `docs/screens/final/` |
+| T060 | Full regression and visual pass | qa | all | 09 | Full e2e, axe, visual pass of all 10 screens plus the M5b screens (Skills, skill report, Competitor ads, ad drafts) vs `direction.md` (content and numbers vs mockups); fix list resolved | all green; screenshots `test-results/screens/final/` |
 | T061 | Operator docs | backend | all | all | `docs/HANDOVER.md`, `docs/operator-guide.md` (add client, connect Shopify/Google/Meta/WhatsApp/CiteLadder for real, rotate tokens, restore backup), `docs/known-limits.md` | reviewer approves docs |
 
 ## PR plan

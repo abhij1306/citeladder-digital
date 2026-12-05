@@ -14,7 +14,7 @@ import {
 } from "./settings";
 
 describe("agent schedules and costs as marketers read them", () => {
-  it("names every default schedule the way the Connections mockup does", () => {
+  it("names every default schedule the way Settings shows them", () => {
     expect(CHECK_KEYS.map((key) => [CHECK_INFO[key].name, scheduleLabel(CHECK_DEFAULTS[key].scheduleCron)])).toEqual([
       ["Revenue truth", "Weekly, Mon 06:00"],
       ["Profit by product", "Daily 06:00"],

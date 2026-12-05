@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page } from "@playwright/test";
 import postgres from "postgres";
 
-export const FINAL_SHOTS = "docs/screens/final";
+export const FINAL_SHOTS = "test-results/screens/final";
 export const DEMO = "demo_home_textiles";
 export const SHOT_THEMES = ["light", "dark"] as const;
 export const SHOT_WIDTHS = [

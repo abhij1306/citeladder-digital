@@ -46,7 +46,7 @@ const TOTALS: StepTotal[] = [
 ];
 
 describe("flow steps", () => {
-  it("lays out the abandoned checkout steps with the mockup's counts and the stored params", () => {
+  it("lays out the abandoned checkout steps with the demo counts and the stored params", () => {
     const steps = flowSteps(FLOW, TOTALS);
     expect(
       steps.map((step) => [

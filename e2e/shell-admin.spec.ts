@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
-const shots = "docs/screens/M3";
+const shots = "test-results/screens/M3";
 const demo = { id: "demo_home_textiles", name: "Demo Home Textiles" };
 const suffix = `${Date.now().toString(36)}${Math.floor(Math.random() * 1_000)}`.slice(-8);
 const created = { id: `e2e_${suffix}`, name: `E2E Linen ${suffix}` };

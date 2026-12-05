@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import postgres from "postgres";
 
-const shots = "docs/screens/M3";
+const shots = "test-results/screens/M3";
 const demo = "demo_home_textiles";
 const REVENUE_TRUTH = "revenue_truth:budget_shift:meta:120000001001>google:5000001001";
 const BRIEF = "paid_vs_ai_answers:content_brief:blankets";

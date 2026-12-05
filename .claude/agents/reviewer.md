@@ -15,7 +15,7 @@ Check, in order:
 4. **Tests**: behaviour a marketer or the data would show; real providers with MSW for UI; real Postgres/Redis for integration; no `vi.mock` of our own modules.
 5. **Correctness**: empty data, refunds, timezones, paise rounding, retries, idempotency.
 6. **Security**: no secrets; no personal data in `c_<client>`, prompts or logs; per-client isolation; consent enforced; only approved Actions execute.
-7. **UI** (if touched): apply `.claude/skills/design-head/SKILL.md` Keep and Avoid; shadcn/Radix from `packages/ui`; type roles, spacing scale and sizes; accent-filled primary buttons only; skeletons at final size; Absence vocabulary; no em dashes in copy; matches the mockup's layout, columns, labels and demo numbers.
+7. **UI** (if touched): apply `.claude/skills/design-head/SKILL.md` Keep and Avoid; shadcn/Radix from `packages/ui`; type roles, spacing scale and sizes; accent-filled primary buttons only; skeletons at final size; Absence vocabulary; no em dashes in copy; matches `direction.md` and the columns, labels and demo numbers in `04` and the tests.
 
 Output exactly one of:
 - `APPROVE` followed by one line on what you checked.

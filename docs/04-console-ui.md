@@ -41,24 +41,24 @@
 
 ## Screens
 
-The mockups in `docs/design/mockups/*.dc.html` fix **content only**: facts, columns, labels, copy and demo numbers. Do not copy their layout or styling. Every screen follows `docs/design/direction.md` (new design inspired by BoardUI; owner decision 2026-12-04).
+This table fixes each screen's content (facts, columns, labels); demo numbers are those pinned in `services/worker/src/reconcile.test.ts`, `mocks/fixtures/generate.test.ts` and the e2e specs. The mockup HTML files were removed (owner, 2026-12-05). Every screen follows `docs/design/direction.md` (new design inspired by BoardUI; owner decision 2026-12-04).
 
-| Route | Mockup | Content | Data |
-| --- | --- | --- | --- |
-| `/c/[client]` | `Main.dc.html` | KPI row (attributed revenue, spend, return, new contacts); "AI found this week" card (top 3 Actions); By channel table; Running now; Segments | `v_home_kpis`, `v_channel_summary`, actions, segments |
-| `/c/[client]/actions` | `Actions.dc.html` | Tabs: To review, Approved and measuring, Verified, Declined; KPI row; ranked table | actions |
-| `/c/[client]/actions/[id]` | `ActionDetail.dc.html` | AI finding, evidence table + sources, reasoning list, proposed change, measurement, decision (note, Approve / Edit amounts / Decline), timeline of events | actions, action_events |
-| `/c/[client]/revenue` | `Revenue.dc.html` | AI summary; KPIs; claimed vs matched bars per channel; by-channel table (over-claim badge); orders with no campaign | `v_revenue_truth` |
-| `/c/[client]/products` | `Products.dc.html` | AI summary; KPIs; products by margin after ads with "AI says" badge; cost sheet upload | `v_product_margin` |
-| `/c/[client]/creatives` | `Creatives.dc.html` | AI summary; briefs from competitor gaps (when open); creative cards with 14-day CTR bars, status Fresh/Tiring/Tired, spend, AI note; "Draft a creative brief" | `v_creative_health`, actions |
-| `/c/[client]/competitor-ads` | — (spec 2 of `11-additions.md`) | This week's brief (long runners, angles run long by several competitors, new angle or offer, tested hard, open briefs); filters by competitor, status, angle, format; Re-check due (count); ad grid (asset, competitor, days running, angles, status); ad detail drawer (asset, copy, dates, tags, re-check, check history); Add ad | competitor_ads, competitor_ad_checks, actions |
-| `/c/[client]/campaigns` | `Campaigns.dc.html` | Tabs by channel with counts; week calendar; campaigns table; actions: schedule, pause, send test (adapters); "Open in Listmonk/Postiz" deep links | campaigns, messaging_daily, social_posts |
-| `/c/[client]/flows/[id]` | `Flow.dc.html` | Steps with counts; results by step; step settings (wait times, offer values editable); on/off; "Open in n8n" | flow_steps_daily + n8n adapter |
-| `/c/[client]/contacts` | `Contacts.dc.html` | KPIs; segments table with AI notes; contacts table (hashed IDs shown as "Customer 10482"; plain details fetched on demand from Twenty for admins only) | contacts, segments |
-| `/c/[client]/skills` | — (`docs/11-additions.md` Spec 1) | Skill cards (title, description, last run, Run with an inputs dialog), daily cap reason when Run is disabled, run history (Skill, Inputs, Run by, Started, Status, Cost) | skills, skill_runs |
-| `/c/[client]/skills/runs/[run]` | — | Reading page: status, inputs, answer, cost, run time, findings, evidence, Actions raised, caveats; queued/running live line, failed and budget-stopped notice with Retry; Export (copy Markdown, download Markdown, save as PDF through print) | skill_runs, actions |
-| `/c/[client]/settings` | `Connections.dc.html` | Data connections with state; agents table (schedule, last run, Actions 30 d, accepted, on/off); add connection wizard | connections, checks, agent_runs |
-| `/admin` | — | Clients (create, archive), users and roles | core |
+| Route | Content | Data |
+| --- | --- | --- |
+| `/c/[client]` | KPI row (attributed revenue, spend, return, new contacts); "AI found this week" card (top 3 Actions); By channel table; Running now; Segments | `v_home_kpis`, `v_channel_summary`, actions, segments |
+| `/c/[client]/actions` | Tabs: To review, Approved and measuring, Verified, Declined; KPI row; ranked table | actions |
+| `/c/[client]/actions/[id]` | AI finding, evidence table + sources, reasoning list, proposed change, measurement, decision (note, Approve / Edit amounts / Decline), timeline of events | actions, action_events |
+| `/c/[client]/revenue` | AI summary; KPIs; claimed vs matched bars per channel; by-channel table (over-claim badge); orders with no campaign | `v_revenue_truth` |
+| `/c/[client]/products` | AI summary; KPIs; products by margin after ads with "AI says" badge; cost sheet upload | `v_product_margin` |
+| `/c/[client]/creatives` | AI summary; briefs from competitor gaps (when open); creative cards with 14-day CTR bars, status Fresh/Tiring/Tired, spend, AI note; "Draft a creative brief" | `v_creative_health`, actions |
+| `/c/[client]/competitor-ads` | This week's brief (long runners, angles run long by several competitors, new angle or offer, tested hard, open briefs); filters by competitor, status, angle, format; Re-check due (count); ad grid (asset, competitor, days running, angles, status); ad detail drawer (asset, copy, dates, tags, re-check, check history); Add ad | competitor_ads, competitor_ad_checks, actions |
+| `/c/[client]/campaigns` | Tabs by channel with counts; week calendar; campaigns table; actions: schedule, pause, send test (adapters); "Open in Listmonk/Postiz" deep links | campaigns, messaging_daily, social_posts |
+| `/c/[client]/flows/[id]` | Steps with counts; results by step; step settings (wait times, offer values editable); on/off; "Open in n8n" | flow_steps_daily + n8n adapter |
+| `/c/[client]/contacts` | KPIs; segments table with AI notes; contacts table (hashed IDs shown as "Customer 10482"; plain details fetched on demand from Twenty for admins only) | contacts, segments |
+| `/c/[client]/skills` | Skill cards (title, description, last run, Run with an inputs dialog), daily cap reason when Run is disabled, run history (Skill, Inputs, Run by, Started, Status, Cost) | skills, skill_runs |
+| `/c/[client]/skills/runs/[run]` | Reading page: status, inputs, answer, cost, run time, findings, evidence, Actions raised, caveats; queued/running live line, failed and budget-stopped notice with Retry; Export (copy Markdown, download Markdown, save as PDF through print) | skill_runs, actions |
+| `/c/[client]/settings` | Data connections with state; agents table (schedule, last run, Actions 30 d, accepted, on/off); add connection wizard | connections, checks, agent_runs |
+| `/admin` | Clients (create, archive), users and roles | core |
 
 "AI summary" banners: one sentence generated by the check that owns the screen at its last run (stored on `agent_runs.summary`), with a link to its Actions. Use `accent-soft` background and an `AI summary` mono label.
 

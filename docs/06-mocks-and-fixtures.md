@@ -21,20 +21,20 @@ In memory, one typed dataset (`src/dataset.ts`, zod-parsed; money in paise, date
 
 ## Demo client and data generator
 
-`mocks/fixtures/generate.ts` builds deterministic data (seeded RNG) for client **`demo_home_textiles`**: an Indian D2C home-textiles brand (bed cover sets, cushion covers, AC blankets, baby gift sets). Use the numbers in `docs/design/mockups/` as the November 2026 targets so every screen matches the mockup:
+`mocks/fixtures/generate.ts` builds deterministic data (seeded RNG) for client **`demo_home_textiles`**: an Indian D2C home-textiles brand (bed cover sets, cushion covers, AC blankets, baby gift sets). November 2026 targets (pinned by `mocks/fixtures/generate.test.ts` and `services/worker/src/reconcile.test.ts`):
 
 - Shopify: 402 orders / ₹9.6L in Nov 2026; 214 matched (₹4.8L); 13 months of history for trends.
 - Meta: claims 168 orders (₹2.9L), 96 matched; Google: claims 82 (₹2.0L), 61 matched; 38 over-claimed (estimate: 250 claims minus 212 orders that landed from paid platforms, per the rule in `02`).
-- Products: the 9 products and MRPs in `Products.dc.html`, with costs giving the margins shown; ZOLA set stock 3, returns 18 %.
-- Creatives: the 6 in `Creatives.dc.html` with the CTR curves shown.
-- Contacts: 18,420; email opt-in 12,900; WhatsApp 6,100; segments as in `Contacts.dc.html`.
+- Products: 9 products with MRPs and costs giving the margins on Products; ZOLA set stock 3, returns 18 %.
+- Creatives: 6 with fatiguing CTR curves.
+- Contacts: 18,420; email opt-in 12,900; WhatsApp 6,100; segments as on Contacts.
 - CiteLadder: 9 topics with visibility (bed cover sets 50 %, cushion covers 25 %, baby gifts 25 %, blankets 10 %, others 0 %).
 
 Do not use real brand or person names anywhere in fixtures. Contacts are "Customer 1xxxx".
 
 ## Check scenarios
 
-Each check has `packages/agents/<check>/scenarios/*.json`: a fixture overlay plus expected Action fingerprints. The default demo data must trigger the 12 Actions in `Actions.dc.html`. Add at least one negative scenario per check (no Action expected).
+Each check has `packages/agents/<check>/scenarios/*.json`: a fixture overlay plus expected Action fingerprints. The default demo data must trigger the 12 demo Actions. Add at least one negative scenario per check (no Action expected).
 
 ## Engines in tests
 

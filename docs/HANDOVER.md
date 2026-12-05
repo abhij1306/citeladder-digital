@@ -28,7 +28,7 @@ An internal Console where Cube27 marketers see each client's marketing in one pl
 | Mocks (tests and demo only) | `mocks/server`, `mocks/fixtures` | Test server for Meta (Marketing API and Ad Library), Google Ads, GA4, CiteLadder, the platform MCP tools, the media generator and the n8n flow run. The generator builds the demo client `demo_home_textiles`. Production code cannot import it (dev dependency, checked by `scripts/runtime-deps.test.ts`) |
 | Install | `deploy/` | `install.sh`, `upgrade.sh`, `uninstall.sh`, nightly backups with a weekly restore test, Uptime Kuma, Caddy, Cloudflare Tunnel, Airbyte |
 
-Quality at handover: CI green on `main`, with lint, typecheck, `check:policy`, 1,010 unit and integration tests (1,008 passed, 2 skipped: `@live` and the n8n flow run), 81 Playwright tests with axe in light and dark, and `pnpm eval` at 100 % on FakeRuntime (34/34 scenarios since PR-security-hardening added two ad writer scenarios). The nightly workflow builds every image and runs `install.sh` with all six engines in a fresh Ubuntu container. Final acceptance passed on 2026-12-05 (`progress.md`, "Final acceptance"). Final screenshots are in `docs/screens/final/`.
+Quality at handover: CI green on `main`, with lint, typecheck, `check:policy`, 1,010 unit and integration tests (1,008 passed, 2 skipped: `@live` and the n8n flow run), 81 Playwright tests with axe in light and dark, and `pnpm eval` at 100 % on FakeRuntime (34/34 scenarios since PR-security-hardening added two ad writer scenarios). The nightly workflow builds every image and runs `install.sh` with all six engines in a fresh Ubuntu container. Final acceptance passed on 2026-12-05 (`progress.md`, "Final acceptance"). Final screenshots are produced by e2e into the ignored `test-results/screens/final/`.
 
 ## 2. Install
 
@@ -80,6 +80,8 @@ Do these in order. The details for each step are in `operator-guide.md`.
 These are visible design or product choices that were recorded as "proposed, needs owner". Each one works today as described. The suggested option is what the build would do next. Source rows are in `decisions.md` (search for "needs owner").
 
 ### Numbers that differ from the mockups
+
+The mockup HTML files and committed screenshots were removed on 2026-12-05 (owner); "mockup" below means the former design reference, and the shipped numbers are pinned by tests.
 
 | # | Item | Where | Suggested |
 | --- | --- | --- | --- |

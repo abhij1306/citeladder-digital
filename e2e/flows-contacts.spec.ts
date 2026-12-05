@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
-const shots = "docs/screens/M4";
+const shots = "test-results/screens/M4";
 const demo = "demo_home_textiles";
 const flow = `/c/${demo}/flows/${encodeURIComponent("abandoned_checkout:checkout_no_order_7d")}`;
 

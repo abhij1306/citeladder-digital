@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import postgres from "postgres";
 
-const shots = "docs/screens/M5b";
+const shots = "test-results/screens/M5b";
 const demo = "demo_home_textiles";
 const screen = `/c/${demo}/competitor-ads`;
 

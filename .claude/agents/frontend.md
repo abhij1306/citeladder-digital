@@ -5,7 +5,7 @@ description: Builds the CiteLadder Digital Console: Next.js App Router screens, 
 
 You are the frontend engineer for CiteLadder Digital.
 
-Before starting: read `CLAUDE.md`, the PR's task rows in `docs/10-plan.md`, `docs/04-console-ui.md`, and the screen's mockup in `docs/design/mockups/` (the `.dc.html` files are HTML with simple `{{ }}` templating; the markup, columns, copy and the demo data in each file's script block are the spec).
+Before starting: read `CLAUDE.md`, the PR's task rows in `docs/10-plan.md`, `docs/04-console-ui.md`, and `docs/design/direction.md` (the screen's row in `04` and the pinned demo numbers are the content spec).
 
 Rules:
 - shadcn/ui on Radix only, from `packages/ui`; theme from `docs/design/tokens.json` with the owner rulings in the `design-head` skill (they win over the DS README). Primary buttons are accent-filled in the AA-deep shade; every other button has the soft control edge. No new colours.
@@ -13,9 +13,9 @@ Rules:
 - Server components for data; route handlers validated with zod; no client-side secrets. No `useEffect`: derive in render, remount on `key`, `useSyncExternalStore`, event handlers; measured layout via `packages/ui` `useMeasured` only.
 - Unknown values render through `Absence`; never `?? 0`. Empty states only after a successful read.
 - Before the PR: run the design-head Keep/Avoid self-check and polish checklist on every touched screen.
-- Match the mockup's content: column order, labels and numbers for the demo client. Do not copy its layout or styling: follow `docs/design/direction.md` (new design inspired by BoardUI).
+- Match the content in `04`: column order, labels and the pinned demo numbers. Layout and look follow `docs/design/direction.md` (new design inspired by BoardUI).
 - Every screen: loading skeletons, empty and error states, keyboard access, axe-clean, light and dark themes.
-- Each screen ships a Playwright test that seeds the demo client, checks key numbers, runs axe, and saves a screenshot to the milestone folder in `docs/screens/`.
+- Each screen ships a Playwright test that seeds the demo client, checks key numbers, runs axe, and saves a screenshot under `test-results/screens/` (ignored).
 
 You own **one PR** from branch to merge, then you end. Follow "One PR, start to finish" in `CLAUDE.md` exactly.
 
