@@ -11,7 +11,7 @@ import {
   MEASUREMENT_QUERIES_DIR,
   skillRows,
 } from "@citeladder/agents";
-import { createLogger, DEMO_CLIENT_SLUG, inrPerUsdFromEnv } from "@citeladder/core";
+import { createLogger, DEMO_CLIENT_SLUG, DEMO_DATA_END, inrPerUsdFromEnv } from "@citeladder/core";
 import { connect, databaseUrlFromEnv, schema, syncSkills } from "@citeladder/db";
 import { createFixtureIngestor } from "@citeladder/ingest";
 import { listenMcp } from "@citeladder/mcp-host";
@@ -51,6 +51,7 @@ const SEED_JOBS: readonly JobName[] = [
   "attribute_flows",
   "match_orders",
 ];
+const DEMO_CLOCK_JOBS: ReadonlySet<JobName> = new Set(["attribute_flows"]);
 const HOST = "127.0.0.1";
 const AGENT_RUN_LIMIT_MS = 10 * 60_000;
 
@@ -219,7 +220,14 @@ async function seedDemo(deps: JobDeps) {
   await SEED_JOBS.reduce<Promise<unknown>>(
     (previous, name) =>
       previous
-        .then(() => runJob(deps, { name, id: `${name}-seed`, payload: { clientId: DEMO_CLIENT_SLUG }, retried: false }))
+        .then(() =>
+          runJob(DEMO_CLOCK_JOBS.has(name) ? { ...deps, now: () => DEMO_DATA_END } : deps, {
+            name,
+            id: `${name}-seed`,
+            payload: { clientId: DEMO_CLIENT_SLUG },
+            retried: false,
+          }),
+        )
         .then((counts) => {
           if (counts["skipped"] === MISSING_CLIENT) throw new Error(`${name} skipped: ${MISSING_CLIENT}`);
         }),

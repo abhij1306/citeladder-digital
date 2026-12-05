@@ -6,6 +6,7 @@ export type ClientSlug = z.infer<typeof clientSlugSchema>;
 
 export const DEFAULT_CURRENCY = "INR";
 export const DEMO_CLIENT_SLUG = "demo_home_textiles";
+export const DEMO_DATA_END = new Date("2026-12-01T00:00:00+05:30");
 
 export const USER_ROLES = ["admin", "marketer"] as const;
 export type UserRole = (typeof USER_ROLES)[number];

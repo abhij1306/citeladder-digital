@@ -1,3 +1,4 @@
+import { DEMO_DATA_END } from "@citeladder/core";
 import { testDatabaseUrl } from "@citeladder/db/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { runJob } from "../jobs.ts";
@@ -38,6 +39,7 @@ const order = (id: string, patch: Partial<AttributionOrder>): AttributionOrder =
   revenuePaise: 100_000,
   customerKey: null,
   utmCampaign: null,
+  utmContent: null,
   codes: [],
   ...patch,
 });
@@ -75,6 +77,24 @@ describe("flow attribution rule", () => {
         revenuePaise: 200_000,
       },
     ]);
+  });
+
+  it("credits a UTM order to the send its utm_content names, and a used code to the offer send", () => {
+    const sameDay = [
+      step("abandoned_checkout:carts", "WhatsApp reminder", { date: "2026-11-12", count: 20 }),
+      step("abandoned_checkout:carts", "Email offer", { date: "2026-11-12", count: 12 }),
+    ];
+    const credited = (patch: Partial<AttributionOrder>) =>
+      attributeFlowOrders({ flows: FLOWS, days: sameDay, orders: [order("1", patch)] }).map((credit) => credit.stepRef);
+    expect(credited({ utmCampaign: "abandoned_checkout" })).toEqual(["Email offer"]);
+    expect(credited({ utmCampaign: "abandoned_checkout", utmContent: "whatsapp_reminder" })).toEqual([
+      "WhatsApp reminder",
+    ]);
+    expect(credited({ utmCampaign: "abandoned_checkout", utmContent: "WhatsApp Reminder" })).toEqual([
+      "WhatsApp reminder",
+    ]);
+    expect(credited({ utmCampaign: "abandoned_checkout", utmContent: "banner" })).toEqual(["Email offer"]);
+    expect(credited({ codes: ["CART5"], utmContent: "whatsapp_reminder" })).toEqual(["Email offer"]);
   });
 
   it("counts only orders within 7 days after a day the flow sent, and none before it", () => {
@@ -178,5 +198,30 @@ describe.skipIf(adminUrl === undefined)("attribute_flows writer", () => {
           or exists (select 1 from unnest(discount_codes) used where lower(used) in ('cart5', 'welcome10')))`;
     expect(Number(first["ordersMatched"])).toBeLessThanOrEqual(ceiling?.orders ?? 0);
     expect(Number(first["ordersMatched"])).toBeGreaterThan(0);
+  });
+
+  it("credits the demo abandoned checkout WhatsApp orders to the reminder over the whole demo November", async () => {
+    const sql = demo.database.db.$client;
+    const schema = sql(`c_${demo.clientId}`);
+    const deps = {
+      ...demoDeps(demo),
+      now: () => DEMO_DATA_END,
+      enqueue: () => Promise.resolve(),
+      followUp: () => Promise.resolve(),
+    };
+    const counts = await runJob(deps, {
+      name: "attribute_flows",
+      id: "flows-demo-month",
+      payload: { clientId: demo.clientId },
+      retried: false,
+    });
+    expect(counts).toMatchObject({ from: "2026-11-01" });
+    const rows = await sql<{ step: string; orders: number; revenue: number }[]>`
+      select step_ref as step, sum(orders)::int as orders, sum(revenue_paise)::bigint::int as revenue
+      from ${schema}.flow_steps_daily
+      where flow_ref = 'abandoned_checkout:checkout_no_order_7d' and date between '2026-11-01' and '2026-11-30'
+        and orders > 0
+      group by step_ref`;
+    expect(rows).toEqual([{ step: "WhatsApp reminder", orders: 31, revenue: 7_100_000 }]);
   });
 });
