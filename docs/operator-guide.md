@@ -148,24 +148,30 @@ Install-level secrets (`POSTGRES_PASSWORD`, `REDIS_PASSWORD`, `MCP_RUN_TOKEN_SEC
    sudo deploy/backup/restore-test.sh --set <UTC stamp> --keep
    ```
 
-   It ends with `restore test passed: set <stamp>, ...`. The verified set is in `/opt/citeladder-digital/backups/restore-test.*/set/`, and a scratch container named `citeladder-restore-test-*` is left running. Remove it with `docker rm -f` when done.
+   It ends with `restore test passed: set <stamp>, ...`. The verified set is kept in a new `/opt/citeladder-digital/backups/restore-test.<random>/set/` directory, and a scratch container named `citeladder-restore-test-*` is left running. Remove it with `docker rm -f` when done. Pin the set directory and the compose project name for the next steps. Pick the newest directory, and remove older `restore-test.*` directories first so only one set is on disk:
+
+   ```sh
+   SET="$(ls -dt /opt/citeladder-digital/backups/restore-test.*/set | head -n 1)"
+   P="$(sed -n 's/^COMPOSE_PROJECT_NAME=//p' /opt/citeladder-digital/.env)"; P="${P:-citeladder}"
+   ls "$SET"    # postgres.sql.gz, tables.tsv, volumes/, sha256 sums
+   ```
+
 2. Make sure `/opt/citeladder-digital/.env` is the one that matches the backup (same `APP_ENCRYPTION_KEY`, `CONTACT_KEY_SECRET` and passwords). Restore it from the password manager on a new host.
 3. Stop the stack and replace the database volume:
 
    ```sh
    sudo deploy/apps.sh down
-   docker volume rm citeladder_postgres-data      # <COMPOSE_PROJECT_NAME>_postgres-data
+   docker volume rm "${P}_postgres-data"
    sudo deploy/apps.sh up postgres
-   gunzip -c /opt/citeladder-digital/backups/restore-test.*/set/postgres.sql.gz \
-     | sudo deploy/apps.sh exec postgres psql -U postgres -d postgres
+   gunzip -c "$SET/postgres.sql.gz" | sudo deploy/apps.sh exec postgres psql -U postgres -d postgres
    ```
 
    The errors `role "postgres" already exists` and `database "citeladder" already exists` are expected. Any other `ERROR` line needs a look.
-4. Restore engine volumes while the stack is down. Do this for each `set/volumes/<name>.tar.gz` you need, for example `n8n-data`, `chatwoot-data`, `twenty-data`, `postiz-uploads`, `competitor-assets`, `uptime-kuma-data` or `redis-data`:
+4. Restore engine volumes while the stack is down. Do this for each `$SET/volumes/<name>.tar.gz` you need, for example `n8n-data`, `chatwoot-data`, `twenty-data`, `postiz-uploads`, `competitor-assets`, `uptime-kuma-data` or `redis-data`:
 
    ```sh
    sudo deploy/apps.sh down
-   docker run --rm -v citeladder_<name>:/data -v /opt/citeladder-digital/backups/restore-test.<id>/set/volumes:/in:ro \
+   docker run --rm -v "${P}_<name>:/data" -v "$SET/volumes:/in:ro" \
      <POSTGRES_IMAGE> sh -c 'find /data -mindepth 1 -delete && tar -xzf /in/<name>.tar.gz -C /data'
    ```
 
