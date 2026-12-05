@@ -138,7 +138,7 @@ test.describe("contacts and segments on the demo client", () => {
     await page.screenshot({ path: `${shots}/contacts-light.png`, fullPage: true });
   });
 
-  test("validates a new segment, has the worker report that Twenty is not connected, and audits it", async ({ page }) => {
+  test("validates a new segment and audits the worker's not connected answer", async ({ page }) => {
     await signIn(page);
     await page.goto(`/c/${demo}/contacts`);
     await page.getByRole("button", { name: "New segment" }).click();

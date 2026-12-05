@@ -53,6 +53,7 @@ describe("engine write requests", () => {
       data: {
         clientId: "demo",
         actor: "m@cube27.test",
+        requestedAt: "2026-12-04T06:30:00.000Z",
         flowRef: "f1",
         change: { kind: "active", active: false, key: KEY },
       },
@@ -68,6 +69,7 @@ describe("engine write requests", () => {
       data: {
         clientId: "demo",
         actor: "m@cube27.test",
+        requestedAt: "2026-12-04T06:30:00.000Z",
         ref: { platform: "email", campaignId: "12" },
         change: { verb: "test", to: ["team@cube27.test"], key: KEY },
       },
@@ -78,6 +80,7 @@ describe("engine write requests", () => {
       data: {
         clientId: "demo",
         actor: "m@cube27.test",
+        requestedAt: "2026-12-04T06:30:00.000Z",
         segment: { name: "Pune", who: "city", city: "Pune", key: KEY },
       },
     });

@@ -29,7 +29,7 @@ export async function POST(request: Request, context: RouteContext<"/api/c/[clie
     },
     GENERATE_WAIT_MS,
   );
-  if (answer.kind === "unavailable") return problem("unavailable");
+  if (answer.kind === "unavailable" || answer.kind === "job_failed") return problem("unavailable");
   const outcome = answer.kind === "finished" ? adGenerateResultSchema.safeParse(answer.value) : null;
   return NextResponse.json({ outcome: outcome?.success === true ? outcome.data : { kind: "pending" } });
 }

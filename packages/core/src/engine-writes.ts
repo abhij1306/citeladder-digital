@@ -104,19 +104,20 @@ export const newSegmentSchema = z.discriminatedUnion("who", [
 export type NewSegment = z.output<typeof newSegmentSchema>;
 
 const actor = z.string().trim().min(1).max(LIMITS.emailBytes);
+const requestedAt = z.iso.datetime();
 const flowRef = z
   .string()
   .min(1)
   .refine((value) => new TextEncoder().encode(value).length <= LIMITS.externalIdBytes);
 
 export const campaignWritePayloadSchema = z
-  .object({ clientId: clientSlugSchema, actor, ref: campaignRefSchema, change: campaignChangeSchema })
+  .object({ clientId: clientSlugSchema, actor, requestedAt, ref: campaignRefSchema, change: campaignChangeSchema })
   .strict();
 export const flowWritePayloadSchema = z
-  .object({ clientId: clientSlugSchema, actor, flowRef, change: flowChangeSchema })
+  .object({ clientId: clientSlugSchema, actor, requestedAt, flowRef, change: flowChangeSchema })
   .strict();
 export const segmentWritePayloadSchema = z
-  .object({ clientId: clientSlugSchema, actor, segment: newSegmentSchema })
+  .object({ clientId: clientSlugSchema, actor, requestedAt, segment: newSegmentSchema })
   .strict();
 export type CampaignWritePayload = z.infer<typeof campaignWritePayloadSchema>;
 export type FlowWritePayload = z.infer<typeof flowWritePayloadSchema>;

@@ -28,7 +28,13 @@ export async function PATCH(request: Request, context: RouteContext<"/api/c/[cli
     { db, run: queuedRunner(process.env) },
     {
       job: FLOW_WRITE_JOB,
-      payload: { clientId: client.id, actor: auth.user.email, flowRef: flow.flowRef, change: body.data },
+      payload: {
+        clientId: client.id,
+        actor: auth.user.email,
+        requestedAt: new Date().toISOString(),
+        flowRef: flow.flowRef,
+        change: body.data,
+      },
     },
   );
   return NextResponse.json({ outcome });

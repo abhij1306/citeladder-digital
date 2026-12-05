@@ -26,7 +26,7 @@ import { useState, type FormEvent } from "react";
 import { flushSync } from "react-dom";
 import { inputValue, paramError, paramSchema, type ParamSpec } from "@/lib/flow-params";
 import { entered, type StepView } from "@/lib/flows";
-import { outcomeNotice, SEND_FAILED, sendWrite, type Notice } from "@/lib/send-write";
+import { awaitsWorker, outcomeNotice, SEND_FAILED, sendWrite, type Notice } from "@/lib/send-write";
 
 export type FlowScreenProps = {
   readonly client: { readonly id: string; readonly name: string };
@@ -161,7 +161,7 @@ export function FlowScreen({ client, flow, steps, periodLabel }: Readonly<FlowSc
     setNotice(undefined);
     const sent = await sendWrite({ url, method: "PATCH", body });
     setBusy(false);
-    setKey(crypto.randomUUID());
+    if (!awaitsWorker(sent)) setKey(crypto.randomUUID());
     if (sent.kind !== "outcome") {
       setNotice({ tone: "problem", text: SEND_FAILED });
       return;

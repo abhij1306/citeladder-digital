@@ -11,6 +11,8 @@ const adminUrl = testDatabaseUrl();
 const ACTOR = "marketer@cube27.test";
 const KEY = "0c6f1b2a-7d3e-4f5a-9b8c-1d2e3f4a5b6c";
 const FLOW_REF = "abandoned_checkout:cart_abandoners";
+const NOW = new Date("2026-12-04T06:30:00Z");
+const requestedAt = "2026-12-04T06:29:30.000Z";
 
 describe.skipIf(adminUrl === undefined)("engine write jobs", () => {
   let database: TestDatabase;
@@ -25,7 +27,7 @@ describe.skipIf(adminUrl === undefined)("engine write jobs", () => {
       return Promise.reject(new Error("no engine in this test"));
     },
     logger: createLogger("engine-write-jobs-test", () => undefined),
-    now: () => new Date("2026-12-04T06:30:00Z"),
+    now: () => NOW,
     ledger: memoryLedger(),
     emailConsent: () => NOBODY_CONSENTED,
   });
@@ -52,7 +54,13 @@ describe.skipIf(adminUrl === undefined)("engine write jobs", () => {
   });
 
   it("runs a flow pause with the worker's engine settings and audits it as the marketer", async () => {
-    const data = { clientId, actor: ACTOR, flowRef: FLOW_REF, change: { kind: "active", active: false, key: KEY } };
+    const data = {
+      clientId,
+      actor: ACTOR,
+      requestedAt,
+      flowRef: FLOW_REF,
+      change: { kind: "active", active: false, key: KEY },
+    };
     expect(await runEngineWrite(deps(), { name: FLOW_WRITE_JOB, data })).toEqual({ kind: "not_connected" });
     expect(await audits(`flow:${clientId}:${FLOW_REF}`)).toEqual([
       { actor: ACTOR, verb: "flow.active", payload: { outcome: "not_connected", change: { active: false } } },
@@ -60,13 +68,19 @@ describe.skipIf(adminUrl === undefined)("engine write jobs", () => {
   });
 
   it("refuses a flow that is gone and a client that is not active, auditing both", async () => {
-    const gone = { clientId, actor: ACTOR, flowRef: "missing", change: { kind: "active", active: true, key: KEY } };
+    const gone = {
+      clientId,
+      actor: ACTOR,
+      requestedAt,
+      flowRef: "missing",
+      change: { kind: "active", active: true, key: KEY },
+    };
     expect(await runEngineWrite(deps(), { name: FLOW_WRITE_JOB, data: gone })).toEqual({
       kind: "refused",
       note: "This flow is no longer in the client's list.",
     });
     const segment = { name: "Pune buyers", who: "city", city: "Pune", key: KEY };
-    const inactive = { clientId: "zz_nobody", actor: ACTOR, segment };
+    const inactive = { clientId: "zz_nobody", actor: ACTOR, requestedAt, segment };
     expect(await runEngineWrite(deps(), { name: SEGMENT_WRITE_JOB, data: inactive })).toEqual({
       kind: "refused",
       note: "This client is not active.",
@@ -80,6 +94,7 @@ describe.skipIf(adminUrl === undefined)("engine write jobs", () => {
     const data = {
       clientId,
       actor: ACTOR,
+      requestedAt,
       ref: { platform: "whatsapp", campaignId: "wa_winter_throws" },
       change: { verb: "pause", key: KEY },
     };
@@ -89,13 +104,31 @@ describe.skipIf(adminUrl === undefined)("engine write jobs", () => {
     ]);
   });
 
+  it("refuses a change that waited past its deadline without calling an engine", async () => {
+    const data = {
+      clientId,
+      actor: ACTOR,
+      requestedAt: "2026-12-04T06:24:00.000Z",
+      flowRef: FLOW_REF,
+      change: { kind: "active", active: true, key: KEY },
+    };
+    expect(await runEngineWrite(deps(), { name: FLOW_WRITE_JOB, data })).toMatchObject({ kind: "refused" });
+    expect(calls).toEqual([]);
+  });
+
   it("rejects unknown jobs and malformed payloads before touching an engine or the audit log", async () => {
     const before = await audits("%");
     await expect(runEngineWrite(deps(), { name: "drop_tables", data: {} })).rejects.toThrow("unknown engine write job");
     await expect(
       runEngineWrite(deps(), {
         name: CAMPAIGN_WRITE_JOB,
-        data: { clientId, actor: ACTOR, ref: { platform: "email", campaignId: "12" }, change: { verb: "pause" } },
+        data: {
+          clientId,
+          actor: ACTOR,
+          requestedAt,
+          ref: { platform: "email", campaignId: "12" },
+          change: { verb: "pause" },
+        },
       }),
     ).rejects.toThrow();
     expect(await audits("%")).toHaveLength(before.length);

@@ -15,12 +15,21 @@ export const ENGINE_WRITE_WAIT_MS = 15_000;
 export type RunJob = (job: WaitedJob) => Promise<WaitedAnswer>;
 export type EngineWriteDeps = { readonly db: Database; readonly run: RunJob };
 
+function safeEngineWrite(input: EngineWriteRequest): EngineWriteRequest | undefined {
+  try {
+    return parseEngineWrite({ name: input.job, data: input.payload });
+  } catch {
+    return undefined;
+  }
+}
+
 export function queuedRunner(env: NodeJS.ProcessEnv): RunJob {
   return (job) => runWaitedJob(env, job, ENGINE_WRITE_WAIT_MS);
 }
 
 export async function requestEngineWrite(deps: EngineWriteDeps, input: EngineWriteRequest): Promise<EngineAnswer> {
-  const request = parseEngineWrite({ name: input.job, data: input.payload });
+  const request = safeEngineWrite(input);
+  if (request === undefined) return { kind: "failed" };
   const answer = await deps.run({
     queue: ENGINE_WRITE_QUEUE,
     name: request.job,
@@ -34,6 +43,8 @@ export async function requestEngineWrite(deps: EngineWriteDeps, input: EngineWri
     }
     case "pending":
       return { kind: "queued" };
+    case "job_failed":
+      return { kind: "failed" };
     case "unavailable": {
       const audit = engineWriteAudit(request);
       await deps.db.insert(schema.auditLog).values({

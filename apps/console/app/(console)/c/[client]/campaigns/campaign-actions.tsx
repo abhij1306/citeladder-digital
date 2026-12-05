@@ -30,7 +30,8 @@ const problemSchema = z.object({ error: z.object({ fields: z.array(z.string()).d
 type Sent =
   | { readonly kind: "done" }
   | { readonly kind: "field"; readonly text: string }
-  | { readonly kind: "notice"; readonly text: string };
+  | { readonly kind: "notice"; readonly text: string }
+  | { readonly kind: "waiting"; readonly text: string };
 
 const FAILED = "The change was not sent. Check your connection and try again.";
 const DONE = "Listmonk has the change. This table shows it after the next engine sync.";
@@ -65,12 +66,12 @@ async function sendChange(url: string, body: unknown, verb: Verb): Promise<Sent>
       const fields = problemSchema.safeParse(json);
       return fields.success && fields.data.error.fields.length > 0
         ? { kind: "field", text: copy[verb].invalid }
-        : { kind: "notice", text: FAILED };
+        : { kind: "waiting", text: FAILED };
     }
     const parsed = engineAnswerSchema.safeParse(json);
-    return parsed.success ? outcomeText(parsed.data.outcome) : { kind: "notice", text: FAILED };
+    return parsed.success ? outcomeText(parsed.data.outcome) : { kind: "waiting", text: FAILED };
   } catch {
-    return { kind: "notice", text: FAILED };
+    return { kind: "waiting", text: FAILED };
   }
 }
 
@@ -95,10 +96,10 @@ function outcomeText(outcome: EngineAnswer): Sent {
     case "past":
       return { kind: "field", text: "Choose a valid time in the future." };
     case "queued":
-      return { kind: "notice", text: queuedText("Listmonk") };
+      return { kind: "waiting", text: queuedText("Listmonk") };
     case "unavailable":
       return {
-        kind: "notice",
+        kind: "waiting",
         text: "The worker did not take the change. Reload the page to check the campaign before trying again.",
       };
     default: {
@@ -135,7 +136,7 @@ function ChangeForm({
   timeZone,
   onPending,
 }: Readonly<{ verb: Verb; url: string; timeZone: string; onPending: (pending: boolean) => void }>) {
-  const [key] = useState(() => crypto.randomUUID());
+  const [key, setKey] = useState(() => crypto.randomUUID());
   const [value, setValue] = useState("");
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Sent | undefined>();
@@ -153,6 +154,7 @@ function ChangeForm({
     setBusy(false);
     onPending(false);
     setResult(sent);
+    if (sent.kind !== "waiting") setKey(crypto.randomUUID());
     if (sent.kind === "field") document.getElementById(fieldId)?.focus();
   };
   if (result?.kind === "done") {
@@ -171,7 +173,10 @@ function ChangeForm({
   }
   const hasField = verb !== "pause";
   const fieldError = hasField && result?.kind === "field" ? result.text : undefined;
-  const notice = result?.kind === "notice" || (!hasField && result?.kind === "field") ? result.text : undefined;
+  const notice =
+    result?.kind === "notice" || result?.kind === "waiting" || (!hasField && result?.kind === "field")
+      ? result.text
+      : undefined;
   return (
     <form noValidate onSubmit={submit} className="flex flex-col gap-4">
       {verb === "schedule" ? (

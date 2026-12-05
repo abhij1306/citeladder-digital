@@ -15,6 +15,7 @@ const pause: EngineWriteRequest = {
   payload: {
     clientId: "demo",
     actor: ACTOR,
+    requestedAt: "2026-12-04T06:30:00.000Z",
     ref: { platform: "email", campaignId: "11" },
     change: { verb: "pause", key: KEY },
   },
@@ -63,9 +64,10 @@ describe.skipIf(adminUrl === undefined)("Console engine writes go through the wo
     expect(await audits()).toEqual([]);
   });
 
-  it("says the change is queued when the worker has not finished in time", async () => {
+  it("says the change is queued when the worker has not finished in time, and failed when its job failed", async () => {
     queued = [];
     expect(await requestEngineWrite(answering({ kind: "pending" }), pause)).toEqual({ kind: "queued" });
+    expect(await requestEngineWrite(answering({ kind: "job_failed" }), pause)).toEqual({ kind: "failed" });
     expect(await requestEngineWrite(answering({ kind: "finished", value: { kind: "sent" } }), pause)).toEqual({
       kind: "failed",
     });
@@ -84,11 +86,12 @@ describe.skipIf(adminUrl === undefined)("Console engine writes go through the wo
       payload: {
         clientId: "Not A Slug",
         actor: ACTOR,
+        requestedAt: "2026-12-04T06:30:00.000Z",
         flowRef: "f1",
         change: { kind: "active", active: true, key: KEY },
       },
     };
-    await expect(requestEngineWrite(answering({ kind: "pending" }), bad)).rejects.toThrow();
+    expect(await requestEngineWrite(answering({ kind: "pending" }), bad)).toEqual({ kind: "failed" });
     expect(queued).toEqual([]);
   });
 });

@@ -14,7 +14,7 @@ import {
   tagCompetitorAdPayloadSchema,
   type CheckKey,
 } from "@citeladder/core";
-import { Queue, QueueEvents } from "bullmq";
+import { Queue, QueueEvents, type Job } from "bullmq";
 import { z } from "zod";
 
 const envSchema = z.object({ REDIS_URL: z.url({ protocol: /^rediss?$/ }) });
@@ -109,6 +109,7 @@ export type WaitedJob = {
 export type WaitedAnswer =
   | { readonly kind: "finished"; readonly value: unknown }
   | { readonly kind: "pending" }
+  | { readonly kind: "job_failed" }
   | { readonly kind: "unavailable" };
 
 type Waited = { readonly queue: Queue; readonly events: QueueEvents };
@@ -132,9 +133,10 @@ function waitedQueue(env: NodeJS.ProcessEnv, name: WaitedJob["queue"]): Waited |
 export async function runWaitedJob(env: NodeJS.ProcessEnv, job: WaitedJob, waitMs: number): Promise<WaitedAnswer> {
   const waited = waitedQueue(env, job.queue);
   if (waited === undefined) return { kind: "unavailable" };
+  let added: Job | undefined;
   try {
     if ((await within(waited.events.waitUntilReady(), QUEUE_ANSWER_MS)) === TIMED_OUT) return { kind: "unavailable" };
-    const added = await waited.queue.add(job.name, job.data, {
+    added = await waited.queue.add(job.name, job.data, {
       jobId: job.jobId,
       attempts: 1,
       removeOnComplete: { age: KEEP_DONE_SECONDS },
@@ -145,7 +147,8 @@ export async function runWaitedJob(env: NodeJS.ProcessEnv, job: WaitedJob, waitM
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     logger.warn("queued job not finished", { job: job.name, error: message });
-    return message.includes("timed out") ? { kind: "pending" } : { kind: "unavailable" };
+    if (added === undefined) return { kind: "unavailable" };
+    return message.includes("timed out") ? { kind: "pending" } : { kind: "job_failed" };
   }
 }
 

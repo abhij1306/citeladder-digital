@@ -4,6 +4,7 @@ import {
   ENGINE_WRITE_QUEUE,
   engineWriteAudit,
   FLOW_WRITE_JOB,
+  LIMITS,
   parseEngineWrite,
   SEGMENT_WRITE_JOB,
   type EngineWriteOutcome,
@@ -23,6 +24,10 @@ import {
 } from "./writes.ts";
 
 const INACTIVE: EngineWriteOutcome = { kind: "refused", note: "This client is not active." };
+const STALE: EngineWriteOutcome = {
+  kind: "refused",
+  note: "the change waited too long for the worker and was not applied. Send it again if it is still wanted",
+};
 
 async function flowWrite(deps: EngineWriteDeps, input: { client: WriteClient; payload: FlowWritePayload }) {
   const flow = await flowByRef(deps.db, { clientId: input.client.id, flowRef: input.payload.flowRef });
@@ -49,6 +54,14 @@ function execute(
   }
 }
 
+async function guardedOutcome(deps: EngineWriteDeps, request: EngineWriteRequest): Promise<EngineWriteOutcome> {
+  const waitedMs = deps.now().getTime() - new Date(request.payload.requestedAt).getTime();
+  if (waitedMs > LIMITS.engineWriteMaxAgeSeconds * 1_000) return STALE;
+  const client = await activeClientById(deps.db, request.payload.clientId);
+  if (client === undefined) return INACTIVE;
+  return execute(deps, { client: { id: client.id, timeZone: client.timezone }, request });
+}
+
 export async function runEngineWrite(
   deps: EngineWriteDeps,
   job: { readonly name: string; readonly data: unknown },
@@ -56,11 +69,7 @@ export async function runEngineWrite(
   const request = parseEngineWrite(job);
   const scope = { job: request.job, clientId: request.payload.clientId };
   deps.logger.info("engine write started", scope);
-  const client = await activeClientById(deps.db, request.payload.clientId);
-  const outcome =
-    client === undefined
-      ? INACTIVE
-      : await execute(deps, { client: { id: client.id, timeZone: client.timezone }, request });
+  const outcome = await guardedOutcome(deps, request);
   const audit = engineWriteAudit(request);
   await deps.db.insert(schema.auditLog).values({
     actor: request.payload.actor,

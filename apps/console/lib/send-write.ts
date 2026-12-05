@@ -70,6 +70,10 @@ export function outcomeNotice(outcome: EngineAnswer, engine: string): Notice | n
   }
 }
 
+export function awaitsWorker(sent: Sent): boolean {
+  return sent.kind === "failed" || (sent.kind === "outcome" && ["queued", "unavailable"].includes(sent.outcome.kind));
+}
+
 export function queuedText(engine: string): string {
   return `The worker is still applying this in ${engine}. Reload in a minute to see it.`;
 }

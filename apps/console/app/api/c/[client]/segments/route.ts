@@ -17,7 +17,15 @@ export async function POST(request: Request, context: RouteContext<"/api/c/[clie
   if (body.kind === "denied") return body.response;
   const outcome = await requestEngineWrite(
     { db, run: queuedRunner(process.env) },
-    { job: SEGMENT_WRITE_JOB, payload: { clientId: client.id, actor: auth.user.email, segment: body.data } },
+    {
+      job: SEGMENT_WRITE_JOB,
+      payload: {
+        clientId: client.id,
+        actor: auth.user.email,
+        requestedAt: new Date().toISOString(),
+        segment: body.data,
+      },
+    },
   );
   return NextResponse.json({ outcome });
 }

@@ -4,7 +4,7 @@ import { Button, Choice, Dialog, DialogClose, DialogContent, DialogTrigger, Fiel
 import { useRouter } from "next/navigation";
 import { newSegmentSchema } from "@citeladder/core";
 import { useState, type FormEvent } from "react";
-import { outcomeNotice, SEND_FAILED, sendWrite, type Notice } from "@/lib/send-write";
+import { awaitsWorker, outcomeNotice, SEND_FAILED, sendWrite, type Notice } from "@/lib/send-write";
 
 const WHO = [
   { value: "email", label: "Email opted in" },
@@ -54,7 +54,7 @@ function SegmentForm({ url, done, busy, setBusy }: FormProps) {
     setBusy(true);
     const sent = await sendWrite({ url, method: "POST", body: parsed.data });
     setBusy(false);
-    setKey(crypto.randomUUID());
+    if (!awaitsWorker(sent)) setKey(crypto.randomUUID());
     switch (sent.kind) {
       case "invalid":
         show(form, sent.fields);

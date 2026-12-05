@@ -31,7 +31,13 @@ export async function POST(request: Request, context: RouteContext<"/api/c/[clie
     { db, run: queuedRunner(process.env) },
     {
       job: CAMPAIGN_WRITE_JOB,
-      payload: { clientId: client.id, actor: auth.user.email, ref: ref.data, change: body.data },
+      payload: {
+        clientId: client.id,
+        actor: auth.user.email,
+        requestedAt: new Date().toISOString(),
+        ref: ref.data,
+        change: body.data,
+      },
     },
   );
   return NextResponse.json({ outcome });
