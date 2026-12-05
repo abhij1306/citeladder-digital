@@ -9,6 +9,8 @@ import {
   agentRunPayloadSchema,
   skillRunJobId,
   skillRunPayloadSchema,
+  TAG_COMPETITOR_AD_JOB,
+  tagCompetitorAdPayloadSchema,
   type CheckKey,
 } from "@citeladder/core";
 import { Queue, QueueEvents } from "bullmq";
@@ -146,6 +148,22 @@ export function queueSkillRun(queue: RunQueue, run: { readonly clientId: string;
       opts: {
         jobId: skillRunJobId(run.runId),
         attempts: 1,
+        removeOnComplete: { age: KEEP_DONE_SECONDS },
+        removeOnFail: { age: KEEP_FAILED_SECONDS },
+      },
+    },
+  ]);
+}
+
+export function queueAdTagging(queue: RunQueue, ad: { readonly clientId: string; readonly adId: string }) {
+  return addJobs(queue, [
+    {
+      name: TAG_COMPETITOR_AD_JOB,
+      data: tagCompetitorAdPayloadSchema.parse(ad),
+      opts: {
+        jobId: `${TAG_COMPETITOR_AD_JOB}--${ad.clientId}--${ad.adId}`,
+        attempts: 3,
+        backoff: { type: "exponential", delay: 30_000 },
         removeOnComplete: { age: KEEP_DONE_SECONDS },
         removeOnFail: { age: KEEP_FAILED_SECONDS },
       },

@@ -54,8 +54,15 @@
     {
       "idx": 7,
       "version": "7",
-      "when": 1796428283132,
-      "tag": "0007_ad_drafts",
+      "when": 1796428373374,
+      "tag": "0007_competitor_ads_check",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796430201655,
+      "tag": "0008_ad_drafts",
       "breakpoints": true
     }
   ]

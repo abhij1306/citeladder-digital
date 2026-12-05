@@ -130,6 +130,7 @@ async function addCheck(
 export function captureCompetitorAd(
   db: Database,
   input: {
+    readonly id?: string;
     readonly clientId: string;
     readonly capture: ManualCapture;
     readonly assetRef: string | null;
@@ -147,6 +148,7 @@ export function captureCompetitorAd(
     const [ad] = await tx
       .insert(competitorAds)
       .values({
+        ...(input.id === undefined ? {} : { id: input.id }),
         clientId: input.clientId,
         competitorId: input.capture.competitorId,
         source: "manual",

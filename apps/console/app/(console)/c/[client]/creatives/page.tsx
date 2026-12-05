@@ -1,5 +1,12 @@
 import { DEMO_CLIENT_SLUG } from "@citeladder/core";
-import { creativesData, draftChoices, listAdDrafts, type AdDraftSummary } from "@citeladder/db";
+import {
+  competitorBriefs,
+  creativesData,
+  draftChoices,
+  listAdDrafts,
+  type AdDraftSummary,
+  type CompetitorBriefAction,
+} from "@citeladder/db";
 import {
   Badge,
   Button,
@@ -135,11 +142,43 @@ function DraftsCard({
   );
 }
 
+function CompetitorBriefs({
+  briefs,
+  clientId,
+}: Readonly<{ briefs: readonly CompetitorBriefAction[]; clientId: string }>) {
+  return (
+    <Card aria-labelledby="competitor-briefs" className="flex flex-col gap-2 p-4">
+      <Text as="h2" id="competitor-briefs" variant="heading">
+        Briefs from competitor gaps
+      </Text>
+      <ul className="m-0 flex list-none flex-col gap-1 p-0">
+        {briefs.map((brief) => (
+          <li key={brief.id}>
+            <Link
+              href={`/c/${clientId}/actions/${brief.id}`}
+              className="text-sm leading-5 font-medium text-foreground no-underline hover:underline focus-visible:underline"
+            >
+              {brief.title}
+            </Link>
+          </li>
+        ))}
+      </ul>
+      <Link
+        href={`/c/${clientId}/competitor-ads`}
+        className="text-sm leading-5 text-muted-foreground no-underline hover:underline focus-visible:underline"
+      >
+        Open Competitor ads
+      </Link>
+    </Card>
+  );
+}
+
 export default async function CreativesPage({ params }: Readonly<PageProps<"/c/[client]/creatives">>) {
   const client = await requireClient((await params).client);
   const db = database();
-  const [data, drafts, choices] = await Promise.all([
+  const [data, briefs, drafts, choices] = await Promise.all([
     creativesData(db, client.id),
+    competitorBriefs(db, client.id),
     listAdDrafts(db, client.id),
     draftChoices(db, client.id),
   ]);
@@ -172,6 +211,7 @@ export default async function CreativesPage({ params }: Readonly<PageProps<"/c/[
         />
       }
     >
+      {briefs.length === 0 ? null : <CompetitorBriefs briefs={briefs} clientId={client.id} />}
       {filled ? (
         <>
           {view.summary === null ? null : <SummaryBanner summary={view.summary} />}

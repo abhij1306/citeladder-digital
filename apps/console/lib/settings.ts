@@ -21,6 +21,7 @@ export const CHECK_INFO: Readonly<Record<CheckKey, CheckInfo>> = {
   lifecycle_gaps: { name: "Lifecycle gaps", reads: "Shopify orders, opt-ins, flow results" },
   budget_anomalies: { name: "Budget pacing and anomalies", reads: "Daily spend, cost per order, return" },
   incrementality_plan: { name: "Incrementality plan", reads: "Spend history, sales by state" },
+  competitor_ads: { name: "Competitor ads", reads: "Competitor ad library, creative results" },
 };
 
 export type ConnectionInfo = {

@@ -2,6 +2,7 @@ export * from "./clean-schema.ts";
 export * from "./clean.ts";
 export * from "./clients.ts";
 export * from "./competitor-ads.ts";
+export * from "./competitor-board.ts";
 export * from "./connection.ts";
 export * from "./directory.ts";
 export * from "./errors.ts";

@@ -13,16 +13,31 @@ export const DialogClose = DialogPrimitive.Close;
 export type DialogContentProps = Omit<ComponentPropsWithoutRef<typeof DialogPrimitive.Content>, "title"> & {
   title: string;
   description?: ReactNode;
+  side?: "center" | "end";
 };
 
-export function DialogContent({ title, description, children, className, ...props }: Readonly<DialogContentProps>) {
+const placement = {
+  center:
+    "top-1/2 left-1/2 max-h-[calc(100dvh-32px)] w-[min(480px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 rounded-lg",
+  end: "top-0 right-0 h-dvh w-[min(480px,100vw)]",
+} as const;
+
+export function DialogContent({
+  title,
+  description,
+  side = "center",
+  children,
+  className,
+  ...props
+}: Readonly<DialogContentProps>) {
   return (
     <DialogPrimitive.Portal>
       <DialogPrimitive.Overlay className="pop-motion fixed inset-0 z-50 bg-scrim" />
       <DialogPrimitive.Content
         {...(description === undefined ? { "aria-describedby": undefined } : {})}
         className={cn(
-          "pop-motion fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-32px)] w-[min(480px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 overflow-y-auto rounded-lg bg-popover p-4 text-foreground shadow-pop",
+          "pop-motion fixed z-50 flex flex-col gap-4 overflow-y-auto bg-popover p-4 text-foreground shadow-pop",
+          placement[side],
           className,
         )}
         {...props}
