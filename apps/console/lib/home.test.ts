@@ -57,6 +57,7 @@ const data: HomeData = {
         priority: "high",
         checkKey: "revenue_truth",
         skillTitle: null,
+        fromAdDraft: false,
         impactPaise: 4_065_000,
       },
       {
@@ -65,6 +66,7 @@ const data: HomeData = {
         priority: "medium",
         checkKey: "paid_vs_ai_answers",
         skillTitle: "Keyword audit",
+        fromAdDraft: false,
         impactPaise: null,
       },
     ],

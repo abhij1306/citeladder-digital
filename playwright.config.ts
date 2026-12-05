@@ -5,6 +5,13 @@ const port = process.env["CONSOLE_PORT"] ?? "3000";
 const externalBaseUrl = process.env["CONSOLE_BASE_URL"];
 const chromiumPath = process.env["PW_CHROMIUM_PATH"];
 
+const chromium = {
+  ...devices["Desktop Chrome"],
+  deviceScaleFactor: 1,
+  ...(chromiumPath ? { launchOptions: { executablePath: chromiumPath } } : {}),
+};
+const DEMO_WRITERS = /\/(skills|ad-drafts)\.spec\.ts$/;
+
 export default defineConfig({
   testDir: "e2e",
   globalSetup: "./e2e/seed-demo.ts",
@@ -16,14 +23,8 @@ export default defineConfig({
     trace: "retain-on-failure",
   },
   projects: [
-    {
-      name: "chromium",
-      use: {
-        ...devices["Desktop Chrome"],
-        deviceScaleFactor: 1,
-        ...(chromiumPath ? { launchOptions: { executablePath: chromiumPath } } : {}),
-      },
-    },
+    { name: "chromium", testIgnore: DEMO_WRITERS, use: chromium },
+    { name: "demo-writers", testMatch: DEMO_WRITERS, dependencies: ["chromium"], use: chromium },
   ],
   ...(externalBaseUrl
     ? {}

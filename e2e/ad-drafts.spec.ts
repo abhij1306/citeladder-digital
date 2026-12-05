@@ -1,14 +1,28 @@
+import { execFileSync } from "node:child_process";
 import { rm } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import postgres from "postgres";
+import { z } from "zod";
 import { E2E_MOCKS_PORT } from "./seed-demo.ts";
 
 const shots = "docs/screens/M5b";
 const demo = "demo_home_textiles";
-const media = `http://127.0.0.1:${E2E_MOCKS_PORT}/media`;
+const mocks = `http://127.0.0.1:${E2E_MOCKS_PORT}`;
+const media = `${mocks}/media`;
+const DEMO_META_ENV = {
+  META_GRAPH_BASE_URL: `${mocks}/meta/v27.0`,
+  META_ACCESS_TOKEN_DEMO_HOME_TEXTILES: "e2e-meta-token",
+  META_AD_ACCOUNT_DEMO_HOME_TEXTILES: "act_100000000001",
+  META_PAGE_ID_DEMO_HOME_TEXTILES: "400000000001",
+};
+const DAY_MS = 86_400_000;
+const writeLogSchema = z.object({
+  writes: z.array(z.object({ method: z.string(), path: z.string(), body: z.unknown() })),
+});
+const statusBodySchema = z.object({ status: z.string() });
 const PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC",
   "base64",
@@ -40,6 +54,9 @@ async function clearDrafts() {
   await sql`delete from core.ad_draft_items where client_id = ${demo}`;
   await sql`delete from core.ad_assets where client_id = ${demo}`;
   await sql`delete from core.ad_drafts where client_id = ${demo}`;
+  await sql`delete from core.action_events where client_id = ${demo} and action_id in
+    (select id from core.actions where client_id = ${demo} and fingerprint like 'launch_ads:%')`;
+  await sql`delete from core.actions where client_id = ${demo} and fingerprint like 'launch_ads:%'`;
   await sql.end();
   const root = assetRoot();
   if (root !== null) await Promise.all(refs.map((row) => rm(join(root, row.storage_ref), { force: true })));
@@ -72,6 +89,34 @@ async function expectNoAxeViolations(page: Page) {
   expect(results.violations.map((violation) => `${violation.id}: ${violation.help}`)).toEqual([]);
 }
 
+function sweepDemoActions(at: Date) {
+  execFileSync(
+    "pnpm",
+    [
+      "--filter",
+      "@citeladder/worker",
+      "exec",
+      "node",
+      "--env-file-if-exists=../../.env",
+      "src/bin/seed-demo.ts",
+      "--sweep",
+      "--at",
+      at.toISOString(),
+    ],
+    { stdio: "pipe", timeout: 120_000, env: { ...process.env, ...DEMO_META_ENV, AGENT_RUNTIME: "fake" } },
+  );
+}
+
+async function metaWrites(): Promise<string[]> {
+  const response = await fetch(`${mocks}/_admin/log?prefix=/meta`);
+  return writeLogSchema.parse(await response.json()).writes.map((write) => {
+    if (write.path.endsWith("/adimages")) return "image";
+    if (write.path.endsWith("/adcreatives")) return "creative";
+    if (write.path.endsWith("/ads")) return `ad ${statusBodySchema.parse(write.body).status}`;
+    return `update ${statusBodySchema.parse(write.body).status}`;
+  });
+}
+
 const caps = { monthly_count_cap: 3, monthly_paise_cap: 50_000, cost_per_generation_paise: 5_000, enabled: true };
 
 test.describe.configure({ mode: "serial" });
@@ -82,6 +127,9 @@ test.describe("Ad drafts on the demo client", () => {
 
   test.beforeAll(saveGenerator);
   test.afterAll(restoreGenerator);
+  test.afterAll(async () => {
+    await fetch(`${mocks}/_admin/scenario/default`, { method: "POST" });
+  });
 
   test("a draft gets Claude copy, an uploaded visual and a paused ad with no Generate control", async ({ page }) => {
     await signIn(page);
@@ -184,5 +232,47 @@ test.describe("Ad drafts on the demo client", () => {
       await expectNoAxeViolations(page);
       await page.screenshot({ path: `${shots}/creatives-drafts-dark.png`, fullPage: true });
     });
+  });
+
+  test("Send for approval, approve, then the sweep creates the ad paused, activates it on mock Meta and measures it", async ({
+    page,
+  }) => {
+    const loaded = await fetch(`${mocks}/_admin/scenario/demo`, { method: "POST" });
+    expect(loaded.ok).toBe(true);
+    await signIn(page);
+    await page.goto(draftUrl);
+    await page.getByRole("button", { name: "Send 1 ad for approval" }).click();
+    await expect(page.getByText("In review: ads can no longer be added to this draft.")).toBeVisible();
+    await page.getByRole("link", { name: "Open the launch Action" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Launch 1 ad on Meta" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Proposed change" })).toContainText(
+      "1 ad, created paused, then activated",
+    );
+    const decision = page.getByRole("region", { name: "Decision" });
+    await expect(decision).toContainText("To review");
+    await expect(page.getByText(/^Ad draft · /)).toBeVisible();
+    await expectNoAxeViolations(page);
+    await page.screenshot({ path: `${shots}/ad-launch-review-light.png`, fullPage: true });
+    await decision.getByRole("button", { name: "Approve" }).click();
+    await expect(decision).toContainText("Approved. Waiting to be applied.");
+
+    const launchedAt = new Date();
+    sweepDemoActions(launchedAt);
+    expect(await metaWrites()).toEqual(["image", "creative", "ad PAUSED", "update ACTIVE"]);
+    await page.reload();
+    await expect(decision).toContainText(/Measuring until/);
+    await page.goto(draftUrl);
+    const row = page.getByRole("region", { name: "Ads in this draft" }).getByRole("row").nth(1);
+    await expect(row).toContainText("Active");
+    await expect(page.getByText("Launched: ads can no longer be added to this draft.")).toBeVisible();
+
+    sweepDemoActions(new Date(launchedAt.getTime() + 15 * DAY_MS));
+    await page.getByRole("link", { name: "Open the launch Action" }).click();
+    await expect(decision).toContainText(/Measured with a gain\. See the timeline\.|Measured without a clear gain\./);
+    const timeline = page.getByRole("region", { name: "Timeline" });
+    await expect(timeline).toContainText("measured on matched revenue");
+    await expect(timeline).toContainText(/Change applied.*Approved.*Sent for approval from an ad draft/);
+    await expectNoAxeViolations(page);
+    await page.screenshot({ path: `${shots}/ad-launch-measured-light.png`, fullPage: true });
   });
 });

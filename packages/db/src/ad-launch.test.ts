@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { actionBoard, actionDetail } from "./action-board.ts";
 import { addAdItem, adDraftById, createAdDraft, insertAdAssets, type Actor } from "./ad-drafts.ts";
 import { launchBatch, submitAdDraft } from "./ad-launch.ts";
 import { createClient } from "./clients.ts";
@@ -72,6 +73,12 @@ describe.skipIf(adminUrl === undefined)("ad draft launch", () => {
     expect(await submitAdDraft(database.db, { ...scope, actor })).toEqual({ kind: "not_found" });
     const draft = await adDraftById(database.db, scope);
     expect(draft).toMatchObject({ status: "in_review", launchActionId: actionId });
+    const board = await actionBoard(database.db, { clientId: clientA, now: new Date() });
+    expect(board.rows.find((row) => row.id === actionId)).toMatchObject({ fromAdDraft: true, skillTitle: null });
+    expect(await actionDetail(database.db, { clientId: clientA, actionId })).toMatchObject({
+      fromAdDraft: true,
+      finding: `1 assembled ad from an ad draft goes into ad set ${draft?.adSetRef ?? ""}: created paused, read back, then activated.`,
+    });
 
     const batch = await launchBatch(database.db, { ...scope, actionId, itemIds: [ITEM] });
     expect(batch).toMatchObject({ kind: "ready", items: [{ id: ITEM, assetKind: "image", storageRef }] });

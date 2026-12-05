@@ -27,6 +27,10 @@ async function briefCheck(tx: Tx, input: { readonly clientId: string; readonly b
   return brief?.checkKey ?? LAUNCH_FALLBACK_CHECK;
 }
 
+function adsWord(count: number): string {
+  return count === 1 ? "1 assembled ad" : `${count} assembled ads`;
+}
+
 function launchTitle(count: number): string {
   return count === 1 ? "Launch 1 ad on Meta" : `Launch ${count} ads on Meta`;
 }
@@ -69,7 +73,7 @@ export function submitAdDraft(db: Database, input: DraftScope & { readonly actor
         estImpactPaiseMonth: null,
         impactKind: "revenue",
         confidence: "medium",
-        finding: `${items.length} assembled ads from an ad draft go into ad set ${draft.adSetRef}: created paused, read back, then activated.`,
+        finding: `${adsWord(items.length)} from an ad draft ${items.length === 1 ? "goes" : "go"} into ad set ${draft.adSetRef}: created paused, read back, then activated.`,
         evidence: [
           {
             source: "meta_ads",

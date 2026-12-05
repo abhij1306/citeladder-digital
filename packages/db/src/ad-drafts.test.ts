@@ -101,7 +101,7 @@ describe.skipIf(adminUrl === undefined)("ad drafts", () => {
       clientId: clientA,
       draftId,
       actor,
-      assets: [ASSET_B, ASSET_C].map((id) => ({
+      assets: [ASSET_C, ASSET_B].map((id) => ({
         origin: "generated" as const,
         id,
         kind: "image" as const,
@@ -174,6 +174,7 @@ describe.skipIf(adminUrl === undefined)("ad drafts", () => {
     ).toBe("asset_not_ready");
     expect(await addAdItem(database.db, { clientId: clientB, draftId, actor, item })).toBe("not_found");
     const draft = await adDraftById(database.db, { clientId: clientA, draftId });
+    expect(draft?.assets.map((asset) => asset.id)).toEqual([ASSET_A, ASSET_B, ASSET_C]);
     expect(draft?.assets.map((asset) => [asset.origin, asset.accepted, asset.discarded])).toEqual([
       ["upload", true, false],
       ["generated", true, false],

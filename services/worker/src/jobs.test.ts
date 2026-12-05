@@ -185,18 +185,27 @@ describe.skipIf(adminUrl === undefined || redisUrl === undefined)("worker jobs o
     WAIT_MS,
   );
 
-  it("refreshes when a raw batch holds two versions of the same order", async () => {
-    const raw = `"${clientObjects(demo.clientId).rawSchema}".shopify_raw__stream_orders`;
-    await demo.database.db.execute(
-      sql.raw(`insert into ${raw} (_airbyte_raw_id, _airbyte_extracted_at, _airbyte_loaded_at, _airbyte_data, _airbyte_generation_id)
+  it(
+    "refreshes when a raw batch holds two versions of the same order",
+    async () => {
+      const raw = `"${clientObjects(demo.clientId).rawSchema}".shopify_raw__stream_orders`;
+      await demo.database.db.execute(
+        sql.raw(`insert into ${raw} (_airbyte_raw_id, _airbyte_extracted_at, _airbyte_loaded_at, _airbyte_data, _airbyte_generation_id)
         select _airbyte_raw_id || '0', now(), now(), _airbyte_data || '{"financial_status": "refunded"}'::jsonb, 1
         from ${raw} order by _airbyte_raw_id limit 1`),
-    );
-    const orders = await count("select count(*) from c_x.orders");
-    const deps = { ...demoDeps(demo), enqueue: () => Promise.resolve(), followUp: () => Promise.resolve() };
-    await expect(
-      runJob(deps, { name: "refresh", id: "refresh-duplicate", payload: { clientId: demo.clientId }, retried: false }),
-    ).resolves.toMatchObject({ orders: 3_469 });
-    expect(await count("select count(*) from c_x.orders")).toBe(orders);
-  });
+      );
+      const orders = await count("select count(*) from c_x.orders");
+      const deps = { ...demoDeps(demo), enqueue: () => Promise.resolve(), followUp: () => Promise.resolve() };
+      await expect(
+        runJob(deps, {
+          name: "refresh",
+          id: "refresh-duplicate",
+          payload: { clientId: demo.clientId },
+          retried: false,
+        }),
+      ).resolves.toMatchObject({ orders: 3_469 });
+      expect(await count("select count(*) from c_x.orders")).toBe(orders);
+    },
+    WAIT_MS,
+  );
 });
