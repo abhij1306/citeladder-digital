@@ -4,7 +4,7 @@ import { Button, Menu, MenuContent, MenuItem, MenuTrigger, Text } from "@citelad
 import { ChevronDown } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useState, useSyncExternalStore } from "react";
-import { reportPath, runOutcomeSchema } from "@/lib/skill-run";
+import { refusalText, reportPath, startRun } from "@/lib/skill-run";
 
 const POLL_MS = 3_000;
 const idle = () => 0;
@@ -32,25 +32,13 @@ export function RetryRun({ clientId, skillKey, inputs }: Readonly<RetryProps>) {
   const retry = async () => {
     setBusy(true);
     setProblem(undefined);
-    const outcome = await fetch(`/api/c/${clientId}/skills/${skillKey}/runs`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ inputs }),
-    })
-      .then((response) => response.json())
-      .then((body: unknown) => runOutcomeSchema.safeParse(body))
-      .catch(() => undefined);
+    const outcome = await startRun(`/api/c/${clientId}/skills/${skillKey}/runs`, inputs);
     setBusy(false);
-    const data = outcome?.success === true ? outcome.data : undefined;
-    if (data !== undefined && "run_id" in data) {
-      router.push(reportPath(clientId, data.run_id));
+    if (outcome !== undefined && "run_id" in outcome) {
+      router.push(reportPath(clientId, outcome.run_id));
       return;
     }
-    setProblem(
-      data !== undefined && "refused" in data
-        ? data.refused.message
-        : "The run was not started. Check your connection and try again.",
-    );
+    setProblem(refusalText(outcome));
   };
   return (
     <div className="flex min-w-0 items-center gap-3">

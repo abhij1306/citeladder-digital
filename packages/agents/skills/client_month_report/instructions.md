@@ -29,7 +29,7 @@ The run context (JSON) gives `client_id`, `as_of` (a date), `timezone` and `inpu
 
 ## Never
 
-- Never call `actions.create`: this skill raises no Actions.
+- This skill has no Action tool and raises no Actions. Put any proposed change in the report as a finding.
 - Never compute a ratio, sum or difference yourself: use the values the queries return.
 - Never name a customer or quote personal data.
 

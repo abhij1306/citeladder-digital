@@ -14,7 +14,7 @@ import {
   type SkillReportDraft,
 } from "@citeladder/core";
 import { z } from "zod";
-import { AGENTS_ROOT, checkToolsSchema, readJson, scenarioBase, type CheckTools } from "./catalog.ts";
+import { AGENTS_ROOT, boundToolsSchema, readJson, scenarioBase, type CheckTools } from "./catalog.ts";
 
 export const SKILLS_ROOT = join(AGENTS_ROOT, "skills");
 
@@ -47,7 +47,7 @@ export const SKILL_READ_TOOLS: ReadonlySet<string> = new Set([
   "citeladder.objections",
 ]);
 
-export const skillToolsSchema = checkToolsSchema.refine(
+export const skillToolsSchema = boundToolsSchema.refine(
   (value) => value.tools.every((tool) => tool === "actions.create" || SKILL_READ_TOOLS.has(tool)),
   { message: "skills use the listed read tools plus actions.create only" },
 );
@@ -114,7 +114,12 @@ export async function loadSkill(key: string, root: string = SKILLS_ROOT): Promis
     readJson(join(folder, "budget.json"), skillBudgetSchema),
     loadSkillScenarios(join(folder, "scenarios")),
   ]);
-  const problems = scenarioProblems(meta.raises_actions, scenarios);
+  const problems = [
+    ...(tools.tools.includes("actions.create") === meta.raises_actions
+      ? []
+      : ["tools.json must list actions.create exactly when the skill raises Actions"]),
+    ...scenarioProblems(meta.raises_actions, scenarios),
+  ];
   if (problems.length > 0) throw new Error(`${folder}: ${problems.join("; ")}`);
   return { key, meta, instructions, inputs, tools, budget, scenarios };
 }
@@ -125,9 +130,12 @@ export function scenarioProblems(raisesActions: boolean, scenarios: readonly Ski
   return [
     ...missing.map((kind) => `needs a ${kind} scenario`),
     ...scenarios.flatMap((scenario) => {
-      const raised = scenario.actions.length > 0 || scenario.expected_fingerprints.length > 0;
-      if (!raisesActions && raised) return [`${scenario.name} raises Actions, but the skill raises none`];
-      if (raisesActions && scenario.kind === "positive" && !raised) return [`${scenario.name} raises no Action`];
+      const raisesAny = scenario.actions.length > 0 || scenario.expected_fingerprints.length > 0;
+      const raisesChecked = scenario.actions.length > 0 && scenario.expected_fingerprints.length > 0;
+      if (!raisesActions && raisesAny) return [`${scenario.name} raises Actions, but the skill raises none`];
+      if (raisesActions && scenario.kind === "positive" && !raisesChecked) {
+        return [`${scenario.name} must raise an Action and name its fingerprint`];
+      }
       return [];
     }),
   ];

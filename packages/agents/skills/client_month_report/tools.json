@@ -1,4 +1,4 @@
 {
-  "servers": ["warehouse", "actions"],
-  "tools": ["sql.schema", "sql.query", "actions.create"]
+  "servers": ["warehouse"],
+  "tools": ["sql.schema", "sql.query"]
 }

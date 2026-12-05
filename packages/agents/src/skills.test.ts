@@ -51,7 +51,10 @@ describe("skill catalog", () => {
       expected_fingerprints: [],
     };
     const loud: SkillScenario = { ...quiet, name: "loud", actions: [{}], expected_fingerprints: ["x"] };
-    expect(scenarioProblems(true, [quiet])).toEqual(["needs a negative scenario", "positive raises no Action"]);
+    expect(scenarioProblems(true, [quiet])).toEqual([
+      "needs a negative scenario",
+      "positive must raise an Action and name its fingerprint",
+    ]);
     expect(scenarioProblems(false, [loud])).toEqual([
       "needs a negative scenario",
       "loud raises Actions, but the skill raises none",
@@ -65,8 +68,8 @@ describe("skill catalog", () => {
     }
   });
 
-  it.each(skills)("$key binds read tools plus actions.create only, within the run time limit", (skill) => {
-    expect(skill.tools.tools).toContain("actions.create");
+  it.each(skills)("$key binds actions.create only when it raises Actions, within the run time limit", (skill) => {
+    expect(skill.tools.tools.includes("actions.create")).toBe(skill.meta.raises_actions);
     expect(skill.budget.max_run_seconds).toBeLessThanOrEqual(LIMITS.skillRunSeconds);
     expect(skill.instructions).not.toMatch(/\{\{/);
   });

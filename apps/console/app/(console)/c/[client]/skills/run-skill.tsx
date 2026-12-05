@@ -25,8 +25,7 @@ import {
 import { ChevronDown } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import { failureText } from "@/lib/send-json";
-import { reportPath, runOutcomeSchema } from "@/lib/skill-run";
+import { refusalText, reportPath, startRun } from "@/lib/skill-run";
 
 export type RunnableSkill = {
   readonly key: string;
@@ -47,8 +46,6 @@ const FIELD_ERRORS: Readonly<Record<SkillInputField["kind"], string>> = {
   url: "Enter a full page address starting with https://, or leave it empty.",
   month: "Choose a month.",
 };
-
-const NOT_SENT = "The run was not started. Check your connection and try again.";
 
 function firstDrafts(inputs: SkillInputs): Drafts {
   return Object.fromEntries(
@@ -203,20 +200,6 @@ function InputField({
   );
 }
 
-async function startRun(url: string, inputs: unknown) {
-  try {
-    const response = await fetch(url, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ inputs }),
-    });
-    const parsed = runOutcomeSchema.safeParse(await response.json().catch(() => undefined));
-    return parsed.success ? parsed.data : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
 function RunForm({
   clientId,
   skill,
@@ -257,15 +240,11 @@ function RunForm({
     setBusy(true);
     const outcome = await startRun(`/api/c/${clientId}/skills/${skill.key}/runs`, parsed.data);
     setBusy(false);
-    if (outcome === undefined) {
-      setProblem(NOT_SENT);
-    } else if ("run_id" in outcome) {
+    if (outcome !== undefined && "run_id" in outcome) {
       router.push(reportPath(clientId, outcome.run_id));
-    } else if ("refused" in outcome) {
-      setProblem(outcome.refused.message);
-    } else {
-      setProblem(failureText({ kind: "rejected", code: "invalid", fields: outcome.error.fields }));
+      return;
     }
+    setProblem(refusalText(outcome));
   };
 
   return (

@@ -191,8 +191,8 @@ function Caveats({ report }: Readonly<{ report: Report }>) {
       <CardHeader titleId="report-caveats" title="Caveats" />
       <CardBody>
         <ul className="m-0 flex flex-col gap-2 pl-5">
-          {report.caveats.map((caveat) => (
-            <Text as="li" key={caveat}>
+          {report.caveats.map((caveat, index) => (
+            <Text as="li" key={`${index}-${caveat}`}>
               {caveat}
             </Text>
           ))}

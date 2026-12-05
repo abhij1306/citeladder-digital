@@ -1,6 +1,7 @@
 import type { SkillFinding, SkillInputs } from "@citeladder/core";
 import { describe, expect, it } from "vitest";
 import { actionLook, choiceNames, evidenceItems, findingSources, inputsSummary, runTime, skillCost } from "./skills";
+import { NOT_SENT, refusalText } from "./skill-run";
 
 const names = choiceNames({
   campaigns: [{ ref: "meta:120000001001", name: "AC blankets, summer prospecting", platform: "meta" }],
@@ -79,5 +80,17 @@ describe("skill run view", () => {
   it("labels a raised Action's status and falls back for an unknown one", () => {
     expect(actionLook("to_review")).toEqual({ tone: "neutral", word: "To review" });
     expect(actionLook("something_else")).toEqual({ tone: "neutral", word: "Unknown" });
+  });
+});
+
+describe("refusalText", () => {
+  it("names the server's reason for not starting a run", () => {
+    expect(refusalText(undefined)).toBe(NOT_SENT);
+    expect(refusalText({ error: { code: "unavailable", fields: [] } })).toBe(
+      "The job queue did not answer, so nothing was queued. Try again in a minute.",
+    );
+    expect(
+      refusalText({ error: { code: "conflict" }, refused: { reason: "daily_cap", message: "Cap reached." } }),
+    ).toBe("Cap reached.");
   });
 });
