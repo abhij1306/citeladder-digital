@@ -44,7 +44,11 @@ import {
 import { campaignFingerprint, matchOrders } from "./match/job.ts";
 import { refreshAds } from "./refresh/ads.ts";
 import { refreshContacts, refreshOrders, refreshProducts, type RefreshScope } from "./refresh/shopify.ts";
+import type { PullSource } from "@citeladder/adapters/competitor-ads";
+import { pullCompetitorAds } from "./writers/competitor-pull.ts";
 import { checkConnections, type ConnectionProbe } from "./writers/connections.ts";
+import { attributeFlows } from "./writers/flow-attribution.ts";
+import { updateSegmentMembership } from "./writers/segments.ts";
 import { pullVisibility, type VisibilityReader } from "./writers/visibility.ts";
 
 export const JOB_NAMES = [
@@ -53,7 +57,10 @@ export const JOB_NAMES = [
   "ingest_wait",
   "pull_engines",
   "pull_citeladder",
+  "pull_competitor_ads",
   "check_connections",
+  "update_segments",
+  "attribute_flows",
   "refresh",
   "match_orders",
   "agent_run",
@@ -97,6 +104,7 @@ export type EnqueueFollowUp = (job: FollowUp) => Promise<void>;
 export type WriterSources = {
   readonly connectionProbe: ConnectionProbe;
   readonly citeladder: VisibilityReader | null;
+  readonly competitorPulls: readonly PullSource[];
 };
 
 export type JobDeps = {
@@ -221,7 +229,11 @@ async function refresh(deps: JobDeps, run: ClientRun): Promise<JobCounts> {
   const contacts = await refreshContacts(scope);
   const ads = await refreshAds(scope);
   const rematchAll = run.retried || before !== (await campaignFingerprint(deps.db, tables));
-  await deps.enqueue("match_orders", { clientId: run.clientId, after: run.id, rematchAll });
+  await Promise.all(
+    (["match_orders", "update_segments", "attribute_flows"] as const).map((name) =>
+      deps.enqueue(name, { clientId: run.clientId, after: run.id, rematchAll }),
+    ),
+  );
   return {
     products: rowsOf(products),
     orders: rowsOf(orders),
@@ -274,6 +286,11 @@ async function pullEngines(deps: JobDeps, run: ClientRun): Promise<JobCounts> {
   if (run.retried || before !== (await campaignFingerprint(deps.db, tables))) {
     await deps.enqueue("match_orders", { clientId: run.clientId, after: run.id, rematchAll: true });
   }
+  await Promise.all(
+    (["update_segments", "attribute_flows"] as const).map((name) =>
+      deps.enqueue(name, { clientId: run.clientId, after: run.id, rematchAll: false }),
+    ),
+  );
   const result = messaging.kind === "skipped" ? crmSocial.kind : messaging.kind;
   return { ...countsOf(messaging), ...countsOf(crmSocial), result };
 }
@@ -317,6 +334,19 @@ async function dispatch(deps: JobDeps, run: ClientRun): Promise<JobCounts> {
       return pullEngines(deps, run);
     case "pull_citeladder":
       return pullVisibility({ db: deps.db, citeladder: deps.writers.citeladder }, run.clientId);
+    case "pull_competitor_ads":
+      return pullCompetitorAds(
+        { db: deps.db, sources: deps.writers.competitorPulls, logger: deps.logger, now: deps.now },
+        { clientId: run.clientId, timeZone: await clientTimeZone(deps.db, run.clientId) },
+      );
+    case "update_segments":
+      return updateSegmentMembership(deps.db, { clientId: run.clientId });
+    case "attribute_flows":
+      return attributeFlows(deps.db, {
+        clientId: run.clientId,
+        timeZone: await clientTimeZone(deps.db, run.clientId),
+        now: deps.now(),
+      });
     case "check_connections":
       return checkConnections({ db: deps.db, probe: deps.writers.connectionProbe, now: deps.now }, run.clientId);
     case "refresh":

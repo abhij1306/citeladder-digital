@@ -57,7 +57,7 @@ export function demoDeps(demo: DemoClient, agents: AgentDeps = NO_AGENTS): Omit<
     messagingSources: () => [],
     crmSocialSources: () => NO_CRM_SOCIAL,
     executionTargets: () => NO_TARGETS,
-    writers: { connectionProbe: NO_PROBE, citeladder: null },
+    writers: { connectionProbe: NO_PROBE, citeladder: null, competitorPulls: [] },
     contactKeySecret: TEST_CONTACT_SECRET,
     logger: createLogger("worker-test", () => undefined),
     now: () => TEST_NOW,

@@ -28,6 +28,7 @@ import {
   type FlowChange,
   type FlowRow,
 } from "@citeladder/db";
+import { updateSegmentMembership } from "../writers/segments.ts";
 
 export type EngineWriteDeps = {
   readonly db: Database;
@@ -203,6 +204,10 @@ export async function writeSegment(
         clientId: request.clientId,
         segment: { segmentId: result.ref, name: request.segment.name, rule: { kind: "filters", filters } },
       });
+      await updateSegmentMembership(deps.db, { clientId: request.clientId, segmentIds: [result.ref] }).catch(
+        (error: unknown) =>
+          deps.logger.warn("segment membership not updated", { clientId: request.clientId, error: String(error) }),
+      );
     }
     return result;
   } catch (error) {

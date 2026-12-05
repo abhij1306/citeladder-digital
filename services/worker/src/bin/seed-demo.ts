@@ -47,6 +47,8 @@ const SEED_JOBS: readonly JobName[] = [
   "pull_engines",
   "pull_citeladder",
   "refresh",
+  "update_segments",
+  "attribute_flows",
   "match_orders",
 ];
 const HOST = "127.0.0.1";
@@ -136,6 +138,7 @@ function demoWriters(mocksOrigin: string): WriterSources {
   return {
     connectionProbe: NO_PROBE,
     citeladder: http === null ? null : ({ projectId, week }) => visibilityRun({ http, projectId }, week),
+    competitorPulls: [],
   };
 }
 

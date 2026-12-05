@@ -1,4 +1,5 @@
 import { citeladderHttpFromEnv, visibilityRun } from "@citeladder/adapters/citeladder";
+import { competitorAdSourcesFromEnv } from "@citeladder/adapters/competitor-ads";
 import type { EngineHttp } from "@citeladder/adapters/kit";
 import type { Database } from "@citeladder/db";
 import type { EngineSettings } from "../engine-sources.ts";
@@ -39,5 +40,6 @@ export function writerSourcesFromEnv(
   return {
     connectionProbe: skippingFixtures(connectionProbeFromEnv(env, deps), deps.fixtureClient),
     citeladder: citeladderReader(env, deps.settings),
+    competitorPulls: competitorAdSourcesFromEnv(env, deps.settings).pulls,
   };
 }
