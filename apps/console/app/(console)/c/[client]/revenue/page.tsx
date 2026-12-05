@@ -114,7 +114,7 @@ function RevenueTruth({ view }: Readonly<{ view: RevenueView }>) {
       {view.summary === null ? null : <SummaryBanner summary={view.summary} />}
       <KpiRow>
         {view.kpis.map((kpi) => (
-          <Stat key={kpi.label} label={kpi.label} value={<Value value={kpi.value} />} hint={kpi.hint} />
+          <Stat key={kpi.label} label={kpi.label} value={<Value value={kpi.value} spelled />} hint={kpi.hint} />
         ))}
       </KpiRow>
       <div className="grid min-w-0 grid-cols-1 items-start gap-4 xl:grid-cols-3">

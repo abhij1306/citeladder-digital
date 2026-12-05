@@ -1,6 +1,6 @@
 {
   "kind": "positive",
-  "description": "AC blankets, summer prospecting claims 41 % more orders than match Shopify while Google Shopping returns more per rupee and loses impressions to budget",
+  "description": "AC blankets, summer prospecting claims 41% more orders than match Shopify while Google Shopping returns more per rupee and loses impressions to budget",
   "as_of": "2026-12-01",
   "inputs": {
     "campaign": "meta:120000001001",
@@ -53,11 +53,11 @@
       "est_impact_paise_month": 4065000,
       "impact_kind": "revenue",
       "confidence": "medium",
-      "finding": "Meta claims 58 orders for AC blankets, summer prospecting in 14 days; 41 match Shopify (41 % over-claimed). Matched return is 2.11 on Meta vs 4.82 on Shopping: knitted bed cover sets, which loses 22 % of impressions to budget.",
+      "finding": "Meta claims 58 orders for AC blankets, summer prospecting in 14 days; 41 match Shopify (41% over-claimed). Matched return is 2.11 on Meta vs 4.82 on Shopping: knitted bed cover sets, which loses 22% of impressions to budget.",
       "reasoning": [
         "Matched orders, not platform claims, decide where the next rupee earns more.",
         "Shopping returns 2.71 more matched revenue per rupee and is capped by budget, so extra budget can be spent.",
-        "The amount is 20 % of the Meta campaign's monthly spend, small enough to reverse after the 14-day measurement."
+        "The amount is 20% of the Meta campaign's monthly spend, small enough to reverse after the 14-day measurement."
       ],
       "evidence": [
         {
@@ -132,11 +132,11 @@
   ],
   "expected_fingerprints": ["skill:budget_shift:meta:120000001001>google:5000001001"],
   "report": {
-    "answer": "AC blankets, summer prospecting claimed 41 % more orders than match Shopify and returned 2.11 on matched orders, against 4.82 on Shopping: knitted bed cover sets, so moving budget to Shopping is proposed.",
+    "answer": "AC blankets, summer prospecting claimed 41% more orders than match Shopify and returned 2.11 on matched orders, against 4.82 on Shopping: knitted bed cover sets, so moving budget to Shopping is proposed.",
     "findings": [
       {
         "title": "What did not work: AC blankets, summer prospecting",
-        "detail": "Meta claims 58 orders and 41 match Shopify, 41 % over-claimed, a matched return of 2.11 on ₹35,000 of spend.",
+        "detail": "Meta claims 58 orders and 41 match Shopify, 41% over-claimed, a matched return of 2.11 on ₹35,000 of spend.",
         "evidence": [
           {
             "source": "sql",
@@ -157,7 +157,7 @@
       },
       {
         "title": "What worked: Shopping: knitted bed cover sets",
-        "detail": "27 matched orders and a matched return of 4.82, while it lost 21.79 % of impressions to budget.",
+        "detail": "27 matched orders and a matched return of 4.82, while it lost 21.79% of impressions to budget.",
         "evidence": [
           {
             "source": "sql",

@@ -148,7 +148,7 @@ export default async function ActionsPage({ params, searchParams }: Readonly<Pag
           </TabsList>
           <KpiRow>
             {view.kpis.map((kpi) => (
-              <Stat key={kpi.label} label={kpi.label} value={<Value value={kpi.value} />} hint={kpi.hint} />
+              <Stat key={kpi.label} label={kpi.label} value={<Value value={kpi.value} spelled />} hint={kpi.hint} />
             ))}
           </KpiRow>
           {view.tabs.map((tab) => (

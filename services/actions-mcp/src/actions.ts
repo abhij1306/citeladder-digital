@@ -2,6 +2,7 @@ import {
   actionSchema,
   LIMITS,
   OPEN_ACTION_STATUSES,
+  tidyPercents,
   PERSON_ONLY_PROPOSALS,
   type ActionInput,
   type CheckKey,
@@ -157,9 +158,13 @@ async function duplicateRejections(tx: Tx, action: ActionInput): Promise<readonl
   return [
     {
       rule: "recently_declined",
-      reason: `A marketer declined "${action.fingerprint}" on ${declined.at.toISOString().slice(0, 10)}${because} and no evidence number has moved by 20 % or more since. Do not raise it again within ${DECLINE_WINDOW_DAYS} days unless the numbers change.`,
+      reason: `A marketer declined "${action.fingerprint}" on ${declined.at.toISOString().slice(0, 10)}${because} and no evidence number has moved by 20% or more since. Do not raise it again within ${DECLINE_WINDOW_DAYS} days unless the numbers change.`,
     },
   ];
+}
+
+function tidyBrief(proposal: ActionInput["proposal"]): ActionInput["proposal"] {
+  return "brief" in proposal ? { ...proposal, brief: tidyPercents(proposal.brief) } : proposal;
 }
 
 function runColumn(owner: RunOwner) {
@@ -174,15 +179,15 @@ async function insertAction(tx: Tx, action: ActionInput, run: { readonly id: str
       clientId: action.client_id,
       checkKey: action.check,
       ...(run.owner.kind === "check" ? { runId } : { skillRunId: runId }),
-      title: action.title,
+      title: tidyPercents(action.title),
       priority: action.priority,
       estImpactPaiseMonth: action.est_impact_paise_month,
       impactKind: action.impact_kind,
       confidence: action.confidence,
-      finding: action.finding,
+      finding: tidyPercents(action.finding),
       evidence: action.evidence,
-      reasoning: action.reasoning,
-      proposal: action.proposal,
+      reasoning: action.reasoning.map(tidyPercents),
+      proposal: tidyBrief(action.proposal),
       measurement: action.measurement,
       fingerprint: action.fingerprint,
     })

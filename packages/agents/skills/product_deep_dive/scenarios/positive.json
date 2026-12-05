@@ -1,6 +1,6 @@
 {
   "kind": "positive",
-  "description": "ZOLA Natural Melange set has 3 units left and an 18 % return rate while a retargeting campaign still spends on it",
+  "description": "ZOLA Natural Melange set has 3 units left and an 18% return rate while a retargeting campaign still spends on it",
   "as_of": "2026-12-01",
   "inputs": {
     "product": "8000000109",
@@ -50,7 +50,7 @@
       "est_impact_paise_month": 1800000,
       "impact_kind": "protects_spend",
       "confidence": "high",
-      "finding": "ZOLA Natural Melange set has 3 units left and an 18 % return rate, while ZOLA king set, retargeting spent ₹8,400 on it in 14 days.",
+      "finding": "ZOLA Natural Melange set has 3 units left and an 18% return rate, while ZOLA king set, retargeting spent ₹8,400 on it in 14 days.",
       "reasoning": [
         "Ads keep paying for clicks on a product that can sell out within days.",
         "Returns above the threshold eat the margin the ads are buying.",
@@ -106,7 +106,7 @@
   ],
   "expected_fingerprints": ["skill:pause_ads:8000000109"],
   "report": {
-    "answer": "ZOLA Natural Melange set has 3 units left and an 18.2 % return rate while ZOLA king set, retargeting still sells it, so pausing those ads is proposed.",
+    "answer": "ZOLA Natural Melange set has 3 units left and an 18.2% return rate while ZOLA king set, retargeting still sells it, so pausing those ads is proposed.",
     "findings": [
       {
         "title": "Margin after ads",
@@ -132,7 +132,7 @@
       },
       {
         "title": "Stock and returns",
-        "detail": "3 units in stock and a return rate of 18.2 %.",
+        "detail": "3 units in stock and a return rate of 18.2%.",
         "evidence": [
           {
             "source": "sql",

@@ -13,6 +13,12 @@ export type Absent = { readonly kind: "absent"; readonly reason: AbsenceReason }
 export type Shown = { readonly kind: "shown"; readonly text: string };
 export type Display = Absent | Shown;
 
+const SPACED_PERCENT = /(\d)\s+%/gu;
+
+export function tidyPercents(text: string): string {
+  return text.replaceAll(SPACED_PERCENT, "$1%");
+}
+
 export function display<T>(value: T | null, how: { format: (value: T) => string; whenNull: AbsenceReason }): Display {
   return value === null ? { kind: "absent", reason: how.whenNull } : { kind: "shown", text: how.format(value) };
 }

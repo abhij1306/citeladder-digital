@@ -458,6 +458,17 @@ function platformTables(result: Readonly<Record<string, unknown>>, meta: { key: 
   return Object.keys(summary).length > 0 || tables.length === 0 ? [tableOf([summary], meta), ...tables] : tables;
 }
 
+const EVIDENCE_FLOORS = { identity: 160, text: 128, numeric: 88 } as const;
+
+export function evidenceFloor(column: { readonly numeric: boolean }, index: number): number {
+  if (index === 0) return EVIDENCE_FLOORS.identity;
+  return column.numeric ? EVIDENCE_FLOORS.numeric : EVIDENCE_FLOORS.text;
+}
+
+export function evidenceMinWidth(columns: EvidenceTable["columns"]): number {
+  return columns.reduce((sum, column, index) => sum + evidenceFloor(column, index), 0);
+}
+
 export function evidenceTables(evidence: readonly Evidence[]): EvidenceTable[] {
   return evidence.flatMap((item, index) => {
     const key = `${item.source}-${index}`;

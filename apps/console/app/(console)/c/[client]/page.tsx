@@ -246,7 +246,7 @@ export default async function ClientHomePage({ params, searchParams }: Readonly<
               <Stat
                 key={kpi.label}
                 label={kpi.label}
-                value={<Value value={kpi.value} />}
+                value={<Value value={kpi.value} spelled />}
                 hint={kpi.hint}
                 {...(kpi.change === undefined ? {} : { change: kpi.change })}
               />

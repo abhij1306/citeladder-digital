@@ -24,12 +24,12 @@
 - Visual rules (enforce in review; full list in the `design-head` skill):
   - Buttons: primary action buttons accent-filled in the AA-deep shade with subtle depth (faint gradient, soft low shadow); all other buttons surface with the soft control edge, or ghost. Status chips flat.
   - Accent otherwise marks "this client, here" only: client series, current nav item, tab or step, AI tint `accent-soft`. Never a link, status or focus ring.
-  - Type roles via one `Text` component: page title 20/28 regular display face; heading 16/24 semibold; subheading 14/20 semibold; body 14/20; label 14/20 medium; caption 12/16; figure 24/32 semibold tabular; code 13/20 mono. Weights 400/500/600. Two text inks.
+  - Type roles via one `Text` component: page title 20/28 regular display face; heading 16/24 medium; subheading 14/20 medium; body 14/20; label 14/20 medium; caption 12/16; figure 24/32 medium tabular; code 13/20 mono. Weights 400/500 only (500 cap). Two text inks.
   - Spacing 2/4/8/12/16/24/32/48/64; page padding 24 inline, 16 block; controls 24/32/44; tabs 32; table head 36, rows 40; radius ≤ 8 px, inner parts unrounded.
   - Metric cards: two rows (label with info hint, value with change); columns from the figure count. Counts in brackets on tabs ("To review (12)"). Status colours always paired with a glyph and a word.
   - Dark theme: near-neutral greys from `#131211`, each layer slightly lighter with its edge.
   - Component reference: monday.com's Vibe design system.
-- Fonts: Geist (UI and figures, tabular), Geist Mono (code, ids), Cal Sans (page titles only), self-hosted via `next/font`; face names in one config.
+- Fonts: Geist (UI and figures, tabular), Geist Mono (code, ids), Instrument Sans (page titles only), self-hosted via `next/font`; face names in one config.
 - Charts: shadcn charts (Recharts). BoardUI (boardui.com and its free MIT repo) is the main visual inspiration for chart cards, dashboard density and overall look; do not copy its Pro components.
 - Light and dark themes; theme switch in the user menu.
 

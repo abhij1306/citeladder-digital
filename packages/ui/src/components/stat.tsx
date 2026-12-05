@@ -19,7 +19,7 @@ export function Stat({ label, value, hint, change, className }: Readonly<StatPro
         {hint ? <InfoHint label={`About ${label}`}>{hint}</InfoHint> : null}
       </dt>
       <dd className="m-0 flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
-        <span className="text-2xl leading-8 font-semibold text-foreground tabular-nums">{value}</span>
+        <span className="text-2xl leading-8 font-medium text-foreground tabular-nums">{value}</span>
         {change ? <Delta change={change} className="self-center" /> : null}
       </dd>
     </div>
