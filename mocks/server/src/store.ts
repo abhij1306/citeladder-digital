@@ -1,5 +1,6 @@
 import { generateDemo } from "../../fixtures/generate.ts";
 import { generateMarketplaceDemo } from "../../fixtures/marketplaces.ts";
+import { amazonAdsFromDemo } from "./amazon-ads-data.ts";
 import { amazonSpFromDemo } from "./amazon-sp-data.ts";
 import { emptyDataset, loadSeedDataset, type MockDataset } from "./dataset.ts";
 
@@ -63,6 +64,7 @@ export const PLATFORM_PREFIXES = [
   "/citeladder",
   "/flipkart",
   "/amazon-sp",
+  "/amazon-ads",
 ] as const;
 
 const FIRST_ID = 900_000_001;
@@ -84,7 +86,13 @@ function builtInDatasets(): ReadonlyMap<string, DatasetSource> {
   };
   let demo: MockDataset | undefined;
   const loadDemo = () => {
-    demo ??= { ...generateDemo().dataset, amazonSp: amazonSpFromDemo(generateMarketplaceDemo()) };
+    if (demo !== undefined) return demo;
+    const marketplaces = generateMarketplaceDemo();
+    demo = {
+      ...generateDemo().dataset,
+      amazonSp: amazonSpFromDemo(marketplaces),
+      amazonAds: amazonAdsFromDemo(marketplaces),
+    };
     return demo;
   };
   return new Map<string, DatasetSource>([

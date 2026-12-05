@@ -1,0 +1,59 @@
+{
+  "kind": "negative",
+  "description": "Every term sells or stays under the spend floor, stock covers more than a week, Kelp Brown is under break-even and no campaign is capped, so nothing is raised",
+  "as_of": "2026-12-01",
+  "fixture": [
+    "insert into products (product_id, title, handle, mrp_paise, cost_paise, stock, status) values ('8000000103', 'Zig Zag Kelp Brown knitted king bed cover set (6 pcs)', 'zig-zag-kelp-brown-king', 1299900, 480629, 30, 'active'), ('8000000107', 'Knitted cotton AC blanket, double', 'knitted-cotton-ac-blanket-double', 179900, 89802, 60, 'active'), ('8000000105', 'Cushion cover set of 5', 'cushion-cover-set-of-5', 199900, 74655, 200, 'active')",
+    "insert into listings (channel, product_id, channel_product_id, price_paise, mrp_paise, stock, status, observed_at) values ('amazon', '8000000103', 'B0DHTKELP1', 1249900, 1299900, 20, 'active', timestamptz '2026-11-30 12:00:00+00'), ('amazon', '8000000107', 'B0DHTACBL1', 169900, 179900, 60, 'active', timestamptz '2026-11-30 12:00:00+00'), ('amazon', '8000000105', 'B0DHTCUSH1', 189900, 199900, 200, 'active', timestamptz '2026-11-30 12:00:00+00')",
+    "insert into campaigns (platform, campaign_id, name, objective, status, daily_budget_paise) values ('amazon_ads', '310000000001', 'SP | Zig Zag Kelp Brown | manual', 'SPONSORED_PRODUCTS', 'ENABLED', 150000), ('amazon_ads', '310000000002', 'SP | AC blanket | auto', 'SPONSORED_PRODUCTS', 'ENABLED', 40000), ('amazon_ads', '310000000003', 'SP | Cushion covers | manual', 'SPONSORED_PRODUCTS', 'ENABLED', 30000)",
+    "insert into ad_daily (platform, campaign_id, ad_id, date, spend_paise, impressions, clicks, platform_orders, platform_revenue_paise, product_id) select 'amazon_ads', a.campaign_id, a.ad_id, date '2026-11-16' + g, a.spend, a.spend / 12, a.spend / 1400, case when a.every or g in (5, 12) then a.orders else 0 end, case when a.every or g in (5, 12) then a.orders * a.price else 0 end, a.product_id from generate_series(1, 14) g cross join (values ('310000000001', '320000000001', 50000, false, 1, 1249900, '8000000103'), ('310000000002', '320000000002', 30000, true, 1, 169900, '8000000107'), ('310000000003', '320000000003', 20000, true, 2, 189900, '8000000105')) a(campaign_id, ad_id, spend, every, orders, price, product_id)",
+    "insert into search_term_daily (platform, campaign_id, search_term, date, spend_paise, impressions, clicks, platform_orders, platform_revenue_paise) select 'amazon_ads', t.campaign_id, t.term, date '2026-11-16' + g, t.spend, t.spend / 12, t.spend / 1400, case when t.sells and g in (5, 12) then 1 else 0 end, case when t.sells and g in (5, 12) then t.price else 0 end from generate_series(1, 14) g cross join (values ('310000000001', 'king size bed cover set', 40000, true, 1249900), ('310000000001', 'bed cover', 2000, false, 0), ('310000000003', 'cushion cover set of 5', 15000, true, 189900)) t(campaign_id, term, spend, sells, price)",
+    "insert into orders (order_id, created_at, total_paise, financial_status, channel) select 'amz-kelp-' || g, timestamptz '2026-11-17 06:00:00+00' + (g * 3) * interval '1 day', 1249900, 'paid', 'amazon' from generate_series(1, 4) g union all select 'amz-ac-' || g, timestamptz '2026-11-17 06:00:00+00' + (g - 1) * interval '1 day', 169900, 'paid', 'amazon' from generate_series(1, 14) g union all select 'amz-cush-' || g, timestamptz '2026-11-17 06:00:00+00' + ((g - 1) % 14) * interval '1 day', 189900, 'paid', 'amazon' from generate_series(1, 28) g",
+    "insert into order_lines (order_id, line_no, product_id, qty, price_paise) select order_id, 1, case when order_id like 'amz-kelp-%' then '8000000103' when order_id like 'amz-ac-%' then '8000000107' else '8000000105' end, 1, total_paise from orders where channel = 'amazon'",
+    "insert into marketplace_fees (fee_id, channel, order_id, line_no, posted_at, commission_paise, fixed_fee_paise, shipping_paise) select 'fee-' || o.order_id, 'amazon', o.order_id, 1, o.created_at + interval '2 days', case when o.order_id like 'amz-kelp-%' then 190000 when o.order_id like 'amz-ac-%' then 25000 else 20000 end, case when o.order_id like 'amz-kelp-%' then 6000 else 2000 end, case when o.order_id like 'amz-kelp-%' then 14000 when o.order_id like 'amz-ac-%' then 8000 else 6000 end from orders o where o.channel = 'amazon'"
+  ],
+  "calls": [
+    {
+      "server": "actions",
+      "tool": "actions.list_open",
+      "arguments": {
+        "check": "marketplace_ads"
+      },
+      "expect": {
+        "count": 0
+      }
+    },
+    {
+      "server": "warehouse",
+      "tool": "sql.query",
+      "arguments": {
+        "sql": "select 'amazon_ads:' || s.campaign_id as campaign, c.name, s.search_term, count(distinct s.date) as days, sum(s.spend_paise) as spend_paise, sum(s.clicks) as clicks from search_term_daily s join campaigns c on c.platform = s.platform and c.campaign_id = s.campaign_id where s.platform = 'amazon_ads' and s.date >= date '2026-12-01' - 14 and s.date < date '2026-12-01' group by s.campaign_id, c.name, s.search_term having sum(s.platform_orders) = 0 and sum(s.spend_paise) >= 30000 order by campaign, spend_paise desc"
+      },
+      "expect": {
+        "row_count": 0
+      }
+    },
+    {
+      "server": "warehouse",
+      "tool": "sql.query",
+      "arguments": {
+        "sql": "with window_ads as (select campaign_id, product_id, date, spend_paise, platform_revenue_paise from ad_daily where platform = 'amazon_ads' and date >= date '2026-12-01' - 14 and date < date '2026-12-01'), budget as (select d.campaign_id, count(*) as days, count(*) filter (where d.spend_paise >= c.daily_budget_paise * 90 / 100.0) as capped_days from (select campaign_id, date, sum(spend_paise) as spend_paise from window_ads group by campaign_id, date) d join campaigns c on c.platform = 'amazon_ads' and c.campaign_id = d.campaign_id group by d.campaign_id), by_product as (select campaign_id, product_id, sum(spend_paise) as spend_paise, sum(platform_revenue_paise) as ad_sales_paise from window_ads group by campaign_id, product_id) select 'amazon_ads:' || b.campaign_id as campaign, c.name, m.title, c.daily_budget_paise, k.days, k.capped_days, b.spend_paise, b.ad_sales_paise, round(100.0 * b.spend_paise / nullif(b.ad_sales_paise, 0), 1) as acos_pct, round(100.0 * (m.revenue_paise - m.fees_paise - m.cost_paise * m.units) / nullif(m.revenue_paise, 0), 1) as break_even_acos_pct from by_product b join campaigns c on c.platform = 'amazon_ads' and c.campaign_id = b.campaign_id join budget k on k.campaign_id = b.campaign_id join v_product_margin_by_channel(date '2026-12-01' - 14, date '2026-12-01') m on m.channel = 'amazon' and m.product_id = b.product_id order by campaign"
+      },
+      "expect": {
+        "row_count": 3
+      }
+    },
+    {
+      "server": "warehouse",
+      "tool": "sql.query",
+      "arguments": {
+        "sql": "select 'amazon_ads:' || d.campaign_id as campaign, s.product_id, s.title, s.stock, s.units_sold, round(s.days_cover::numeric, 1) as days_cover, (select count(distinct a.product_id) from ad_daily a where a.platform = 'amazon_ads' and a.campaign_id = d.campaign_id and a.date >= date '2026-12-01' - 14 and a.date < date '2026-12-01') as products from v_stock_cover(date '2026-12-01', 14) s join (select distinct campaign_id, product_id from ad_daily where platform = 'amazon_ads' and date = date '2026-12-01' - 1 and spend_paise > 0) d on d.product_id = s.product_id where s.channel = 'amazon' and s.days_cover < 7 order by s.days_cover"
+      },
+      "expect": {
+        "row_count": 0
+      }
+    }
+  ],
+  "actions": [],
+  "expected_fingerprints": []
+}

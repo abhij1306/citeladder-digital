@@ -1,0 +1,11 @@
+{
+  "schedule_cron": "30 6 * * *",
+  "token_budget": 150000,
+  "thresholds": {
+    "window_days": 14,
+    "min_term_spend_paise": 30000,
+    "low_cover_days": 7,
+    "budget_capped_share_pct": 90,
+    "capped_acos_margin_pct": 50
+  }
+}

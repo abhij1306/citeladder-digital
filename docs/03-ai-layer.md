@@ -69,7 +69,7 @@ Defined once as zod in `packages/core/action.ts`, exported as JSON Schema for ac
 ```
 
 `proposal.type` ∈ `budget_shift`, `pause_ads`, `resume_ads`, `fix_listing`, `fix_price`, `content_brief`, `bid_change`, `retire_creative`, `creative_brief`, `create_flow`, `segment_campaign`, `copy_change`, `investigate`, `test_plan`.
-`proposal.executor` ∈ `meta_mcp`, `manual_google`, `manual_other`, `n8n_flow`, `listmonk`, `chatwoot`, `none`.
+`proposal.executor` ∈ `meta_mcp`, `amazon_ads`, `manual_google`, `manual_other`, `n8n_flow`, `listmonk`, `chatwoot`, `none`.
 
 ### Rules actions-mcp enforces (reject with a reason the agent can act on)
 
@@ -95,6 +95,7 @@ All live in `packages/agents/<check_key>/` with `instructions.md`, `tools.json`,
 | `lifecycle_gaps` | Fri 06:00 | sql | Segment ≥ 500 reachable contacts with no flow; flow conversion < half of 30-day median | create_flow → n8n_flow; segment_campaign → listmonk / chatwoot |
 | `budget_anomalies` | hourly | sql | Daily spend or CPA moves ≥ 50 % from its 14-day median | investigate → none |
 | `incrementality_plan` | quarterly (1 Jan/Apr/Jul/Oct) | sql | ≥ 104 weeks of spend history and a channel ≥ 20 % of spend | test_plan → none |
+| `marketplace_ads` | daily 06:30 | sql | Amazon search term with spend ≥ ₹300 and no orders in 14 days; ACoS above break-even ACoS after fees; ads spending on a product under 7 days of Amazon stock cover; campaign budget-capped every day at ≤ 50 % of break-even ACoS (shift from the worst campaign above break-even). Sales attributed by the marketplace are never mixed with matched Shopify orders | add_negative / bid_change / pause_ads / budget_shift → amazon_ads |
 | `competitor_ads` | Mon 07:00 | sql (view `competitor_ads`), citeladder | An angle ≥ 3 competitors run for ≥ 30 days with no live creative of ours leading with it; nothing when no ad was captured or re-checked in the 7 days before `as_of` (thin coverage); at most 2 per run | creative_brief → none |
 
 `instructions.md` structure for every check: role (one paragraph), the data to look at (tables and columns), the method as numbered steps with the SQL patterns to use, the thresholds (templated), what makes a good Action, what never to propose, output = `actions.create` calls only. Include the client's last 10 decline reasons for this check from context.
@@ -106,6 +107,7 @@ All live in `packages/agents/<check_key>/` with `instructions.md`, `tools.json`,
 3. Console: approve (optionally edit numeric proposal fields) / decline (reason required, chosen from a list + free text).
 4. `execute_action`:
    - `meta_mcp`: one-shot execution with write scope for exactly the approved change (adapter `metaAds.applyBudget` / `pauseAd`), result into `action_events`.
+   - `amazon_ads`: the same for Amazon campaigns (`amazon_ads:<campaign id>`): `addNegativeKeywords` (negative exact, only the missing terms), `changeBids` (enabled keyword and target bids of the campaign by `change_pct`, floor ₹1, once per key), `pauseCampaign`, `setCampaignBudget` (budget shift between two Amazon campaigns from the last sync's budgets). Each re-reads the campaign first and aborts `drifted` when it is gone, archived, paused (bids) or its budget moved.
    - `listmonk` / `chatwoot` / `n8n_flow`: adapter call (schedule campaign, enable flow template).
    - `manual_*`: Action shows a task card with steps; worker detects completion from the next sync (budget changed, price matches) and marks `executed`.
    - `none`: marked executed when the marketer clicks "Done".

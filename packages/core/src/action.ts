@@ -25,6 +25,7 @@ export type ProposalType = (typeof PROPOSAL_TYPES)[number];
 
 export const EXECUTORS = [
   "meta_mcp",
+  "amazon_ads",
   "manual_google",
   "manual_other",
   "n8n_flow",
@@ -66,7 +67,7 @@ export const proposalSchema = z.discriminatedUnion("type", [
   z
     .object({
       type: z.literal("budget_shift"),
-      executor: z.enum(["meta_mcp", "manual_google", "manual_other"]),
+      executor: z.enum(["meta_mcp", "amazon_ads", "manual_google", "manual_other"]),
       from: ref,
       to: ref,
       amount_paise_month: positivePaise,
@@ -74,12 +75,12 @@ export const proposalSchema = z.discriminatedUnion("type", [
     .refine((proposal) => proposal.from !== proposal.to, { path: ["to"], message: "to must differ from from" }),
   z.object({
     type: z.literal("pause_ads"),
-    executor: z.enum(["meta_mcp", "manual_google", "manual_other"]),
+    executor: z.enum(["meta_mcp", "amazon_ads", "manual_google", "manual_other"]),
     targets: z.array(ref).min(1).max(LIMITS.proposalTargets),
   }),
   z.object({
     type: z.literal("resume_ads"),
-    executor: z.enum(["meta_mcp", "manual_google", "manual_other"]),
+    executor: z.enum(["meta_mcp", "amazon_ads", "manual_google", "manual_other"]),
     targets: z.array(ref).min(1).max(LIMITS.proposalTargets),
   }),
   z.object({
@@ -103,7 +104,7 @@ export const proposalSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("content_brief"), executor: z.literal("none"), topic: ref, ...briefFields }),
   z.object({
     type: z.literal("bid_change"),
-    executor: z.literal("manual_google"),
+    executor: z.enum(["manual_google", "amazon_ads"]),
     target: ref,
     change_pct: z
       .number()
@@ -113,7 +114,7 @@ export const proposalSchema = z.discriminatedUnion("type", [
   }),
   z.object({
     type: z.literal("add_negative"),
-    executor: z.literal("manual_google"),
+    executor: z.enum(["manual_google", "amazon_ads"]),
     campaign: ref,
     terms: z.array(ref).min(1).max(LIMITS.proposalTargets),
   }),

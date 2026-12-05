@@ -1,3 +1,4 @@
+import { amazonAdsFromEnv, type AmazonAdsConfig } from "@citeladder/adapters/amazon-ads";
 import { assetStoreFromEnv, type AssetStore } from "@citeladder/adapters/asset-store";
 import { chatwootAccount, chatwootHttpFromEnv, type ChatwootConfig } from "@citeladder/adapters/chatwoot";
 import { blankToNull, memoryLedger, type HttpSettings, type IdempotencyLedger } from "@citeladder/adapters/kit";
@@ -20,6 +21,7 @@ export type FlowTarget = {
 
 export type ExecutionTargets = {
   readonly meta: MetaAdsConfig | null;
+  readonly amazonAds: AmazonAdsConfig | null;
   readonly listmonk: ListmonkConfig | null;
   readonly chatwoot: ChatwootConfig | null;
   readonly n8n: FlowTarget | null;
@@ -29,7 +31,14 @@ export type ExecutionTargets = {
 export type TargetScope = { readonly clientId: string; readonly timeZone: string };
 export type ExecutionTargetSource = (scope: TargetScope) => ExecutionTargets;
 
-export const NO_TARGETS: ExecutionTargets = { meta: null, listmonk: null, chatwoot: null, n8n: null, adAssets: null };
+export const NO_TARGETS: ExecutionTargets = {
+  meta: null,
+  amazonAds: null,
+  listmonk: null,
+  chatwoot: null,
+  n8n: null,
+  adAssets: null,
+};
 
 const credentialId = z.string().min(1);
 const credentialsSchema = z.strictObject({
@@ -46,6 +55,21 @@ function envSuffix(slug: string): string {
 function jsonEnv<T>(env: NodeJS.ProcessEnv, input: { readonly name: string; readonly schema: z.ZodType<T> }): T | null {
   const raw = blankToNull(env[input.name]);
   return raw === null ? null : input.schema.parse(JSON.parse(raw));
+}
+
+function amazonAdsTarget(
+  env: NodeJS.ProcessEnv,
+  input: { readonly clientSlug: string; readonly settings: HttpSettings; readonly ledger: IdempotencyLedger },
+): AmazonAdsConfig | null {
+  try {
+    return amazonAdsFromEnv(env, input);
+  } catch (error) {
+    input.settings.logger.warn("amazon ads is misconfigured", {
+      clientId: input.clientSlug,
+      reason: error instanceof Error ? error.message : String(error),
+    });
+    return null;
+  }
 }
 
 function adAssetStore(env: NodeJS.ProcessEnv, settings: HttpSettings): AssetStore | null {
@@ -77,6 +101,7 @@ export function executionTargetsFromEnv(
     const scope = { clientSlug: clientId, timeZone, now: settings.now };
     return {
       meta: meta === null ? null : { ...meta, ledger },
+      amazonAds: amazonAdsTarget(env, { clientSlug: clientId, settings, ledger }),
       listmonk: listmonkHttp === null ? null : { http: listmonkHttp, ...scope, ledger },
       chatwoot:
         chatwootHttp === null || account.kind !== "set"

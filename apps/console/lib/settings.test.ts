@@ -26,6 +26,7 @@ describe("agent schedules and costs as marketers read them", () => {
       ["Budget pacing and anomalies", "Hourly"],
       ["Incrementality plan", "Quarterly"],
       ["Competitor ads", "Weekly, Mon 07:00"],
+      ["Marketplace ads", "Daily 06:30"],
     ]);
   });
 

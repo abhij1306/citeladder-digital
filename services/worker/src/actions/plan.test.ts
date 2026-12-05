@@ -93,6 +93,45 @@ describe("execution plans for approved Actions", () => {
   });
 });
 
+describe("Amazon Ads execution plans", () => {
+  const kelp = "amazon_ads:310000000001";
+  const cushions = "amazon_ads:310000000003";
+
+  it("turns approved Amazon negatives, bids, pauses and budget shifts into adapter writes", () => {
+    expect(
+      planFor(action({ type: "add_negative", executor: "amazon_ads", campaign: kelp, terms: ["free bed sheet"] })),
+    ).toEqual({ kind: "amazon_negatives", campaignId: "310000000001", terms: ["free bed sheet"] });
+    expect(planFor(action({ type: "bid_change", executor: "amazon_ads", target: kelp, change_pct: -29 }))).toEqual({
+      kind: "amazon_bids",
+      campaignId: "310000000001",
+      changePct: -29,
+    });
+    expect(planFor(action({ type: "pause_ads", executor: "amazon_ads", targets: [cushions] }))).toEqual({
+      kind: "amazon_pause",
+      campaignIds: ["310000000003"],
+    });
+    expect(
+      planFor(
+        action({ type: "budget_shift", executor: "amazon_ads", from: kelp, to: cushions, amount_paise_month: 900_000 }),
+      ),
+    ).toEqual({ kind: "amazon_budget", from: kelp, to: cushions, dailyPaise: 30_000 });
+  });
+
+  it("refuses Amazon writes on refs that are not Amazon campaigns and leaves Google negatives to the marketer", () => {
+    expect(
+      planFor(action({ type: "pause_ads", executor: "amazon_ads", targets: ["meta:120000001001"] })),
+    ).toMatchObject({
+      kind: "refused",
+    });
+    expect(
+      planFor(action({ type: "add_negative", executor: "amazon_ads", campaign: "google:1", terms: ["x"] })),
+    ).toMatchObject({ kind: "refused" });
+    expect(
+      planFor(action({ type: "add_negative", executor: "manual_google", campaign: "google:1", terms: ["x"] })),
+    ).toEqual({ kind: "manual", detect: { kind: "marketer" } });
+  });
+});
+
 describe("measurement verdicts", () => {
   it("verifies a move in the metric's good direction of at least the minimum change", () => {
     expect(judge({ queryId: "matched_rev_by_campaign", before: 100, after: 120 })).toMatchObject({
@@ -102,6 +141,8 @@ describe("measurement verdicts", () => {
       changePct: 20,
     });
     expect(judge({ queryId: "campaign_cpa", before: 100, after: 80 }).status).toBe("verified");
+    expect(judge({ queryId: "search_term_waste", before: 112_000, after: 0 }).status).toBe("verified");
+    expect(judge({ queryId: "campaign_acos", before: 63.3, after: 70 }).outcome).toBe("no_effect");
     expect(judge({ queryId: "campaign_cpa", before: 100, after: 120 }).outcome).toBe("no_effect");
     expect(judge({ queryId: "matched_rev_by_campaign", before: 100, after: 102 }).outcome).toBe("no_effect");
   });

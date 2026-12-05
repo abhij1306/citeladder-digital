@@ -16,7 +16,7 @@ One Postgres 16 instance. Schemas:
 | --- | --- | --- |
 | clients | id (slug) | name, currency (`INR`), timezone (`Asia/Kolkata`), active, created_at |
 | users | id | email (unique), name, role (`admin`\|`marketer`), active |
-| connections | id | client_id, kind (`shopify`\|`google_ads`\|`meta_ads`\|`ga4`\|`citeladder`\|`listmonk`\|`chatwoot`\|`twenty`\|`n8n`\|`postiz`\|`whatsapp`\|`flipkart_seller`\|`report_upload`\|`amazon_sp`), external_ref (account/workspace/list id), method, scopes[], secret_ref, state (`healthy`\|`attention`\|`off`), last_sync_at, last_error |
+| connections | id | client_id, kind (`shopify`\|`google_ads`\|`meta_ads`\|`ga4`\|`citeladder`\|`listmonk`\|`chatwoot`\|`twenty`\|`n8n`\|`postiz`\|`whatsapp`\|`flipkart_seller`\|`report_upload`\|`amazon_sp`\|`amazon_ads`), external_ref (account/workspace/list id), method, scopes[], secret_ref, state (`healthy`\|`attention`\|`off`), last_sync_at, last_error |
 | checks | id | client_id, check_key, enabled, schedule_cron, thresholds (jsonb), token_budget |
 | agent_runs | id | client_id, check_key, started_at, finished_at, status (`running`\|`ok`\|`failed`\|`budget_stopped`), tokens_in, tokens_out, cost_usd_micros, actions_raised, error, transcript_ref |
 | actions | id (uuid) | client_id, check_key, title, priority (`high`\|`medium`\|`low`), est_impact_paise_month (nullable), impact_kind (`revenue`\|`protects_spend`\|`eligibility`\|`visibility`\|`conversion`\|`measurement`), confidence, finding, evidence (jsonb), reasoning (jsonb array), proposal (jsonb), measurement (jsonb), fingerprint, status (`to_review`\|`approved`\|`executing`\|`measuring`\|`verified`\|`no_effect`\|`declined`\|`failed`), owner_id, created_at, updated_at |
