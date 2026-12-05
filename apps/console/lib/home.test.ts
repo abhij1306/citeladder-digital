@@ -71,6 +71,7 @@ const data: HomeData = {
       },
     ],
   },
+  aiVisibility: { kind: "not_connected" },
 };
 
 describe("Home view", () => {
@@ -137,7 +138,7 @@ describe("Home view", () => {
   });
 
   it("fills the By channel table and adds AI answers as not connected", () => {
-    const rows = channelRows(data.channels);
+    const rows = channelRows(data.channels, { kind: "not_connected" });
     const text = (value: { kind: string; text?: string; reason?: string }) => value.text ?? `(${value.reason})`;
     expect(
       rows.map((row) => [
@@ -160,6 +161,17 @@ describe("Home view", () => {
         "CiteLadder",
       ],
     ]);
+  });
+
+  it("shows the latest CiteLadder mention rate on the AI answers row once visibility is read", () => {
+    const [waiting] = channelRows([], { kind: "no_week" });
+    expect(waiting?.reach).toEqual({ kind: "absent", reason: "not_measured" });
+    const [row] = channelRows([], { kind: "week", week: "2026-11-30", mentionRate: 0.122, topics: 9 });
+    expect(row?.reach).toEqual({ kind: "shown", text: "Named in 12% of answers" });
+    expect([row?.clicks, row?.orders, row?.revenue]).toEqual(
+      Array.from({ length: 3 }, () => ({ kind: "absent", reason: "not_measured" })),
+    );
+    expect(row?.spend).toEqual({ kind: "absent", reason: "not_applicable" });
   });
 
   it("labels running campaigns by channel and segment sizes by count", () => {

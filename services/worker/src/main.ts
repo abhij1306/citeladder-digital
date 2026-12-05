@@ -15,6 +15,7 @@ import { withStoredSecrets } from "./secret-env.ts";
 import { closeAll, createQueues, createWorkers } from "./queues.ts";
 import { syncSchedules } from "./schedules.ts";
 import { listenWebhookGate } from "./webhook-gate.ts";
+import { writerSourcesFromEnv } from "./writers/sources.ts";
 
 const SCHEDULE_SYNC_MS = 5 * 60_000;
 const STALE_RUN_MARGIN_MS = 5 * 60_000;
@@ -65,6 +66,12 @@ const workers = createWorkers(
       contactKeySecret: config.contactKeySecret,
     }),
     executionTargets: executionTargetsFromEnv(engineEnv, { fetch, logger, now: () => new Date() }),
+    writers: writerSourcesFromEnv(engineEnv, {
+      db: connection.db,
+      settings: { fetch, logger, now: () => new Date() },
+      contactKeySecret: config.contactKeySecret,
+      fixtureClient: (clientId) => config.ingestMode === "fixture" && isDemo(clientId),
+    }),
     contactKeySecret: config.contactKeySecret,
     logger,
     now: () => new Date(),
@@ -84,7 +91,7 @@ for (const queue of Object.values(queues)) queue.on("error", logBullmqError);
 
 async function syncActiveSchedules(): Promise<void> {
   const active = await connection.db
-    .select({ id: schema.clients.id, timezone: schema.clients.timezone })
+    .select({ id: schema.clients.id })
     .from(schema.clients)
     .where(eq(schema.clients.active, true));
   const enabled = await connection.db

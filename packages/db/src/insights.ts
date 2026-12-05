@@ -4,7 +4,7 @@ import { z } from "zod";
 import { cleanSchemaName } from "./clean.ts";
 import type { Database } from "./connection.ts";
 import { fromAdDraftColumn, skillTitleColumn } from "./action-board.ts";
-import { actions, agentRuns } from "./schema.ts";
+import { actions, agentRuns, connections } from "./schema.ts";
 
 const int = z.coerce.number().int();
 const nullableInt = int.nullable();
@@ -118,7 +118,33 @@ export type HomeData = {
   readonly running: readonly RunningCampaign[];
   readonly segments: readonly SegmentSize[];
   readonly review: ReviewQueue;
+  readonly aiVisibility: AiVisibility;
 };
+
+const aiVisibilitySchema = z
+  .object({ week: z.string(), mention_rate: z.coerce.number(), topics: int })
+  .transform((row) => ({ kind: "week" as const, week: row.week, mentionRate: row.mention_rate, topics: row.topics }));
+export type AiVisibility =
+  { readonly kind: "not_connected" } | { readonly kind: "no_week" } | z.output<typeof aiVisibilitySchema>;
+
+async function aiVisibility(db: Database, query: InsightQuery): Promise<AiVisibility> {
+  const [connected] = await db
+    .select({ id: connections.id })
+    .from(connections)
+    .where(and(eq(connections.clientId, query.clientId), eq(connections.kind, "citeladder")))
+    .limit(1);
+  if (connected === undefined) return { kind: "not_connected" };
+  const weekly = cleanObject(query.clientId, "visibility_weekly");
+  const rows = await db.execute(sql`
+    select week::text as week, avg(mention_rate) as mention_rate, count(*)::int as topics
+    from ${weekly}
+    where week = (
+      select max(week) from ${weekly}
+      where week <= ${query.period.to}::date and week > ${query.period.from}::date - 7
+    )
+    group by week`);
+  return rows.length === 0 ? { kind: "no_week" } : first(rows, aiVisibilitySchema);
+}
 
 export type CheckSummary = {
   readonly text: string;
@@ -208,7 +234,7 @@ export async function homeData(
   query: InsightQuery & { readonly previous: PeriodRange },
 ): Promise<HomeData> {
   const segments = cleanObject(query.clientId, "v_segment_summary");
-  const [orders, current, previous, channels, running, segmentRows, review] = await Promise.all([
+  const [orders, current, previous, channels, running, segmentRows, review, visibility] = await Promise.all([
     hasOrders(db, query.clientId),
     db.execute(sql`select * from ${viewCall(query, "v_home_kpis", query.period)}`),
     db.execute(sql`select * from ${viewCall(query, "v_home_kpis", query.previous)}`),
@@ -224,6 +250,7 @@ export async function homeData(
       limit ${LIMITS.homeListRows}`),
     db.execute(sql`select segment_id, name, size from ${segments} limit ${LIMITS.homeListRows}`),
     reviewQueue(db, query.clientId),
+    aiVisibility(db, query),
   ]);
   return {
     hasOrders: orders,
@@ -233,6 +260,7 @@ export async function homeData(
     running: running.map((row) => runningSchema.parse(row)),
     segments: segmentRows.map((row) => segmentSchema.parse(row)),
     review,
+    aiVisibility: visibility,
   };
 }
 

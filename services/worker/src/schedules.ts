@@ -2,19 +2,22 @@ import type { CheckKey } from "@citeladder/core";
 import type { JobName } from "./jobs.ts";
 import { queueFor, QUEUE_NAMES, type Queues } from "./queues.ts";
 
+export const SCHEDULE_TIME_ZONE = "Asia/Kolkata";
+
 export type Schedule = { readonly job: JobName; readonly pattern: string };
 
 export const SCHEDULES: readonly Schedule[] = [
   { job: "ingest_shopify", pattern: "5 * * * *" },
   { job: "ingest_ads", pattern: "0 4 * * *" },
   { job: "pull_engines", pattern: "20 * * * *" },
+  { job: "pull_citeladder", pattern: "0 5 * * 1" },
+  { job: "check_connections", pattern: "35 * * * *" },
   { job: "actions_sweep", pattern: "*/5 * * * *" },
 ];
 
 export type ScheduledCheck = { readonly checkKey: CheckKey; readonly scheduleCron: string };
 export type ScheduledClient = {
   readonly id: string;
-  readonly timezone: string;
   readonly checks: readonly ScheduledCheck[];
 };
 
@@ -39,14 +42,14 @@ function wantedFor(client: ScheduledClient): Wanted[] {
     id: schedulerId(schedule.job, client.id),
     job: schedule.job,
     pattern: schedule.pattern,
-    timezone: client.timezone,
+    timezone: SCHEDULE_TIME_ZONE,
     data: { clientId: client.id },
   }));
   const checks = client.checks.map((check) => ({
     id: checkSchedulerId(client.id, check.checkKey),
     job: "agent_run" as const,
     pattern: check.scheduleCron,
-    timezone: client.timezone,
+    timezone: SCHEDULE_TIME_ZONE,
     data: { clientId: client.id, checkKey: check.checkKey },
   }));
   return [...ingestion, ...checks];

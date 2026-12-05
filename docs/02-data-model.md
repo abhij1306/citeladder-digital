@@ -61,6 +61,8 @@ As built (PR-33): ad drafts (migration 0008, all in `core`, scoped by `client_id
 
 As built (PR-34): migration 0009 adds `ad_drafts.launch_action_id` (composite FK to `actions(client_id, id)`; a CHECK requires it once the draft leaves `draft`). "Send for approval" (`submitAdDraft`, `POST /api/c/:client/ad-drafts/:id/submit`) creates one `to_review` Action with proposal `launch_ads` (`draft_id`, `campaign`, `ad_set`, `items` 1–50 item ids), fingerprint `launch_ads:<draft id>`, the brief Action's check (else `creative_fatigue`) and measurement `matched_rev_by_campaign` on the draft's campaign over `LIMITS.adLaunchMeasureDays` (14), and moves the draft to `in_review`; drafts with a video or an unaccepted visual are refused. While launching, each ad's `platform_ad_id` and `ad_status` are written as Meta confirms them; the draft becomes `launched` when every ad is live, goes back to `draft` when the launch stops or fails, and becomes `declined` when the Action is declined.
 
+As built (PR-data-writers-a): `check_connections` (queue `connections`, hourly :35, and once right after a connection is saved in the Console) writes each connection's `state`, `last_error` and, on a healthy check, `last_sync_at` (the check time, or for freshness checks the start of the newest data day). Listmonk, Chatwoot, Twenty, n8n, Postiz and CiteLadder use their adapter health check; Meta Ads uses its adapter when the worker holds the client's Meta token, else warehouse freshness; Shopify, Google Ads, GA4 and WhatsApp use warehouse freshness (newest `orders`, `ad_daily`, `ai_referrals_daily` or `messaging_daily` row within `LIMITS.connectionFreshDays` (3) or, for WhatsApp, `connectionMessagingFreshDays` (14)). Healthy → `healthy`; a failed check or stale data → `attention`; missing settings → `off` with the variables to set. `pull_citeladder` reads the latest CiteLadder run and the three weeks before it (`LIMITS.visibilityWeeks`) for each `citeladder` connection (the external ref is the project id) and upserts `visibility_weekly`; Home's AI answers row shows the mean topic mention rate of the latest week that starts in the period (or the 6 days before it). Rules in `docs/decisions.md`.
+
 ## Ingestion schedules (worker, Asia/Kolkata)
 
 | Job | Schedule | Lookback | Notes |
@@ -68,7 +70,8 @@ As built (PR-34): migration 0009 adds `ad_drafts.launch_action_id` (composite FK
 | `ingest_shopify` | hourly :05 | 3 days | Prod: trigger Airbyte sync via its API, then refresh. Dev: fixture loader |
 | `ingest_ads` | daily 04:00 | Google 30 d, Meta 28 d | Platforms restate conversions |
 | `pull_engines` | hourly :20 | 2 days | Listmonk, Chatwoot, Twenty, n8n, Postiz via adapters |
-| `pull_citeladder` | Mon 05:00 | latest run | Topic rates via CiteLadder MCP |
+| `pull_citeladder` | Mon 05:00 | latest run + 3 weeks | Topic rates from the CiteLadder visibility API (`CITELADDER_API_BASE`, mock in dev) → `visibility_weekly` |
+| `check_connections` | hourly :35, and on save | — | Adapter health or warehouse freshness → `connections.state`, `last_error`, `last_sync_at` |
 | `refresh` | after each ingest | — | Rebuild clean tables/views for the client |
 | `match_orders` | after refresh | 7 days | Rules below |
 | `audit_feed` | Wed 05:30 | — | Deterministic part of the feed check (price mismatch, missing fields, missing UTM) |

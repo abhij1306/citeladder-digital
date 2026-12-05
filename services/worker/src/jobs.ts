@@ -44,12 +44,16 @@ import {
 import { campaignFingerprint, matchOrders } from "./match/job.ts";
 import { refreshAds } from "./refresh/ads.ts";
 import { refreshContacts, refreshOrders, refreshProducts, type RefreshScope } from "./refresh/shopify.ts";
+import { checkConnections, type ConnectionProbe } from "./writers/connections.ts";
+import { pullVisibility, type VisibilityReader } from "./writers/visibility.ts";
 
 export const JOB_NAMES = [
   "ingest_shopify",
   "ingest_ads",
   "ingest_wait",
   "pull_engines",
+  "pull_citeladder",
+  "check_connections",
   "refresh",
   "match_orders",
   "agent_run",
@@ -90,6 +94,11 @@ export type FollowUp =
   | ActionJob;
 export type EnqueueFollowUp = (job: FollowUp) => Promise<void>;
 
+export type WriterSources = {
+  readonly connectionProbe: ConnectionProbe;
+  readonly citeladder: VisibilityReader | null;
+};
+
 export type JobDeps = {
   readonly db: Database;
   readonly ingestor: Ingestor;
@@ -100,6 +109,7 @@ export type JobDeps = {
   readonly messagingSources: MessagingSources;
   readonly crmSocialSources: CrmSocialSources;
   readonly executionTargets: ExecutionTargetSource;
+  readonly writers: WriterSources;
   readonly contactKeySecret: string;
   readonly enqueue: Enqueue;
   readonly followUp: EnqueueFollowUp;
@@ -305,6 +315,10 @@ async function dispatch(deps: JobDeps, run: ClientRun): Promise<JobCounts> {
       return waitForSyncs(deps, run);
     case "pull_engines":
       return pullEngines(deps, run);
+    case "pull_citeladder":
+      return pullVisibility({ db: deps.db, citeladder: deps.writers.citeladder }, run.clientId);
+    case "check_connections":
+      return checkConnections({ db: deps.db, probe: deps.writers.connectionProbe, now: deps.now }, run.clientId);
     case "refresh":
       return refresh(deps, run);
     case "match_orders":

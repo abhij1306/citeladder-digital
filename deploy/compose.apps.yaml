@@ -218,6 +218,7 @@ services:
       INR_PER_USD: ${INR_PER_USD:-}
       META_AD_LIBRARY_COUNTRIES: ${META_AD_LIBRARY_COUNTRIES:-}
       META_GRAPH_BASE_URL: ${META_GRAPH_BASE_URL:-}
+      CITELADDER_API_BASE: ${CITELADDER_API_BASE:-}
     volumes:
       - competitor-assets:/data/competitor-assets
     extra_hosts:

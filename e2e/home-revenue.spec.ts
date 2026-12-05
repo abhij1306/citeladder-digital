@@ -71,7 +71,7 @@ test.describe("Home and Revenue truth on the demo client", () => {
     await expect(row(page, "WhatsApp")).toContainText(/₹6,400\s*5,200 sent\s*1,900\s*31\s*₹71,000\s*11\.1×/);
     await expect(row(page, "Email")).toContainText(/18,400 sent\s*1,050\s*22\s*₹48,000/);
     await expect(row(page, "Social, organic")).toContainText(/62K reach\s*840\s*4\s*₹9,000/);
-    await expect(row(page, "AI answers")).toContainText("not connected");
+    await expect(row(page, "AI answers")).toContainText("Named in 12% of answers");
 
     const segments = page.getByRole("region", { name: "Segments" });
     await expect(segments.getByRole("listitem")).toHaveCount(5);

@@ -9,6 +9,7 @@ import type { AgentDeps } from "./agents/run.ts";
 import { NO_CRM_SOCIAL } from "./crm-social.ts";
 import { runJob, type JobDeps, type JobName } from "./jobs.ts";
 import { chainedJobId } from "./queues.ts";
+import { NO_PROBE } from "./writers/connections.ts";
 
 export const TEST_CONTACT_SECRET = "test-only-contact-key-secret";
 export const TEST_NOW = new Date("2026-12-04T06:30:00Z");
@@ -57,6 +58,7 @@ export function demoDeps(demo: DemoClient, agents: AgentDeps = NO_AGENTS): Omit<
     messagingSources: () => [],
     crmSocialSources: () => NO_CRM_SOCIAL,
     executionTargets: () => NO_TARGETS,
+    writers: { connectionProbe: NO_PROBE, citeladder: null },
     contactKeySecret: TEST_CONTACT_SECRET,
     logger: createLogger("worker-test", () => undefined),
     now: () => TEST_NOW,

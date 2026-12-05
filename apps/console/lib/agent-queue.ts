@@ -2,6 +2,9 @@ import {
   type AD_QUEUE,
   AGENT_QUEUE,
   AGENT_RUN_JOB,
+  CHECK_CONNECTIONS_JOB,
+  CONNECTION_QUEUE,
+  connectionCheckJobId,
   createLogger,
   type ENGINE_WRITE_QUEUE,
   manualRunJobId,
@@ -29,6 +32,7 @@ export type QueueOutcome = "queued" | "unavailable" | "unconfirmed";
 
 const holder = globalThis as typeof globalThis & {
   citeladderAgentQueue?: Queue;
+  citeladderConnectionQueue?: Queue;
   citeladderWaitedQueues?: Map<string, { readonly queue: Queue; readonly events: QueueEvents }>;
 };
 
@@ -177,6 +181,28 @@ export function queueAdTagging(queue: RunQueue, ad: { readonly clientId: string;
         jobId: `${TAG_COMPETITOR_AD_JOB}--${ad.clientId}--${ad.adId}`,
         attempts: 3,
         backoff: { type: "exponential", delay: 30_000 },
+        removeOnComplete: { age: KEEP_DONE_SECONDS },
+        removeOnFail: { age: KEEP_FAILED_SECONDS },
+      },
+    },
+  ]);
+}
+
+export function connectionQueue(env: NodeJS.ProcessEnv): RunQueue | undefined {
+  const parsed = envSchema.safeParse(env);
+  if (!parsed.success) return undefined;
+  holder.citeladderConnectionQueue ??= createQueue(parsed.data.REDIS_URL, CONNECTION_QUEUE);
+  return holder.citeladderConnectionQueue;
+}
+
+export function queueConnectionCheck(queue: RunQueue, check: { readonly clientId: string; readonly at: Date }) {
+  return addJobs(queue, [
+    {
+      name: CHECK_CONNECTIONS_JOB,
+      data: { clientId: check.clientId },
+      opts: {
+        jobId: connectionCheckJobId(check),
+        attempts: 1,
         removeOnComplete: { age: KEEP_DONE_SECONDS },
         removeOnFail: { age: KEEP_FAILED_SECONDS },
       },

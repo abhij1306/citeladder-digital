@@ -1,5 +1,6 @@
 import { addConnection } from "@citeladder/db";
 import { NextResponse } from "next/server";
+import { connectionQueue, queueConnectionCheck } from "@/lib/agent-queue";
 import { authorize, problem, readJson } from "@/lib/api";
 import { database } from "@/lib/db";
 import { CONNECTION_INFO, connectionRequestSchema } from "@/lib/settings";
@@ -27,5 +28,8 @@ export async function POST(request: Request, context: RouteContext<"/api/c/[clie
     target: `connection:${client.id}:${body.data.kind}`,
     payload: { externalRef: body.data.externalRef },
   });
-  return NextResponse.json({ created: true }, { status: 201 });
+  const queue = connectionQueue(process.env);
+  const check =
+    queue === undefined ? "unavailable" : await queueConnectionCheck(queue, { clientId: client.id, at: new Date() });
+  return NextResponse.json({ created: true, check }, { status: 201 });
 }

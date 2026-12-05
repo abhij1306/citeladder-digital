@@ -98,7 +98,7 @@ These are visible design or product choices that were recorded as "proposed, nee
 | --- | --- | --- | --- |
 | 9 | Floating sidebar panel (224 px inset in a 232 px column), from `direction.md` | Console shell | Keep |
 | 10 | The Campaigns "Calendar view" button is dropped because the calendar card is always on the page | Campaigns | Keep it dropped |
-| 11 | Home "By channel" keeps the AI answers row with "not connected", because the Console does not read CiteLadder visibility yet. "Share report" copies the page link, which works for signed-in users only | Home | Read CiteLadder visibility into the warehouse; add a report export |
+| 11 | Home "By channel" AI answers row: since PR-data-writers-a it shows "Named in N% of answers" (mean topic mention rate of the latest CiteLadder week; the demo shows 12 %, the mockup 10 %), "not connected" without a CiteLadder pull. "Share report" copies the page link, which works for signed-in users only | Home | Add a report export |
 | 12 | Agents table adds "Cost, 30 days" and a "Run now" button on each row. Agent cost is shown in USD (the Claude bill is in dollars) | Connections and agents | Keep. Optionally show INR using `INR_PER_USD` |
 | 13 | No token rotation badge on Connections. The 90-day flag exists in the data layer and `secrets.ts list` | Connections | Add a badge per connection from `rotationDue` |
 | 14 | Actions: the AI finding caption omits the runtime name, because Actions do not store it | Action detail | Accept |
@@ -128,7 +128,7 @@ The full list is in [`known-limits.md`](known-limits.md). The main items:
 - The live agent eval was never run (no API key in the build). Instructions are untuned against a model.
 - Security review fixed (PR-security-hardening): Metabase reads the warehouse as the read-only `warehouse_reader` role (reporting schemas only) and Temporal has its own login; ad copy runs through `AgentRuntime`; the media generator token is sealed only by its CLI; Shopify webhook HMACs are checked before n8n.
 - Production configuration gaps found at handover are fixed: Console engine writes run as worker jobs (PR-27a), and the worker receives its per-client settings, the engine bootstrap accepts client ids with underscores, and upgrades seal `MEDIA_*` tokens (PR-fix-production-wiring). Agents read Google Ads, Meta, GA4 and CiteLadder through the platform MCP gateway, which maps each run to its client's accounts (PR-mcp-gateway); it has run only against the mock APIs so far.
-- Nothing writes per-flow orders and revenue, `connections.last_sync_at` and `state` (wizard-added connections stay "Off"), segment membership from rules, or segment AI notes.
+- Nothing writes per-flow orders and revenue, segment membership from rules, or segment AI notes. Connection state (`check_connections`) and CiteLadder visibility (`pull_citeladder`) are written since PR-data-writers-a.
 - No worker schedule pulls Meta Ad Library ads yet. Competitor ads come from the seeded data until that schedule exists.
 - Deferred features: contact search, report export, the generator settings screen, a job history page (Bull Board, not built; use the worker logs), a per-skill on/off switch, video ads, and editing a launch while it is in review.
 

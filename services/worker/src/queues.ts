@@ -9,7 +9,7 @@ import {
   type JobName,
 } from "./jobs.ts";
 
-export const QUEUE_NAMES = ["ingest", "pipeline", "agents", "actions"] as const;
+export const QUEUE_NAMES = ["ingest", "pipeline", "agents", "actions", "connections"] as const;
 export type QueueName = (typeof QUEUE_NAMES)[number];
 
 const QUEUE_OF: Readonly<Record<JobName, QueueName>> = {
@@ -17,6 +17,8 @@ const QUEUE_OF: Readonly<Record<JobName, QueueName>> = {
   ingest_ads: "ingest",
   ingest_wait: "ingest",
   pull_engines: "ingest",
+  pull_citeladder: "ingest",
+  check_connections: "connections",
   refresh: "pipeline",
   match_orders: "pipeline",
   agent_run: "agents",
@@ -27,7 +29,13 @@ const QUEUE_OF: Readonly<Record<JobName, QueueName>> = {
   measure_action: "actions",
 };
 
-const CONCURRENCY: Readonly<Record<QueueName, number>> = { ingest: 1, pipeline: 1, agents: 2, actions: 2 };
+const CONCURRENCY: Readonly<Record<QueueName, number>> = {
+  ingest: 1,
+  pipeline: 1,
+  agents: 2,
+  actions: 2,
+  connections: 1,
+};
 
 export type QueueSettings = {
   readonly connection: ConnectionOptions;
@@ -58,7 +66,13 @@ export function createQueues(settings: QueueSettings): Queues {
       prefix: settings.prefix,
       defaultJobOptions: jobOptions(settings),
     });
-  return { ingest: make("ingest"), pipeline: make("pipeline"), agents: make("agents"), actions: make("actions") };
+  return {
+    ingest: make("ingest"),
+    pipeline: make("pipeline"),
+    agents: make("agents"),
+    actions: make("actions"),
+    connections: make("connections"),
+  };
 }
 
 export function chainedJobId(name: JobName, input: ChainInput): string {

@@ -31,6 +31,8 @@ Every adapter: typed request/response (zod), retries with backoff on 429/5xx, id
 
 As built (PR-11): `@citeladder/adapters/meta-ads` writes with a state re-check first (`drifted` / `unchanged` / `refused` / `applied`), Ads Manager links in `links.ts`, contract tests against the in-process mock and its `/_admin/log`. Details in `docs/decisions.md`. PR-34 adds `createAds` (`create-ads.ts`): `POST act_<id>/adimages` (`bytes`), `adcreatives` (`object_story_spec.link_data` on the client's page, `META_PAGE_ID_<SLUG>`), `ads` (`status: PAUSED`), read-back, then `status: ACTIVE`; it stops at the first refused ad and reports live and paused ads.
 
+As built (PR-data-writers-a): `@citeladder/adapters/citeladder` reads `GET /v1/projects/<project>/visibility[?week=]` with a bearer token (`CITELADDER_API_BASE`, `CITELADDER_API_TOKEN` sealed in `core.secrets`); a week with no run answers `null`. `citeladderHealth` reads the latest run. Contract test against the in-process mock.
+
 ## Deep links
 
 `packages/adapters/<name>/links.ts` builds URLs to the engine's own screen for a given record, on the engine's subdomain (Cloudflare Access already logged the user in). Open in a new tab with an "Opens Listmonk" label.
