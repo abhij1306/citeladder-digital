@@ -50,7 +50,8 @@ The mockups in `docs/design/mockups/*.dc.html` fix **content only**: facts, colu
 | `/c/[client]/actions/[id]` | `ActionDetail.dc.html` | AI finding, evidence table + sources, reasoning list, proposed change, measurement, decision (note, Approve / Edit amounts / Decline), timeline of events | actions, action_events |
 | `/c/[client]/revenue` | `Revenue.dc.html` | AI summary; KPIs; claimed vs matched bars per channel; by-channel table (over-claim badge); orders with no campaign | `v_revenue_truth` |
 | `/c/[client]/products` | `Products.dc.html` | AI summary; KPIs; products by margin after ads with "AI says" badge; cost sheet upload | `v_product_margin` |
-| `/c/[client]/creatives` | `Creatives.dc.html` | AI summary; creative cards with 14-day CTR bars, status Fresh/Tiring/Tired, spend, AI note; "Draft a creative brief" | `v_creative_health` |
+| `/c/[client]/creatives` | `Creatives.dc.html` | AI summary; briefs from competitor gaps (when open); creative cards with 14-day CTR bars, status Fresh/Tiring/Tired, spend, AI note; "Draft a creative brief" | `v_creative_health`, actions |
+| `/c/[client]/competitor-ads` | — (spec 2 of `11-additions.md`) | This week's brief (long runners, angles run long by several competitors, new angle or offer, tested hard, open briefs); filters by competitor, status, angle, format; Re-check due (count); ad grid (asset, competitor, days running, angles, status); ad detail drawer (asset, copy, dates, tags, re-check, check history); Add ad | competitor_ads, competitor_ad_checks, actions |
 | `/c/[client]/campaigns` | `Campaigns.dc.html` | Tabs by channel with counts; week calendar; campaigns table; actions: schedule, pause, send test (adapters); "Open in Listmonk/Postiz" deep links | campaigns, messaging_daily, social_posts |
 | `/c/[client]/flows/[id]` | `Flow.dc.html` | Steps with counts; results by step; step settings (wait times, offer values editable); on/off; "Open in n8n" | flow_steps_daily + n8n adapter |
 | `/c/[client]/contacts` | `Contacts.dc.html` | KPIs; segments table with AI notes; contacts table (hashed IDs shown as "Customer 10482"; plain details fetched on demand from Twenty for admins only) | contacts, segments |
@@ -74,6 +75,8 @@ Empty, loading and error states for every screen, per the `design-head` skill: s
 | POST `/api/actions/:id/decline` | `{reason, note?}` | marketer |
 | POST `/api/actions/:id/done` | Mark manual/none executor done | marketer |
 | GET `/api/c/:client/revenue|products|creatives|campaigns|contacts` | Screen payloads | marketer |
+| POST `/api/c/:client/competitor-ads` | Add ad (multipart: capture fields + optional asset) → queue `tag_competitor_ad` | marketer |
+| POST `/api/c/:client/competitor-ads/:id/checks` | Re-check `{status: running|stopped}` | marketer |
 | POST `/api/c/:client/campaigns/:ref/(schedule|pause|test)` | Adapter writes | marketer |
 | PATCH `/api/c/:client/flows/:ref` | On/off, step params | marketer |
 | POST `/api/c/:client/segments` | Create segment in Twenty; optional ad audience sync | marketer |

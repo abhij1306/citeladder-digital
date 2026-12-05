@@ -78,7 +78,7 @@ Defined once as zod in `packages/core/action.ts`, exported as JSON Schema for ac
 5. `measurement.query_id` exists in `packages/agents/measurement-queries/`.
 6. Run budget: actions-mcp refuses writes after the run is marked `budget_stopped`.
 
-## The 9 checks
+## The checks
 
 All live in `packages/agents/<check_key>/` with `instructions.md`, `tools.json`, `defaults.json` (schedule, thresholds, token budget), `scenarios/` (fixture scenarios with expected fingerprints for the eval harness).
 
@@ -93,6 +93,7 @@ All live in `packages/agents/<check_key>/` with `instructions.md`, `tools.json`,
 | `lifecycle_gaps` | Fri 06:00 | sql | Segment ≥ 500 reachable contacts with no flow; flow conversion < half of 30-day median | create_flow → n8n_flow; segment_campaign → listmonk / chatwoot |
 | `budget_anomalies` | hourly | sql | Daily spend or CPA moves ≥ 50 % from its 14-day median | investigate → none |
 | `incrementality_plan` | quarterly (1 Jan/Apr/Jul/Oct) | sql | ≥ 104 weeks of spend history and a channel ≥ 20 % of spend | test_plan → none |
+| `competitor_ads` | Mon 07:00 | sql (view `competitor_ads`), citeladder | An angle ≥ 3 competitors run for ≥ 30 days with no live creative of ours leading with it; nothing when no ad was captured or re-checked in the 7 days before `as_of` (thin coverage); at most 2 per run | creative_brief → none |
 
 `instructions.md` structure for every check: role (one paragraph), the data to look at (tables and columns), the method as numbered steps with the SQL patterns to use, the thresholds (templated), what makes a good Action, what never to propose, output = `actions.create` calls only. Include the client's last 10 decline reasons for this check from context.
 

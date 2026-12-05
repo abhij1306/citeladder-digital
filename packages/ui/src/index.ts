@@ -39,9 +39,11 @@ export {
 export {
   Choice,
   Field,
+  SelectField,
   TextAreaField,
   type ChoiceProps,
   type FieldProps,
+  type SelectFieldProps,
   type TextAreaFieldProps,
 } from "./components/field";
 export { Absence, Value } from "./components/absence";

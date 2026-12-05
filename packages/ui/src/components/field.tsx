@@ -109,3 +109,48 @@ export function Choice({ label, className, ...props }: Readonly<ChoiceProps>) {
     </label>
   );
 }
+
+export type SelectFieldProps = Omit<ComponentPropsWithoutRef<"select">, "id"> & {
+  id: string;
+  label: string;
+  error?: string | undefined;
+};
+
+export function SelectField({
+  id,
+  label,
+  error,
+  className,
+  children,
+  "aria-describedby": extraDescription,
+  ...props
+}: Readonly<SelectFieldProps>) {
+  const errorId = `${id}-error`;
+  const describedBy = [error === undefined ? undefined : errorId, extraDescription]
+    .filter((part) => part !== undefined && part !== "")
+    .join(" ");
+  return (
+    <div className="flex min-w-0 flex-col gap-1">
+      <Text as="label" variant="label" htmlFor={id}>
+        {label}
+      </Text>
+      <select
+        {...props}
+        id={id}
+        aria-invalid={error === undefined ? undefined : true}
+        aria-describedby={describedBy === "" ? undefined : describedBy}
+        className={cn(
+          "h-8 w-full min-w-0 rounded-md border border-input bg-card px-2 text-sm leading-5 text-foreground aria-[invalid=true]:border-negative",
+          className,
+        )}
+      >
+        {children}
+      </select>
+      {error === undefined ? null : (
+        <Text as="p" id={errorId} variant="caption" className="m-0 text-negative">
+          {error}
+        </Text>
+      )}
+    </div>
+  );
+}

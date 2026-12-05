@@ -10,3 +10,7 @@ export const agentRunPayloadSchema = z.object({
   request: z.enum(AGENT_REQUESTS).optional(),
 });
 export type AgentRunPayload = z.infer<typeof agentRunPayloadSchema>;
+
+export const TAG_COMPETITOR_AD_JOB = "tag_competitor_ad";
+export const tagCompetitorAdPayloadSchema = z.object({ clientId: clientSlugSchema, adId: z.uuid() });
+export type TagCompetitorAdPayload = z.infer<typeof tagCompetitorAdPayloadSchema>;

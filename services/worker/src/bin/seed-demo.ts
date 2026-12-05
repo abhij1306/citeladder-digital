@@ -1,7 +1,7 @@
 import type { AddressInfo } from "node:net";
 import { createActionsServer, loadMeasurementQueryIds } from "@citeladder/actions-mcp";
 import { assetStoreFromEnv } from "@citeladder/adapters/asset-store";
-import { createFakeRuntime } from "@citeladder/agent-runtime";
+import { createFakeRuntime, rulesTagger } from "@citeladder/agent-runtime";
 import {
   catalogFakeScripts,
   catalogSkillScripts,
@@ -122,6 +122,7 @@ function seedDeps(agents: AgentDeps): JobDeps {
     ingestor: createFixtureIngestor(db, fixtureFor),
     tracking: { kind: "fixture" },
     agents,
+    tagger: rulesTagger,
     engineFixtures: fixtureFor,
     messagingSources: () => [],
     crmSocialSources: () => NO_CRM_SOCIAL,

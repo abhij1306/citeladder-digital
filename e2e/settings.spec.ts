@@ -25,7 +25,7 @@ test.describe.configure({ mode: "serial" });
 test.describe("connections and agents on the demo client", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  test("lists the demo connections and the nine checks with their schedules", async ({ page }) => {
+  test("lists the demo connections and the ten checks with their schedules", async ({ page }) => {
     await signIn(page);
     await page.getByRole("link", { name: "Connections and agents" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Connections and agents" })).toBeVisible();
@@ -40,7 +40,7 @@ test.describe("connections and agents on the demo client", () => {
     await expect(sources.filter({ hasText: "Instagram, Pinterest" })).toContainText(/Postiz\s*Publish/);
     await expect(connections(page)).toContainText("Times in Asia/Kolkata");
 
-    await expect(agents(page).getByRole("row")).toHaveCount(10);
+    await expect(agents(page).getByRole("row")).toHaveCount(11);
     const expected = [
       ["Revenue truth", "Weekly, Mon 06:00"],
       ["Profit by product", "Daily 06:00"],
@@ -51,6 +51,7 @@ test.describe("connections and agents on the demo client", () => {
       ["Lifecycle gaps", "Weekly, Fri 06:00"],
       ["Budget pacing and anomalies", "Hourly"],
       ["Incrementality plan", "Quarterly"],
+      ["Competitor ads", "Weekly, Mon 07:00"],
     ] as const;
     for (const [index, [name, schedule]] of expected.entries()) {
       const row = agents(page)

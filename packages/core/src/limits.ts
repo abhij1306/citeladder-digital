@@ -83,4 +83,9 @@ export const LIMITS = {
   competitorAdTagChars: 120,
   competitorAdAssetBytes: 26_214_400,
   competitorAdPullPages: 20,
+  competitorAdsShown: 400,
+  competitorAdChecksShown: 10,
+  competitorBriefsShown: 5,
+  copiedRunWords: 6,
+  competitorAdsTaggedPerRun: 50,
 } as const;
