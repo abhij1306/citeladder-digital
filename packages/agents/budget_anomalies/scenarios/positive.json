@@ -1,6 +1,6 @@
 {
   "kind": "positive",
-  "description": "Meta prospecting spent ₹6,000 against a ₹2,500 median (+140 %), Google Shopping's cost per matched order doubled, and brand search stopped spending",
+  "description": "Meta prospecting spent ₹6,000 against a ₹2,500 median (+140%), Google Shopping's cost per matched order doubled, and brand search stopped spending",
   "as_of": "2026-12-01",
   "fixture": [
     "insert into campaigns (platform, campaign_id, name, status, daily_budget_paise, utm_campaign) values ('meta', '120000001001', 'AC blankets, summer prospecting', 'ACTIVE', 250000, 'ac_blankets_summer_prospecting'), ('google', '5000001001', 'Shopping: knitted bed cover sets', 'ENABLED', 100000, 'shopping_knitted_bed_cover_sets'), ('google', '5000001002', 'Search: brand and bed covers', 'ENABLED', 80000, 'search_brand_bed_covers')",
@@ -33,12 +33,12 @@
   ],
   "actions": [
     {
-      "title": "Check Meta campaign \"AC blankets, summer prospecting\": spend up 140 %",
+      "title": "Check Meta campaign \"AC blankets, summer prospecting\": spend up 140%",
       "priority": "high",
       "est_impact_paise_month": 10500000,
       "impact_kind": "protects_spend",
       "confidence": "medium",
-      "finding": "Spend was ₹6,000 on the last full day against a ₹2,500 daily median over the 14 days before: up 140 %.",
+      "finding": "Spend was ₹6,000 on the last full day against a ₹2,500 daily median over the 14 days before: up 140%.",
       "reasoning": [
         "A jump this size in one day is more often a budget or bid edit than demand.",
         "Left alone it keeps spending at this rate every day."
@@ -75,12 +75,12 @@
       "fingerprint": "budget_anomalies:investigate:meta:120000001001:spend"
     },
     {
-      "title": "Check Google campaign \"Shopping: knitted bed cover sets\": CPA up 100 %",
+      "title": "Check Google campaign \"Shopping: knitted bed cover sets\": CPA up 100%",
       "priority": "high",
       "est_impact_paise_month": null,
       "impact_kind": "protects_spend",
       "confidence": "medium",
-      "finding": "Cost per matched order was ₹500 on the last full day against a ₹250 median over the 14 days before: up 100 %.",
+      "finding": "Cost per matched order was ₹500 on the last full day against a ₹250 median over the 14 days before: up 100%.",
       "reasoning": [
         "Spend held steady while matched orders halved, which points at tracking, the landing page or stock rather than bids."
       ],
@@ -116,12 +116,12 @@
       "fingerprint": "budget_anomalies:investigate:google:5000001001:cpa"
     },
     {
-      "title": "Check Google campaign \"Search: brand and bed covers\": spend down 100 %",
+      "title": "Check Google campaign \"Search: brand and bed covers\": spend down 100%",
       "priority": "medium",
       "est_impact_paise_month": null,
       "impact_kind": "protects_spend",
       "confidence": "medium",
-      "finding": "Spend was ₹0 on the last full day against a ₹800 daily median over the 14 days before: down 100 %. The campaign is still enabled.",
+      "finding": "Spend was ₹0 on the last full day against a ₹800 daily median over the 14 days before: down 100%. The campaign is still enabled.",
       "reasoning": [
         "An enabled campaign that stops spending overnight is usually a payment, policy or approval problem, not a decision."
       ],

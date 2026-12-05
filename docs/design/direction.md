@@ -85,17 +85,17 @@ Dark cards and floating parts carry a 1 px inset top highlight (white 5 %). The 
 
 ## 5. Type
 
-Only through `Text` roles (`packages/ui/src/components/text.tsx`) or the components that embed them.
+Only through `Text` roles (`packages/ui/src/components/text.tsx`) or the components that embed them. Weights are 400 and 500 only (owner ruling, 2026-12-05); `pnpm check:policy` refuses anything heavier. The display face is Instrument Sans (OFL, self-hosted), chosen over Cal Sans because it stays light at 400.
 
 | Role | Spec | Used for |
 | --- | --- | --- |
-| page-title | Cal Sans 20/28 400 | `PageHeader` title only |
-| heading | 16/24 600 | Card, dialog, empty-state titles |
-| subheading | 14/20 600 | Groups inside a card |
+| page-title | Instrument Sans 20/28 400 | `PageHeader` title only |
+| heading | 16/24 500 | Card, dialog, empty-state titles |
+| subheading | 14/20 500 | Groups inside a card |
 | body | 14/20 400 | Cells, list rows, KPI labels (secondary ink) |
 | label | 14/20 500 | Buttons, tabs, nav, field labels, emphasis |
 | caption | 12/16 400 or 500 | Column heads, chips, card meta, axis ticks, help |
-| figure | 24/32 600 tabular | KPI and chart headline values |
+| figure | 24/32 500 tabular | KPI and chart headline values |
 | code | Geist Mono 13/20 | Ids, references, template names, the "AI summary" label |
 
 ## 6. Components
@@ -215,16 +215,13 @@ The mockup's "Review" column is dropped: the row is the link. KPI hints: "5 high
 ### Action detail `/c/[client]/actions/[id]` (ActionDetail), reading page, 1040 px
 ```
 PageHeader  crumbs Client / Actions   title = Action title
-┌ AI finding [High]  caption "Revenue truth check · Claude via Managed Agents · 4 Dec, 06:00 IST" ┐ ┌ Proposed change ┐
-│ finding paragraph                                                                              │ │ Meta ₹38,000 →  │
-└────────────────────────────────────────── 2/3 ─────────────────────────────────────────────────┘ │ ₹23,000 …       │
-┌ Evidence  table: Campaign | Spend | Orders claimed | Orders in Shopify | Matched revenue |      ┐ ├ How we measure ┤
-│ Return on matched | Lost to budget   + "Sources: …" caption                                    │ │ Window, Metric, │
-└────────────────────────────────────────────────────────────────────────────────────────────────┘ │ Guardrail       │
-┌ Why the agent thinks so  numbered list (4) ┐                                                      ├ Decision ───────┤
-┌ Timeline  action_events, newest first, caption times ┐                                           │ note, buttons   │
-                                                                                                    └──── 1/3 ───────┘
+┌ AI finding [High]  caption "Revenue truth check · 4 Dec, 06:00 IST"   finding paragraph   (full width) ┐
+┌ Evidence  table(s), every column visible at 1440 + "Source: …" caption under each        (full width) ┐
+┌ Why the agent thinks so  numbered list ─────────────── 2/3 ┐ ┌ Proposed change ─── 1/3 ┐
+┌ Timeline  action_events, newest first ─────────────────────┐ ├ How we will measure it ┤
+                                                               ├ Decision: note, buttons ┤
 ```
+Evidence and the finding take the full column because platform evidence carries up to eight columns (owner screenshot review, 2026-12-05); heads wrap to two lines at word breaks inside the 36 px head.
 Decision buttons: Approve (primary), Edit amounts (secondary), Decline (ghost); the executor note sits under them in caption.
 
 ### Revenue truth `/c/[client]/revenue` (Revenue), data page

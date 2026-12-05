@@ -127,7 +127,7 @@
       "est_impact_paise_month": null,
       "impact_kind": "conversion",
       "confidence": "medium",
-      "finding": "welcome_series converted 2.0 % of entrants in the last 7 days against a 6.0 % daily median over the 30 days before: 33 % of its usual rate.",
+      "finding": "welcome_series converted 2.0% of entrants in the last 7 days against a 6.0% daily median over the 30 days before: 33% of its usual rate.",
       "reasoning": [
         "Entrants held steady while orders fell, which points at the messages, not the audience.",
         "A sudden drop is usually a broken link, an expired code or a failed send."

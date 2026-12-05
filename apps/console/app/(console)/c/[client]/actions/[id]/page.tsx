@@ -23,6 +23,8 @@ import { z } from "zod";
 import {
   briefOf,
   doneAllowed,
+  evidenceFloor,
+  evidenceMinWidth,
   evidenceTables,
   executorNote,
   formatWhen,
@@ -101,12 +103,24 @@ function EvidenceCard({ detail }: Readonly<{ detail: ActionDetail }>) {
         {tables.map((table) => (
           <div key={table.key} className="min-w-0">
             {table.columns.length === 0 ? null : (
-              <Table minWidth={Math.max(480, table.columns.length * 128)} label={`Evidence: ${table.source}`}>
+              <Table minWidth={evidenceMinWidth(table.columns)} label={`Evidence: ${table.source}`}>
                 <TableHeader>
                   <TableRow className="hover:bg-transparent">
                     {table.columns.map((column, index) => (
-                      <TableHead key={column.key} identity={index === 0} numeric={index > 0 && column.numeric}>
-                        {column.label}
+                      <TableHead
+                        key={column.key}
+                        identity={index === 0}
+                        numeric={index > 0 && column.numeric}
+                        className={index === 0 ? undefined : "leading-4 whitespace-normal"}
+                        style={index === 0 ? undefined : { minWidth: evidenceFloor(column, index) }}
+                      >
+                        {index === 0 ? (
+                          column.label
+                        ) : (
+                          <span className="line-clamp-2 [text-wrap:balance]" title={column.label}>
+                            {column.label}
+                          </span>
+                        )}
                       </TableHead>
                     ))}
                   </TableRow>
@@ -289,10 +303,10 @@ export default async function ActionDetailPage({ params }: Readonly<PageProps<"/
         />
       }
     >
+      <FindingCard detail={detail} timeZone={timeZone} />
+      <EvidenceCard detail={detail} />
       <div className="grid min-w-0 grid-cols-1 items-start gap-4 xl:grid-cols-3">
         <div className="flex min-w-0 flex-col gap-4 xl:col-span-2">
-          <FindingCard detail={detail} timeZone={timeZone} />
-          <EvidenceCard detail={detail} />
           <ReasoningCard detail={detail} />
           <TimelineCard detail={detail} timeZone={timeZone} />
         </div>

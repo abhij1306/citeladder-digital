@@ -1,6 +1,6 @@
 {
   "kind": "positive",
-  "description": "Meta prospecting claims 41 % more orders than match Shopify while Google Shopping returns more per rupee and loses impressions to budget",
+  "description": "Meta prospecting claims 41% more orders than match Shopify while Google Shopping returns more per rupee and loses impressions to budget",
   "as_of": "2026-12-01",
   "fixture": [
     "insert into campaigns (platform, campaign_id, name, status, daily_budget_paise, utm_campaign) values ('meta', '120000001001', 'AC blankets, summer prospecting', 'ACTIVE', 250000, 'ac_blankets_summer_prospecting'), ('google', '5000001001', 'Shopping: knitted bed cover sets', 'ENABLED', 100000, 'shopping_knitted_bed_cover_sets')",
@@ -48,11 +48,11 @@
       "est_impact_paise_month": 4065000,
       "impact_kind": "revenue",
       "confidence": "medium",
-      "finding": "Meta claims 58 orders for AC blankets, summer prospecting in 14 days; 41 match Shopify (41 % over-claimed). Matched return is 2.11 on Meta vs 4.82 on Shopping: knitted bed cover sets, which loses 22 % of impressions to budget.",
+      "finding": "Meta claims 58 orders for AC blankets, summer prospecting in 14 days; 41 match Shopify (41% over-claimed). Matched return is 2.11 on Meta vs 4.82 on Shopping: knitted bed cover sets, which loses 22% of impressions to budget.",
       "reasoning": [
         "Matched orders, not platform claims, decide where the next rupee earns more.",
         "Shopping returns 2.71 more matched revenue per rupee and is capped by budget, so extra budget can be spent.",
-        "The amount is 20 % of the Meta campaign's monthly spend, small enough to reverse after the 14-day measurement."
+        "The amount is 20% of the Meta campaign's monthly spend, small enough to reverse after the 14-day measurement."
       ],
       "evidence": [
         {

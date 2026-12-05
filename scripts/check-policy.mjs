@@ -6,6 +6,16 @@ import ts from "typescript";
 const ROOTS = ["apps", "services", "packages", "mocks", "scripts"];
 const CODE = /\.(ts|tsx|js|jsx|mjs|cjs)$/;
 const SQL = /\.sql$/;
+const CSS = /\.css$/;
+const MAX_FONT_WEIGHT = 500;
+const HEAVY_WEIGHT = [
+  /\bfont-(?:semi|extra)?bold\b/,
+  /\bfont-blac[k]\b/,
+  /\bfont-\[(?:[6-9]\d\d)\]/,
+  /\bfont-?[wW]eight["']?\s*[:=]\s*\{?\s*["']?(?:[6-9]\d\d|bold|bolder)\b/,
+  /\bfont\s*:\s*(?:italic\s+)?(?:[6-9]\d\d|bold|bolder)\b/,
+];
+const TOKENS = join("docs", "design", "tokens.json");
 const SKIP_DIRS = new Set([
   "node_modules",
   ".next",
@@ -38,7 +48,7 @@ function walk(dir, out) {
     if (SKIP_DIRS.has(name)) continue;
     const full = join(dir, name);
     if (statSync(full).isDirectory()) walk(full, out);
-    else if ((CODE.test(name) || SQL.test(name)) && !SKIP_FILES.some((r) => r.test(name))) out.push(full);
+    else if ((CODE.test(name) || SQL.test(name) || CSS.test(name)) && !SKIP_FILES.some((r) => r.test(name))) out.push(full);
   }
   return out;
 }
@@ -89,6 +99,28 @@ function codeFindings(file, rel, text) {
   return findings;
 }
 
+function weightFindings(rel, text) {
+  const findings = [];
+  text.split("\n").forEach((line, index) => {
+    if (HEAVY_WEIGHT.some((pattern) => pattern.test(line)))
+      findings.push(`${rel}:${index + 1}  font weight above ${MAX_FONT_WEIGHT}`);
+  });
+  return findings;
+}
+
+function tokenWeightFindings(cwd) {
+  const text = readFileSync(join(cwd, TOKENS), "utf8");
+  return [...text.matchAll(/"fontWeight":\s*(\d+)/g)]
+    .filter((match) => Number(match[1]) > MAX_FONT_WEIGHT)
+    .map((match) => `${TOKENS}:${lineOf(text, match.index)}  font weight above ${MAX_FONT_WEIGHT}`);
+}
+
+function fileFindings(file, rel, text) {
+  if (SQL.test(file)) return sqlFindings(rel, text);
+  if (CSS.test(file)) return weightFindings(rel, text);
+  return [...codeFindings(file, rel, text), ...weightFindings(rel, text)];
+}
+
 function sqlFindings(rel, text) {
   const findings = [];
   const stripped = text.replace(/'(?:[^']|'')*'/g, (m) => " ".repeat(m.length));
@@ -100,11 +132,10 @@ function sqlFindings(rel, text) {
 
 const cwd = process.cwd();
 const files = ROOTS.flatMap((root) => walk(join(cwd, root), []));
-const findings = files.flatMap((file) => {
-  const rel = relative(cwd, file);
-  const text = readFileSync(file, "utf8");
-  return SQL.test(file) ? sqlFindings(rel, text) : codeFindings(file, rel, text);
-});
+const findings = [
+  ...files.flatMap((file) => fileFindings(file, relative(cwd, file), readFileSync(file, "utf8"))),
+  ...tokenWeightFindings(cwd),
+];
 
 if (findings.length > 0) {
   process.stderr.write(

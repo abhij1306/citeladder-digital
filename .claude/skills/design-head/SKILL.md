@@ -23,8 +23,8 @@ The owner's view: most issues are consistency. Looks can change; **one value per
 
 ### Typography
 - A handful of named roles, each one token set (face, size/line height, weight), rendered through one `Text` component in `packages/ui`. Screens pick a role, never a size, weight or colour class.
-- Roles: page title 20/28 regular in the display face (not 24/600); heading 16/24 semibold (card, dialog, drawer, empty-state titles); subheading 14/20 semibold; body 14/20 regular (cells, metric labels in secondary ink); label 14/20 medium (buttons, current tab, nav, field labels); prose 16/26; caption 12/16 regular or medium (help, column heads, tags); figure 24/32 semibold tabular (metric values; 32/40 for one hero figure); code 13/20 mono.
-- Sizes 12, 13, 14, 16, 20, 24, 28, 32 only; weights 400/500/600; emphasis is 500; 12 px floor; nothing uppercase, no tracking.
+- Roles: page title 20/28 regular in the display face, Instrument Sans (not 24/600, not Cal Sans); heading 16/24 medium (card, dialog, drawer, empty-state titles); subheading 14/20 medium; body 14/20 regular (cells, metric labels in secondary ink); label 14/20 medium (buttons, current tab, nav, field labels); prose 16/26; caption 12/16 regular or medium (help, column heads, tags); figure 24/32 medium tabular (metric values; 32/40 for one hero figure); code 13/20 mono.
+- Sizes 12, 13, 14, 16, 20, 24, 28, 32 only; weights 400/500 only, nothing heavier than 500 (owner ruling 2026-12-05); emphasis is 500; 12 px floor; nothing uppercase, no tracking.
 - Exactly two text inks, primary and secondary; disabled is secondary at 60 %. No light grey text.
 - Headings wrap with `text-wrap: balance`, paragraphs with `pretty`. Icon strokes 1.75 at 16 px, 2 at 12–14 px.
 - One job per face: sans for UI and numbers (tabular), mono only for code, ids and keys, display only for page titles. Face names live in one config.

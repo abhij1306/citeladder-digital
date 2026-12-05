@@ -1,6 +1,6 @@
 {
   "kind": "negative",
-  "description": "AI answers name the brand in only 30 % of bed cover set answers and 30 % of blanket answers, so no bid cut and no brief",
+  "description": "AI answers name the brand in only 30% of bed cover set answers and 30% of blanket answers, so no bid cut and no brief",
   "as_of": "2026-12-01",
   "fixture": [
     "insert into visibility_weekly (topic, week, mention_rate, owned_citation_rate, top_competitor, competitor_rate) select t.topic, date '2026-11-02' + 7 * g, t.mention, t.owned, t.competitor, t.rate from (values ('bed cover sets', 0.3, 0.3, 'Rival Linen Co', 0.85), ('cushion covers', 0.25, 0.15, 'Rival Linen Co', 0.6), ('blankets', 0.3, 0.06, 'Cosy Weave', 0.45)) as t(topic, mention, owned, competitor, rate) cross join generate_series(1, 4) g"

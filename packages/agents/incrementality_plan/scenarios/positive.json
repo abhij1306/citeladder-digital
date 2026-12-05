@@ -1,6 +1,6 @@
 {
   "kind": "positive",
-  "description": "106 weeks of ad history and Meta ads take 70 % of spend: one holdout plan for Meta",
+  "description": "106 weeks of ad history and Meta ads take 70% of spend: one holdout plan for Meta",
   "as_of": "2027-01-01",
   "fixture": [
     "insert into ad_daily (platform, campaign_id, ad_id, date, spend_paise, impressions, clicks, platform_orders, platform_revenue_paise) select 'meta', '120000001001', '120000003001', date '2024-12-20' + g, 70000, 3000, 40, 1, 180000 from generate_series(0, 741) g",
@@ -45,12 +45,12 @@
   ],
   "actions": [
     {
-      "title": "Plan a holdout test for Meta ads: 70 % of ad spend",
+      "title": "Plan a holdout test for Meta ads: 70% of ad spend",
       "priority": "medium",
       "est_impact_paise_month": null,
       "impact_kind": "measurement",
       "confidence": "medium",
-      "finding": "The client has 106 weeks of ad history. In the last 91 days Meta ads took 70 % of ad spend (₹63,700) and matched ₹36,000 of revenue.",
+      "finding": "The client has 106 weeks of ad history. In the last 91 days Meta ads took 70% of ad spend (₹63,700) and matched ₹36,000 of revenue.",
       "reasoning": [
         "Matched revenue shows orders that came through Meta, not orders that would have been lost without it.",
         "At this share of spend, knowing the incremental return changes how the whole budget is split."
@@ -85,7 +85,7 @@
       "proposal": {
         "type": "test_plan",
         "executor": "none",
-        "brief": "Geo holdout for 4 weeks: pick 4 states that together make about a fifth of orders and match them with 4 control states of similar size and trend. Exclude the holdout states from every Meta campaign and remove that budget rather than moving it. Compare total and matched revenue in holdout and control states each week; stop early if holdout revenue falls more than 15 % below control."
+        "brief": "Geo holdout for 4 weeks: pick 4 states that together make about a fifth of orders and match them with 4 control states of similar size and trend. Exclude the holdout states from every Meta campaign and remove that budget rather than moving it. Compare total and matched revenue in holdout and control states each week; stop early if holdout revenue falls more than 15% below control."
       },
       "measurement": {
         "window_days": 28,

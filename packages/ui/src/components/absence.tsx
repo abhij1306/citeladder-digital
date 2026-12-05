@@ -1,7 +1,10 @@
 import { ABSENCE_WORDS, type AbsenceReason, type Display } from "@citeladder/core";
 
-export function Absence({ reason }: Readonly<{ reason: AbsenceReason }>) {
+type AbsenceProps = { reason: AbsenceReason; spelled?: boolean };
+
+export function Absence({ reason, spelled = false }: Readonly<AbsenceProps>) {
   const word = ABSENCE_WORDS[reason];
+  if (spelled) return <span className="text-sm leading-5 font-normal text-muted-foreground">{word}</span>;
   return (
     <span title={word} className="text-muted-foreground">
       <span aria-hidden>—</span>
@@ -10,6 +13,6 @@ export function Absence({ reason }: Readonly<{ reason: AbsenceReason }>) {
   );
 }
 
-export function Value({ value }: Readonly<{ value: Display }>) {
-  return value.kind === "shown" ? value.text : <Absence reason={value.reason} />;
+export function Value({ value, spelled = false }: Readonly<{ value: Display; spelled?: boolean }>) {
+  return value.kind === "shown" ? value.text : <Absence reason={value.reason} spelled={spelled} />;
 }

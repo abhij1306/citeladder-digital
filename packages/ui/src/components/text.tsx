@@ -3,15 +3,15 @@ import { cn } from "../lib/cn";
 
 export const textRoles = {
   "page-title": "font-display text-[20px] leading-7 font-normal",
-  heading: "text-base leading-6 font-semibold",
-  subheading: "text-sm leading-5 font-semibold",
+  heading: "text-base leading-6 font-medium",
+  subheading: "text-sm leading-5 font-medium",
   body: "text-sm leading-5 font-normal",
   label: "text-sm leading-5 font-medium",
   prose: "text-base leading-[26px] font-normal",
   caption: "text-xs leading-4 font-normal",
   "caption-strong": "text-xs leading-4 font-medium",
-  figure: "text-2xl leading-8 font-semibold tabular-nums",
-  "figure-hero": "text-[32px] leading-10 font-semibold tabular-nums",
+  figure: "text-2xl leading-8 font-medium tabular-nums",
+  "figure-hero": "text-[32px] leading-10 font-medium tabular-nums",
   code: "font-mono text-[13px] leading-5 font-normal",
 } as const;
 

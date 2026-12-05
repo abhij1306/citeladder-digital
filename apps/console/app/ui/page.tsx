@@ -375,7 +375,7 @@ export default function UiKitPage() {
         }
       >
         <RevenueTruth />
-        <h2 className="m-0 mt-4 text-base leading-6 font-semibold text-foreground">Parts</h2>
+        <h2 className="m-0 mt-4 text-base leading-6 font-medium text-foreground">Parts</h2>
         <Parts />
       </PageFrame>
     </AppShell>
