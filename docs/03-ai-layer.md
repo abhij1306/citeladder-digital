@@ -35,11 +35,13 @@ The worker picks the runtime from `AGENT_RUNTIME=managed|fake` (default `fake` w
 | --- | --- | --- |
 | `sql.query` | warehouse-mcp | Read-only on `c_<client>`; 30 s timeout; 5,000-row cap; every query logged with row count |
 | `sql.schema` | warehouse-mcp | Table/column list with descriptions for `c_<client>` |
-| `google_ads.*` | Google Ads MCP (official) or mock | Read only |
-| `meta_ads.*` | Meta Ads MCP (official) or mock | Read only during checks |
-| `ga4.*` | Google Analytics MCP (official) or mock | Read only |
-| `citeladder.*` | CiteLadder MCP or mock | Read only |
+| `google_ads.*` | platform-mcp gateway (Google Ads API) or mock | Read only; the run's customer id only |
+| `meta_ads.*` | platform-mcp gateway (Meta Graph API) or mock | Read only; the run's ad account only |
+| `ga4.*` | platform-mcp gateway (GA4 Data API) or mock | Read only; the run's property only |
+| `citeladder.*` | platform-mcp gateway (CiteLadder API) or mock | Read only; the run's project only |
 | `actions.create`, `actions.list_open` | actions-mcp | Create; list open Actions for dedupe |
+
+As built (PR-mcp-gateway): `services/platform-mcp` serves the four platform servers at `/<google-ads|meta-ads|ga4|citeladder>/mcp` with the tool names, inputs and result shapes of the mock MCP servers (one contract, `PLATFORM_TOOLS` in `packages/core/platform-tools.ts`). It verifies the per-run token with `MCP_RUN_TOKEN_SECRET` and takes the client only from it; no tool has a client, account or property input. Per client it reads `GOOGLE_ADS_CUSTOMER_ID_<SLUG>` + `GOOGLE_ADS_REFRESH_TOKEN_<SLUG>`, `META_AD_ACCOUNT_<SLUG>` + `META_ACCESS_TOKEN_<SLUG>`, `GA4_PROPERTY_ID_<SLUG>` + `GA4_REFRESH_TOKEN_<SLUG>`, `CITELADDER_PROJECT_ID_<SLUG>` (ids from `client-settings.env`, tokens from `core.secrets`, re-read every `LIMITS.platformSettingsTtlSeconds`); a platform without them answers `not_connected` and is never replaced by mock data. Calls are limited per client and platform (`LIMITS.platformToolCallsPerMinute`), time out after `LIMITS.platformRequestTimeoutMs`, read at most `LIMITS.platformReadRows` rows, redact emails and phone numbers from free text, and log client, run, tool, outcome and row count. The worker binds `PLATFORM_MCP_URL/<server>/mcp`; outside production an unset `PLATFORM_MCP_URL` still means the mock server, and in production it is refused.
 
 ## Action contract
 

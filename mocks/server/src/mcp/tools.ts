@@ -1,24 +1,19 @@
-import { LIMITS } from "@citeladder/core";
+import {
+  cappedRows as capped,
+  LIMITS,
+  PLATFORM_TOOL_ANNOTATIONS,
+  PLATFORM_TOOLS,
+  toolRatio as ratio,
+  windowError,
+  windowSplitDate as midpoint,
+  type PlatformMcpServer,
+  type PlatformToolInput,
+  type PlatformToolName,
+  type ToolWindow as Window,
+} from "@citeladder/core";
 import { McpServer, type CallToolResult } from "@modelcontextprotocol/server";
-import { z } from "zod";
 import type { MockDataset } from "../dataset.ts";
 import { sumBy } from "../platform.ts";
-
-export const MOCK_MCP_SERVERS = ["google-ads", "meta-ads", "ga4", "citeladder"] as const;
-export type MockMcpServer = (typeof MOCK_MCP_SERVERS)[number];
-
-const DAY_MS = 86_400_000;
-const READ_ONLY = { readOnlyHint: true } as const;
-
-const windowShape = {
-  start_date: z.iso.date().describe("First day of the window, YYYY-MM-DD, inclusive, in the account time zone"),
-  end_date: z.iso.date().describe("Last day of the window, YYYY-MM-DD, inclusive"),
-};
-const windowInput = z.object(windowShape);
-type Window = z.infer<typeof windowInput>;
-
-const limitField = z.number().int().positive().max(LIMITS.toolRows).default(LIMITS.toolRows);
-const weekField = z.iso.date().optional().describe("Run week (YYYY-MM-DD); latest completed run when omitted");
 
 function result(data: Record<string, unknown>): CallToolResult {
   return { content: [{ type: "text", text: JSON.stringify(data) }], structuredContent: data };
@@ -28,11 +23,20 @@ function failure(error: string): CallToolResult {
   return { ...result({ error }), isError: true };
 }
 
-function windowError(window: Window): string | undefined {
-  const days = (Date.parse(window.end_date) - Date.parse(window.start_date)) / DAY_MS + 1;
-  if (days < 1) return "start_date must be on or before end_date";
-  if (days > LIMITS.periodDaysMax) return `the window may span at most ${LIMITS.periodDaysMax} days`;
-  return undefined;
+function register<N extends PlatformToolName>(
+  server: McpServer,
+  name: N,
+  handler: (input: PlatformToolInput<N>) => CallToolResult,
+): void {
+  server.registerTool(
+    name,
+    {
+      description: PLATFORM_TOOLS[name].description,
+      inputSchema: PLATFORM_TOOLS[name].inputSchema,
+      annotations: PLATFORM_TOOL_ANNOTATIONS,
+    },
+    handler,
+  );
 }
 
 function withWindow<T extends Window>(handler: (input: T) => Record<string, unknown>) {
@@ -59,32 +63,13 @@ function groupBy<T>(rows: readonly T[], key: (row: T) => string): ReadonlyMap<st
   return groups;
 }
 
-function ratio(part: number, whole: number): number | null {
-  return whole === 0 ? null : Math.round((part / whole) * 10_000) / 10_000;
-}
-
-function capped<T>(rows: readonly T[], limit: number) {
-  return { rows: rows.slice(0, limit), total_rows: rows.length, truncated: rows.length > limit };
-}
-
-function midpoint(window: Window): string {
-  const start = Date.parse(window.start_date);
-  const days = (Date.parse(window.end_date) - start) / DAY_MS + 1;
-  return new Date(start + Math.floor(days / 2) * DAY_MS).toISOString().slice(0, 10);
-}
-
 function registerGoogleAds(server: McpServer, data: MockDataset): void {
   const ads = data.googleAds;
   const campaignOf = new Map(ads.ads.map((ad) => [ad.id, ad.campaignId]));
 
-  server.registerTool(
+  register(
+    server,
     "google_ads.campaign_performance",
-    {
-      description:
-        "Google Ads totals per campaign over a window: status, channel, daily budget, spend, impressions, clicks, platform-claimed conversions and conversion value. Money in paise.",
-      inputSchema: windowInput.extend({ limit: limitField }),
-      annotations: READ_ONLY,
-    },
     withWindow((input) => {
       const daily = groupBy(ads.adDaily.filter(inWindow(input)), (row) => campaignOf.get(row.adId) ?? "");
       const campaigns = ads.campaigns.map((campaign) => {
@@ -107,14 +92,9 @@ function registerGoogleAds(server: McpServer, data: MockDataset): void {
     }),
   );
 
-  server.registerTool(
+  register(
+    server,
     "google_ads.impression_share",
-    {
-      description:
-        "Average search impression share lost to budget (0 to 1) per campaign over a window, with the number of days measured. null means no day was measured.",
-      inputSchema: windowInput.extend({ campaign_id: z.string().optional(), limit: limitField }),
-      annotations: READ_ONLY,
-    },
     withWindow((input) => {
       const days = groupBy(ads.campaignDaily.filter(inWindow(input)), (row) => row.campaignId);
       const campaigns = ads.campaigns
@@ -136,14 +116,9 @@ function registerGoogleAds(server: McpServer, data: MockDataset): void {
     }),
   );
 
-  server.registerTool(
+  register(
+    server,
     "google_ads.search_terms",
-    {
-      description:
-        "Search terms over a window, summed per term and campaign, highest spend first. Capped; total_rows says how many exist.",
-      inputSchema: windowInput.extend({ campaign_id: z.string().optional(), limit: limitField }),
-      annotations: READ_ONLY,
-    },
     withWindow((input) => {
       const rows = ads.searchTerms.filter(
         (row) => inWindow(input)(row) && (input.campaign_id === undefined || row.campaignId === input.campaign_id),
@@ -168,14 +143,9 @@ function registerMetaAds(server: McpServer, data: MockDataset): void {
   const meta = data.meta;
   const adById = new Map(meta.ads.map((ad) => [ad.id, ad]));
 
-  server.registerTool(
+  register(
+    server,
     "meta_ads.campaign_insights",
-    {
-      description:
-        "Meta totals per campaign over a window: status, objective, daily budget (campaign, else the sum of its ad sets), spend, impressions, clicks, platform-claimed purchases and purchase value. Money in paise.",
-      inputSchema: windowInput.extend({ limit: limitField }),
-      annotations: READ_ONLY,
-    },
     withWindow((input) => {
       const insights = groupBy(meta.insights.filter(inWindow(input)), (row) => adById.get(row.adId)?.campaignId ?? "");
       const campaigns = meta.campaigns.map((campaign) => {
@@ -199,14 +169,9 @@ function registerMetaAds(server: McpServer, data: MockDataset): void {
     }),
   );
 
-  server.registerTool(
+  register(
+    server,
     "meta_ads.creative_insights",
-    {
-      description:
-        "Meta totals per creative over a window: spend, its share of all Meta spend in the window, impressions, clicks, CTR, and CTR in the first and second half of the window (split at split_date). Highest spend first.",
-      inputSchema: windowInput.extend({ limit: limitField }),
-      annotations: READ_ONLY,
-    },
     withWindow((input) => {
       const rows = meta.insights.filter(inWindow(input));
       const split = midpoint(input);
@@ -248,13 +213,9 @@ function registerGa4(server: McpServer, data: MockDataset): void {
     ecommerce_purchases: sumBy(group, (row) => row.ecommercePurchases),
   });
 
-  server.registerTool(
+  register(
+    server,
     "ga4.sessions_by_source",
-    {
-      description: "GA4 sessions and ecommerce purchases per source / medium over a window, most sessions first.",
-      inputSchema: windowInput.extend({ limit: limitField }),
-      annotations: READ_ONLY,
-    },
     withWindow((input) => {
       const groups = groupBy(daily.filter(inWindow(input)), (row) =>
         JSON.stringify([row.sessionSource, row.sessionMedium]),
@@ -271,13 +232,9 @@ function registerGa4(server: McpServer, data: MockDataset): void {
     }),
   );
 
-  server.registerTool(
+  register(
+    server,
     "ga4.landing_pages",
-    {
-      description: "GA4 sessions and ecommerce purchases per landing page over a window, most sessions first.",
-      inputSchema: windowInput.extend({ limit: limitField }),
-      annotations: READ_ONLY,
-    },
     withWindow((input) => {
       const groups = groupBy(daily.filter(inWindow(input)), (row) => row.landingPage);
       const pages = [...groups.entries()]
@@ -304,14 +261,9 @@ function registerCiteladder(server: McpServer, data: MockDataset): void {
       return result({ run_id: run.runId, week: run.week, ...handler(run, input) });
     };
 
-  server.registerTool(
+  register(
+    server,
     "citeladder.visibility",
-    {
-      description:
-        "AI-answer visibility per topic for one weekly run: how often answers mention the brand, cite the brand's own pages, and the top competitor's rate (0 to 1).",
-      inputSchema: z.object({ week: weekField, limit: limitField }),
-      annotations: READ_ONLY,
-    },
     withRun((run, input) => {
       const topics = run.topics.map((topic) => ({
         topic: topic.topic,
@@ -325,13 +277,9 @@ function registerCiteladder(server: McpServer, data: MockDataset): void {
     }),
   );
 
-  server.registerTool(
+  register(
+    server,
     "citeladder.sources",
-    {
-      description: "Pages AI answers cite for one weekly run, optionally for one topic, most cited first.",
-      inputSchema: z.object({ week: weekField, topic: z.string().min(1).optional(), limit: limitField }),
-      annotations: READ_ONLY,
-    },
     withRun((run, input) => {
       const sources = run.sources
         .filter((source) => input.topic === undefined || source.topic === input.topic)
@@ -348,14 +296,9 @@ function registerCiteladder(server: McpServer, data: MockDataset): void {
     }),
   );
 
-  server.registerTool(
+  register(
+    server,
     "citeladder.objections",
-    {
-      description:
-        "Buyer objections found in AI answers for one weekly run, with how many pages raise each and example URLs.",
-      inputSchema: z.object({ week: weekField, limit: limitField }),
-      annotations: READ_ONLY,
-    },
     withRun((run, input) => {
       const objections = run.objections.map((objection) => ({
         objection: objection.objection,
@@ -368,14 +311,14 @@ function registerCiteladder(server: McpServer, data: MockDataset): void {
   );
 }
 
-const REGISTRARS: Readonly<Record<MockMcpServer, (server: McpServer, data: MockDataset) => void>> = {
+const REGISTRARS: Readonly<Record<PlatformMcpServer, (server: McpServer, data: MockDataset) => void>> = {
   "google-ads": registerGoogleAds,
   "meta-ads": registerMetaAds,
   ga4: registerGa4,
   citeladder: registerCiteladder,
 };
 
-export function createMockMcpServer(name: MockMcpServer, data: MockDataset): McpServer {
+export function createMockMcpServer(name: PlatformMcpServer, data: MockDataset): McpServer {
   const server = new McpServer({ name: `mock-${name}`, version: "1.0.0" });
   REGISTRARS[name](server, data);
   return server;

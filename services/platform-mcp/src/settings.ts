@@ -1,0 +1,47 @@
+import type { Logger } from "@citeladder/core";
+import { loadSecrets, type Database, type SecretBox } from "@citeladder/db";
+
+export type Settings = Readonly<Record<string, string | undefined>>;
+export type SettingsSource = () => Promise<Settings>;
+
+const GATEWAY_SECRET = /^(?:META_ACCESS_TOKEN_|GOOGLE_ADS_|GA4_|CITELADDER_)[A-Z0-9_]+$/;
+
+export function isGatewaySecretName(name: string): boolean {
+  return GATEWAY_SECRET.test(name);
+}
+
+export function storedSecretsLoader(db: Database, box: SecretBox): () => Promise<Settings> {
+  return async () => {
+    const stored = await loadSecrets(db, box);
+    return Object.fromEntries(Object.entries(stored.values).filter(([name]) => isGatewaySecretName(name)));
+  };
+}
+
+function overlay(env: Settings, stored: Settings): Settings {
+  const unset = Object.entries(stored).filter(([name]) => (env[name]?.trim() ?? "") === "");
+  return { ...env, ...Object.fromEntries(unset) };
+}
+
+export function cachedSettings(input: {
+  readonly env: Settings;
+  readonly load: (() => Promise<Settings>) | null;
+  readonly ttlMs: number;
+  readonly logger: Logger;
+  readonly now?: () => number;
+}): SettingsSource {
+  const now = input.now ?? Date.now;
+  let cached: { readonly at: number; readonly settings: Settings } | null = null;
+  return async () => {
+    if (input.load === null) return input.env;
+    if (cached !== null && now() - cached.at < input.ttlMs) return cached.settings;
+    try {
+      cached = { at: now(), settings: overlay(input.env, await input.load()) };
+    } catch (error) {
+      input.logger.error("stored platform tokens could not be read", {
+        error: error instanceof Error ? error.message : String(error),
+      });
+      if (cached === null) return input.env;
+    }
+    return cached.settings;
+  };
+}

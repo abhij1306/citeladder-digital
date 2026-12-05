@@ -61,4 +61,16 @@ describe("MCP server URLs", () => {
       { server: "actions", url: urls.actions },
     ]);
   });
+
+  it("routes platform servers through the gateway and never to the mocks in production", () => {
+    const urls = mcpServerUrls({ PLATFORM_MCP_URL: "https://mcp.example.test/platform", NODE_ENV: "production" });
+    expect(urls.google_ads).toBe("https://mcp.example.test/platform/google-ads/mcp");
+    expect(urls.citeladder).toBe("https://mcp.example.test/platform/citeladder/mcp");
+    expect(mcpServerUrls({ PLATFORM_MCP_URL: "http://platform-mcp:8080/" }).meta_ads).toBe(
+      "http://platform-mcp:8080/meta-ads/mcp",
+    );
+    expect(() => mcpServerUrls({ NODE_ENV: "production", MOCKS_BASE_URL: "http://mocks:4010" })).toThrow(
+      /PLATFORM_MCP_URL is not set/,
+    );
+  });
 });

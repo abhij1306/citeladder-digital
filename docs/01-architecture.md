@@ -19,10 +19,11 @@
    │                           agent runs, execution, measurement         │
    │ services/actions-mcp: MCP server, only write path for agents         │
    │ services/warehouse-mcp: read-only SQL per client for agents          │
+   │ services/platform-mcp: gateway, per-client platform reads for agents │
    │ Postgres 16 (warehouse + each engine's DB) · Redis                   │
    └──────────────────────────────────────────────────────────────────────┘
    Data host: Airbyte (production ingestion of Shopify, Google Ads, Meta)
-   External: Claude Managed Agents · Google Ads / Meta Ads / GA4 / CiteLadder MCP servers
+   External: Claude Managed Agents · Google Ads API / Meta Graph / GA4 Data API / CiteLadder API
 ```
 
 ## Repository layout
@@ -34,6 +35,7 @@ services/
   worker/                 BullMQ queues + schedules; job handlers
   actions-mcp/            MCP server (TypeScript SDK): actions.create/update/list
   warehouse-mcp/          MCP server: sql.query (read-only, per-client role)
+  platform-mcp/           MCP gateway: google_ads.*, meta_ads.*, ga4.*, citeladder.* for the run's client
 packages/
   db/                     Drizzle schema, migrations, SQL views, seeds
   core/                   Domain types, money/time utils, Action JSON Schema (zod)
@@ -62,6 +64,7 @@ docs/
 | worker | All scheduled and queued jobs | Postgres, adapters, AgentRuntime, mocks/real APIs |
 | actions-mcp | Validating and storing Actions; rejecting bad ones with reasons | Postgres `core` |
 | warehouse-mcp | Read-only SQL for agents, one client schema per session | Postgres via role `agent_ro_<client>` |
+| platform-mcp | Read-only platform tools for agents at `/<google-ads\|meta-ads\|ga4\|citeladder>/mcp`; the client comes from the run token, its accounts and tokens from `client-settings.env` and `core.secrets` | Google Ads API, Meta Graph API, GA4 Data API, CiteLadder API (the mock server in dev) |
 | Engines | Sending, flows, contacts, social publishing | Their own DBs; called via adapters |
 
 ## Key flows
