@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { z } from "zod";
+import { amazonAdsSchema } from "./amazon-ads-data.ts";
 import { amazonSpSchema } from "./amazon-sp-data.ts";
 
 const numericId = z.string().regex(/^\d{1,20}$/);
@@ -315,6 +316,7 @@ export const datasetSchema = z.object({
   ga4: ga4Schema,
   citeladder: citeladderSchema,
   amazonSp: amazonSpSchema.optional(),
+  amazonAds: amazonAdsSchema.optional(),
 });
 
 export type MockDataset = z.infer<typeof datasetSchema>;

@@ -1,0 +1,307 @@
+{
+  "kind": "positive",
+  "description": "Planted Amazon scenarios: three search terms with spend and no sales, the AC blanket with 4 days of Amazon stock while its ads run, Kelp Brown above break-even ACoS and a budget-capped cushion campaign far under break-even",
+  "as_of": "2026-12-01",
+  "fixture": [
+    "insert into products (product_id, title, handle, mrp_paise, cost_paise, stock, status) values ('8000000103', 'Zig Zag Kelp Brown knitted king bed cover set (6 pcs)', 'zig-zag-kelp-brown-king', 1299900, 480629, 30, 'active'), ('8000000107', 'Knitted cotton AC blanket, double', 'knitted-cotton-ac-blanket-double', 179900, 89802, 60, 'active'), ('8000000105', 'Cushion cover set of 5', 'cushion-cover-set-of-5', 199900, 74655, 200, 'active')",
+    "insert into listings (channel, product_id, channel_product_id, price_paise, mrp_paise, stock, status, observed_at) values ('amazon', '8000000103', 'B0DHTKELP1', 1249900, 1299900, 20, 'active', timestamptz '2026-11-30 12:00:00+00'), ('amazon', '8000000107', 'B0DHTACBL1', 169900, 179900, 4, 'active', timestamptz '2026-11-30 12:00:00+00'), ('amazon', '8000000105', 'B0DHTCUSH1', 189900, 199900, 200, 'active', timestamptz '2026-11-30 12:00:00+00')",
+    "insert into campaigns (platform, campaign_id, name, objective, status, daily_budget_paise) values ('amazon_ads', '310000000001', 'SP | Zig Zag Kelp Brown | manual', 'SPONSORED_PRODUCTS', 'ENABLED', 150000), ('amazon_ads', '310000000002', 'SP | AC blanket | auto', 'SPONSORED_PRODUCTS', 'ENABLED', 40000), ('amazon_ads', '310000000003', 'SP | Cushion covers | manual', 'SPONSORED_PRODUCTS', 'ENABLED', 30000)",
+    "insert into ad_daily (platform, campaign_id, ad_id, date, spend_paise, impressions, clicks, platform_orders, platform_revenue_paise, product_id) select 'amazon_ads', a.campaign_id, a.ad_id, date '2026-11-16' + g, a.spend, a.spend / 12, a.spend / 1400, case when a.every or g in (5, 12) then a.orders else 0 end, case when a.every or g in (5, 12) then a.orders * a.price else 0 end, a.product_id from generate_series(1, 14) g cross join (values ('310000000001', '320000000001', 113000, false, 1, 1249900, '8000000103'), ('310000000002', '320000000002', 30000, true, 1, 169900, '8000000107'), ('310000000003', '320000000003', 29000, true, 2, 189900, '8000000105')) a(campaign_id, ad_id, spend, every, orders, price, product_id)",
+    "insert into search_term_daily (platform, campaign_id, search_term, date, spend_paise, impressions, clicks, platform_orders, platform_revenue_paise) select 'amazon_ads', t.campaign_id, t.term, date '2026-11-16' + g, t.spend, t.spend / 12, t.spend / 1400, case when t.sells and g in (5, 12) then 1 else 0 end, case when t.sells and g in (5, 12) then t.price else 0 end from generate_series(1, 14) g cross join (values ('310000000001', 'king size bed cover set', 70000, true, 1249900), ('310000000001', 'free bed sheet', 8000, false, 0), ('310000000001', 'cotton bedsheet double cheap', 6000, false, 0), ('310000000001', 'bed cover', 2000, false, 0), ('310000000003', 'cushion cover set of 5', 25000, true, 189900), ('310000000003', 'sofa cushion', 4000, false, 0)) t(campaign_id, term, spend, sells, price)",
+    "insert into orders (order_id, created_at, total_paise, financial_status, channel) select 'amz-kelp-' || g, timestamptz '2026-11-17 06:00:00+00' + (g * 3) * interval '1 day', 1249900, 'paid', 'amazon' from generate_series(1, 4) g union all select 'amz-ac-' || g, timestamptz '2026-11-17 06:00:00+00' + (g - 1) * interval '1 day', 169900, 'paid', 'amazon' from generate_series(1, 14) g union all select 'amz-cush-' || g, timestamptz '2026-11-17 06:00:00+00' + ((g - 1) % 14) * interval '1 day', 189900, 'paid', 'amazon' from generate_series(1, 28) g",
+    "insert into order_lines (order_id, line_no, product_id, qty, price_paise) select order_id, 1, case when order_id like 'amz-kelp-%' then '8000000103' when order_id like 'amz-ac-%' then '8000000107' else '8000000105' end, 1, total_paise from orders where channel = 'amazon'",
+    "insert into marketplace_fees (fee_id, channel, order_id, line_no, posted_at, commission_paise, fixed_fee_paise, shipping_paise) select 'fee-' || o.order_id, 'amazon', o.order_id, 1, o.created_at + interval '2 days', case when o.order_id like 'amz-kelp-%' then 190000 when o.order_id like 'amz-ac-%' then 25000 else 20000 end, case when o.order_id like 'amz-kelp-%' then 6000 else 2000 end, case when o.order_id like 'amz-kelp-%' then 14000 when o.order_id like 'amz-ac-%' then 8000 else 6000 end from orders o where o.channel = 'amazon'"
+  ],
+  "calls": [
+    {
+      "server": "actions",
+      "tool": "actions.list_open",
+      "arguments": {
+        "check": "marketplace_ads"
+      },
+      "expect": {
+        "count": 0
+      }
+    },
+    {
+      "server": "warehouse",
+      "tool": "sql.query",
+      "arguments": {
+        "sql": "select 'amazon_ads:' || s.campaign_id as campaign, c.name, s.search_term, count(distinct s.date) as days, sum(s.spend_paise) as spend_paise, sum(s.clicks) as clicks from search_term_daily s join campaigns c on c.platform = s.platform and c.campaign_id = s.campaign_id where s.platform = 'amazon_ads' and s.date >= date '2026-12-01' - 14 and s.date < date '2026-12-01' group by s.campaign_id, c.name, s.search_term having sum(s.platform_orders) = 0 and sum(s.spend_paise) >= 30000 order by campaign, spend_paise desc"
+      }
+    },
+    {
+      "server": "warehouse",
+      "tool": "sql.query",
+      "arguments": {
+        "sql": "with ads as (select campaign_id, product_id, date, sum(spend_paise) as spend_paise, sum(platform_revenue_paise) as sales_paise from ad_daily where platform = 'amazon_ads' and date >= date '2026-12-01' - 14 and date < date '2026-12-01' group by campaign_id, product_id, date), by_campaign as (select a.campaign_id, a.product_id, c.name, c.daily_budget_paise, count(*) as days, count(*) filter (where a.spend_paise >= c.daily_budget_paise * 90 / 100.0) as capped_days, sum(a.spend_paise) as spend_paise, sum(a.sales_paise) as ad_sales_paise from ads a join campaigns c on c.platform = 'amazon_ads' and c.campaign_id = a.campaign_id group by a.campaign_id, a.product_id, c.name, c.daily_budget_paise) select 'amazon_ads:' || b.campaign_id as campaign, b.name, m.title, b.daily_budget_paise, b.days, b.capped_days, b.spend_paise, b.ad_sales_paise, round(100.0 * b.spend_paise / nullif(b.ad_sales_paise, 0), 1) as acos_pct, round(100.0 * (m.revenue_paise - m.fees_paise - m.cost_paise * m.units) / nullif(m.revenue_paise, 0), 1) as break_even_acos_pct from by_campaign b join v_product_margin_by_channel(date '2026-12-01' - 14, date '2026-12-01') m on m.channel = 'amazon' and m.product_id = b.product_id order by campaign"
+      }
+    },
+    {
+      "server": "warehouse",
+      "tool": "sql.query",
+      "arguments": {
+        "sql": "select 'amazon_ads:' || d.campaign_id as campaign, s.product_id, s.title, s.stock, s.units_sold, round(s.days_cover::numeric, 1) as days_cover from v_stock_cover(date '2026-12-01', 14) s join (select distinct campaign_id, product_id from ad_daily where platform = 'amazon_ads' and date = date '2026-12-01' - 1 and spend_paise > 0) d on d.product_id = s.product_id where s.channel = 'amazon' and s.days_cover < 7 order by s.days_cover"
+      }
+    }
+  ],
+  "actions": [
+    {
+      "title": "Block search terms with no sales on SP | Zig Zag Kelp Brown | manual",
+      "priority": "medium",
+      "est_impact_paise_month": 420000,
+      "impact_kind": "protects_spend",
+      "confidence": "high",
+      "finding": "\"free bed sheet\" (₹1,120) and \"cotton bedsheet double cheap\" (₹840) spent on 14 of the last 14 days with no sales attributed by the marketplace.",
+      "reasoning": [
+        "Both terms keep buying clicks that never turn into an Amazon order.",
+        "Adding them as negative exact stops the spend without touching the terms that sell."
+      ],
+      "evidence": [
+        {
+          "source": "sql",
+          "query": "select 'amazon_ads:' || s.campaign_id as campaign, c.name, s.search_term, count(distinct s.date) as days, sum(s.spend_paise) as spend_paise, sum(s.clicks) as clicks from search_term_daily s join campaigns c on c.platform = s.platform and c.campaign_id = s.campaign_id where s.platform = 'amazon_ads' and s.date >= date '2026-12-01' - 14 and s.date < date '2026-12-01' group by s.campaign_id, c.name, s.search_term having sum(s.platform_orders) = 0 and sum(s.spend_paise) >= 30000 order by campaign, spend_paise desc",
+          "rows": 3,
+          "snapshot": [
+            {
+              "campaign": "amazon_ads:310000000001",
+              "name": "SP | Zig Zag Kelp Brown | manual",
+              "search_term": "free bed sheet",
+              "days": "14",
+              "spend_paise": "112000",
+              "clicks": "70"
+            },
+            {
+              "campaign": "amazon_ads:310000000001",
+              "name": "SP | Zig Zag Kelp Brown | manual",
+              "search_term": "cotton bedsheet double cheap",
+              "days": "14",
+              "spend_paise": "84000",
+              "clicks": "56"
+            }
+          ]
+        }
+      ],
+      "proposal": {
+        "type": "add_negative",
+        "executor": "amazon_ads",
+        "campaign": "amazon_ads:310000000001",
+        "terms": ["free bed sheet", "cotton bedsheet double cheap"]
+      },
+      "measurement": {
+        "window_days": 14,
+        "metric": "wasted_spend_paise",
+        "query_id": "search_term_waste",
+        "params": {
+          "campaigns": ["amazon_ads:310000000001"],
+          "terms": ["free bed sheet", "cotton bedsheet double cheap"]
+        }
+      },
+      "fingerprint": "marketplace_ads:add_negative:amazon_ads:310000000001"
+    },
+    {
+      "title": "Block search terms with no sales on SP | Cushion covers | manual",
+      "priority": "low",
+      "est_impact_paise_month": 120000,
+      "impact_kind": "protects_spend",
+      "confidence": "high",
+      "finding": "\"sofa cushion\" spent ₹560 on 14 of the last 14 days with no sales attributed by the marketplace.",
+      "reasoning": [
+        "Shoppers searching for sofa cushions do not buy the cushion cover set.",
+        "A negative exact keeps the campaign's budget on the term that sells."
+      ],
+      "evidence": [
+        {
+          "source": "sql",
+          "query": "select 'amazon_ads:' || s.campaign_id as campaign, c.name, s.search_term, count(distinct s.date) as days, sum(s.spend_paise) as spend_paise, sum(s.clicks) as clicks from search_term_daily s join campaigns c on c.platform = s.platform and c.campaign_id = s.campaign_id where s.platform = 'amazon_ads' and s.date >= date '2026-12-01' - 14 and s.date < date '2026-12-01' group by s.campaign_id, c.name, s.search_term having sum(s.platform_orders) = 0 and sum(s.spend_paise) >= 30000 order by campaign, spend_paise desc",
+          "rows": 3,
+          "snapshot": [
+            {
+              "campaign": "amazon_ads:310000000003",
+              "name": "SP | Cushion covers | manual",
+              "search_term": "sofa cushion",
+              "days": "14",
+              "spend_paise": "56000",
+              "clicks": "28"
+            }
+          ]
+        }
+      ],
+      "proposal": {
+        "type": "add_negative",
+        "executor": "amazon_ads",
+        "campaign": "amazon_ads:310000000003",
+        "terms": ["sofa cushion"]
+      },
+      "measurement": {
+        "window_days": 14,
+        "metric": "wasted_spend_paise",
+        "query_id": "search_term_waste",
+        "params": {
+          "campaigns": ["amazon_ads:310000000003"],
+          "terms": ["sofa cushion"]
+        }
+      },
+      "fingerprint": "marketplace_ads:add_negative:amazon_ads:310000000003"
+    },
+    {
+      "title": "Pause Amazon ads on Knitted cotton AC blanket, double",
+      "priority": "high",
+      "est_impact_paise_month": 900000,
+      "impact_kind": "protects_spend",
+      "confidence": "high",
+      "finding": "Knitted cotton AC blanket, double has 4 units on Amazon, 4.0 days of cover at the 14 units sold in the window, while SP | AC blanket | auto still spends.",
+      "reasoning": [
+        "The ads will keep sending shoppers to a listing that can go out of stock within days.",
+        "Pausing until stock is back avoids paying for clicks that cannot convert and hurt the listing's rank."
+      ],
+      "evidence": [
+        {
+          "source": "sql",
+          "query": "select 'amazon_ads:' || d.campaign_id as campaign, s.product_id, s.title, s.stock, s.units_sold, round(s.days_cover::numeric, 1) as days_cover from v_stock_cover(date '2026-12-01', 14) s join (select distinct campaign_id, product_id from ad_daily where platform = 'amazon_ads' and date = date '2026-12-01' - 1 and spend_paise > 0) d on d.product_id = s.product_id where s.channel = 'amazon' and s.days_cover < 7 order by s.days_cover",
+          "rows": 1,
+          "snapshot": [
+            {
+              "campaign": "amazon_ads:310000000002",
+              "product_id": "8000000107",
+              "title": "Knitted cotton AC blanket, double",
+              "stock": 4,
+              "units_sold": "14",
+              "days_cover": "4.0"
+            }
+          ]
+        }
+      ],
+      "proposal": {
+        "type": "pause_ads",
+        "executor": "amazon_ads",
+        "targets": ["amazon_ads:310000000002"]
+      },
+      "measurement": {
+        "window_days": 14,
+        "metric": "spend_paise",
+        "query_id": "campaign_spend",
+        "params": {
+          "campaigns": ["amazon_ads:310000000002"]
+        }
+      },
+      "fingerprint": "marketplace_ads:pause_ads:amazon_ads:310000000002"
+    },
+    {
+      "title": "Lower bids on SP | Zig Zag Kelp Brown | manual to break-even ACoS",
+      "priority": "high",
+      "est_impact_paise_month": null,
+      "impact_kind": "protects_spend",
+      "confidence": "medium",
+      "finding": "ACoS is 63.3% against a break-even ACoS of 44.7% after Amazon fees: ₹15,820 of spend for ₹24,998 of sales attributed by the marketplace.",
+      "reasoning": [
+        "Every sale the campaign buys costs more in ads than the product earns after fees and cost.",
+        "Cutting bids by the gap between ACoS and break-even brings the campaign back to break-even at the same conversion rate."
+      ],
+      "evidence": [
+        {
+          "source": "sql",
+          "query": "with ads as (select campaign_id, product_id, date, sum(spend_paise) as spend_paise, sum(platform_revenue_paise) as sales_paise from ad_daily where platform = 'amazon_ads' and date >= date '2026-12-01' - 14 and date < date '2026-12-01' group by campaign_id, product_id, date), by_campaign as (select a.campaign_id, a.product_id, c.name, c.daily_budget_paise, count(*) as days, count(*) filter (where a.spend_paise >= c.daily_budget_paise * 90 / 100.0) as capped_days, sum(a.spend_paise) as spend_paise, sum(a.sales_paise) as ad_sales_paise from ads a join campaigns c on c.platform = 'amazon_ads' and c.campaign_id = a.campaign_id group by a.campaign_id, a.product_id, c.name, c.daily_budget_paise) select 'amazon_ads:' || b.campaign_id as campaign, b.name, m.title, b.daily_budget_paise, b.days, b.capped_days, b.spend_paise, b.ad_sales_paise, round(100.0 * b.spend_paise / nullif(b.ad_sales_paise, 0), 1) as acos_pct, round(100.0 * (m.revenue_paise - m.fees_paise - m.cost_paise * m.units) / nullif(m.revenue_paise, 0), 1) as break_even_acos_pct from by_campaign b join v_product_margin_by_channel(date '2026-12-01' - 14, date '2026-12-01') m on m.channel = 'amazon' and m.product_id = b.product_id order by campaign",
+          "rows": 3,
+          "snapshot": [
+            {
+              "campaign": "amazon_ads:310000000001",
+              "name": "SP | Zig Zag Kelp Brown | manual",
+              "title": "Zig Zag Kelp Brown knitted king bed cover set (6 pcs)",
+              "daily_budget_paise": "150000",
+              "days": "14",
+              "capped_days": "0",
+              "spend_paise": "1582000",
+              "ad_sales_paise": "2499800",
+              "acos_pct": "63.3",
+              "break_even_acos_pct": "44.7"
+            }
+          ]
+        }
+      ],
+      "proposal": {
+        "type": "bid_change",
+        "executor": "amazon_ads",
+        "target": "amazon_ads:310000000001",
+        "change_pct": -29
+      },
+      "measurement": {
+        "window_days": 14,
+        "metric": "acos_pct",
+        "query_id": "campaign_acos",
+        "params": {
+          "campaigns": ["amazon_ads:310000000001"]
+        }
+      },
+      "fingerprint": "marketplace_ads:bid_change:amazon_ads:310000000001"
+    },
+    {
+      "title": "Move ₹300 a day from SP | Zig Zag Kelp Brown | manual to SP | Cushion covers | manual on Amazon",
+      "priority": "medium",
+      "est_impact_paise_month": null,
+      "impact_kind": "revenue",
+      "confidence": "medium",
+      "finding": "SP | Cushion covers | manual was budget-capped on 14 of 14 days at 7.6% ACoS against a 45.9% break-even, while SP | Zig Zag Kelp Brown | manual runs at 63.3% against 44.7%.",
+      "reasoning": [
+        "The cushion campaign runs out of budget every day while selling far below break-even.",
+        "The money comes from the campaign that loses money on each sale."
+      ],
+      "evidence": [
+        {
+          "source": "sql",
+          "query": "with ads as (select campaign_id, product_id, date, sum(spend_paise) as spend_paise, sum(platform_revenue_paise) as sales_paise from ad_daily where platform = 'amazon_ads' and date >= date '2026-12-01' - 14 and date < date '2026-12-01' group by campaign_id, product_id, date), by_campaign as (select a.campaign_id, a.product_id, c.name, c.daily_budget_paise, count(*) as days, count(*) filter (where a.spend_paise >= c.daily_budget_paise * 90 / 100.0) as capped_days, sum(a.spend_paise) as spend_paise, sum(a.sales_paise) as ad_sales_paise from ads a join campaigns c on c.platform = 'amazon_ads' and c.campaign_id = a.campaign_id group by a.campaign_id, a.product_id, c.name, c.daily_budget_paise) select 'amazon_ads:' || b.campaign_id as campaign, b.name, m.title, b.daily_budget_paise, b.days, b.capped_days, b.spend_paise, b.ad_sales_paise, round(100.0 * b.spend_paise / nullif(b.ad_sales_paise, 0), 1) as acos_pct, round(100.0 * (m.revenue_paise - m.fees_paise - m.cost_paise * m.units) / nullif(m.revenue_paise, 0), 1) as break_even_acos_pct from by_campaign b join v_product_margin_by_channel(date '2026-12-01' - 14, date '2026-12-01') m on m.channel = 'amazon' and m.product_id = b.product_id order by campaign",
+          "rows": 3,
+          "snapshot": [
+            {
+              "campaign": "amazon_ads:310000000001",
+              "name": "SP | Zig Zag Kelp Brown | manual",
+              "title": "Zig Zag Kelp Brown knitted king bed cover set (6 pcs)",
+              "daily_budget_paise": "150000",
+              "days": "14",
+              "capped_days": "0",
+              "spend_paise": "1582000",
+              "ad_sales_paise": "2499800",
+              "acos_pct": "63.3",
+              "break_even_acos_pct": "44.7"
+            },
+            {
+              "campaign": "amazon_ads:310000000003",
+              "name": "SP | Cushion covers | manual",
+              "title": "Cushion cover set of 5",
+              "daily_budget_paise": "30000",
+              "days": "14",
+              "capped_days": "14",
+              "spend_paise": "406000",
+              "ad_sales_paise": "5317200",
+              "acos_pct": "7.6",
+              "break_even_acos_pct": "45.9"
+            }
+          ]
+        }
+      ],
+      "proposal": {
+        "type": "budget_shift",
+        "executor": "amazon_ads",
+        "from": "amazon_ads:310000000001",
+        "to": "amazon_ads:310000000003",
+        "amount_paise_month": 900000
+      },
+      "measurement": {
+        "window_days": 14,
+        "metric": "acos_pct",
+        "query_id": "campaign_acos",
+        "params": {
+          "campaigns": ["amazon_ads:310000000001", "amazon_ads:310000000003"]
+        }
+      },
+      "fingerprint": "marketplace_ads:budget_shift:amazon_ads:310000000001>amazon_ads:310000000003"
+    }
+  ],
+  "expected_fingerprints": [
+    "marketplace_ads:add_negative:amazon_ads:310000000001",
+    "marketplace_ads:add_negative:amazon_ads:310000000003",
+    "marketplace_ads:pause_ads:amazon_ads:310000000002",
+    "marketplace_ads:bid_change:amazon_ads:310000000001",
+    "marketplace_ads:budget_shift:amazon_ads:310000000001>amazon_ads:310000000003"
+  ]
+}

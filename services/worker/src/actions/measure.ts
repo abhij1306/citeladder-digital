@@ -16,7 +16,13 @@ import type { ActionDeps, Counts } from "./execute.ts";
 import { latestEvents, loadAction, transition, type ActionRef, type StoredAction } from "./store.ts";
 import { measureValue } from "./warehouse.ts";
 
-const LOWER_IS_BETTER: ReadonlySet<string> = new Set(["campaign_cpa", "campaign_spend", "open_feed_issues"]);
+const LOWER_IS_BETTER: ReadonlySet<string> = new Set([
+  "campaign_cpa",
+  "campaign_spend",
+  "open_feed_issues",
+  "search_term_waste",
+  "campaign_acos",
+]);
 
 export type Judgement = {
   readonly status: "verified" | "no_effect";

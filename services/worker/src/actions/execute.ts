@@ -1,4 +1,11 @@
 import { scheduleWhatsappCampaign } from "@citeladder/adapters/chatwoot";
+import {
+  addNegativeKeywords,
+  changeBids,
+  pauseCampaign,
+  setCampaignBudget,
+  type AmazonAdsConfig,
+} from "@citeladder/adapters/amazon-ads";
 import type { WriteResult } from "@citeladder/adapters/kit";
 import { scheduleCampaign } from "@citeladder/adapters/listmonk";
 import { applyBudget, pauseAd, retireCreative, type MetaAdsConfig } from "@citeladder/adapters/meta-ads";
@@ -8,7 +15,7 @@ import { cleanTablesFor, consentGate, contactKeyer, finishLaunch, type Database 
 import { z } from "zod";
 import { clientTimeZone } from "../clients.ts";
 import { launchAds } from "./launch.ts";
-import { budgetRefs, metaId, planFor, type Plan } from "./plan.ts";
+import { amazonId, budgetRefs, metaId, planFor, type Plan } from "./plan.ts";
 import {
   addNote,
   approvedInput,
@@ -94,40 +101,91 @@ type Run = {
   readonly log: Step[];
 };
 
-function metaBudget(meta: MetaAdsConfig, run: Run, plan: Extract<Plan, { kind: "meta_budget" }>): Promise<Outcome> {
+type BudgetWrite = {
+  readonly campaignId: string;
+  readonly dailyBudgetPaise: number;
+  readonly expectedPaise: number;
+  readonly idempotencyKey: string;
+};
+
+type Shift = {
+  readonly plan: Extract<Plan, { kind: "meta_budget" | "amazon_budget" }>;
+  readonly idOf: (ref: string) => string | null;
+  readonly write: (input: BudgetWrite) => Promise<WriteResult>;
+};
+
+function shiftBudget(run: Run, shift: Shift): Promise<Outcome> {
+  const { plan } = shift;
   const from = run.baseline[plan.from] ?? null;
   const to = run.baseline[plan.to] ?? null;
-  const fromId = metaId(plan.from);
-  const toId = metaId(plan.to);
+  const fromId = shift.idOf(plan.from);
+  const toId = shift.idOf(plan.to);
   if (from === null || to === null || fromId === null || toId === null) {
     return Promise.resolve(refused("the last sync has no campaign daily budget for both campaigns"));
   }
   if (from - plan.dailyPaise <= 0) {
     return Promise.resolve(refused(`${plan.from} has ${from} paise a day, less than the ${plan.dailyPaise} to move`));
   }
+  const step = (input: { ref: string; campaignId: string; next: number; expected: number; key: string }): Write => [
+    `applyBudget ${input.ref}`,
+    () =>
+      shift.write({
+        campaignId: input.campaignId,
+        dailyBudgetPaise: input.next,
+        expectedPaise: input.expected,
+        idempotencyKey: run.key(input.key),
+      }),
+  ];
   return applyInOrderStopOnDrift(run.log, [
-    [
-      `applyBudget ${plan.from}`,
-      () =>
-        applyBudget(meta, {
-          campaignId: fromId,
-          dailyBudgetPaise: from - plan.dailyPaise,
-          expectedPaise: from,
-          idempotencyKey: run.key("from"),
-        }),
-    ],
-    [
-      `applyBudget ${plan.to}`,
-      () =>
-        applyBudget(meta, {
-          campaignId: toId,
-          dailyBudgetPaise: to + plan.dailyPaise,
-          expectedPaise: to,
-          idempotencyKey: run.key("to"),
-        }),
-    ],
+    step({ ref: plan.from, campaignId: fromId, next: from - plan.dailyPaise, expected: from, key: "from" }),
+    step({ ref: plan.to, campaignId: toId, next: to + plan.dailyPaise, expected: to, key: "to" }),
   ]);
 }
+
+function amazonWrites(amazon: AmazonAdsConfig, run: Run, plan: AmazonPlan): Promise<Outcome> {
+  switch (plan.kind) {
+    case "amazon_budget":
+      return shiftBudget(run, { plan, idOf: amazonId, write: (input) => setCampaignBudget(amazon, input) });
+    case "amazon_pause":
+      return applyInOrderStopOnDrift(
+        run.log,
+        plan.campaignIds.map((campaignId) => [
+          `pauseCampaign ${campaignId}`,
+          () => pauseCampaign(amazon, { campaignId, idempotencyKey: run.key(`pause:${campaignId}`) }),
+        ]),
+      );
+    case "amazon_negatives":
+      return applyInOrderStopOnDrift(run.log, [
+        [
+          `addNegativeKeywords ${plan.campaignId}`,
+          () =>
+            addNegativeKeywords(amazon, {
+              campaignId: plan.campaignId,
+              terms: plan.terms,
+              idempotencyKey: run.key("negatives"),
+            }),
+        ],
+      ]);
+    case "amazon_bids":
+      return applyInOrderStopOnDrift(run.log, [
+        [
+          `changeBids ${plan.campaignId}`,
+          () =>
+            changeBids(amazon, {
+              campaignId: plan.campaignId,
+              changePct: plan.changePct,
+              idempotencyKey: run.key("bids"),
+            }),
+        ],
+      ]);
+    default: {
+      const unreachable: never = plan;
+      return unreachable;
+    }
+  }
+}
+
+type AmazonPlan = Extract<Plan, { kind: "amazon_budget" | "amazon_pause" | "amazon_negatives" | "amazon_bids" }>;
 
 function unraisable(run: Run, plan: Extract<Plan, { kind: "meta_source" }>): Outcome | null {
   const to = run.baseline[plan.to] ?? null;
@@ -275,7 +333,16 @@ async function automatic(deps: ActionDeps, run: Run, plan: Ready): Promise<Outco
   const meta = run.targets.meta;
   switch (plan.kind) {
     case "meta_budget":
-      return meta === null ? refused("Meta Ads is not connected for this client") : metaBudget(meta, run, plan);
+      return meta === null
+        ? refused("Meta Ads is not connected for this client")
+        : shiftBudget(run, { plan, idOf: metaId, write: (input) => applyBudget(meta, input) });
+    case "amazon_budget":
+    case "amazon_pause":
+    case "amazon_negatives":
+    case "amazon_bids":
+      return run.targets.amazonAds === null
+        ? refused("Amazon Ads is not connected for this client")
+        : amazonWrites(run.targets.amazonAds, run, plan);
     case "meta_source":
       return unraisable(run, plan) ?? (meta === null ? { kind: "executed", steps: [] } : metaSource(meta, run, plan));
     case "meta_pause":

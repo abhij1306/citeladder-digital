@@ -18,7 +18,8 @@
     "./media-generator": "./media-generator/index.ts",
     "./citeladder": "./citeladder/index.ts",
     "./flipkart-seller": "./flipkart-seller/index.ts",
-    "./amazon-sp": "./amazon-sp/index.ts"
+    "./amazon-sp": "./amazon-sp/index.ts",
+    "./amazon-ads": "./amazon-ads/index.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"

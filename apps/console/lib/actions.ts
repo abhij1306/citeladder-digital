@@ -360,6 +360,8 @@ export function measureRows(measurement: Measurement): Row[] {
 
 const EXECUTOR_NOTES: Readonly<Record<Proposal["executor"], string>> = {
   meta_mcp: "Approved changes apply through the Meta Ads connector within 5 minutes.",
+  amazon_ads:
+    "Approved changes apply through the Amazon Ads connector within 5 minutes, after it re-checks the campaign.",
   manual_google:
     "A Meta budget is lowered through the Meta Ads connector after approval. Raise the Google Ads budget by hand; the Action stays open until the next sync shows it.",
   manual_other: "Make this change by hand. The Action stays open until the next sync shows it or you mark it done.",
@@ -370,6 +372,9 @@ const EXECUTOR_NOTES: Readonly<Record<Proposal["executor"], string>> = {
 };
 
 export function executorNote(proposal: Proposal): string {
+  if (proposal.executor === "amazon_ads" && proposal.type === "resume_ads") {
+    return "Resume the campaign by hand in Amazon Ads. The Action stays open until the next sync shows it active.";
+  }
   if (proposal.executor === "manual_google" && proposal.type !== "budget_shift") {
     return "Make this change by hand in Google Ads. The Action stays open until the next sync shows it.";
   }

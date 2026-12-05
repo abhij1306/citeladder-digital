@@ -147,4 +147,10 @@ export const LIMITS = {
   amazonSpListingsPageSize: 20,
   amazonSpOrderLookbackDays: 3,
   amazonSpSettlementLookbackDays: 30,
+  amazonAdsPageSize: 100,
+  amazonAdsWriteBatch: 100,
+  amazonAdsMinBidPaise: 100,
+  amazonAdsReportPolls: 60,
+  amazonAdsReportPollMs: 5_000,
+  amazonAdsReportBytes: 52_428_800,
 } as const;

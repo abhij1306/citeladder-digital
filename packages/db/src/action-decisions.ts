@@ -51,6 +51,9 @@ function waitsForMarketer(input: DoneCheck): boolean {
   switch (proposal.type) {
     case "retire_creative":
       return proposal.executor !== "meta_mcp";
+    case "bid_change":
+    case "add_negative":
+      return proposal.executor !== "amazon_ads";
     case "fix_price":
     case "fix_listing":
       return input.measurement.query_id !== "open_feed_issues";

@@ -14,6 +14,10 @@ export type Plan =
   | { readonly kind: "meta_source"; readonly from: string; readonly to: string; readonly dailyPaise: number }
   | { readonly kind: "meta_pause"; readonly adIds: readonly string[] }
   | { readonly kind: "meta_retire"; readonly creativeId: string }
+  | { readonly kind: "amazon_budget"; readonly from: string; readonly to: string; readonly dailyPaise: number }
+  | { readonly kind: "amazon_pause"; readonly campaignIds: readonly string[] }
+  | { readonly kind: "amazon_negatives"; readonly campaignId: string; readonly terms: readonly string[] }
+  | { readonly kind: "amazon_bids"; readonly campaignId: string; readonly changePct: number }
   | {
       readonly kind: "meta_launch";
       readonly draftId: string;
@@ -27,15 +31,24 @@ export type Plan =
   | { readonly kind: "refused"; readonly note: string };
 
 const META_REF = /^meta:(\d{1,30})$/;
+const AMAZON_REF = /^amazon_ads:(\d{1,30})$/;
 const MARKETER: Plan = { kind: "manual", detect: { kind: "marketer" } };
 
 export function metaId(ref: string): string | null {
   return META_REF.exec(ref)?.[1] ?? null;
 }
 
-function metaIds(refs: readonly string[]): string[] | null {
-  const ids = refs.map(metaId);
+export function amazonId(ref: string): string | null {
+  return AMAZON_REF.exec(ref)?.[1] ?? null;
+}
+
+function idsOf(refs: readonly string[], parse: (ref: string) => string | null): string[] | null {
+  const ids = refs.map(parse);
   return ids.every((id): id is string => id !== null) ? ids : null;
+}
+
+function metaIds(refs: readonly string[]): string[] | null {
+  return idsOf(refs, metaId);
 }
 
 const templates = new Set<string>(FLOW_TEMPLATES);
@@ -47,6 +60,13 @@ function isFlowTemplate(value: string): value is FlowTemplate {
 function budgetPlan(proposal: Extract<Proposal, { type: "budget_shift" }>): Plan {
   const dailyPaise = Math.round(proposal.amount_paise_month / LIMITS.budgetShiftDaysPerMonth);
   const shift = { from: proposal.from, to: proposal.to, dailyPaise };
+  if (proposal.executor === "amazon_ads") {
+    if (idsOf([proposal.from, proposal.to], amazonId) === null) {
+      return { kind: "refused", note: "an Amazon budget shift needs two Amazon campaigns (amazon_ads:<id>)" };
+    }
+    if (dailyPaise < 1) return { kind: "refused", note: "the monthly amount is less than one paisa a day" };
+    return { kind: "amazon_budget", ...shift };
+  }
   const metaSource = metaId(proposal.from) !== null && metaId(proposal.to) === null;
   if (proposal.executor === "manual_google" && metaSource && dailyPaise >= 1) return { kind: "meta_source", ...shift };
   if (proposal.executor !== "meta_mcp") {
@@ -59,6 +79,12 @@ function budgetPlan(proposal: Extract<Proposal, { type: "budget_shift" }>): Plan
 }
 
 function pausePlan(proposal: Extract<Proposal, { type: "pause_ads" }>): Plan {
+  if (proposal.executor === "amazon_ads") {
+    const campaignIds = idsOf(proposal.targets, amazonId);
+    return campaignIds === null
+      ? { kind: "refused", note: "Amazon Ads can only pause Amazon campaigns (amazon_ads:<id>)" }
+      : { kind: "amazon_pause", campaignIds };
+  }
   if (proposal.executor !== "meta_mcp") {
     return { kind: "manual", detect: { kind: "campaign_status", targets: proposal.targets, want: "paused" } };
   }
@@ -66,6 +92,16 @@ function pausePlan(proposal: Extract<Proposal, { type: "pause_ads" }>): Plan {
   return adIds === null
     ? { kind: "refused", note: "Meta can only pause Meta campaigns or ads (meta:<id>)" }
     : { kind: "meta_pause", adIds };
+}
+
+function amazonCampaignPlan(proposal: Extract<Proposal, { type: "bid_change" | "add_negative" }>): Plan {
+  if (proposal.executor !== "amazon_ads") return MARKETER;
+  const ref = proposal.type === "bid_change" ? proposal.target : proposal.campaign;
+  const campaignId = amazonId(ref);
+  if (campaignId === null) return { kind: "refused", note: `${ref} is not an Amazon campaign (amazon_ads:<id>)` };
+  return proposal.type === "bid_change"
+    ? { kind: "amazon_bids", campaignId, changePct: proposal.change_pct }
+    : { kind: "amazon_negatives", campaignId, terms: proposal.terms };
 }
 
 function feedPlan(action: StoredAction): Plan {
@@ -112,6 +148,7 @@ export function planFor(action: StoredAction): Plan {
       return launchPlan(proposal);
     case "bid_change":
     case "add_negative":
+      return amazonCampaignPlan(proposal);
     case "copy_change":
     case "content_brief":
     case "creative_brief":
@@ -126,7 +163,9 @@ export function planFor(action: StoredAction): Plan {
 }
 
 export function budgetRefs(plan: Plan): readonly string[] {
-  if (plan.kind === "meta_budget" || plan.kind === "meta_source") return [plan.from, plan.to];
+  if (plan.kind === "meta_budget" || plan.kind === "meta_source" || plan.kind === "amazon_budget") {
+    return [plan.from, plan.to];
+  }
   if (plan.kind === "manual" && plan.detect.kind === "budget") return [plan.detect.from, plan.detect.to];
   return [];
 }

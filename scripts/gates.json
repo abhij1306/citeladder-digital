@@ -46,5 +46,6 @@
   "T075": "test -n \"${TEST_DATABASE_URL:-$DATABASE_URL}\" && test -n \"$REDIS_URL\" && pnpm vitest run packages/adapters/meta-ads packages/db/src/ad-launch.test.ts packages/db/src/action-decisions.test.ts services/actions-mcp services/worker/src/actions mocks/server && pnpm exec playwright test --no-deps e2e/ad-drafts.spec.ts",
   "T083": "test -n \"${TEST_DATABASE_URL:-$DATABASE_URL}\" && pnpm vitest run packages/adapters/flipkart-seller packages/db/src/report-formats.test.ts packages/db/src/report-imports.test.ts services/worker/src/writers/connections.test.ts mocks/server",
   "T060": "test -n \"$DATABASE_URL\" && test -n \"$REDIS_URL\" && pnpm vitest run scripts/compose-apps.test.ts apps/console/lib/actions.test.ts apps/console/lib/engine-writes.test.ts apps/console/lib/competitor-ads.test.ts && pnpm exec playwright test && test \"$(ls test-results/screens/final/*.png | wc -l)\" -ge 64",
-  "T081": "test -n \"${TEST_DATABASE_URL:-$DATABASE_URL}\" && pnpm vitest run packages/adapters/amazon-sp services/worker/src/writers/amazon-sp.test.ts mocks/server"
+  "T081": "test -n \"${TEST_DATABASE_URL:-$DATABASE_URL}\" && pnpm vitest run packages/adapters/amazon-sp services/worker/src/writers/amazon-sp.test.ts mocks/server",
+  "T082": "test -n \"${TEST_DATABASE_URL:-$DATABASE_URL}\" && pnpm vitest run packages/adapters/amazon-ads services/worker/src/actions/amazon-ads.e2e.test.ts services/worker/src/actions/plan.test.ts packages/agents && pnpm --filter @citeladder/agents run eval --check marketplace_ads"
 }

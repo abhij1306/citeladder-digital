@@ -9,7 +9,7 @@ Runs docker compose for the production apps host (deploy/compose.apps.yaml) with
 settings that deploy/install.sh wrote to $CITELADDER_DIR/.env (default /opt/citeladder-digital).
 Each run copies the per-client settings (META_AD_ACCOUNT_<SLUG>, META_PAGE_ID_<SLUG>,
 N8N_FLOW_SETTINGS_<SLUG>, N8N_FLOW_CREDENTIALS_<SLUG>, CHATWOOT_ACCOUNT_ID_<SLUG>, GOOGLE_ADS_CUSTOMER_ID_<SLUG>,
-GA4_PROPERTY_ID_<SLUG>, CITELADDER_PROJECT_ID_<SLUG>, FLIPKART_APP_ID_<SLUG>) from .env to client-settings.env next to it, which the
+GA4_PROPERTY_ID_<SLUG>, CITELADDER_PROJECT_ID_<SLUG>, FLIPKART_APP_ID_<SLUG>, AMAZON_ADS_PROFILE_ID_<SLUG>) from .env to client-settings.env next to it, which the
 worker and the platform MCP gateway load; run "up" after changing them.
 
   up       Start every enabled profile and wait until all services are healthy.

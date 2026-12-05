@@ -50,6 +50,7 @@ export type EngineRequest<T> = {
   readonly body?: unknown;
   readonly idempotencyKey?: string;
   readonly once?: true;
+  readonly mediaType?: string;
   readonly schema: z.ZodType<T>;
 };
 
@@ -74,10 +75,11 @@ export function engineHttp(
 }
 
 function requestHeaders(http: EngineHttp, request: EngineRequest<unknown>): Record<string, string> {
+  const mediaType = request.mediaType ?? "application/json";
   return {
-    accept: "application/json",
+    accept: mediaType,
     ...http.headers,
-    ...(request.body === undefined ? {} : { "content-type": "application/json" }),
+    ...(request.body === undefined ? {} : { "content-type": mediaType }),
     ...(request.idempotencyKey === undefined ? {} : { "idempotency-key": request.idempotencyKey }),
   };
 }

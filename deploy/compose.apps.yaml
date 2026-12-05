@@ -223,6 +223,9 @@ services:
       AMAZON_SP_LWA_URL: ${AMAZON_SP_LWA_URL:-}
       AMAZON_SP_MARKETPLACE_ID: ${AMAZON_SP_MARKETPLACE_ID:-}
       AMAZON_SP_CLIENT_ID: ${AMAZON_SP_CLIENT_ID:-}
+      AMAZON_ADS_API_BASE: ${AMAZON_ADS_API_BASE:-}
+      AMAZON_ADS_LWA_URL: ${AMAZON_ADS_LWA_URL:-}
+      AMAZON_ADS_CLIENT_ID: ${AMAZON_ADS_CLIENT_ID:-}
     volumes:
       - competitor-assets:/data/competitor-assets
     extra_hosts:

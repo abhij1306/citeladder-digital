@@ -1,0 +1,2764 @@
+{
+  "id": "3a335783-aaa9-40da-8ac2-352563a58ae7",
+  "prevId": "c781a6be-f987-4f1b-8d1e-07046f09d75e",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "core.action_events": {
+      "name": "action_events",
+      "schema": "core",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "client_id": {
+          "name": "client_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "action_id": {
+          "name": "action_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "type": {
+          "name": "type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "actor": {
+          "name": "actor",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "payload": {
+          "name": "payload",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        },
+        "at": {
+          "name": "at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "action_events_action_at": {
+          "name": "action_events_action_at",
+          "columns": [
+            {
+              "expression": "action_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "action_events_action_fk": {
+          "name": "action_events_action_fk",
+          "tableFrom": "action_events",
+          "tableTo": "actions",
+          "schemaTo": "core",
+          "columnsFrom": [
+            "client_id",
+            "action_id"
+          ],
+          "columnsTo": [
+            "client_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "action_events_type": {
+          "name": "action_events_type",
+          "value": "\"type\" in ('created', 'approved', 'edited', 'declined', 'executed', 'execution_failed', 'measured', 'note')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "core.actions": {
+      "name": "actions",
+      "schema": "core",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "client_id": {
+          "name": "client_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "check_key": {
+          "name": "check_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "run_id": {
+          "name": "run_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "skill_run_id": {
+          "name": "skill_run_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "priority": {
+          "name": "priority",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "est_impact_paise_month": {
+          "name": "est_impact_paise_month",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "impact_kind": {
+          "name": "impact_kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "confidence": {
+          "name": "confidence",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "finding": {
+          "name": "finding",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "evidence": {
+          "name": "evidence",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reasoning": {
+          "name": "reasoning",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "proposal": {
+          "name": "proposal",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "measurement": {
+          "name": "measurement",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "fingerprint": {
+          "name": "fingerprint",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'to_review'"
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "actions_client_skill_run": {
+          "name": "actions_client_skill_run",
+          "columns": [
+            {
+              "expression": "client_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "skill_run_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "actions_client_status_created": {
+          "name": "actions_client_status_created",
+          "columns": [
+            {
+              "expression": "client_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "actions_open_fingerprint": {
+          "name": "actions_open_fingerprint",
+          "columns": [
+            {
+              "expression": "client_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "fingerprint",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"status\" in ('to_review', 'approved', 'executing', 'measuring')",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "actions_owner_id_users_id_fk": {
+          "name": "actions_owner_id_users_id_fk",
+          "tableFrom": "actions",
+          "tableTo": "users",
+          "schemaTo": "core",
+          "columnsFrom": [
+            "owner_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "actions_check_fk": {
+          "name": "actions_check_fk",
+          "tableFrom": "actions",
+          "tableTo": "checks",
+          "schemaTo": "core",
+          "columnsFrom": [
+            "client_id",
+            "check_key"
+          ],
+          "columnsTo": [
+            "client_id",
+            "check_key"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "actions_run_fk": {
+          "name": "actions_run_fk",
+          "tableFrom": "actions",
+          "tableTo": "agent_runs",
+          "schemaTo": "core",
+          "columnsFrom": [
+            "client_id",
+            "run_id"
+          ],
+          "columnsTo": [
+            "client_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "actions_skill_run_fk": {
+          "name": "actions_skill_run_fk",
+          "tableFrom": "actions",
+          "tableTo": "skill_runs",
+          "schemaTo": "core",
+          "columnsFrom": [
+            "client_id",
+            "skill_run_id"
+          ],
+          "columnsTo": [
+            "client_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "actions_client_id": {
+          "name": "actions_client_id",
+          "nullsNotDistinct": false,
+          "columns": [
+            "client_id",
+            "id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "actions_one_raiser": {
+          "name": "actions_one_raiser",
+          "value": "\"run_id\" is null or \"skill_run_id\" is null"
+        },
+        "actions_status": {
+          "name": "actions_status",
+          "value": "\"status\" in ('to_review', 'approved', 'executing', 'measuring', 'verified', 'no_effect', 'declined', 'failed')"
+        },
+        "actions_priority": {
+          "name": "actions_priority",
+          "value": "\"priority\" in ('high', 'medium', 'low')"
+        },
+        "actions_impact_kind": {
+          "name": "actions_impact_kind",
+          "value": "\"impact_kind\" in ('revenue', 'protects_spend', 'eligibility', 'visibility', 'conversion', 'measurement')"
+        },
+        "actions_confidence": {
+          "name": "actions_confidence",
+          "value": "\"confidence\" in ('high', 'medium', 'low')"
+        },
+        "actions_fingerprint_bytes": {
+          "name": "actions_fingerprint_bytes",
+          "value": "octet_length(\"fingerprint\") <= 200"
+        },
+        "actions_est_impact_nonnegative": {
+          "name": "actions_est_impact_nonnegative",
+          "value": "\"est_impact_paise_month\" is null or \"est_impact_paise_month\" >= 0"
+        },
+        "actions_json_shapes": {
+          "name": "actions_json_shapes",
+          "value": "jsonb_typeof(\"evidence\") = 'array' and jsonb_typeof(\"reasoning\") = 'array' and jsonb_typeof(\"proposal\") = 'object' and jsonb_typeof(\"measurement\") = 'object'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "core.ad_assets": {
+      "name": "ad_assets",
+      "schema": "core",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "client_id": {
+          "name": "client_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "draft_id": {
+          "name": "draft_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "storage_ref": {
+          "name": "storage_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "origin": {
+          "name": "origin",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "generator_kind": {
+          "name": "generator_kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "model": {
+          "name": "model",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "prompt": {
+          "name": "prompt",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cost_paise": {
+          "name": "cost_paise",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "accepted_by": {
+          "name": "accepted_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "accepted_at": {
+          "name": "accepted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "discarded_at": {
+          "name": "discarded_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "ad_assets_client_generated": {
+          "name": "ad_assets_client_generated",
+          "columns": [
+            {
+              "expression": "client_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"origin\" = 'generated'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "ad_assets_draft": {
+          "name": "ad_assets_draft",
+          "columns": [
+            {
+              "expression": "draft_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "ad_assets_created_by_users_id_fk": {
+          "name": "ad_assets_created_by_users_id_fk",
+          "tableFrom": "ad_assets",
+          "tableTo": "users",
+          "schemaTo": "core",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "ad_assets_accepted_by_users_id_fk": {
+          "name": "ad_assets_accepted_by_users_id_fk",
+          "tableFrom": "ad_assets",
+          "tableTo": "users",
+          "schemaTo": "core",
+          "columnsFrom": [
+            "accepted_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "ad_assets_draft_fk": {
+          "name": "ad_assets_draft_fk",
+          "tableFrom": "ad_assets",
+          "tableTo": "ad_drafts",
+          "schemaTo": "core",
+          "columnsFrom": [
+            "client_id",
+            "draft_id"
+          ],
+          "columnsTo": [
+            "client_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "ad_assets_client_id": {
+          "name": "ad_assets_client_id",
+          "nullsNotDistinct": false,
+          "columns": [
+            "client_id",
+            "id"
+          ]
+        },
+        "ad_assets_storage_ref": {
+          "name": "ad_assets_storage_ref",
+          "nullsNotDistinct": false,
+          "columns": [
+            "storage_ref"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "ad_assets_kind": {
+          "name": "ad_assets_kind",
+          "value": "\"kind\" in ('image', 'video')"
+        },
+        "ad_assets_origin": {
+          "name": "ad_assets_origin",
+          "value": "\"origin\" in ('upload', 'generated')"
+        },
+        "ad_assets_storage_ref_key": {
+          "name": "ad_assets_storage_ref_key",
+          "value": "\"storage_ref\" ~ '^[a-z0-9_-]+(?:\\/[a-z0-9_-]+)*\\.(?:png|jpg|webp|gif|mp4|webm)$'"
+        },
+        "ad_assets_origin_fields": {
+          "name": "ad_assets_origin_fields",
+          "value": "(\"origin\" = 'upload' and \"generator_kind\" is null and \"prompt\" is null and \"cost_paise\" = 0) or (\"origin\" = 'generated' and \"generator_kind\" in ('mcp', 'api') and \"model\" is not null and \"prompt\" is not null and \"cost_paise\" >= 0)"
+        },
+        "ad_assets_accepted": {
+          "name": "ad_assets_accepted",
+          "value": "(\"accepted_by\" is null) = (\"accepted_at\" is null)"
+        },
+        "ad_assets_accepted_or_discarded": {
+          "name": "ad_assets_accepted_or_discarded",
+          "value": "\"accepted_at\" is null or \"discarded_at\" is null"
+        },
+        "ad_assets_prompt_length": {
+          "name": "ad_assets_prompt_length",
+          "value": "char_length(\"prompt\") <= 1000"
+        },
+        "ad_assets_model_length": {
+          "name": "ad_assets_model_length",
+          "value": "char_length(\"model\") <= 200"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "core.ad_draft_items": {
+      "name": "ad_draft_items",
+      "schema": "core",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "draft_id": {
+          "name": "draft_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "client_id": {
+          "name": "client_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "asset_id": {
+          "name": "asset_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "primary_text": {
+          "name": "primary_text",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "headline": {
+          "name": "headline",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "description": {
+          "name": "description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "url": {
+          "name": "url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "utm": {
+          "name": "utm",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "score": {
+          "name": "score",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "score_basis": {
+          "name": "score_basis",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "critique": {
+          "name": "critique",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ad_status": {
+          "name": "ad_status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'paused'"
+        },
+        "platform_ad_id": {
+          "name": "platform_ad_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "ad_draft_items_draft": {
+          "name": "ad_draft_items_draft",
+          "columns": [
+            {
+              "expression": "draft_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "ad_draft_items_draft_fk": {
+          "name": "ad_draft_items_draft_fk",
+          "tableFrom": "ad_draft_items",
+          "tableTo": "ad_drafts",
+          "schemaTo": "core",
+          "columnsFrom": [
+            "client_id",
+            "draft_id"
+          ],
+          "columnsTo": [
+            "client_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "ad_draft_items_asset_fk": {
+          "name": "ad_draft_items_asset_fk",
+          "tableFrom": "ad_draft_items",
+          "tableTo": "ad_assets",
+          "schemaTo": "core",
+          "columnsFrom": [
+            "client_id",
+            "asset_id"
+          ],
+          "columnsTo": [
+            "client_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "ad_draft_items_client_id": {
+          "name": "ad_draft_items_client_id",
+          "nullsNotDistinct": false,
+          "columns": [
+            "client_id",
+            "id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "ad_draft_items_ad_status": {
+          "name": "ad_draft_items_ad_status",
+          "value": "\"ad_status\" in ('paused', 'active')"
+        },
+        "ad_draft_items_score": {
+          "name": "ad_draft_items_score",
+          "value": "\"score\" is null or \"score\" between 0 and 100"
+        },
+        "ad_draft_items_score_basis": {
+          "name": "ad_draft_items_score_basis",
+          "value": "(\"score\" is null) = ((\"score_basis\" ->> 'kind') = 'not_enough_history')"
+        },
+        "ad_draft_items_copy_length": {
+          "name": "ad_draft_items_copy_length",
+          "value": "char_length(\"primary_text\") between 1 and 500 and char_length(\"headline\") between 1 and 60 and char_length(\"description\") between 1 and 120"
+        },
+        "ad_draft_items_url": {
+          "name": "ad_draft_items_url",
+          "value": "\"url\" ~ '^https?://' and octet_length(\"url\") <= 2048"
+        },
+        "ad_draft_items_utm_bytes": {
+          "name": "ad_draft_items_utm_bytes",
+          "value": "octet_length(\"utm\") <= 2048"
+        },
+        "ad_draft_items_critique_bytes": {
+          "name": "ad_draft_items_critique_bytes",
+          "value": "octet_length(\"critique\") <= 2048"
+        },
+        "ad_draft_items_platform_ad_id": {
+          "name": "ad_draft_items_platform_ad_id",
+          "value": "octet_length(\"platform_ad_id\") <= 128"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "core.ad_drafts": {
+      "name": "ad_drafts",
+      "schema": "core",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "client_id": {
+          "name": "client_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "brief_action_id": {
+          "name": "brief_action_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "launch_action_id": {
+          "name": "launch_action_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "brief": {
+          "name": "brief",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "campaign_ref": {
+          "name": "campaign_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ad_set_ref": {
+          "name": "ad_set_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "placement": {
+          "name": "placement",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'automatic'"
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'draft'"
+        },
+        "copy_state": {
+          "name": "copy_state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'none'"
+        },
+        "copy_variants": {
+          "name": "copy_variants",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "copy_error": {
+          "name": "copy_error",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "ad_drafts_client_updated": {
+          "name": "ad_drafts_client_updated",
+          "columns": [
+            {
+              "expression": "client_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "updated_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "ad_drafts_client_id_clients_id_fk": {
+          "name": "ad_drafts_client_id_clients_id_fk",
+          "tableFrom": "ad_drafts",
+          "tableTo": "clients",
+          "schemaTo": "core",
+          "columnsFrom": [
+            "client_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "ad_drafts_created_by_users_id_fk": {
+          "name": "ad_drafts_created_by_users_id_fk",
+          "tableFrom": "ad_drafts",
+          "tableTo": "users",
+          "schemaTo": "core",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "ad_drafts_brief_action_fk": {
+          "name": "ad_drafts_brief_action_fk",
+          "tableFrom": "ad_drafts",
+          "tableTo": "actions",
+          "schemaTo": "core",
+          "columnsFrom": [
+            "client_id",
+            "brief_action_id"
+          ],
+          "columnsTo": [
+            "client_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "ad_drafts_launch_action_fk": {
+          "name": "ad_drafts_launch_action_fk",
+          "tableFrom": "ad_drafts",
+          "tableTo": "actions",
+          "schemaTo": "core",
+          "columnsFrom": [
+            "client_id",
+            "launch_action_id"
+          ],
+          "columnsTo": [
+            "client_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "ad_drafts_client_id": {
+          "name": "ad_drafts_client_id",
+          "nullsNotDistinct": false,
+          "columns": [
+            "client_id",
+            "id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "ad_drafts_launch_action": {
+          "name": "ad_drafts_launch_action",
+          "value": "\"status\" = 'draft' or \"launch_action_id\" is not null"
+        },
+        "ad_drafts_status": {
+          "name": "ad_drafts_status",
+          "value": "\"status\" in ('draft', 'in_review', 'launched', 'declined')"
+        },
+        "ad_drafts_placement": {
+          "name": "ad_drafts_placement",
+          "value": "\"placement\" in ('automatic', 'feeds', 'stories_reels')"
+        },
+        "ad_drafts_copy_state": {
+          "name": "ad_drafts_copy_state",
+          "value": "\"copy_state\" in ('none', 'writing', 'ready', 'failed')"
+        },
+        "ad_drafts_campaign_ref": {
+          "name": "ad_drafts_campaign_ref",
+          "value": "\"campaign_ref\" ~ '^meta:\\d{1,30}$'"
+        },
+        "ad_drafts_ad_set_ref": {
+          "name": "ad_drafts_ad_set_ref",
+          "value": "\"ad_set_ref\" ~ '^meta:\\d{1,30}$'"
+        },
+        "ad_drafts_brief_object": {
+          "name": "ad_drafts_brief_object",
+          "value": "jsonb_typeof(\"brief\") = 'object'"
+        },
+        "ad_drafts_copy_ready": {
+          "name": "ad_drafts_copy_ready",
+          "value": "\"copy_state\" <> 'ready' or \"copy_variants\" is not null"
+        },
+        "ad_drafts_copy_error": {
+          "name": "ad_drafts_copy_error",
+          "value": "(\"copy_state\" = 'failed') = (\"copy_error\" is not null)"
+        },
+        "ad_drafts_copy_error_bytes": {
+          "name": "ad_drafts_copy_error_bytes",
+          "value": "octet_length(\"copy_error\") <= 2048"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "core.agent_runs": {
+      "name": "agent_runs",
+      "schema": "core",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "client_id": {
+          "name": "client_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "check_key": {
+          "name": "check_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "started_at": {
+          "name": "started_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "finished_at": {
+          "name": "finished_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'running'"
+        },
+        "tokens_in": {
+          "name": "tokens_in",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "tokens_out": {
+          "name": "tokens_out",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "cost_usd_micros": {
+          "name": "cost_usd_micros",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "actions_raised": {
+          "name": "actions_raised",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "error": {
+          "name": "error",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "transcript_ref": {
+          "name": "transcript_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "summary": {
+          "name": "summary",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "agent_runs_client_check_started": {
+          "name": "agent_runs_client_check_started",
+          "columns": [
+            {
+              "expression": "client_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "check_key",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "started_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "agent_runs_check_fk": {
+          "name": "agent_runs_check_fk",
+          "tableFrom": "agent_runs",
+          "tableTo": "checks",
+          "schemaTo": "core",
+          "columnsFrom": [
+            "client_id",
+            "check_key"
+          ],
+          "columnsTo": [
+            "client_id",
+            "check_key"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "agent_runs_client_id": {
+          "name": "agent_runs_client_id",
+          "nullsNotDistinct": false,
+          "columns": [
+            "client_id",
+            "id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "agent_runs_status": {
+          "name": "agent_runs_status",
+          "value": "\"status\" in ('running', 'ok', 'failed', 'budget_stopped')"
+        },
+        "agent_runs_finished_when_done": {
+          "name": "agent_runs_finished_when_done",
+          "value": "(\"status\" = 'running') = (\"finished_at\" is null)"
+        },
+        "agent_runs_summary_length": {
+          "name": "agent_runs_summary_length",
+          "value": "char_length(\"summary\") <= 300"
+        },
+        "agent_runs_counts": {
+          "name": "agent_runs_counts",
+          "value": "\"tokens_in\" >= 0 and \"tokens_out\" >= 0 and \"cost_usd_micros\" >= 0 and \"actions_raised\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "core.audit_log": {
+      "name": "audit_log",
+      "schema": "core",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "audit_log_id_seq",
+            "schema": "core",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "9223372036854775807",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "actor": {
+          "name": "actor",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "verb": {
+          "name": "verb",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "target": {
+          "name": "target",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "payload": {
+          "name": "payload",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        },
+        "at": {
+          "name": "at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "audit_log_at": {
+          "name": "audit_log_at",
+          "columns": [
+            {
+              "expression": "at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "core.checks": {
+      "name": "checks",
+      "schema": "core",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "client_id": {
+          "name": "client_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "check_key": {
+          "name": "check_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "enabled": {
+          "name": "enabled",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "schedule_cron": {
+          "name": "schedule_cron",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "thresholds": {
+          "name": "thresholds",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        },
+        "token_budget": {
+          "name": "token_budget",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "checks_client_id_clients_id_fk": {
+          "name": "checks_client_id_clients_id_fk",
+          "tableFrom": "checks",
+          "tableTo": "clients",
+          "schemaTo": "core",
+          "columnsFrom": [
+            "client_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "checks_client_check": {
+          "name": "checks_client_check",
+          "nullsNotDistinct": false,
+          "columns": [
+            "client_id",
+            "check_key"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "checks_check_key": {
+          "name": "checks_check_key",
+          "value": "\"check_key\" in ('revenue_truth', 'profit_by_product', 'feed_audit', 'paid_vs_ai_answers', 'creative_fatigue', 'customer_voice_copy', 'lifecycle_gaps', 'budget_anomalies', 'incrementality_plan', 'competitor_ads', 'marketplace_ads')"
+        },
+        "checks_token_budget": {
+          "name": "checks_token_budget",
+          "value": "\"token_budget\" > 0"
+        },
+        "checks_thresholds_object": {
+          "name": "checks_thresholds_object",
+          "value": "jsonb_typeof(\"thresholds\") = 'object'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "core.clean_migrations": {
+      "name": "clean_migrations",
+      "schema": "core",
+      "columns": {
+        "client_id": {
+          "name": "client_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tag": {
+          "name": "tag",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "applied_at": {
+          "name": "applied_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "clean_migrations_client_id_clients_id_fk": {
+          "name": "clean_migrations_client_id_clients_id_fk",
+          "tableFrom": "clean_migrations",
+          "tableTo": "clients",
+          "schemaTo": "core",
+          "columnsFrom": [
+            "client_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "clean_migrations_pk": {
+          "name": "clean_migrations_pk",
+          "columns": [
+            "client_id",
+            "tag"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "core.clients": {
+      "name": "clients",
+      "schema": "core",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "currency": {
+          "name": "currency",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'INR'"
+        },
+        "timezone": {
+          "name": "timezone",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'Asia/Kolkata'"
+        },
+        "active": {
+          "name": "active",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "skill_daily_cap_paise": {
+          "name": "skill_daily_cap_paise",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 150000
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "clients_skill_cap_nonnegative": {
+          "name": "clients_skill_cap_nonnegative",
+          "value": "\"skill_daily_cap_paise\" >= 0"
+        },
+        "clients_id_slug": {
+          "name": "clients_id_slug",
+          "value": "\"id\" ~ '^[a-z0-9_]{2,32}$'"
+        },
+        "clients_currency_inr": {
+          "name": "clients_currency_inr",
+          "value": "\"currency\" in ('INR')"
+        },
+        "clients_name_length": {
+          "name": "clients_name_length",
+          "value": "char_length(\"name\") between 1 and 120"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "core.competitor_ad_checks": {
+      "name": "competitor_ad_checks",
+      "schema": "core",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "client_id": {
+          "name": "client_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "competitor_ad_id": {
+          "name": "competitor_ad_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "checked_at": {
+          "name": "checked_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "checked_by": {
+          "name": "checked_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "competitor_ad_checks_ad_checked": {
+          "name": "competitor_ad_checks_ad_checked",
+          "columns": [
+            {
+              "expression": "competitor_ad_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "checked_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "competitor_ad_checks_ad_fk": {
+          "name": "competitor_ad_checks_ad_fk",
+          "tableFrom": "competitor_ad_checks",
+          "tableTo": "competitor_ads",
+          "schemaTo": "core",
+          "columnsFrom": [
+            "client_id",
+            "competitor_ad_id"
+          ],
+          "columnsTo": [
+            "client_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "competitor_ad_checks_status": {
+          "name": "competitor_ad_checks_status",
+          "value": "\"status\" in ('running', 'stopped', 'unknown')"
+        },
+        "competitor_ad_checks_source": {
+          "name": "competitor_ad_checks_source",
+          "value": "\"source\" in ('manual', 'meta_api', 'provider')"
+        },
+        "competitor_ad_checks_checker": {
+          "name": "competitor_ad_checks_checker",
+          "value": "(\"source\" = 'manual') = (\"checked_by\" is not null)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "core.competitor_ads": {
+      "name": "competitor_ads",
+      "schema": "core",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "client_id": {
+          "name": "client_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "competitor_id": {
+          "name": "competitor_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "external_ref": {
+          "name": "external_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "platform": {
+          "name": "platform",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "format": {
+          "name": "format",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "first_seen": {
+          "name": "first_seen",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "start_date": {
+          "name": "start_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_seen_active": {
+          "name": "last_seen_active",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'unknown'"
+        },
+        "copy_text": {
+          "name": "copy_text",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "asset_ref": {
+          "name": "asset_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "landing_url": {
+          "name": "landing_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "tags": {
+          "name": "tags",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "captured_by": {
+          "name": "captured_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "competitor_ads_source_ref": {
+          "name": "competitor_ads_source_ref",
+          "columns": [
+            {
+              "expression": "client_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "source",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "external_ref",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"external_ref\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "competitor_ads_client_competitor": {
+          "name": "competitor_ads_client_competitor",
+          "columns": [
+            {
+              "expression": "client_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "competitor_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "start_date",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "competitor_ads_competitor_fk": {
+          "name": "competitor_ads_competitor_fk",
+          "tableFrom": "competitor_ads",
+          "tableTo": "competitors",
+          "schemaTo": "core",
+          "columnsFrom": [
+            "client_id",
+            "competitor_id"
+          ],
+          "columnsTo": [
+            "client_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "competitor_ads_client_id": {
+          "name": "competitor_ads_client_id",
+          "nullsNotDistinct": false,
+          "columns": [
+            "client_id",
+            "id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "competitor_ads_source": {
+          "name": "competitor_ads_source",
+          "value": "\"source\" in ('manual', 'meta_api', 'provider')"
+        },
+        "competitor_ads_platform": {
+          "name": "competitor_ads_platform",
+          "value": "\"platform\" in ('facebook', 'instagram', 'audience_network', 'messenger', 'whatsapp', 'threads', 'google', 'youtube', 'other')"
+        },
+        "competitor_ads_format": {
+          "name": "competitor_ads_format",
+          "value": "\"format\" in ('image', 'video', 'carousel', 'text')"
+        },
+        "competitor_ads_status": {
+          "name": "competitor_ads_status",
+          "value": "\"status\" in ('running', 'stopped', 'unknown')"
+        },
+        "competitor_ads_external_ref_bytes": {
+          "name": "competitor_ads_external_ref_bytes",
+          "value": "octet_length(\"external_ref\") <= 2048"
+        },
+        "competitor_ads_ref_when_pulled": {
+          "name": "competitor_ads_ref_when_pulled",
+          "value": "\"source\" = 'manual' or \"external_ref\" is not null"
+        },
+        "competitor_ads_start_when_manual": {
+          "name": "competitor_ads_start_when_manual",
+          "value": "\"source\" <> 'manual' or \"start_date\" is not null"
+        },
+        "competitor_ads_dates": {
+          "name": "competitor_ads_dates",
+          "value": "\"start_date\" is null or \"last_seen_active\" is null or \"start_date\" <= \"last_seen_active\""
+        },
+        "competitor_ads_copy_bytes": {
+          "name": "competitor_ads_copy_bytes",
+          "value": "octet_length(\"copy_text\") <= 8192"
+        },
+        "competitor_ads_asset_ref": {
+          "name": "competitor_ads_asset_ref",
+          "value": "\"asset_ref\" ~ '^[a-z0-9_-]+(?:\\/[a-z0-9_-]+)*\\.(?:png|jpg|webp|gif|mp4|webm)$'"
+        },
+        "competitor_ads_landing_url_bytes": {
+          "name": "competitor_ads_landing_url_bytes",
+          "value": "octet_length(\"landing_url\") <= 2048"
+        },
+        "competitor_ads_tags_object": {
+          "name": "competitor_ads_tags_object",
+          "value": "jsonb_typeof(\"tags\") = 'object'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "core.competitors": {
+      "name": "competitors",
+      "schema": "core",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "client_id": {
+          "name": "client_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "fb_page_id": {
+          "name": "fb_page_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ig_handle": {
+          "name": "ig_handle",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "website": {
+          "name": "website",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "competitors_client_id_clients_id_fk": {
+          "name": "competitors_client_id_clients_id_fk",
+          "tableFrom": "competitors",
+          "tableTo": "clients",
+          "schemaTo": "core",
+          "columnsFrom": [
+            "client_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "competitors_client_id": {
+          "name": "competitors_client_id",
+          "nullsNotDistinct": false,
+          "columns": [
+            "client_id",
+            "id"
+          ]
+        },
+        "competitors_client_name": {
+          "name": "competitors_client_name",
+          "nullsNotDistinct": false,
+          "columns": [
+            "client_id",
+            "name"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "competitors_source": {
+          "name": "competitors_source",
+          "value": "\"source\" in ('citeladder', 'manual')"
+        },
+        "competitors_name_length": {
+          "name": "competitors_name_length",
+          "value": "char_length(\"name\") between 1 and 120"
+        },
+        "competitors_fb_page_id": {
+          "name": "competitors_fb_page_id",
+          "value": "\"fb_page_id\" ~ '^\\d{1,30}$'"
+        },
+        "competitors_ig_handle": {
+          "name": "competitors_ig_handle",
+          "value": "\"ig_handle\" ~ '^[a-z0-9._]{1,30}$'"
+        },
+        "competitors_website_bytes": {
+          "name": "competitors_website_bytes",
+          "value": "octet_length(\"website\") <= 2048"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "core.connections": {
+      "name": "connections",
+      "schema": "core",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "client_id": {
+          "name": "client_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "external_ref": {
+          "name": "external_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "method": {
+          "name": "method",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "scopes": {
+          "name": "scopes",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::text[]"
+        },
+        "secret_ref": {
+          "name": "secret_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "state": {
+          "name": "state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'off'"
+        },
+        "last_sync_at": {
+          "name": "last_sync_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_error": {
+          "name": "last_error",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "connections_client_id_clients_id_fk": {
+          "name": "connections_client_id_clients_id_fk",
+          "tableFrom": "connections",
+          "tableTo": "clients",
+          "schemaTo": "core",
+          "columnsFrom": [
+            "client_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "connections_client_kind_ref": {
+          "name": "connections_client_kind_ref",
+          "nullsNotDistinct": false,
+          "columns": [
+            "client_id",
+            "kind",
+            "external_ref"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "connections_kind": {
+          "name": "connections_kind",
+          "value": "\"kind\" in ('shopify', 'google_ads', 'meta_ads', 'ga4', 'citeladder', 'listmonk', 'chatwoot', 'twenty', 'n8n', 'postiz', 'whatsapp', 'flipkart_seller', 'report_upload', 'amazon_sp', 'amazon_ads')"
+        },
+        "connections_state": {
+          "name": "connections_state",
+          "value": "\"state\" in ('healthy', 'attention', 'off')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "core.media_generator": {
+      "name": "media_generator",
+      "schema": "core",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "smallint",
+          "primaryKey": true,
+          "notNull": true,
+          "default": 1
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'none'"
+        },
+        "endpoint": {
+          "name": "endpoint",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "tool": {
+          "name": "tool",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "model": {
+          "name": "model",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "secret_ref": {
+          "name": "secret_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "monthly_count_cap": {
+          "name": "monthly_count_cap",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "monthly_paise_cap": {
+          "name": "monthly_paise_cap",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "cost_per_generation_paise": {
+          "name": "cost_per_generation_paise",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "enabled": {
+          "name": "enabled",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "media_generator_single": {
+          "name": "media_generator_single",
+          "value": "\"id\" = 1"
+        },
+        "media_generator_kind": {
+          "name": "media_generator_kind",
+          "value": "\"kind\" in ('none', 'mcp', 'api')"
+        },
+        "media_generator_connected": {
+          "name": "media_generator_connected",
+          "value": "\"kind\" = 'none' or (\"endpoint\" is not null and \"model\" is not null and \"secret_ref\" is not null and (\"kind\" <> 'mcp' or \"tool\" is not null))"
+        },
+        "media_generator_caps": {
+          "name": "media_generator_caps",
+          "value": "\"monthly_count_cap\" >= 0 and \"monthly_paise_cap\" >= 0 and \"cost_per_generation_paise\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "core.secrets": {
+      "name": "secrets",
+      "schema": "core",
+      "columns": {
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "sealed": {
+          "name": "sealed",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "set_by": {
+          "name": "set_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "secrets_name": {
+          "name": "secrets_name",
+          "value": "\"name\" ~ '^[A-Z][A-Z0-9_]*$' and char_length(\"name\") <= 120"
+        },
+        "secrets_sealed": {
+          "name": "secrets_sealed",
+          "value": "starts_with(\"sealed\", 'v1.')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "core.skill_runs": {
+      "name": "skill_runs",
+      "schema": "core",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "client_id": {
+          "name": "client_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "skill_key": {
+          "name": "skill_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "inputs": {
+          "name": "inputs",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "started_by": {
+          "name": "started_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'queued'"
+        },
+        "started_at": {
+          "name": "started_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "finished_at": {
+          "name": "finished_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "tokens_in": {
+          "name": "tokens_in",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "tokens_out": {
+          "name": "tokens_out",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "cost_usd_micros": {
+          "name": "cost_usd_micros",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "report": {
+          "name": "report",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "report_md": {
+          "name": "report_md",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "error": {
+          "name": "error",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "skill_runs_client_started": {
+          "name": "skill_runs_client_started",
+          "columns": [
+            {
+              "expression": "client_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "started_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "skill_runs_client_skill_started": {
+          "name": "skill_runs_client_skill_started",
+          "columns": [
+            {
+              "expression": "client_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "skill_key",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "started_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "skill_runs_one_open": {
+          "name": "skill_runs_one_open",
+          "columns": [
+            {
+              "expression": "client_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "skill_key",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"status\" in ('queued', 'running')",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "skill_runs_client_id_clients_id_fk": {
+          "name": "skill_runs_client_id_clients_id_fk",
+          "tableFrom": "skill_runs",
+          "tableTo": "clients",
+          "schemaTo": "core",
+          "columnsFrom": [
+            "client_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "skill_runs_skill_key_skills_skill_key_fk": {
+          "name": "skill_runs_skill_key_skills_skill_key_fk",
+          "tableFrom": "skill_runs",
+          "tableTo": "skills",
+          "schemaTo": "core",
+          "columnsFrom": [
+            "skill_key"
+          ],
+          "columnsTo": [
+            "skill_key"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "skill_runs_started_by_users_id_fk": {
+          "name": "skill_runs_started_by_users_id_fk",
+          "tableFrom": "skill_runs",
+          "tableTo": "users",
+          "schemaTo": "core",
+          "columnsFrom": [
+            "started_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "skill_runs_client_id": {
+          "name": "skill_runs_client_id",
+          "nullsNotDistinct": false,
+          "columns": [
+            "client_id",
+            "id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "skill_runs_status": {
+          "name": "skill_runs_status",
+          "value": "\"status\" in ('queued', 'running', 'ok', 'failed', 'budget_stopped')"
+        },
+        "skill_runs_finished_when_done": {
+          "name": "skill_runs_finished_when_done",
+          "value": "(\"status\" in ('queued', 'running')) = (\"finished_at\" is null)"
+        },
+        "skill_runs_counts": {
+          "name": "skill_runs_counts",
+          "value": "\"tokens_in\" >= 0 and \"tokens_out\" >= 0 and \"cost_usd_micros\" >= 0"
+        },
+        "skill_runs_inputs_object": {
+          "name": "skill_runs_inputs_object",
+          "value": "jsonb_typeof(\"inputs\") = 'object'"
+        },
+        "skill_runs_error_length": {
+          "name": "skill_runs_error_length",
+          "value": "char_length(\"error\") <= 2048"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "core.skills": {
+      "name": "skills",
+      "schema": "core",
+      "columns": {
+        "skill_key": {
+          "name": "skill_key",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "description": {
+          "name": "description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "check_key": {
+          "name": "check_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "inputs_schema": {
+          "name": "inputs_schema",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "enabled": {
+          "name": "enabled",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "token_budget": {
+          "name": "token_budget",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "skills_key": {
+          "name": "skills_key",
+          "value": "\"skill_key\" ~ '^[a-z][a-z0-9_]{1,39}$'"
+        },
+        "skills_check_key": {
+          "name": "skills_check_key",
+          "value": "\"check_key\" in ('revenue_truth', 'profit_by_product', 'feed_audit', 'paid_vs_ai_answers', 'creative_fatigue', 'customer_voice_copy', 'lifecycle_gaps', 'budget_anomalies', 'incrementality_plan', 'competitor_ads', 'marketplace_ads')"
+        },
+        "skills_title_length": {
+          "name": "skills_title_length",
+          "value": "char_length(\"title\") between 1 and 80"
+        },
+        "skills_description_length": {
+          "name": "skills_description_length",
+          "value": "char_length(\"description\") between 1 and 300"
+        },
+        "skills_token_budget": {
+          "name": "skills_token_budget",
+          "value": "\"token_budget\" > 0"
+        },
+        "skills_version": {
+          "name": "skills_version",
+          "value": "\"version\" > 0"
+        },
+        "skills_inputs_object": {
+          "name": "skills_inputs_object",
+          "value": "jsonb_typeof(\"inputs_schema\") = 'object'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "core.users": {
+      "name": "users",
+      "schema": "core",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "role": {
+          "name": "role",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "active": {
+          "name": "active",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "users_email_unique": {
+          "name": "users_email_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "email"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "users_role": {
+          "name": "users_role",
+          "value": "\"role\" in ('admin', 'marketer')"
+        },
+        "users_email_bytes": {
+          "name": "users_email_bytes",
+          "value": "octet_length(\"email\") <= 320"
+        },
+        "users_email_lower": {
+          "name": "users_email_lower",
+          "value": "\"email\" = lower(\"email\")"
+        }
+      },
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {},
+  "schemas": {
+    "core": "core"
+  },
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "views": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}

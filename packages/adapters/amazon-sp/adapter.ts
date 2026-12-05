@@ -1,13 +1,9 @@
 import { LIMITS } from "@citeladder/core";
-import { DEFAULT_RETRY, fetchWithRetry } from "@citeladder/ingest";
 import type { z } from "zod";
 import {
   blankToNull,
-  DEFAULT_TIMEOUT_MS,
-  EngineHttpError,
   engineHttp,
   health,
-  parseBaseUrl,
   requestJson,
   type EngineHttp,
   type Fetch,
@@ -20,16 +16,15 @@ import {
   financialEventsPageSchema,
   inventoryPageSchema,
   listingsPageSchema,
-  lwaTokenSchema,
   orderItemsPageSchema,
   ordersPageSchema,
   participationsSchema,
   type FeeComponent,
   type ORDER_STATUSES,
 } from "./schemas.ts";
+import { AMAZON_LWA_TOKEN_URL, lwaAccessToken, secureUrl } from "./lwa.ts";
 
 export const AMAZON_IN_MARKETPLACE_ID = "A21TJRUUN4KGV";
-export const AMAZON_LWA_TOKEN_URL = "https://api.amazon.com/auth/o2/token";
 
 export type AmazonSpCredentials = {
   readonly apiBase: string;
@@ -101,15 +96,6 @@ export type SpFinancialEvents = {
   readonly productAds: readonly { readonly invoiceId: string; readonly postedAt: Date; readonly paise: number }[];
 };
 
-const TOKEN_EARLY_REFRESH_MS = 60_000;
-
-function secureUrl(name: string, value: string): string {
-  const url = new URL(parseBaseUrl(name, value));
-  const local = !url.hostname.includes(".") || url.hostname.endsWith(".test") || url.hostname === "127.0.0.1";
-  if (url.protocol !== "https:" && !local) throw new Error(`${name} must use https`);
-  return value;
-}
-
 export function amazonSpCredentialsFromEnv(env: NodeJS.ProcessEnv, clientSlug: string): AmazonSpCredentials | null {
   const apiBase = blankToNull(env["AMAZON_SP_API_BASE"]);
   const clientId = blankToNull(env["AMAZON_SP_CLIENT_ID"]);
@@ -126,50 +112,13 @@ export function amazonSpCredentialsFromEnv(env: NodeJS.ProcessEnv, clientSlug: s
   };
 }
 
-async function exchangeToken(credentials: AmazonSpCredentials, settings: HttpSettings) {
-  const body = new URLSearchParams({
-    grant_type: "refresh_token",
-    refresh_token: credentials.refreshToken,
-    client_id: credentials.clientId,
-    client_secret: credentials.clientSecret,
-  });
-  const timeoutMs = settings.timeoutMs ?? DEFAULT_TIMEOUT_MS;
-  const response = await fetchWithRetry(
-    (url, init) => settings.fetch(url, { ...init, signal: AbortSignal.timeout(timeoutMs) }),
-    {
-      url: credentials.tokenUrl,
-      init: {
-        method: "POST",
-        headers: { "content-type": "application/x-www-form-urlencoded;charset=UTF-8", accept: "application/json" },
-        body: body.toString(),
-      },
-    },
-    settings.retry ?? DEFAULT_RETRY,
-  );
-  settings.logger.info("engine request", {
-    engine: "amazon_sp",
-    method: "POST",
-    path: "lwa token",
-    status: response.status,
-  });
-  if (!response.ok) {
-    await response.body?.cancel();
-    throw new EngineHttpError(response.status, { url: credentials.tokenUrl, body: "" });
-  }
-  const token = lwaTokenSchema.parse(await response.json());
-  return { value: token.access_token, expiresAt: Date.now() + token.expires_in * 1_000 - TOKEN_EARLY_REFRESH_MS };
-}
-
 export async function openAmazonSp(
   credentials: AmazonSpCredentials,
   input: { readonly sellerId: string; readonly settings: HttpSettings },
 ): Promise<AmazonSpConfig> {
   const { settings } = input;
-  let token = await exchangeToken(credentials, settings);
-  const current = async () => {
-    if (Date.now() >= token.expiresAt) token = await exchangeToken(credentials, settings);
-    return token.value;
-  };
+  const current = lwaAccessToken(credentials, { engine: "amazon_sp", settings });
+  await current();
   const withToken: Fetch = async (url, init) => {
     const headers = new Headers(init?.headers);
     headers.set("x-amz-access-token", await current());

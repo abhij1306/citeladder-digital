@@ -1,3 +1,4 @@
+import { amazonAdsFromEnv, amazonAdsHealth } from "@citeladder/adapters/amazon-ads";
 import { amazonSpCredentialsFromEnv, amazonSpHealth, openAmazonSp } from "@citeladder/adapters/amazon-sp";
 import { chatwoot, chatwootAccount, chatwootHttpFromEnv } from "@citeladder/adapters/chatwoot";
 import { citeladderHealth, citeladderHttpFromEnv } from "@citeladder/adapters/citeladder";
@@ -151,6 +152,31 @@ async function amazonSpProbe(
   }
 }
 
+function amazonAdsProbe(
+  env: NodeJS.ProcessEnv,
+  input: { readonly target: ConnectionTarget; readonly settings: EngineSettings },
+): Promise<ProbeResult> {
+  const suffix = slugSuffix(input.target.clientId);
+  const cfg = build(() =>
+    amazonAdsFromEnv(env, { clientSlug: input.target.clientId, settings: input.settings, ledger: memoryLedger() }),
+  );
+  if (cfg.kind === "failed") return Promise.resolve({ kind: "down", reason: cfg.reason });
+  if (cfg.value === null) {
+    return Promise.resolve(
+      notConfigured(
+        `AMAZON_ADS_API_BASE, AMAZON_ADS_CLIENT_ID, AMAZON_ADS_CLIENT_SECRET, AMAZON_ADS_REFRESH_TOKEN_${suffix} and AMAZON_ADS_PROFILE_ID_${suffix}`,
+      ),
+    );
+  }
+  if (cfg.value.profileId !== input.target.externalRef) {
+    return Promise.resolve({
+      kind: "down",
+      reason: `This connection is profile ${input.target.externalRef} but AMAZON_ADS_PROFILE_ID_${suffix} is ${cfg.value.profileId}`,
+    });
+  }
+  return amazonAdsHealth(cfg.value);
+}
+
 export function connectionProbeFromEnv(
   env: NodeJS.ProcessEnv,
   deps: { readonly db: Database; readonly settings: EngineSettings; readonly contactKeySecret: string },
@@ -205,6 +231,8 @@ export function connectionProbeFromEnv(
         });
       case "amazon_sp":
         return amazonSpProbe(env, { target, settings });
+      case "amazon_ads":
+        return amazonAdsProbe(env, { target, settings });
       case "meta_ads": {
         const meta = build(() => metaAdsTargetFromEnv(env, { clientSlug: target.clientId, settings }));
         if (meta.kind === "failed") return { kind: "down", reason: meta.reason };

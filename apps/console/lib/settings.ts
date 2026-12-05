@@ -22,6 +22,7 @@ export const CHECK_INFO: Readonly<Record<CheckKey, CheckInfo>> = {
   budget_anomalies: { name: "Budget pacing and anomalies", reads: "Daily spend, cost per order, return" },
   incrementality_plan: { name: "Incrementality plan", reads: "Spend history, sales by state" },
   competitor_ads: { name: "Competitor ads", reads: "Competitor ad library, creative results" },
+  marketplace_ads: { name: "Marketplace ads", reads: "Amazon ads, search terms, fees, stock cover" },
 };
 
 export type ConnectionInfo = {
@@ -160,6 +161,15 @@ export const CONNECTION_INFO: Readonly<Record<ConnectionKind, ConnectionInfo>> =
     scopes: ["read"],
     refLabel: "Seller ID",
     refHelp: "Merchant token from Seller Central, for example A2EXAMPLE123",
+  },
+  amazon_ads: {
+    source: "Amazon Ads",
+    through: "Amazon Ads API",
+    access: "Read and manage",
+    method: "api",
+    scopes: ["read", "write"],
+    refLabel: "Profile ID",
+    refHelp: "Advertising profile of the seller account on Amazon.in, for example 3300000000000001",
   },
 };
 

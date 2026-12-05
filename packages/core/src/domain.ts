@@ -26,6 +26,7 @@ export const CONNECTION_KINDS = [
   "flipkart_seller",
   "report_upload",
   "amazon_sp",
+  "amazon_ads",
 ] as const;
 export type ConnectionKind = (typeof CONNECTION_KINDS)[number];
 
@@ -93,6 +94,7 @@ export const CHECK_KEYS = [
   "budget_anomalies",
   "incrementality_plan",
   "competitor_ads",
+  "marketplace_ads",
 ] as const;
 export type CheckKey = (typeof CHECK_KEYS)[number];
 
