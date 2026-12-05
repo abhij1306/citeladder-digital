@@ -2,7 +2,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { localAssetStore } from "@citeladder/adapters/asset-store";
-import { createAdWriter } from "@citeladder/agent-runtime";
+import { createAdWriter, createFakeRuntime, fakeAdWriterScript } from "@citeladder/agent-runtime";
 import { createLogger, type ConnectedGenerator } from "@citeladder/core";
 import {
   adDraftById,
@@ -14,14 +14,19 @@ import {
   upsertCompetitors,
   type Actor,
 } from "@citeladder/db";
+import { and, eq } from "drizzle-orm";
 import { testDatabaseUrl } from "@citeladder/db/testing";
 import { createApp } from "@citeladder/mocks-server";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createDemoClient, TEST_NOW, type DemoClient } from "../test-support.ts";
 import type { AdJobDeps } from "./jobs.ts";
-import { runAdJob } from "./worker.ts";
+import { auditWriterRun, runAdJob } from "./worker.ts";
 
 const adminUrl = testDatabaseUrl();
+const SEALED = new Map([
+  ["MEDIA_GENERATOR_API_KEY", "key-1"],
+  ["MEDIA_GENERATOR_TOKEN", "token-1"],
+]);
 const actor: Actor = { id: "7c1e2d3f-9b1f-4c55-8f3e-2a8d4f1c7e90", email: "marketer@example.com" };
 const caps = { monthly_count_cap: 3, monthly_paise_cap: 100_000, cost_per_generation_paise: 5_000 };
 const API: ConnectedGenerator = {
@@ -71,9 +76,16 @@ describe.skipIf(adminUrl === undefined)("ad draft jobs", () => {
     });
     deps = {
       db: demo.database.db,
-      writer: createAdWriter({ AGENT_RUNTIME: "fake" }),
+      writer: createAdWriter(
+        createFakeRuntime({
+          secret: "test-only-run-token-secret-0123456789abcdef",
+          scripts: () => undefined,
+          writerScripts: fakeAdWriterScript,
+        }),
+        { onRun: auditWriterRun(demo.database.db, createLogger("test")) },
+      ),
       store: localAssetStore(root),
-      env: { MEDIA_GENERATOR_API_KEY: "key-1", MEDIA_GENERATOR_TOKEN: "token-1" },
+      secret: async (name) => SEALED.get(name) ?? null,
       fetch: async (input, init) => app.fetch(new Request(input, init)),
       logger: createLogger("test"),
       now: () => TEST_NOW,
@@ -96,6 +108,16 @@ describe.skipIf(adminUrl === undefined)("ad draft jobs", () => {
     expect(draft?.copyState).toBe("ready");
     expect(draft?.copy?.primary_text).toHaveLength(3);
     expect(draft?.copy?.primary_text[0]?.text).toBe("Cotton quilts that stay cool on hot nights.");
+    const audited = await deps.db
+      .select({ actor: schema.auditLog.actor, payload: schema.auditLog.payload })
+      .from(schema.auditLog)
+      .where(and(eq(schema.auditLog.verb, "agent.ad_copy"), eq(schema.auditLog.target, `client:${demo.clientId}`)));
+    expect(audited).toEqual([
+      {
+        actor: "agent",
+        payload: expect.objectContaining({ status: "ok", transcript_ref: expect.stringMatching(/^fake:/) }),
+      },
+    ]);
   });
 
   it("does nothing while the generator is off", async () => {
@@ -135,7 +157,10 @@ describe.skipIf(adminUrl === undefined)("ad draft jobs", () => {
   it("fails without counting when the credential is missing", async () => {
     const before = await generationUsage(deps.db, { clientId: demo.clientId, at: TEST_NOW });
     expect(
-      await runAdJob({ ...deps, env: {} }, { name: "ad_generate", data: { ...scope(), userId: actor.id, note: null } }),
+      await runAdJob(
+        { ...deps, secret: async () => null },
+        { name: "ad_generate", data: { ...scope(), userId: actor.id, note: null } },
+      ),
     ).toEqual({
       kind: "failed",
       reason: "The generator credential MEDIA_GENERATOR_TOKEN is not stored.",

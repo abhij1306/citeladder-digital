@@ -35,6 +35,21 @@ export const runSkillInputSchema = z.object({
 export type RunSkillInput = z.infer<typeof runSkillInputSchema>;
 export type RunInput = Pick<RunCheckInput, "clientId" | "runId" | "tools">;
 
+export const WRITER_TASKS = ["ad_copy", "ad_prompt"] as const;
+export type WriterTask = (typeof WRITER_TASKS)[number];
+
+export const runWriterInputSchema = z.object({
+  clientId: clientSlugSchema,
+  runId: z.uuid(),
+  task: z.enum(WRITER_TASKS),
+  instructions: z.string().trim().min(1),
+  input: z.record(z.string(), z.unknown()),
+  outputSchema: z.record(z.string(), z.unknown()),
+  tokenBudget: z.number().int().positive(),
+  maxRunSeconds: z.number().int().positive().max(LIMITS.adWriterRunSeconds),
+});
+export type RunWriterInput = z.infer<typeof runWriterInputSchema>;
+
 export type RunUsage = {
   readonly tokensIn: number;
   readonly tokensOut: number;
@@ -48,11 +63,13 @@ export type RunResult =
   | (RunUsage & { readonly status: "failed"; readonly error: string });
 
 export type SkillRunResult = RunResult & { readonly finalText: string | null };
+export type WriterRunResult = RunResult & { readonly output: unknown };
 
 export type AgentRuntime = {
   readonly kind: "fake" | "managed";
   readonly runCheck: (input: RunCheckInput) => Promise<RunResult>;
   readonly runSkill: (input: RunSkillInput) => Promise<SkillRunResult>;
+  readonly runWriter: (input: RunWriterInput) => Promise<WriterRunResult>;
 };
 
 export const DEFAULT_RUN_TOKEN_TTL_SECONDS = 3_600;

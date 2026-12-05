@@ -6,7 +6,7 @@ import { createFixtureIngestor, syncTrackingFromEnv } from "@citeladder/ingest";
 import { demoData } from "@citeladder/mocks-server/airbyte";
 import { and, eq, sql } from "drizzle-orm";
 import { executionTargetsFromEnv } from "./actions/targets.ts";
-import { adJobDepsFromEnv, createAdWorker } from "./ads/worker.ts";
+import { adJobDepsFromEnv, createAdWorker, storedSecretReader } from "./ads/worker.ts";
 import { configFromEnv } from "./config.ts";
 import { createEngineWriteWorker, engineWriteDepsFromEnv } from "./engine-writes/worker.ts";
 import { crmSocialSourcesFromEnv, messagingSourcesFromEnv } from "./engine-sources.ts";
@@ -14,6 +14,7 @@ import { listenHealth } from "./health.ts";
 import { withStoredSecrets } from "./secret-env.ts";
 import { closeAll, createQueues, createWorkers } from "./queues.ts";
 import { syncSchedules } from "./schedules.ts";
+import { listenWebhookGate } from "./webhook-gate.ts";
 import { writerSourcesFromEnv } from "./writers/sources.ts";
 
 const SCHEDULE_SYNC_MS = 5 * 60_000;
@@ -78,7 +79,7 @@ const workers = createWorkers(
   queues,
 );
 const consoleWorkers = [
-  createAdWorker(settings, adJobDepsFromEnv(connection.db, { env: engineEnv, logger })),
+  createAdWorker(settings, adJobDepsFromEnv(connection.db, { env: engineEnv, logger, runtime })),
   createEngineWriteWorker(
     settings,
     engineWriteDepsFromEnv(connection.db, { env: engineEnv, logger, fetch, contactKeySecret: config.contactKeySecret }),
@@ -125,9 +126,22 @@ await syncActiveSchedules();
 const resync = setInterval(() => {
   syncActiveSchedules().catch((error: unknown) => logger.error("schedule sync failed", { error: String(error) }));
 }, SCHEDULE_SYNC_MS);
+const webhookGate =
+  config.n8nBaseUrl === null
+    ? null
+    : await listenWebhookGate(config.webhookGatePort, {
+        secret: storedSecretReader(connection.db, process.env),
+        n8nBaseUrl: config.n8nBaseUrl,
+        fetch,
+        logger,
+      }).catch((error: unknown) => {
+        logger.error("shopify webhook gate not started", { port: config.webhookGatePort, error: String(error) });
+        return null;
+      });
 const health = await listenHealth(config.healthPort, async () => {
   await connection.db.execute(sql`select 1`);
-  return [...workers, ...consoleWorkers].every((worker) => worker.isRunning());
+  const gateUp = config.n8nBaseUrl === null || webhookGate !== null;
+  return gateUp && [...workers, ...consoleWorkers].every((worker) => worker.isRunning());
 });
 logger.info("worker started", {
   ingest: config.ingestMode,
@@ -135,12 +149,14 @@ logger.info("worker started", {
   checks: catalog.size,
   skills: skills.size,
   healthPort: config.healthPort,
+  webhookGatePort: webhookGate === null ? null : config.webhookGatePort,
 });
 
 async function shutdown(signal: string): Promise<void> {
   logger.info("worker stopping", { signal });
   clearInterval(resync);
   health.close();
+  await new Promise((resolve) => (webhookGate === null ? resolve(null) : webhookGate.close(resolve)));
   await closeAll([...workers, ...consoleWorkers]);
   await closeAll(Object.values(queues));
   await connection.close();

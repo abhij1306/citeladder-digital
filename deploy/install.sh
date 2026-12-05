@@ -216,10 +216,7 @@ write_settings() {
     port="$(env_get "$env_file" "${engine%%:*}_LOCAL_PORT")"
     env_set "$env_file" "${engine%%:*}_BASE_URL" "http://127.0.0.1:$port"
   done
-  keep_or METABASE_WAREHOUSE_HOST postgres
-  keep_or METABASE_WAREHOUSE_DB citeladder
-  keep_or METABASE_WAREHOUSE_USER postgres
-  env_set "$env_file" METABASE_WAREHOUSE_PASSWORD "$(env_get "$env_file" POSTGRES_PASSWORD)"
+  metabase_warehouse_settings "$env_file"
   env_set "$env_file" APP_VERSION "$(app_version "$root")"
   refresh_profiles "$root" "$env_file"
   cp "$root/deploy/versions.env" "$dir/versions.env"

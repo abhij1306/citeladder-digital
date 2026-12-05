@@ -2,6 +2,7 @@ import { createLogger } from "@citeladder/core";
 import { connect, databaseUrlFromEnv, runMigrations } from "../connection.ts";
 import { installAdminEmail } from "../install-admin.ts";
 import { ensureInstallAdmin } from "../users.ts";
+import { ensureWarehouseReader, WAREHOUSE_READER_ROLE } from "../warehouse-reader.ts";
 
 const log = createLogger("db:migrate");
 const { db, close } = connect(databaseUrlFromEnv());
@@ -20,9 +21,20 @@ async function installAdmin(): Promise<void> {
   }
 }
 
+async function warehouseReader(): Promise<void> {
+  const password = process.env["WAREHOUSE_READER_PASSWORD"]?.trim() ?? "";
+  if (password === "") {
+    log.info("warehouse reader skipped: WAREHOUSE_READER_PASSWORD is not set");
+    return;
+  }
+  const schemas = await ensureWarehouseReader(db, password);
+  log.info("warehouse reader ready", { role: WAREHOUSE_READER_ROLE, schemas });
+}
+
 try {
   await runMigrations(db);
   log.info("migrations applied");
+  await warehouseReader();
   await installAdmin();
 } catch (error) {
   log.error("migrations failed", { error: message(error) });

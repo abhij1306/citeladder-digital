@@ -18,6 +18,7 @@ const UNUSED_RUNTIME: AgentRuntime = {
   kind: "fake",
   runCheck: () => Promise.reject(new Error("no agent runtime in this test")),
   runSkill: () => Promise.reject(new Error("no agent runtime in this test")),
+  runWriter: () => Promise.reject(new Error("no agent runtime in this test")),
 };
 
 export const NO_AGENTS: AgentDeps = {

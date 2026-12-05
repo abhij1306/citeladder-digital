@@ -1,4 +1,6 @@
+import { randomBytes } from "node:crypto";
 import { blankToNull } from "@citeladder/adapters/kit";
+import { createRuntime } from "@citeladder/agent-runtime";
 import { createLogger, QUEUE_PREFIX } from "@citeladder/core";
 import { connect } from "@citeladder/db";
 import { z } from "zod";
@@ -13,8 +15,16 @@ const env = z
 const connection = connect(env.DATABASE_URL);
 const withSecrets = await withStoredSecrets(connection.db, { env: process.env, logger });
 const settings = { connection: { url: env.REDIS_URL, maxRetriesPerRequest: null }, prefix: QUEUE_PREFIX };
+const runtime = createRuntime({
+  env: {
+    ...process.env,
+    MCP_RUN_TOKEN_SECRET: blankToNull(process.env["MCP_RUN_TOKEN_SECRET"]) ?? randomBytes(32).toString("hex"),
+  },
+  logger,
+  fakeScripts: () => undefined,
+});
 const workers = [
-  createAdWorker(settings, adJobDepsFromEnv(connection.db, { env: withSecrets, logger })),
+  createAdWorker(settings, adJobDepsFromEnv(connection.db, { env: withSecrets, logger, runtime })),
   createEngineWriteWorker(
     settings,
     engineWriteDepsFromEnv(connection.db, {

@@ -7,18 +7,17 @@ This page lists what the build leaves open as of 2026-12-05. Choices that need t
 | Gap | Effect | Close by |
 | --- | --- | --- |
 | The platform MCP gateway has read only the mock Google Ads, Meta Graph, GA4 and CiteLadder APIs. CiteLadder has no public REST API; the gateway assumes the mock's `/v1/projects/<id>/{visibility,sources,objections}` shape | A field the real API names differently fails that tool with `upstream_error` (logged with the platform's answer) | Connect one test client per platform and call each tool once (operator guide) |
-| Temporal and the Metabase warehouse connection still use the `postgres` role | Metabase can read every schema | Create a read-only warehouse role and point `METABASE_WAREHOUSE_USER` at it |
 | `APP_ENCRYPTION_KEY` and `CONTACT_KEY_SECRET` cannot be rotated in place | — | Add a re-seal and re-key migration |
 | `.env` is not in the nightly backup set | A lost host without a copy of `.env` loses every sealed token | Keep `.env` in the password manager (operator guide) |
 | Per-client Meta, n8n flow and Chatwoot settings reach the worker through `client-settings.env`, but no approved Action has run against a real ad account, n8n or Chatwoot yet | A wrong value shows up only on the first real Action | Approve one Action per channel on a test account after setting the values (operator guide, "Per-client settings") |
 
-Fixed after handover: wizard-added connections are checked on save and hourly (`check_connections`), and `pull_citeladder` fills `visibility_weekly`, so Home's AI answers row shows the mention rate (PR-data-writers-a). Agents read Google Ads, Meta, GA4 and CiteLadder through `services/platform-mcp`, which verifies the run token, maps the run to its client's accounts and answers "not connected" instead of falling back to mocks (PR-mcp-gateway). Console engine writes run as worker jobs, so engine tokens stay worker-only (PR-27a). In PR-fix-production-wiring, the worker now receives `META_GRAPH_BASE_URL` and the per-client settings through `client-settings.env`, `deploy/engines/bootstrap.sh` accepts the Console's client ids (underscores included), and `install.sh` and `upgrade.sh` seal `MEDIA_*` tokens from `.env`. A test in `scripts/compose-apps.test.ts` fails when an app reads a variable that production neither passes nor covers.
+Fixed after handover: wizard-added connections are checked on save and hourly (`check_connections`), and `pull_citeladder` fills `visibility_weekly`, so Home's AI answers row shows the mention rate (PR-data-writers-a). Agents read Google Ads, Meta, GA4 and CiteLadder through `services/platform-mcp`, which verifies the run token, maps the run to its client's accounts and answers "not connected" instead of falling back to mocks (PR-mcp-gateway). Console engine writes run as worker jobs, so engine tokens stay worker-only (PR-27a). In PR-fix-production-wiring, the worker now receives `META_GRAPH_BASE_URL` and the per-client settings through `client-settings.env`, `deploy/engines/bootstrap.sh` accepts the Console's client ids (underscores included), and `install.sh` and `upgrade.sh` seal `MEDIA_*` tokens from `.env`. A test in `scripts/compose-apps.test.ts` fails when an app reads a variable that production neither passes nor covers. PR-security-hardening: Metabase reads the warehouse as the read-only `warehouse_reader` role and Temporal uses its own `temporal` login; ad copy runs through `AgentRuntime`; the media generator token is sealed only by its CLI; Shopify webhooks pass an HMAC gate before n8n.
 
 ## AI layer
 
 - **The live eval was never run.** The build had no `ANTHROPIC_API_KEY`, so instructions were not tuned against a model. `eval-report.md` shows FakeRuntime at 100 %. Run the live eval after handover (operator guide).
 - Measurement queries use the client time zone. Checks run on their IST schedules. `as_of` is the day after the last fully loaded ad day.
-- Ad copy is one Messages API call outside `AgentRuntime` (needs owner). A copy job that runs past the 120 s stale window may race a retry.
+- Ad copy and image prompts run through `AgentRuntime` (`runWriter`, no tools, 20,000-token budget, 100 s cap, below the 120 s stale window), and each run is written to `audit_log` as `agent.ad_copy` or `agent.ad_prompt`. Writer runs do not count toward the per-client daily skill cap. Competitor ad tagging (`ad-tagger.ts`) is still a direct Messages API call over public ad text.
 - The skill daily cap converts USD to INR at `INR_PER_USD` (default 90). Agent cost on Connections is shown in USD.
 - A copy-overlap guard for competitor-inspired briefs is not enforced inside actions-mcp.
 
@@ -52,7 +51,7 @@ Fixed after handover: wizard-added connections are checked on save and hourly (`
 
 - n8n has no conditional update, so two concurrent saves of the same flow can overwrite each other. The last write wins.
 - Flow parameter values are stored as received, not as n8n confirms them. The n8n flow list is fetched twice per sync.
-- The Shopify webhook HMAC is not verified inside n8n (mitigated; needs owner).
+- Shopify webhooks are verified by the worker's gate (`X-Shopify-Hmac-Sha256` with `SHOPIFY_CLIENT_SECRET_<SLUG>`) before n8n sees them. A client without that secret gets every webhook refused (401) until it is sealed.
 - Consent checks: flows re-read consent from Shopify before each send; Listmonk scheduling needs an email consent check over the campaign's reachable subscribers; messaging Actions execute only within 90 minutes of `send_at`. Verify them on the first real campaign of each channel.
 - Per-client n8n credentials are created by hand in n8n (operator guide).
 - Real Postiz recordings for contract tests need a connected channel.
