@@ -157,6 +157,7 @@ export type BucketSpec = {
 
 const utm = (query: string, referrer: string | null): Landing => ({ query, referrer, codes: [] });
 const via = (referrer: string | null): Landing => ({ query: null, referrer, codes: [] });
+const ABANDONED_CHECKOUT_UTM = "utm_campaign=abandoned_checkout&utm_content=whatsapp_reminder";
 const FACEBOOK = "https://l.facebook.com/";
 const GOOGLE = "https://www.google.com/";
 
@@ -189,13 +190,13 @@ export const NOVEMBER_BUCKETS: readonly BucketSpec[] = [
     key: "whatsapp_checkout",
     orders: 28,
     rupees: 64_000,
-    landing: { query: null, referrer: null, codes: ["COMEBACK10"] },
+    landing: { query: ABANDONED_CHECKOUT_UTM, referrer: null, codes: ["COMEBACK10"] },
   },
   {
     key: "whatsapp_multi_code",
     orders: 3,
     rupees: 7_000,
-    landing: { query: null, referrer: null, codes: ["FREESHIP", "COMEBACK10"] },
+    landing: { query: ABANDONED_CHECKOUT_UTM, referrer: null, codes: ["FREESHIP", "COMEBACK10"] },
   },
   {
     key: "email_welcome",

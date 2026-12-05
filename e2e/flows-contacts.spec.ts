@@ -59,10 +59,11 @@ test.describe("flows on the demo client", () => {
     const results = page.getByRole("region", { name: "Results", exact: true });
     await expect(results).toContainText("1–30 Nov 2026");
     await expect(results).toContainText(/Entered\s*412/);
-    await expect(results).toContainText(/Ordered\s*0\s*Revenue\s*₹0/);
+    await expect(results).toContainText(/Ordered\s*31\s*Revenue\s*₹71K/);
     const byStep = page.getByRole("region", { name: "Results by step" });
     await expect(byStep.getByRole("row")).toHaveCount(4);
-    await expect(byStep.getByRole("row").filter({ hasText: "WhatsApp reminder" })).toContainText(/388\s*0\s*₹0/);
+    await expect(byStep.getByRole("row").filter({ hasText: "WhatsApp reminder" })).toContainText(/388\s*31\s*₹71,000/);
+    await expect(byStep.getByRole("row").filter({ hasText: "Email offer" })).toContainText(/301\s*0\s*₹0/);
     await expect(page.getByRole("region", { name: "Step: WhatsApp reminder" })).toContainText(/Send window\s*—not set/);
     await expectNoAxeViolations(page);
     await page.screenshot({ path: `${shots}/flow-light.png`, fullPage: true });

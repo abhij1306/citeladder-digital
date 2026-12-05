@@ -28,7 +28,7 @@ An internal Console where Cube27 marketers see each client's marketing in one pl
 | Mocks | `mocks/server`, `mocks/fixtures` | Fake Shopify, Google Ads, Meta (Marketing API and Ad Library), WhatsApp Cloud API, GA4, CiteLadder and their MCP servers. The generator builds the demo client `demo_home_textiles` |
 | Install | `deploy/` | `install.sh`, `upgrade.sh`, `uninstall.sh`, nightly backups with a weekly restore test, Uptime Kuma, Caddy, Cloudflare Tunnel, Airbyte |
 
-Quality at handover: CI green on `main`, with lint, typecheck, `check:policy`, 915 unit and integration tests (913 passed, 2 skipped: `@live` and the n8n flow run), 81 Playwright tests with axe in light and dark, and `pnpm eval` at 100 % on FakeRuntime (34/34 scenarios since PR-security-hardening added two ad writer scenarios). The nightly workflow builds every image and runs `install.sh` with all six engines in a fresh Ubuntu container. Final acceptance passed on 2026-12-05 (`progress.md`, "Final acceptance"). Final screenshots are in `docs/screens/final/`.
+Quality at handover: CI green on `main`, with lint, typecheck, `check:policy`, 1,010 unit and integration tests (1,008 passed, 2 skipped: `@live` and the n8n flow run), 81 Playwright tests with axe in light and dark, and `pnpm eval` at 100 % on FakeRuntime (34/34 scenarios since PR-security-hardening added two ad writer scenarios). The nightly workflow builds every image and runs `install.sh` with all six engines in a fresh Ubuntu container. Final acceptance passed on 2026-12-05 (`progress.md`, "Final acceptance"). Final screenshots are in `docs/screens/final/`.
 
 ## 2. Install
 
@@ -91,6 +91,7 @@ These are visible design or product choices that were recorded as "proposed, nee
 | 6 | Campaigns shows 12 campaigns (mockup 14; 11 before PR-15 added the retargeting campaign to the Meta mock). Diwali gifting shows as Paused (mockup Ended), and Abandoned checkout uses generator numbers | `/c/<client>/campaigns` | Accept, or extend the demo spec |
 | 7 | Contacts: repeat buyers 325 (mockup 1,380). AI note shows "not measured" (no segment note writer). Search is deferred because the Console holds only hashed keys | `/c/<client>/contacts` | Accept the count; build a keyed server-side search (admins) and a segment note writer |
 | 8 | Creatives shows 7 weekly bars and "first and last week" click rates instead of "Last 14 days". Demo spend differs, and there are no WhatsApp or email creative cards | `/c/<client>/creatives` | Accept |
+| 8a | Flow "Abandoned checkout" results: Ordered 31, Revenue ₹71K (the WhatsApp COMEBACK10 orders, credited to WhatsApp reminder by `utm_content`; the same ₹71,000 as Home "Running now"), mockup 58 and ₹1.9L with 12 Email and 5 Meta retargeting orders. No "(14%)" share. Welcome series shows 14 orders, ₹29,000 | `/c/<client>/flows/<id>` | Accept, or add CART5 email orders to the demo data |
 
 ### Layout and controls beyond the approved references
 

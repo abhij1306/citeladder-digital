@@ -1,6 +1,6 @@
 # Agent evaluation report
 
-Date: 2026-12-05 (final acceptance run on `main` at 0a1ffce plus the final-acceptance fixes). Harness: `packages/agents/src/bin/run-scenarios.ts` (`pnpm eval`), quality bar from `docs/03-ai-layer.md`: at least 80 % of expected fingerprints found, 0 invalid Actions, every run within its check's token budget. CI runs the fake runtime and must stay at 100 %.
+Date: 2026-12-05 (final acceptance re-run on `main` at c01604d plus PR-final-acceptance-2; same results as the first run on 0a1ffce). Harness: `packages/agents/src/bin/run-scenarios.ts` (`pnpm eval`), quality bar from `docs/03-ai-layer.md`: at least 80 % of expected fingerprints found, 0 invalid Actions, every run within its check's token budget. CI runs the fake runtime and must stay at 100 %.
 
 Live eval: skipped: no key (ANTHROPIC_API_KEY is not set in the build session). Instructions were not tuned against a model; they stay as written in PR-09/PR-10 (checks), PR-29/PR-30 (skills) and PR-32 (`competitor_ads`).
 

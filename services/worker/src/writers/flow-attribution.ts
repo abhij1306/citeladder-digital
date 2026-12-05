@@ -3,6 +3,7 @@ import { cleanObject, cleanTablesFor, type Database } from "@citeladder/db";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 import { isCountedOrder } from "../match/rules.ts";
+import { landingParams } from "../refresh/shopify.ts";
 import { FLOW_SEND_STEPS, type SendStep } from "@citeladder/adapters/n8n";
 
 export type AttributionFlow = {
@@ -23,6 +24,7 @@ export type AttributionOrder = {
   readonly revenuePaise: number;
   readonly customerKey: string | null;
   readonly utmCampaign: string | null;
+  readonly utmContent: string | null;
   readonly codes: readonly string[];
 };
 export type FlowCredit = {
@@ -55,10 +57,20 @@ function methodFor(flow: AttributionFlow, order: AttributionOrder): Method | nul
   return null;
 }
 
-function touchSteps(flow: AttributionFlow, method: Method): ReadonlyMap<string, number> | null {
+function contentKey(value: string): string {
+  return folded(value).replaceAll(/[^a-z0-9]+/g, "_");
+}
+
+function touchSteps(
+  flow: AttributionFlow,
+  method: Method,
+  utmContent: string | null,
+): ReadonlyMap<string, number> | null {
   const sends = templateSends.get(flow.template ?? "") ?? [];
   const offered = sends.filter((send) => send.sendsOfferCode);
-  const steps = method === "coupon" && offered.length > 0 ? offered : sends;
+  const named = sends.filter((send) => utmContent !== null && contentKey(send.node) === contentKey(utmContent));
+  const byMethod = method === "coupon" && offered.length > 0 ? offered : sends;
+  const steps = method !== "coupon" && named.length > 0 ? named : byMethod;
   return steps.length === 0 ? null : new Map(steps.map((send, index) => [send.node, index]));
 }
 
@@ -106,7 +118,10 @@ export function attributeFlowOrders(input: {
     const candidates = input.flows.flatMap((flow): Candidate[] => {
       const method = methodFor(flow, order);
       if (method === null) return [];
-      const touch = lastTouch(rowsByFlow.get(flow.flowRef) ?? [], { steps: touchSteps(flow, method), day: order.day });
+      const touch = lastTouch(rowsByFlow.get(flow.flowRef) ?? [], {
+        steps: touchSteps(flow, method, order.utmContent),
+        day: order.day,
+      });
       return touch === null ? [] : [{ ...touch, flowRef: flow.flowRef, method }];
     });
     const chosen = candidates.reduce<Candidate | null>(
@@ -158,10 +173,15 @@ const orderSchema = z.object({
   total_paise: z.coerce.number(),
   customer_key: z.string().nullable(),
   utm_campaign: z.string().nullable(),
+  landing_site: z.string().nullable(),
   discount_codes: z.array(z.string()),
   financial_status: z.string(),
   cancelled: z.boolean(),
 });
+
+export function utmContentOf(landingSite: string | null): string | null {
+  return landingParams(landingSite).get("utm_content");
+}
 
 export type AttributionScope = { readonly clientId: string; readonly timeZone: string; readonly now: Date };
 
@@ -178,7 +198,7 @@ async function attributionInput(db: Database, scope: AttributionScope, from: str
       where date >= ${addDays(from, -LIMITS.flowAttributionDays)}::date`),
     db.execute(sql`
       select order_id, (created_at at time zone ${scope.timeZone})::date::text as day, total_paise, customer_key,
-             utm_campaign, discount_codes, financial_status, cancelled_at is not null as cancelled
+             utm_campaign, landing_site, discount_codes, financial_status, cancelled_at is not null as cancelled
       from ${table("orders")}
       where created_at >= ${zonedMidnight(from, scope.timeZone).toISOString()}::timestamptz
         and (lower(trim(utm_campaign)) in (select jsonb_array_elements_text(${refs}::jsonb))
@@ -197,6 +217,7 @@ async function attributionInput(db: Database, scope: AttributionScope, from: str
         revenuePaise: row.total_paise,
         customerKey: row.customer_key,
         utmCampaign: row.utm_campaign,
+        utmContent: utmContentOf(row.landing_site),
         codes: row.discount_codes,
       })),
   };
