@@ -1,5 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
-import type { Logger } from "@citeladder/core";
+import type { Logger, PlatformMcpServer } from "@citeladder/core";
 import { DEFAULT_MCP_PORT, RUN_TOKEN_SECRET_MIN_BYTES } from "@citeladder/mcp-host";
 import { z } from "zod";
 import { fakeAdWriterScript } from "./ad-writer.ts";
@@ -91,6 +91,8 @@ const urlEnvSchema = z.object({
   WAREHOUSE_MCP_PORT: optionalPort,
   HEALTH_PORT: optionalPort,
   MOCKS_BASE_URL: optionalText.pipe(z.url().default("http://localhost:4010")),
+  PLATFORM_MCP_URL: optionalText.pipe(z.url().optional()),
+  NODE_ENV: optionalText,
   GOOGLE_ADS_MCP_URL: optionalText.pipe(z.url().optional()),
   META_ADS_MCP_URL: optionalText.pipe(z.url().optional()),
   GA4_MCP_URL: optionalText.pipe(z.url().optional()),
@@ -103,16 +105,29 @@ function withTrailingSlash(url: string): string {
 
 export function mcpServerUrls(rawEnv: Readonly<Record<string, string | undefined>>): Record<McpServerName, string> {
   const env = urlEnvSchema.parse(rawEnv);
-  const mock = (path: string) => new URL(`mcp/${path}`, withTrailingSlash(env.MOCKS_BASE_URL)).href;
+  const gateway = env.PLATFORM_MCP_URL;
+  const overrides = [env.GOOGLE_ADS_MCP_URL, env.META_ADS_MCP_URL, env.GA4_MCP_URL, env.CITELADDER_MCP_URL];
+  if (env.NODE_ENV === "production" && overrides.some((url) => url !== undefined)) {
+    throw new Error(
+      "GOOGLE_ADS_MCP_URL, META_ADS_MCP_URL, GA4_MCP_URL and CITELADDER_MCP_URL are dev only: production reads platforms through PLATFORM_MCP_URL",
+    );
+  }
+  const platform = (path: PlatformMcpServer) => {
+    if (gateway !== undefined) return new URL(`${path}/mcp`, withTrailingSlash(gateway)).href;
+    if (env.NODE_ENV === "production") {
+      throw new Error("PLATFORM_MCP_URL is not set: production never falls back to the mock platform servers");
+    }
+    return new URL(`mcp/${path}`, withTrailingSlash(env.MOCKS_BASE_URL)).href;
+  };
   return {
     actions:
       env.ACTIONS_MCP_URL ?? `http://localhost:${env.ACTIONS_MCP_PORT ?? env.HEALTH_PORT ?? DEFAULT_MCP_PORT}/mcp`,
     warehouse:
       env.WAREHOUSE_MCP_URL ?? `http://localhost:${env.WAREHOUSE_MCP_PORT ?? env.HEALTH_PORT ?? DEFAULT_MCP_PORT}/mcp`,
-    google_ads: env.GOOGLE_ADS_MCP_URL ?? mock("google-ads"),
-    meta_ads: env.META_ADS_MCP_URL ?? mock("meta-ads"),
-    ga4: env.GA4_MCP_URL ?? mock("ga4"),
-    citeladder: env.CITELADDER_MCP_URL ?? mock("citeladder"),
+    google_ads: env.GOOGLE_ADS_MCP_URL ?? platform("google-ads"),
+    meta_ads: env.META_ADS_MCP_URL ?? platform("meta-ads"),
+    ga4: env.GA4_MCP_URL ?? platform("ga4"),
+    citeladder: env.CITELADDER_MCP_URL ?? platform("citeladder"),
   };
 }
 

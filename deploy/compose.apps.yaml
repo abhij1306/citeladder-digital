@@ -209,6 +209,7 @@ services:
       META_ADS_MCP_URL: ${META_ADS_MCP_URL:-}
       GA4_MCP_URL: ${GA4_MCP_URL:-}
       CITELADDER_MCP_URL: ${CITELADDER_MCP_URL:-}
+      PLATFORM_MCP_URL: ${PLATFORM_MCP_URL:-http://platform-mcp:8080}
       MOCKS_BASE_URL: ${MOCKS_BASE_URL:-}
       AGENT_MODEL: ${AGENT_MODEL:-}
       AGENT_ENVIRONMENT_ID: ${AGENT_ENVIRONMENT_ID:-}
@@ -269,6 +270,38 @@ services:
         NODE_IMAGE: ${NODE_IMAGE:?set in deploy/versions.env}
         PACKAGE: "@citeladder/warehouse-mcp"
         PACKAGE_DIR: services/warehouse-mcp
+    healthcheck:
+      <<: *node-health
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:' + (process.env.HEALTH_PORT ?? '8080') + '/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))",
+        ]
+
+  platform-mcp:
+    <<: *app
+    profiles: [platform-mcp]
+    image: citeladder/platform-mcp:${APP_VERSION:-local}
+    env_file: ["${CLIENT_SETTINGS_FILE:-/dev/null}"]
+    environment:
+      <<: *mcp-env
+      APP_ENCRYPTION_KEY: ${APP_ENCRYPTION_KEY:?}
+      META_GRAPH_BASE_URL: ${META_GRAPH_BASE_URL:-}
+      GOOGLE_ADS_API_BASE: ${GOOGLE_ADS_API_BASE:-}
+      GOOGLE_ADS_CLIENT_ID: ${GOOGLE_ADS_CLIENT_ID:-}
+      GOOGLE_ADS_LOGIN_CUSTOMER_ID: ${GOOGLE_ADS_LOGIN_CUSTOMER_ID:-}
+      GOOGLE_OAUTH_TOKEN_URL: ${GOOGLE_OAUTH_TOKEN_URL:-}
+      GA4_API_BASE: ${GA4_API_BASE:-}
+      GA4_CLIENT_ID: ${GA4_CLIENT_ID:-}
+      CITELADDER_API_BASE: ${CITELADDER_API_BASE:-}
+    build:
+      <<: *app-build
+      args:
+        NODE_IMAGE: ${NODE_IMAGE:?set in deploy/versions.env}
+        PACKAGE: "@citeladder/platform-mcp"
+        PACKAGE_DIR: services/platform-mcp
     healthcheck:
       <<: *node-health
       test:

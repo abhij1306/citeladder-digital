@@ -78,7 +78,7 @@ Each connection has two parts. The credential goes where the engine or worker re
 
 1. You need a Google Ads developer token, an OAuth client (id and secret) and a refresh token for a user with access to the client's account. Keep the customer id without dashes.
 2. Airbyte: fill the `google_*` values, run the same `airbyte:connect` command with `--source google_ads`, and update `AIRBYTE_CONNECTIONS` as for Shopify.
-3. Agents read Google Ads through `GOOGLE_ADS_MCP_URL`. See `known-limits.md` for what that server must accept.
+3. Agents read Google Ads through the platform MCP gateway. In `.env`, once per install: `GOOGLE_ADS_DEVELOPER_TOKEN`, `GOOGLE_ADS_CLIENT_ID`, `GOOGLE_ADS_CLIENT_SECRET` (and `GOOGLE_ADS_LOGIN_CUSTOMER_ID` when access goes through a manager account); per client: `GOOGLE_ADS_CUSTOMER_ID_<SLUG>` and `GOOGLE_ADS_REFRESH_TOKEN_<SLUG>`. Run `sudo deploy/upgrade.sh` (it seals the tokens) or `sudo deploy/apps.sh up` after changing only the ids. Without them the Google Ads tools answer "not connected" for that client.
 4. Connections → Add connection → Google Ads, with the customer id.
 
 ### Meta Ads (read, plus approved writes and launches)
@@ -108,7 +108,7 @@ WhatsApp goes through each client's Chatwoot account. No WhatsApp token is held 
 
 ### GA4 and CiteLadder
 
-Agents read both through MCP only. Set `GA4_MCP_URL` and `CITELADDER_MCP_URL` to servers reachable from Anthropic over HTTPS (see `known-limits.md`), run `sudo deploy/apps.sh up`, then add the connections with the property id and the CiteLadder workspace id. The Console does not read CiteLadder visibility yet, so Home's AI answers row stays "not connected".
+Agents read both through the platform MCP gateway (`https://mcp.<domain>/platform/...`). GA4: an OAuth client with the Analytics read-only scope in `.env` as `GA4_CLIENT_ID` and `GA4_CLIENT_SECRET`, and per client `GA4_PROPERTY_ID_<SLUG>` and `GA4_REFRESH_TOKEN_<SLUG>`. CiteLadder: `CITELADDER_API_BASE`, `CITELADDER_API_TOKEN` and per client `CITELADDER_PROJECT_ID_<SLUG>`. Run `sudo deploy/upgrade.sh` to seal the tokens, then add the connections with the property id and the CiteLadder project id. Call each tool once for a test client and check the `platform tool` lines in `deploy/apps.sh logs platform-mcp`. The Console does not read CiteLadder visibility yet, so Home's AI answers row stays "not connected".
 
 ### Email (Listmonk) and social (Postiz)
 
@@ -133,7 +133,7 @@ Platform and engine tokens are sealed in `core.secrets` with `APP_ENCRYPTION_KEY
    sudo deploy/apps.sh restart worker
    ```
 
-   A value put this way is not overwritten by later `upgrade.sh` imports from `.env`. `upgrade.sh` and `install.sh` import every token name the worker stores (`META`, `GOOGLE_ADS`, `SHOPIFY`, `GA4`, `LISTMONK`, `CHATWOOT`, `N8N`, `TWENTY`, `POSTIZ` and `WHATSAPP`). Also update or delete the old line in `.env` so the two do not disagree.
+   A value put this way is not overwritten by later `upgrade.sh` imports from `.env`. `upgrade.sh` and `install.sh` import every token name the worker stores (`META`, `GOOGLE_ADS`, `SHOPIFY`, `GA4`, `LISTMONK`, `CHATWOOT`, `N8N`, `TWENTY`, `POSTIZ`, `WHATSAPP` and `CITELADDER`). Also update or delete the old line in `.env` so the two do not disagree.
    The media generator credential (for Higgsfield, the sign-in token) is never kept in `.env`. Rotate it with `printf '%s' '<new token>' | sudo deploy/apps.sh exec worker node src/bin/media-generator.ts token`. The next generation uses it; no restart is needed. When the provider's sign-in expires, sign in again and pipe the new token the same way.
 3. For tokens Airbyte uses (Shopify, Google, Meta), update `values.json` and re-run `airbyte:connect` for that source. The re-run updates the existing source.
 4. Engine credentials (Chatwoot WhatsApp token, n8n credentials, Postiz channels) are rotated in the engine's own UI.

@@ -70,6 +70,10 @@ cp "$root/deploy/versions.env" "$dir/versions.env"
 chmod 600 "$dir/versions.env"
 env_set "$env_file" APP_VERSION "$next"
 refresh_profiles "$root" "$env_file"
+public_actions="$(env_get "$env_file" ACTIONS_MCP_URL)"
+if [[ -z "$(env_get "$env_file" PLATFORM_MCP_URL)" && "$public_actions" == https://*/actions/mcp ]]; then
+  env_set "$env_file" PLATFORM_MCP_URL "${public_actions%/actions/mcp}/platform"
+fi
 
 log "pulling pinned engine images"
 "${apps[@]}" pull --quiet || rollback

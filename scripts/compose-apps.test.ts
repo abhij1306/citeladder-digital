@@ -14,7 +14,7 @@ import {
 
 const root = join(import.meta.dirname, "..");
 const coreServices = ["postgres", "redis", "engine-db", "migrate", "caddy", "uptime-kuma"];
-const appServices = ["console", "worker", "actions-mcp", "warehouse-mcp"];
+const appServices = ["console", "worker", "actions-mcp", "warehouse-mcp", "platform-mcp"];
 
 const serviceSchema = z.object({
   image: z.string(),
@@ -36,7 +36,9 @@ const appDirs = {
   ...appSources,
   "actions-mcp": "services/actions-mcp",
   "warehouse-mcp": "services/warehouse-mcp",
+  "platform-mcp": "services/platform-mcp",
 } as const;
+const settingsReaders = new Set(["worker", "platform-mcp"]);
 const ENGINE_URL_READ = /env(?:\[\s*["'`]|\.)([A-Z0-9]+)_BASE_URL\b/g;
 const ADAPTER_IMPORT = /@citeladder\/adapters\/([a-z0-9-]+)/g;
 const PACKAGE_IMPORT = /@citeladder\/((?:adapters\/)?[a-z0-9-]+)/g;
@@ -69,6 +71,19 @@ const unsetInProduction = new Map<string, string>([
   ["console:AIRBYTE_CLIENT_ID", "the Console uses only the HTTP retry helpers of ingest, through the adapter kit"],
   ["console:AIRBYTE_CLIENT_SECRET", "the Console uses only the HTTP retry helpers of ingest, through the adapter kit"],
   ["console:AIRBYTE_CONNECTIONS", "the Console uses only the HTTP retry helpers of ingest, through the adapter kit"],
+  ["PLATFORM_MCP_HOST", "listens on the default host"],
+  ["PLATFORM_MCP_PORT", "falls back to HEALTH_PORT"],
+  ["platform-mcp:INGEST_MODE", "the gateway uses only the HTTP retry helpers of ingest, through the adapter kit"],
+  ["platform-mcp:AIRBYTE_API_BASE", "the gateway uses only the HTTP retry helpers of ingest, through the adapter kit"],
+  ["platform-mcp:AIRBYTE_CLIENT_ID", "the gateway uses only the HTTP retry helpers of ingest, through the adapter kit"],
+  [
+    "platform-mcp:AIRBYTE_CLIENT_SECRET",
+    "the gateway uses only the HTTP retry helpers of ingest, through the adapter kit",
+  ],
+  [
+    "platform-mcp:AIRBYTE_CONNECTIONS",
+    "the gateway uses only the HTTP retry helpers of ingest, through the adapter kit",
+  ],
 ]);
 
 function sourceFiles(dir: string): string[] {
@@ -214,9 +229,9 @@ describe.skipIf(!dockerAvailable)("production compose", () => {
         .filter(([, service]) => service.environment?.[name] !== undefined)
         .map(([service]) => service)
         .sort();
-    expect(holders("MCP_RUN_TOKEN_SECRET")).toEqual(["actions-mcp", "warehouse-mcp", "worker"]);
+    expect(holders("MCP_RUN_TOKEN_SECRET")).toEqual(["actions-mcp", "platform-mcp", "warehouse-mcp", "worker"]);
     expect(holders("ANTHROPIC_API_KEY")).toEqual(["worker"]);
-    expect(holders("APP_ENCRYPTION_KEY")).toEqual(["worker"]);
+    expect(holders("APP_ENCRYPTION_KEY")).toEqual(["platform-mcp", "worker"]);
     expect(holders("CONTACT_KEY_SECRET")).toEqual(["worker"]);
     expect(holders("BACKUP_S3_SECRET_ACCESS_KEY")).toEqual([]);
     expect(holders("ASSET_S3_SECRET_ACCESS_KEY")).toEqual(["console", "worker"]);
@@ -268,6 +283,7 @@ describe.skipIf(!dockerAvailable)("production compose", () => {
       "console",
       "engine-db",
       "migrate",
+      "platform-mcp",
       "postgres",
       "warehouse-mcp",
       "worker",
@@ -311,7 +327,7 @@ describe.skipIf(!dockerAvailable)("production compose", () => {
     expect(environment["POSTIZ_PUBLIC_URL"]).toBe("");
   });
 
-  it("loads the per-client settings file into the worker only", () => {
+  it("loads the per-client settings file into the worker and the platform gateway only", () => {
     const work = mkdtempSync(join(tmpdir(), "clfix2-"));
     const file = join(work, "client-settings.env");
     const prefixes = clientSettingPrefixes();
@@ -321,6 +337,7 @@ describe.skipIf(!dockerAvailable)("production compose", () => {
       for (const prefix of prefixes) {
         const name = `${prefix}_DEMO_HOME_TEXTILES`;
         expect(services["worker"]?.environment?.[name], name).toBe(`{"x":"${prefix}"}`);
+        expect(services["platform-mcp"]?.environment?.[name], name).toBe(`{"x":"${prefix}"}`);
         expect(services["console"]?.environment?.[name], name).toBeUndefined();
       }
     } finally {
@@ -336,7 +353,7 @@ describe.skipIf(!dockerAvailable)("production compose", () => {
       if (isStoredSecretName(perClient ? `${name}ACME` : name)) {
         return Object.keys(environment).some((key) => (perClient ? key.startsWith(name) : key === name));
       }
-      if (perClient) return !(app === "worker" && settings.has(name));
+      if (perClient) return !(settingsReaders.has(app) && settings.has(name));
       return (
         environment[name] === undefined && !unsetInProduction.has(name) && !unsetInProduction.has(`${app}:${name}`)
       );

@@ -17,7 +17,7 @@ dedicated_dir() {
 
 install_dir() { printf '%s' "${CITELADDER_DIR:-/opt/citeladder-digital}"; }
 CITELADDER_ENGINE_PROFILES=(mail flows crm wa social bi)
-CITELADDER_APP_PACKAGES=(console:apps/console worker:services/worker actions-mcp:services/actions-mcp warehouse-mcp:services/warehouse-mcp)
+CITELADDER_APP_PACKAGES=(console:apps/console worker:services/worker actions-mcp:services/actions-mcp warehouse-mcp:services/warehouse-mcp platform-mcp:services/platform-mcp)
 
 log() { printf '==> %s\n' "$*"; }
 warn() { printf 'warning: %s\n' "$*" >&2; }
@@ -53,8 +53,8 @@ random_hex() {
 
 CITELADDER_ENGINE_DB_ROLES=(listmonk n8n twenty chatwoot postiz metabase temporal)
 CITELADDER_WAREHOUSE_READER=warehouse_reader
-CITELADDER_TOKEN_PREFIXES='META|GOOGLE_ADS|SHOPIFY|GA4|LISTMONK|CHATWOOT|N8N|TWENTY|POSTIZ|WHATSAPP'
-CITELADDER_CLIENT_SETTING_PREFIXES='META_AD_ACCOUNT|META_PAGE_ID|N8N_FLOW_SETTINGS|N8N_FLOW_CREDENTIALS|CHATWOOT_ACCOUNT_ID'
+CITELADDER_TOKEN_PREFIXES='META|GOOGLE_ADS|SHOPIFY|GA4|LISTMONK|CHATWOOT|N8N|TWENTY|POSTIZ|WHATSAPP|CITELADDER'
+CITELADDER_CLIENT_SETTING_PREFIXES='META_AD_ACCOUNT|META_PAGE_ID|N8N_FLOW_SETTINGS|N8N_FLOW_CREDENTIALS|CHATWOOT_ACCOUNT_ID|GOOGLE_ADS_CUSTOMER_ID|GA4_PROPERTY_ID|CITELADDER_PROJECT_ID'
 
 ensure_engine_db_passwords() {
   local env_file="$1" role key

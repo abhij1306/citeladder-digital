@@ -13,6 +13,7 @@ const productionEntries = [
   "services/worker/src/bin/media-generator.ts",
   "services/actions-mcp/src/main.ts",
   "services/warehouse-mcp/src/main.ts",
+  "services/platform-mcp/src/main.ts",
   "packages/db/src/bin/migrate.ts",
 ];
 
