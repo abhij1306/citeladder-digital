@@ -56,7 +56,7 @@ export function adCreationRoutes(app: Hono, deps: Deps): void {
     const body = imageBody.safeParse(await readParams(c));
     if (!body.success) return invalid(c, deps, "bytes");
     const bytes = Buffer.from(body.data.bytes, "base64");
-    const hash = createHash("md5").update(bytes).digest("hex");
+    const hash = createHash("sha256").update(bytes).digest("hex").slice(0, 32);
     store.update((state) => ({
       ...state,
       adImages: state.adImages.some((image) => image.hash === hash)

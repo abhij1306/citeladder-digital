@@ -50,6 +50,12 @@ import {
 
 export const metadata: Metadata = { title: "Ad draft" };
 
+const ITEM_STATE = {
+  draft: { tone: "neutral", word: "Not launched" },
+  paused: { tone: "neutral", word: "Paused" },
+  active: { tone: "positive", word: "Active" },
+} as const;
+
 type Scope = { readonly clientId: string; readonly draftId: string };
 
 function CopyList({ copy }: Readonly<{ copy: CopyVariants }>) {
@@ -250,7 +256,7 @@ function AdsCard({ draft, scope, defaultUrl }: Readonly<{ draft: AdDraftDetail; 
                   </TableCell>
                   <TableCell className="min-w-60">{item.critique ?? "No notes"}</TableCell>
                   <TableCell title={item.metaAdId === null ? undefined : `Meta ad ${item.metaAdId}`}>
-                    <Badge tone={item.live ? "positive" : "neutral"}>{item.live ? "Active" : "Paused"}</Badge>
+                    <Badge tone={ITEM_STATE[item.state].tone}>{ITEM_STATE[item.state].word}</Badge>
                   </TableCell>
                 </TableRow>
               ))}

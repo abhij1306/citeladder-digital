@@ -125,9 +125,11 @@ async function createCreative(ctx: Ctx, ad: NewAd): Promise<string> {
   return created.id;
 }
 
-async function createPausedAd(ctx: Ctx, ad: NewAd): Promise<PlacedAd> {
+type Created = { readonly ad: PlacedAd; readonly fresh: boolean };
+
+async function createPausedAd(ctx: Ctx, ad: NewAd): Promise<Created> {
   const known = ctx.existing.get(launchName(ad.key));
-  if (known !== undefined) return { key: ad.key, ...known };
+  if (known !== undefined) return { ad: { key: ad.key, ...known }, fresh: false };
   const creativeId = await createCreative(ctx, ad);
   const created = createdSchema.parse(
     await postNode(ctx.cfg, {
@@ -141,7 +143,7 @@ async function createPausedAd(ctx: Ctx, ad: NewAd): Promise<PlacedAd> {
       idempotencyKey: `${ctx.input.idempotencyKey}:${ad.key}:ad`,
     }),
   );
-  return { key: ad.key, adId: created.id, creativeId };
+  return { ad: { key: ad.key, adId: created.id, creativeId }, fresh: true };
 }
 
 type Placed = { readonly kind: "placed"; readonly ad: PlacedAd; readonly active: boolean };
@@ -177,10 +179,12 @@ async function guarded<T>(run: () => Promise<T>): Promise<{ readonly kind: "ok";
 async function placePaused(ctx: Ctx, ad: NewAd): Promise<Placed | Failed> {
   const created = await guarded(() => createPausedAd(ctx, ad));
   if (created.kind === "failed") return created;
-  await ctx.input.onProgress({ ad: created.value, live: false });
-  const read = await guarded(() => readBack(ctx, created.value));
-  if (read.kind === "failed") return { ...read, left: created.value };
-  return read.value;
+  const { ad: placed, fresh } = created.value;
+  if (fresh) await ctx.input.onProgress({ ad: placed, live: false });
+  const read = await guarded(() => readBack(ctx, placed));
+  const result = read.kind === "failed" ? { ...read, left: placed } : read.value;
+  if (!fresh && result.kind === "placed") await ctx.input.onProgress({ ad: placed, live: result.active });
+  return result;
 }
 
 async function adSetDrift(cfg: MetaAdsConfig, input: CreateAds): Promise<string | null> {

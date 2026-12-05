@@ -77,7 +77,7 @@ export function metaAdsTargetFromEnv(
   return {
     http,
     adAccountId: numericId.parse(account.replace(/^act_/, "")),
-    pageId: page === null ? null : numericId.parse(page),
+    pageId: numericId.safeParse(page).data ?? null,
   };
 }
 
