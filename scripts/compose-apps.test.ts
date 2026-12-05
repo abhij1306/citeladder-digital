@@ -5,7 +5,11 @@ import { join, relative } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { CLIENT_SLUG_PATTERN } from "../packages/core/src/domain.ts";
-import { isStoredSecretName, STORED_SECRET_OWNERS } from "../services/worker/src/secret-env.ts";
+import {
+  CLIENT_SETTING_PREFIXES,
+  isStoredSecretName,
+  STORED_SECRET_OWNERS,
+} from "../services/worker/src/secret-env.ts";
 
 const root = join(import.meta.dirname, "..");
 const coreServices = ["postgres", "redis", "engine-db", "migrate", "caddy", "uptime-kuma"];
@@ -286,8 +290,7 @@ describe.skipIf(!dockerAvailable)("production compose", () => {
     const uncovered = [...envNamesRead(dir)].filter((name) => {
       const perClient = name.endsWith("_");
       if (isStoredSecretName(perClient ? `${name}ACME` : name)) {
-        const passed = Object.keys(environment).some((key) => (perClient ? key.startsWith(name) : key === name));
-        return app !== "worker" && passed;
+        return Object.keys(environment).some((key) => (perClient ? key.startsWith(name) : key === name));
       }
       if (perClient) return !(app === "worker" && settings.has(name));
       return (
@@ -405,7 +408,11 @@ describe("deploy/lib/common.sh", () => {
       "CHATWOOT_ACCOUNT_ID_ACME=7",
     ]);
     expect(bash(`stat -c %a "${out}"`).trim()).toBe("600");
-    for (const prefix of clientSettingPrefixes()) expect(isStoredSecretName(`${prefix}_ACME`), prefix).toBe(false);
+    expect(clientSettingPrefixes()).toEqual([...CLIENT_SETTING_PREFIXES]);
+    for (const prefix of clientSettingPrefixes()) {
+      expect(isStoredSecretName(`${prefix}_ACME`), prefix).toBe(false);
+      expect(isStoredSecretName(`${prefix}_TOKEN_STORE`), prefix).toBe(false);
+    }
   });
 
   it("imports every stored token owner from .env, including the media generator", () => {

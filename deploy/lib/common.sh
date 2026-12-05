@@ -77,11 +77,14 @@ store_platform_tokens() {
 }
 
 client_settings() {
-  local env_file="$1" out="$2" tmp
+  local env_file="$1" out="$2" tmp lock
+  exec {lock}<"$env_file"
+  flock "$lock"
   tmp="$(mktemp "$out.XXXXXX")"
   chmod 600 "$tmp"
   { grep -E "^(${CITELADDER_CLIENT_SETTING_PREFIXES})_[A-Z0-9_]+=" "$env_file" || true; } >"$tmp"
   mv "$tmp" "$out"
+  exec {lock}<&-
 }
 
 app_profiles() {

@@ -14,10 +14,21 @@ export const STORED_SECRET_OWNERS = [
   "WHATSAPP",
   "MEDIA",
 ] as const;
+export const CLIENT_SETTING_PREFIXES = [
+  "META_AD_ACCOUNT",
+  "META_PAGE_ID",
+  "N8N_FLOW_SETTINGS",
+  "N8N_FLOW_CREDENTIALS",
+  "CHATWOOT_ACCOUNT_ID",
+] as const;
 const STORED_SECRET_SHAPE = /^(?:[A-Z0-9]+_)+(?:TOKEN|API_KEY|API_USER|CLIENT_SECRET)(?:_[A-Z0-9]+)*$/;
 
 export function isStoredSecretName(name: string): boolean {
-  return STORED_SECRET_SHAPE.test(name) && STORED_SECRET_OWNERS.some((owner) => name.startsWith(`${owner}_`));
+  return (
+    STORED_SECRET_SHAPE.test(name) &&
+    STORED_SECRET_OWNERS.some((owner) => name.startsWith(`${owner}_`)) &&
+    !CLIENT_SETTING_PREFIXES.some((prefix) => name.startsWith(`${prefix}_`))
+  );
 }
 
 export function boxFromEnv(env: NodeJS.ProcessEnv): SecretBox | null {

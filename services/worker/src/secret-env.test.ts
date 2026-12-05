@@ -18,6 +18,9 @@ describe("token import lines", () => {
       "TWENTY_APP_SECRET=engine-signing-key",
       "CHATWOOT_SECRET_KEY_BASE=engine-signing-key",
       "META_ACCESS_TOKEN_DEMO=",
+      "META_ACCESS_TOKEN_TOKEN_STORE=meta",
+      "META_AD_ACCOUNT_TOKEN_STORE=act_1",
+      "CHATWOOT_ACCOUNT_ID_API_KEY_SHOP=7",
       "DATABASE_URL=postgres://x",
       "APP_ENCRYPTION_KEY=k",
       "# comment",
@@ -26,6 +29,7 @@ describe("token import lines", () => {
       ["LISTMONK_API_USER", "citeladder-api"],
       ["LISTMONK_API_TOKEN", "later"],
       ["TWENTY_API_KEY_DEMO", "abc=def"],
+      ["META_ACCESS_TOKEN_TOKEN_STORE", "meta"],
     ]);
   });
 });
