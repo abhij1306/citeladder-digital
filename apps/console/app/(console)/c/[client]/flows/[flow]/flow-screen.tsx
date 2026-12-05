@@ -20,7 +20,7 @@ import {
   TableRow,
   Text,
 } from "@citeladder/ui";
-import { formatInrCell } from "@citeladder/core";
+import { formatInrCell, formatInrCompact } from "@citeladder/core";
 import { ExternalLink } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
@@ -273,7 +273,7 @@ export function FlowScreen({ client, flow, steps, periodLabel }: Readonly<FlowSc
                 {[
                   { label: "Entered", value: enteredText },
                   { label: "Ordered", value: count(results.orders) },
-                  { label: "Revenue", value: formatInrCell(results.revenuePaise) },
+                  { label: "Revenue", value: formatInrCompact(results.revenuePaise) },
                 ].map((figure) => (
                   <div key={figure.label} className="flex min-w-0 flex-col gap-1">
                     <Text as="dt" tone="secondary" className="truncate">

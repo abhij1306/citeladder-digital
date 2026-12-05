@@ -63,8 +63,16 @@ export async function pullCompetitorAds(
   const competitors = await competitorPullRefs(deps.db, input.clientId);
   if (competitors.length === 0) return { skipped: NO_COMPETITORS };
   const pairs = enabled.flatMap((source) => competitors.map((competitor) => ({ source, competitor })));
-  const tallies = await pairs.reduce<Promise<Tally[]>>(
-    (previous, pair) => previous.then(async (done) => [...done, await pullOne(deps, { ...input, ...pair })]),
+  const size = LIMITS.competitorPullConcurrency;
+  const chunks = Array.from({ length: Math.ceil(pairs.length / size) }, (_, index) =>
+    pairs.slice(index * size, (index + 1) * size),
+  );
+  const tallies = await chunks.reduce<Promise<Tally[]>>(
+    (previous, chunk) =>
+      previous.then(async (done) => [
+        ...done,
+        ...(await Promise.all(chunk.map((pair) => pullOne(deps, { ...input, ...pair })))),
+      ]),
     Promise.resolve([]),
   );
   const sum = (key: keyof Tally) => tallies.reduce((total, tally) => total + tally[key], 0);

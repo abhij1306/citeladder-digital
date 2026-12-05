@@ -91,6 +91,7 @@ export const LIMITS = {
   competitorAdPullPages: 20,
   competitorPullRows: 100,
   competitorPullDays: 90,
+  competitorPullConcurrency: 4,
   adBriefChars: 1_000,
   adCopyVariantsMin: 3,
   adCopyVariantsMax: 5,
