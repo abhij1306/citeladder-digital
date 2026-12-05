@@ -30,7 +30,7 @@ In memory, one typed dataset (`src/dataset.ts`, zod-parsed; money in paise, date
 - Contacts: 18,420; email opt-in 12,900; WhatsApp 6,100; segments as on Contacts.
 - CiteLadder: 9 topics with visibility (bed cover sets 50 %, cushion covers 25 %, baby gifts 25 %, blankets 10 %, others 0 %).
 
-Do not use real brand or person names anywhere in fixtures. Contacts are "Customer 1xxxx".
+Do not use real brand or person names anywhere in fixtures. Contacts are "Customer 10001" to "Customer 28420".
 
 ## Check scenarios
 
