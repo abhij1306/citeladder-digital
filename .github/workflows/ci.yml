@@ -6,13 +6,23 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  AGENT_RUNTIME: fake
+  AUTH_MODE: dev
+  DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
+  REDIS_URL: redis://localhost:6379
+
 jobs:
   detect:
     runs-on: ubuntu-24.04
+    timeout-minutes: 5
     outputs:
       has_lock: ${{ steps.lock.outputs.has_lock }}
     steps:
@@ -21,26 +31,11 @@ jobs:
         run: |
           if [ -f pnpm-lock.yaml ]; then echo "has_lock=true" >> "$GITHUB_OUTPUT"; else echo "has_lock=false" >> "$GITHUB_OUTPUT"; fi
 
-  checks:
+  security:
     needs: detect
     if: ${{ needs.detect.outputs.has_lock == 'true' }}
     runs-on: ubuntu-24.04
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_PASSWORD: postgres
-        ports: ["5432:5432"]
-        options: >-
-          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 20
-      redis:
-        image: redis:7
-        ports: ["6379:6379"]
-    env:
-      DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
-      REDIS_URL: redis://localhost:6379
-      AGENT_RUNTIME: fake
-      AUTH_MODE: dev
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
@@ -53,19 +48,100 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
       - name: Dependency audit (production, high and critical)
         run: pnpm audit --prod --audit-level high
+
+  static:
+    needs: detect
+    if: ${{ needs.detect.outputs.has_lock == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm check:policy
+
+  unit:
+    needs: detect
+    if: ${{ needs.detect.outputs.has_lock == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 20
+      redis:
+        image: redis:7
+        ports: ["6379:6379"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
       - run: pnpm test
+
+  eval:
+    needs: detect
+    if: ${{ needs.detect.outputs.has_lock == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
       - run: pnpm eval
-      - run: pnpm exec playwright install --with-deps chromium
+
+  e2e:
+    needs: detect
+    if: ${{ needs.detect.outputs.has_lock == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 20
+      redis:
+        image: redis:7
+        ports: ["6379:6379"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - id: playwright
+        name: Read the Playwright version
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-chromium
+      - name: Install Chromium and its system packages
+        run: pnpm exec playwright install --with-deps chromium
       - run: pnpm db:migrate
       - run: pnpm db:seed
       - run: pnpm test:e2e
+
+  deploy-lint:
+    needs: detect
+    if: ${{ needs.detect.outputs.has_lock == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
       - name: Validate compose files
         run: |
           for f in deploy/compose.*.yaml; do [ -f "$f" ] && COMPOSE_PROFILES='*' docker compose --env-file deploy/versions.env --env-file deploy/test/apps.ci.env -f "$f" config -q; done
@@ -74,3 +150,29 @@ jobs:
           shopt -s nullglob
           files=(deploy/*.sh deploy/*/*.sh scripts/*.sh)
           if [ ${#files[@]} -gt 0 ]; then shellcheck "${files[@]}"; fi
+
+  checks:
+    needs: [detect, security, static, unit, eval, e2e, deploy-lint]
+    if: ${{ always() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require every job to pass
+        shell: bash
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          HAS_LOCK: ${{ needs.detect.outputs.has_lock }}
+        run: |
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<<"$NEEDS"
+          detect=$(jq -r '.detect.result' <<<"$NEEDS")
+          if [ "$detect" != success ]; then
+            echo "::error::detect was $detect"
+            exit 1
+          fi
+          expected=success
+          if [ "$HAS_LOCK" != true ]; then expected=skipped; fi
+          failed=$(jq -r --arg want "$expected" 'to_entries[] | select(.key != "detect" and .value.result != $want) | .key' <<<"$NEEDS")
+          if [ -n "$failed" ]; then
+            echo "::error::expected every job to be $expected, these were not: $(echo "$failed" | paste -sd ' ' -)"
+            exit 1
+          fi

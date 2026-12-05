@@ -44,4 +44,15 @@ Also ship `deploy/upgrade.sh` (backup → pull pinned images → migrate → hea
 
 ## CI (GitHub Actions, `.github/workflows/ci.yml`)
 
-On every pull request and push to `main`: install, lint, typecheck, `check:policy`, unit + integration tests (services: postgres, redis, mock server), eval harness with FakeRuntime, Playwright e2e against `pnpm dev` with seeded demo, `docker compose -f deploy/compose.apps.yaml config` validation, shellcheck on `deploy/*.sh`. Nightly: build all images; run `install.sh` in a fresh Ubuntu container in non-interactive mode and smoke-test.
+On every pull request and push to `main`, after `detect` finds `pnpm-lock.yaml`, six jobs run in parallel:
+
+| Job | Runs |
+| --- | --- |
+| `security` | gitleaks over the full history, actionlint, `pnpm audit --prod --audit-level high` |
+| `static` | lint, typecheck, `check:policy` |
+| `unit` | `pnpm test` (services: postgres, redis) |
+| `eval` | `pnpm eval` with FakeRuntime (service: postgres) |
+| `e2e` | Playwright Chromium (browsers cached by Playwright version), `db:migrate`, `db:seed`, `test:e2e` against the built Console (services: postgres, redis) |
+| `deploy-lint` | `docker compose config` on every `deploy/compose.*.yaml`, shellcheck on `deploy/` and `scripts/` |
+
+Jobs that install the workspace share `.github/actions/setup` (pnpm, Node 22, pnpm store cache, `pnpm install --frozen-lockfile`). The job `checks` is the required status check: it runs `if: always()` after all of them and fails unless every one succeeded (or, with no lockfile, every one was skipped). Add a new CI job to its `needs` list. Nightly: build all images; run `install.sh` in a fresh Ubuntu container in non-interactive mode and smoke-test.
