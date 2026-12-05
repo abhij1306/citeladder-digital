@@ -153,7 +153,15 @@ describe.skipIf(adminUrl === undefined || redisUrl === undefined)("worker jobs o
       const logged = (message: string) =>
         new Set(lines.filter((line) => line.message === message).map((line) => line.job));
       expect(logged("job started")).toEqual(
-        new Set(["pull_engines", "ingest_shopify", "ingest_ads", "refresh", "match_orders"]),
+        new Set([
+          "pull_engines",
+          "ingest_shopify",
+          "ingest_ads",
+          "refresh",
+          "match_orders",
+          "update_segments",
+          "attribute_flows",
+        ]),
       );
       expect(logged("job finished")).toEqual(logged("job started"));
       expect(lines.find((line) => line.message === "job finished" && line.job === "match_orders")).toMatchObject({
@@ -170,8 +178,8 @@ describe.skipIf(adminUrl === undefined || redisUrl === undefined)("worker jobs o
       const chained: ChainInput[] = [];
       const deps = {
         ...demoDeps(demo),
-        enqueue: (_: JobName, input: ChainInput) => {
-          chained.push(input);
+        enqueue: (name: JobName, input: ChainInput) => {
+          if (name === "match_orders") chained.push(input);
           return Promise.resolve();
         },
         followUp: () => Promise.resolve(),
