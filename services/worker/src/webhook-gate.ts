@@ -5,7 +5,8 @@ import { LIMITS, type Logger } from "@citeladder/core";
 
 export const SHOPIFY_HMAC_HEADER = "x-shopify-hmac-sha256";
 
-const WEBHOOK_PATH = /^\/webhook\/([a-z0-9_]{2,32})-[a-z]+(?:-[a-z]+)*-[0-9a-f]{18}$/;
+const WEBHOOK_PATH = /^\/webhook\/(([a-z0-9_]{2,32})-[a-z]+(?:-[a-z]+)*-[0-9a-f]{18})$/;
+const REQUEST_TIMEOUT_MS = 10_000;
 const FORWARD_TIMEOUT_MS = 4_000;
 const FORWARDED_HEADERS = ["content-type", "x-shopify-topic", "x-shopify-shop-domain", "x-shopify-webhook-id"];
 
@@ -16,7 +17,7 @@ export type WebhookGateDeps = {
   readonly logger: Logger;
 };
 
-type Verified = { readonly kind: "forward"; readonly path: string; readonly body: Buffer; readonly client: string };
+type Verified = { readonly kind: "forward"; readonly hook: string; readonly body: Buffer; readonly client: string };
 type Verdict =
   | Verified
   | { readonly kind: "reject"; readonly status: 401 | 404 | 413; readonly reason: string; readonly client?: string };
@@ -52,8 +53,10 @@ function headerValue(request: IncomingMessage, name: string): string | undefined
 
 async function judge(deps: WebhookGateDeps, request: IncomingMessage): Promise<Verdict> {
   const path = (request.url ?? "/").split("?")[0] ?? "/";
-  const client = WEBHOOK_PATH.exec(path)?.[1];
-  if (request.method !== "POST" || client === undefined)
+  const match = WEBHOOK_PATH.exec(path);
+  const hook = match?.[1];
+  const client = match?.[2];
+  if (request.method !== "POST" || client === undefined || hook === undefined)
     return { kind: "reject", status: 404, reason: "not a flow webhook" };
   const declared = Number(headerValue(request, "content-length") ?? "0");
   if (declared > LIMITS.shopifyWebhookBytes) return { kind: "reject", status: 413, reason: "body too large", client };
@@ -68,7 +71,7 @@ async function judge(deps: WebhookGateDeps, request: IncomingMessage): Promise<V
   }
   if (!shopifyHmacValid({ body, header, secret }))
     return { kind: "reject", status: 401, reason: "HMAC mismatch", client };
-  return { kind: "forward", path, body, client };
+  return { kind: "forward", hook, body, client };
 }
 
 async function forward(
@@ -82,7 +85,8 @@ async function forward(
       return value === undefined ? [] : [[name, value]];
     }),
   );
-  const target = new URL(verdict.path, deps.n8nBaseUrl.endsWith("/") ? deps.n8nBaseUrl : `${deps.n8nBaseUrl}/`);
+  const base = deps.n8nBaseUrl.endsWith("/") ? deps.n8nBaseUrl : `${deps.n8nBaseUrl}/`;
+  const target = new URL(`webhook/${encodeURIComponent(verdict.hook)}`, base);
   const upstream = await deps.fetch(target.href, {
     method: "POST",
     headers,
@@ -118,9 +122,12 @@ export function webhookGateHandler(deps: WebhookGateDeps) {
 
 export function listenWebhookGate(port: number, deps: WebhookGateDeps): Promise<Server> {
   const handle = webhookGateHandler(deps);
-  const server = createServer((request, response) => {
-    void handle(request, response);
-  });
+  const server = createServer(
+    { requestTimeout: REQUEST_TIMEOUT_MS, headersTimeout: REQUEST_TIMEOUT_MS },
+    (request, response) => {
+      void handle(request, response);
+    },
+  );
   return new Promise((resolve, reject) => {
     server.once("error", reject);
     server.listen(port, () => resolve(server));

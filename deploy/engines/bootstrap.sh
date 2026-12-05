@@ -406,15 +406,9 @@ metabase_warehouse() {
   expect metabase "list databases"
   id="$(jq -r '.data[] | select(.name == "warehouse") | .id' <<<"$response")"
   if [[ -n "$id" ]]; then
-    call GET "$metabase_url/api/database/$id" -H "x-api-key: $(file_value METABASE_API_KEY)"
-    expect metabase "read warehouse connection"
-    if [[ "$(jq -r '.details.user' <<<"$response")" == "$user" ]]; then
-      log metabase "warehouse connection exists (user $user)"
-      return
-    fi
     call PUT "$metabase_url/api/database/$id" -H "x-api-key: $(file_value METABASE_API_KEY)" "${json[@]}" -d "$body"
     expect metabase "update warehouse connection"
-    log metabase "warehouse connection now reads as $user"
+    log metabase "warehouse connection reads as $user"
     return
   fi
   call POST "$metabase_url/api/database" -H "x-api-key: $(file_value METABASE_API_KEY)" "${json[@]}" -d "$body"

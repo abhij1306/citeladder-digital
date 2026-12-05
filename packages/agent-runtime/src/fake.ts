@@ -192,7 +192,7 @@ export function createFakeRuntime(options: FakeRuntimeOptions): FakeRuntime {
     return { ...result, finalText: script.report === undefined ? null : JSON.stringify(script.report) };
   };
 
-  const runWriter = async (raw: RunWriterInput): Promise<WriterRunResult> => {
+  const writeFromScript = (raw: RunWriterInput): WriterRunResult => {
     const input = runWriterInputSchema.parse(raw);
     const output = options.writerScripts?.(input);
     if (output === undefined) return { ...noScript(input.runId, `${input.task} on ${input.clientId}`), output: null };
@@ -206,6 +206,8 @@ export function createFakeRuntime(options: FakeRuntimeOptions): FakeRuntime {
       ? { status: "budget_stopped", ...usage, output: null }
       : { status: "ok", ...usage, output };
   };
+
+  const runWriter = (raw: RunWriterInput): Promise<WriterRunResult> => Promise.resolve(raw).then(writeFromScript);
 
   return { kind: "fake", runCheck, runSkill, runWriter, transcript: (ref) => transcripts.get(ref) };
 }

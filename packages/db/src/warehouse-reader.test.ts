@@ -44,6 +44,15 @@ describe.skipIf(adminUrl === undefined)("warehouse reader role", () => {
       actor: "test",
       overwrite: "any",
     });
+    await database.db.execute(
+      sql.raw(
+        `do $$ begin create role ${WAREHOUSE_READER_ROLE} login; exception when duplicate_object then null; end $$`,
+      ),
+    );
+    await database.db.execute(sql.raw(`grant usage on schema core, "raw_${slug("a")}" to ${WAREHOUSE_READER_ROLE}`));
+    await database.db.execute(
+      sql.raw(`grant select on core.secrets, "raw_${slug("a")}".customers to ${WAREHOUSE_READER_ROLE}`),
+    );
     expect(await ensureWarehouseReader(database.db, PASSWORD)).toBe(1);
     await createClient(database.db, { client: { slug: slug("b"), name: "Client B" }, actor: "test" });
     const url = new URL(database.url);
@@ -63,7 +72,7 @@ describe.skipIf(adminUrl === undefined)("warehouse reader role", () => {
     expect(await attempt(`select * from "c_${slug("b")}".orders`)).toBe(0);
   });
 
-  it("cannot read secrets, users, the audit log or raw data", async () => {
+  it("cannot read secrets, users, the audit log or raw data, even after older grants", async () => {
     expect(await attempt("select * from core.secrets")).toBe(PERMISSION_DENIED);
     expect(await attempt("select * from core.users")).toBe(PERMISSION_DENIED);
     expect(await attempt("select * from core.audit_log")).toBe(PERMISSION_DENIED);

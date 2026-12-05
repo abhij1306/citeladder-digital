@@ -54,6 +54,20 @@ $$`),
   if (row?.safe !== true) throw new UnsafeWarehouseReaderError();
 }
 
+async function revokeOutsideReporting(db: Database): Promise<void> {
+  const rows = await db.execute(sql`
+    select format('revoke all on all tables in schema %1$I from %2$I; revoke all on all sequences in schema %1$I from %2$I; revoke all on all functions in schema %1$I from %2$I; revoke all on schema %1$I from %2$I', nspname, ${WAREHOUSE_READER_ROLE}::text) as statement
+    from pg_namespace
+    where nspname !~ '^c_' and nspname !~ '^pg_' and nspname <> 'information_schema'
+  `);
+  await rows
+    .map((value) => statementSchema.parse(value).statement)
+    .reduce<Promise<unknown>>(
+      (previous, statement) => previous.then(() => db.execute(sql.raw(statement))),
+      Promise.resolve(),
+    );
+}
+
 export async function ensureWarehouseReader(db: Database, password: string): Promise<number> {
   const secret = passwordSchema.parse(password);
   await createReader(db);
@@ -66,6 +80,7 @@ export async function ensureWarehouseReader(db: Database, password: string): Pro
   await db.execute(sql.raw(alter.statement));
   const role = sql.identifier(WAREHOUSE_READER_ROLE);
   await db.execute(sql`alter role ${role} set default_transaction_read_only = on`);
+  await revokeOutsideReporting(db);
   const [database] = (await db.execute(sql`select current_database() as statement`)).map((value) =>
     statementSchema.parse(value),
   );

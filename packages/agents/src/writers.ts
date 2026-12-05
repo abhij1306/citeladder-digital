@@ -56,8 +56,9 @@ export function fakeWriterRuntime(secret: string): () => AgentRuntime {
 async function written(runtime: AgentRuntime, scenario: WriterScenario, clientId: string) {
   const records: WriterRunRecord[] = [];
   const writer = createAdWriter(runtime, {
-    onRun: async (record) => {
+    onRun: (record) => {
       records.push(record);
+      return Promise.resolve();
     },
   });
   const input = { ...scenario.facts, clientId, competitors: scenario.competitors };

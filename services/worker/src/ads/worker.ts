@@ -40,9 +40,9 @@ export function createAdWorker(
   });
 }
 
-export function auditWriterRun(db: Database): (record: WriterRunRecord) => Promise<void> {
+export function auditWriterRun(db: Database, logger: Logger): (record: WriterRunRecord) => Promise<void> {
   return async (record) => {
-    await db.insert(schema.auditLog).values({
+    const write = db.insert(schema.auditLog).values({
       actor: "agent",
       verb: `agent.${record.task}`,
       target: `client:${record.clientId}`,
@@ -55,6 +55,9 @@ export function auditWriterRun(db: Database): (record: WriterRunRecord) => Promi
         transcript_ref: record.transcriptRef,
         error: record.error,
       },
+    });
+    await write.catch((error: unknown) => {
+      logger.error("writer run not audited", { client: record.clientId, run: record.runId, error: String(error) });
     });
   };
 }
@@ -70,7 +73,7 @@ export function adJobDepsFromEnv(
 ): AdJobDeps {
   return {
     db,
-    writer: createAdWriter(input.runtime, { onRun: auditWriterRun(db) }),
+    writer: createAdWriter(input.runtime, { onRun: auditWriterRun(db, input.logger) }),
     store: assetStoreFromEnv(input.env, fetch),
     secret: storedSecretReader(db, input.env),
     fetch,

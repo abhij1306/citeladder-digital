@@ -82,7 +82,7 @@ describe.skipIf(adminUrl === undefined)("ad draft jobs", () => {
           scripts: () => undefined,
           writerScripts: fakeAdWriterScript,
         }),
-        { onRun: auditWriterRun(demo.database.db) },
+        { onRun: auditWriterRun(demo.database.db, createLogger("test")) },
       ),
       store: localAssetStore(root),
       secret: async (name) => SEALED.get(name) ?? null,

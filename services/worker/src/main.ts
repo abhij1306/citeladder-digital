@@ -119,10 +119,6 @@ await syncActiveSchedules();
 const resync = setInterval(() => {
   syncActiveSchedules().catch((error: unknown) => logger.error("schedule sync failed", { error: String(error) }));
 }, SCHEDULE_SYNC_MS);
-const health = await listenHealth(config.healthPort, async () => {
-  await connection.db.execute(sql`select 1`);
-  return [...workers, ...consoleWorkers].every((worker) => worker.isRunning());
-});
 const webhookGate =
   config.n8nBaseUrl === null
     ? null
@@ -135,6 +131,11 @@ const webhookGate =
         logger.error("shopify webhook gate not started", { port: config.webhookGatePort, error: String(error) });
         return null;
       });
+const health = await listenHealth(config.healthPort, async () => {
+  await connection.db.execute(sql`select 1`);
+  const gateUp = config.n8nBaseUrl === null || webhookGate !== null;
+  return gateUp && [...workers, ...consoleWorkers].every((worker) => worker.isRunning());
+});
 logger.info("worker started", {
   ingest: config.ingestMode,
   runtime: runtime.kind,
@@ -148,7 +149,7 @@ async function shutdown(signal: string): Promise<void> {
   logger.info("worker stopping", { signal });
   clearInterval(resync);
   health.close();
-  webhookGate?.close();
+  await new Promise((resolve) => (webhookGate === null ? resolve(null) : webhookGate.close(resolve)));
   await closeAll([...workers, ...consoleWorkers]);
   await closeAll(Object.values(queues));
   await connection.close();
