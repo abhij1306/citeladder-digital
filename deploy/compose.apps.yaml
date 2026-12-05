@@ -219,6 +219,10 @@ services:
       META_GRAPH_BASE_URL: ${META_GRAPH_BASE_URL:-}
       CITELADDER_API_BASE: ${CITELADDER_API_BASE:-}
       FLIPKART_API_BASE: ${FLIPKART_API_BASE:-}
+      AMAZON_SP_API_BASE: ${AMAZON_SP_API_BASE:-}
+      AMAZON_SP_LWA_URL: ${AMAZON_SP_LWA_URL:-}
+      AMAZON_SP_MARKETPLACE_ID: ${AMAZON_SP_MARKETPLACE_ID:-}
+      AMAZON_SP_CLIENT_ID: ${AMAZON_SP_CLIENT_ID:-}
     volumes:
       - competitor-assets:/data/competitor-assets
     extra_hosts:

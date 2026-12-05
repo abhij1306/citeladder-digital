@@ -78,6 +78,13 @@
       "when": 1796471083890,
       "tag": "0010_flipkart_report_connections",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796472987754,
+      "tag": "0011_amazon_sp_connection",
+      "breakpoints": true
     }
   ]
 }

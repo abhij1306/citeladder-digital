@@ -152,6 +152,15 @@ export const CONNECTION_INFO: Readonly<Record<ConnectionKind, ConnectionInfo>> =
     refLabel: "Project tag",
     refHelp: "For example client:yourstore",
   },
+  amazon_sp: {
+    source: "Amazon Seller Central",
+    through: "Selling Partner API",
+    access: "Read",
+    method: "api",
+    scopes: ["read"],
+    refLabel: "Seller ID",
+    refHelp: "Merchant token from Seller Central, for example A2EXAMPLE123",
+  },
 };
 
 export const CONNECTION_STATE_WORDS: Readonly<Record<ConnectionState, string>> = {

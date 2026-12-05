@@ -1,3 +1,4 @@
+import { amazonSpCredentialsFromEnv, openAmazonSp } from "@citeladder/adapters/amazon-sp";
 import { citeladderHttpFromEnv, visibilityRun } from "@citeladder/adapters/citeladder";
 import { competitorAdSourcesFromEnv } from "@citeladder/adapters/competitor-ads";
 import type { EngineHttp } from "@citeladder/adapters/kit";
@@ -5,6 +6,7 @@ import type { Database } from "@citeladder/db";
 import type { EngineSettings } from "../engine-sources.ts";
 import type { WriterSources } from "../jobs.ts";
 import { connectionProbeFromEnv } from "./connection-probes.ts";
+import type { AmazonSpConnect } from "./amazon-sp.ts";
 import type { ConnectionProbe } from "./connections.ts";
 import type { VisibilityReader } from "./visibility.ts";
 
@@ -19,6 +21,13 @@ function citeladderReader(env: NodeJS.ProcessEnv, settings: EngineSettings): Vis
   if (http === null) return null;
   const configured = http;
   return ({ projectId, week }) => visibilityRun({ http: configured, projectId }, week);
+}
+
+export function amazonSpConnectFromEnv(env: NodeJS.ProcessEnv, settings: EngineSettings): AmazonSpConnect {
+  return ({ clientId, sellerId }) => {
+    const credentials = amazonSpCredentialsFromEnv(env, clientId);
+    return credentials === null ? null : () => openAmazonSp(credentials, { sellerId, settings });
+  };
 }
 
 export const FIXTURE_CLIENT = "fixture data: the demo client keeps its seeded connection states";
@@ -41,5 +50,6 @@ export function writerSourcesFromEnv(
     connectionProbe: skippingFixtures(connectionProbeFromEnv(env, deps), deps.fixtureClient),
     citeladder: citeladderReader(env, deps.settings),
     competitorPulls: competitorAdSourcesFromEnv(env, deps.settings).pulls,
+    amazonSp: amazonSpConnectFromEnv(env, deps.settings),
   };
 }

@@ -1,3 +1,4 @@
+import { amazonSpCredentialsFromEnv, amazonSpHealth, openAmazonSp } from "@citeladder/adapters/amazon-sp";
 import { chatwoot, chatwootAccount, chatwootHttpFromEnv } from "@citeladder/adapters/chatwoot";
 import { citeladderHealth, citeladderHttpFromEnv } from "@citeladder/adapters/citeladder";
 import { flipkartCredentialsFromEnv, flipkartHealth } from "@citeladder/adapters/flipkart-seller";
@@ -130,6 +131,26 @@ function slugSuffix(clientId: string): string {
   return clientId.toUpperCase().replaceAll("-", "_");
 }
 
+async function amazonSpProbe(
+  env: NodeJS.ProcessEnv,
+  input: { readonly target: ConnectionTarget; readonly settings: EngineSettings },
+): Promise<ProbeResult> {
+  const credentials = build(() => amazonSpCredentialsFromEnv(env, input.target.clientId));
+  if (credentials.kind === "failed") return { kind: "down", reason: credentials.reason };
+  if (credentials.value === null) {
+    const suffix = slugSuffix(input.target.clientId);
+    return notConfigured(
+      `AMAZON_SP_API_BASE, AMAZON_SP_CLIENT_ID, AMAZON_SP_CLIENT_SECRET and AMAZON_SP_REFRESH_TOKEN_${suffix}`,
+    );
+  }
+  try {
+    const cfg = await openAmazonSp(credentials.value, { sellerId: input.target.externalRef, settings: input.settings });
+    return await amazonSpHealth(cfg);
+  } catch (error) {
+    return { kind: "down", reason: error instanceof Error ? error.message : String(error) };
+  }
+}
+
 export function connectionProbeFromEnv(
   env: NodeJS.ProcessEnv,
   deps: { readonly db: Database; readonly settings: EngineSettings; readonly contactKeySecret: string },
@@ -182,6 +203,8 @@ export function connectionProbeFromEnv(
           variables: "CITELADDER_API_BASE and CITELADDER_API_TOKEN",
           check: (http) => citeladderHealth({ http, projectId: target.externalRef }),
         });
+      case "amazon_sp":
+        return amazonSpProbe(env, { target, settings });
       case "meta_ads": {
         const meta = build(() => metaAdsTargetFromEnv(env, { clientSlug: target.clientId, settings }));
         if (meta.kind === "failed") return { kind: "down", reason: meta.reason };

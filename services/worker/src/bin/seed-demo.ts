@@ -146,6 +146,7 @@ function demoWriters(mocksOrigin: string): WriterSources {
     connectionProbe: NO_PROBE,
     citeladder: http === null ? null : ({ projectId, week }) => visibilityRun({ http, projectId }, week),
     competitorPulls: [],
+    amazonSp: () => null,
   };
 }
 

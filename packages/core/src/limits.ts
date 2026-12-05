@@ -143,4 +143,8 @@ export const LIMITS = {
   platformRequestTimeoutMs: 20_000,
   platformReadRows: 10_000,
   platformSettingsTtlSeconds: 60,
+  amazonSpPageSize: 100,
+  amazonSpListingsPageSize: 20,
+  amazonSpOrderLookbackDays: 3,
+  amazonSpSettlementLookbackDays: 30,
 } as const;

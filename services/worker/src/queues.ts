@@ -30,6 +30,7 @@ const QUEUE_OF: Readonly<Record<JobName, QueueName>> = {
   actions_sweep: "actions",
   execute_action: "actions",
   measure_action: "actions",
+  ingest_amazon_sp: "ingest",
 };
 
 const CONCURRENCY: Readonly<Record<QueueName, number>> = {
