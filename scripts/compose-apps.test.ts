@@ -54,6 +54,7 @@ const unsetInProduction = new Map<string, string>([
   ["ACTIONS_MCP_PORT", "falls back to HEALTH_PORT; the worker reads it only when ACTIONS_MCP_URL is unset"],
   ["WAREHOUSE_MCP_PORT", "falls back to HEALTH_PORT; the worker reads it only when WAREHOUSE_MCP_URL is unset"],
   ["MOCKS_PORT", "local scenario runs only"],
+  ["MOCKS_BASE_URL", "dev only: production refuses the mock platform servers and reads PLATFORM_MCP_URL"],
   ["MEASUREMENT_QUERIES_DIR", "defaults to the queries shipped in the image"],
   ["WAREHOUSE_ROW_CAP", "has a default"],
   ["WAREHOUSE_TIMEOUT_MS", "has a default"],

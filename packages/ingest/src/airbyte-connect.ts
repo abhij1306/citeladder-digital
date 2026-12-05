@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
-import { AIRBYTE_SOURCES, type AirbyteSource } from "@citeladder/mocks-server/airbyte";
+import { AIRBYTE_SOURCES, type AirbyteSource } from "@citeladder/core";
 import { z } from "zod";
 import { airbyteConnectionsSchema, type AirbyteClient, type AirbyteConnections } from "./airbyte.ts";
 import {

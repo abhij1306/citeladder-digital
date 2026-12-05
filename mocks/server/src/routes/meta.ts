@@ -85,7 +85,7 @@ function metaTime(iso: string): string {
   return new Date(iso).toISOString().replace(/\.\d{3}Z$/, "+0000");
 }
 
-export function splitFields(text: string | undefined, fallback: readonly string[]): readonly string[] {
+function splitFields(text: string | undefined, fallback: readonly string[]): readonly string[] {
   if (text === undefined || text === "") return fallback;
   let depth = 0;
   let top = "";
@@ -264,7 +264,7 @@ function insights(meta: Meta, query: z.infer<typeof insightsQuery>, now: Date): 
     }));
 }
 
-export function paged(c: Context, rows: readonly Json[], fields: readonly string[]) {
+function paged(c: Context, rows: readonly Json[], fields: readonly string[]) {
   const limit = pageLimit.parse(c.req.query("limit") ?? PAGE_LIMIT.fallback);
   const offset = decodeCursor(c.req.query("after"));
   const end = offset + limit;

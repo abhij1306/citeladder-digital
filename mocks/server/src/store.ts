@@ -24,8 +24,6 @@ export type ShopifyWebhook = {
   readonly apiVersion: string;
 };
 
-export type SentMessage = { readonly id: string; readonly to: string; readonly template: string };
-
 export type EngineContact = { readonly id: string; readonly name: string; readonly phoneNumber: string };
 
 export type AdImage = { readonly hash: string; readonly bytes: number };
@@ -33,7 +31,6 @@ export type AdImage = { readonly hash: string; readonly bytes: number };
 export type MockState = {
   readonly data: MockDataset;
   readonly webhooks: readonly ShopifyWebhook[];
-  readonly messages: readonly SentMessage[];
   readonly engineContacts: readonly EngineContact[];
   readonly adImages: readonly AdImage[];
 };
@@ -53,12 +50,10 @@ export type MockStore = {
   readonly update: (change: (state: MockState) => MockState) => void;
   readonly nextId: () => string;
   readonly takeFault: (path: string) => Fault | undefined;
-  readonly scenario: () => string;
   readonly loadScenario: (name: string) => boolean;
-  readonly reset: () => void;
 };
 
-export const PLATFORM_PREFIXES = ["/shopify", "/google-ads", "/meta", "/whatsapp", "/ga4", "/citeladder"] as const;
+export const PLATFORM_PREFIXES = ["/shopify", "/google-ads", "/meta", "/ga4", "/citeladder"] as const;
 
 const FIRST_ID = 900_000_001;
 
@@ -111,7 +106,7 @@ export function createStore(options: StoreOptions = {}): MockStore {
     faults = scenario.faults;
     writes = [];
     counter = FIRST_ID;
-    state = { data: source(), webhooks: [], messages: [], engineContacts: [], adImages: [] };
+    state = { data: source(), webhooks: [], engineContacts: [], adImages: [] };
     return state;
   };
 
@@ -145,10 +140,6 @@ export function createStore(options: StoreOptions = {}): MockStore {
       faults = faults.map((entry, at) => (at === index ? { ...entry, times: entry.times - 1 } : entry));
       return fault;
     },
-    scenario: () => current,
     loadScenario: (name) => load(name) !== undefined,
-    reset: () => {
-      load(initialScenario);
-    },
   };
 }

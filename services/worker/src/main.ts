@@ -2,8 +2,7 @@ import { adTaggerFromEnv, createRuntime, mcpServerUrls, runtimeEnvSchema } from 
 import { catalogFakeScripts, catalogSkillScripts, loadCatalog, loadSkillCatalog, skillRows } from "@citeladder/agents";
 import { createLogger, DEMO_CLIENT_SLUG, inrPerUsdFromEnv, QUEUE_PREFIX } from "@citeladder/core";
 import { connect, schema, syncSkills } from "@citeladder/db";
-import { createFixtureIngestor, syncTrackingFromEnv } from "@citeladder/ingest";
-import { demoData } from "@citeladder/mocks-server/airbyte";
+import { syncTrackingFromEnv } from "@citeladder/ingest";
 import { and, eq, sql } from "drizzle-orm";
 import { executionTargetsFromEnv } from "./actions/targets.ts";
 import { adJobDepsFromEnv, createAdWorker, storedSecretReader } from "./ads/worker.ts";
@@ -11,6 +10,7 @@ import { configFromEnv } from "./config.ts";
 import { createEngineWriteWorker, engineWriteDepsFromEnv } from "./engine-writes/worker.ts";
 import { crmSocialSourcesFromEnv, messagingSourcesFromEnv } from "./engine-sources.ts";
 import { listenHealth } from "./health.ts";
+import { ingestModeDeps, NOT_INGESTED, seededOnlyFor } from "./ingest-mode.ts";
 import { withStoredSecrets } from "./secret-env.ts";
 import { closeAll, createQueues, createWorkers } from "./queues.ts";
 import { syncSchedules } from "./schedules.ts";
@@ -24,8 +24,16 @@ const logger = createLogger("worker");
 const config = configFromEnv(process.env);
 const connection = connect(config.databaseUrl);
 const engineEnv = await withStoredSecrets(connection.db, { env: process.env, logger });
-const demoOnly = (clientId: string) => (clientId === DEMO_CLIENT_SLUG ? demoData() : null);
 const isDemo = (clientId: string) => clientId === DEMO_CLIENT_SLUG;
+const modeDeps = ingestModeDeps(config.ingestMode, {
+  messagingSources: messagingSourcesFromEnv(engineEnv, { fetch, logger, now: () => new Date() }),
+  crmSocialSources: crmSocialSourcesFromEnv(engineEnv, {
+    fetch,
+    logger,
+    now: () => new Date(),
+    contactKeySecret: config.contactKeySecret,
+  }),
+});
 const [catalog, skills] = await Promise.all([loadCatalog(), loadSkillCatalog()]);
 await syncSkills(connection.db, skillRows(skills));
 const runtime = createRuntime({
@@ -46,7 +54,7 @@ const workers = createWorkers(
   settings,
   {
     db: connection.db,
-    ingestor: createFixtureIngestor(connection.db, demoOnly),
+    ...modeDeps,
     tracking: syncTrackingFromEnv(process.env),
     agents: {
       runtime,
@@ -57,20 +65,12 @@ const workers = createWorkers(
       staleAfterMs: runtimeEnvSchema.parse(process.env).AGENT_MAX_RUN_SECONDS * 1_000 + STALE_RUN_MARGIN_MS,
     },
     tagger: adTaggerFromEnv(process.env),
-    engineFixtures: config.ingestMode === "fixture" ? demoOnly : () => null,
-    messagingSources: messagingSourcesFromEnv(engineEnv, { fetch, logger, now: () => new Date() }),
-    crmSocialSources: crmSocialSourcesFromEnv(engineEnv, {
-      fetch,
-      logger,
-      now: () => new Date(),
-      contactKeySecret: config.contactKeySecret,
-    }),
     executionTargets: executionTargetsFromEnv(engineEnv, { fetch, logger, now: () => new Date() }),
     writers: writerSourcesFromEnv(engineEnv, {
       db: connection.db,
       settings: { fetch, logger, now: () => new Date() },
       contactKeySecret: config.contactKeySecret,
-      fixtureClient: (clientId) => config.ingestMode === "fixture" && isDemo(clientId),
+      fixtureClient: seededOnlyFor(config.ingestMode),
     }),
     contactKeySecret: config.contactKeySecret,
     logger,
@@ -112,7 +112,7 @@ async function syncActiveSchedules(): Promise<void> {
   );
   const fixtureOnly = active.filter((client) => client.id !== DEMO_CLIENT_SLUG);
   if (config.ingestMode === "fixture" && fixtureOnly.length > 0) {
-    logger.warn("INGEST_MODE=fixture loads demo data only; these clients get no ingestion", {
+    logger.warn(NOT_INGESTED, {
       clients: fixtureOnly.map((client) => client.id).join(","),
     });
   }

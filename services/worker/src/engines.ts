@@ -1,13 +1,51 @@
 import { collect } from "@citeladder/adapters/kit";
 import type { MessagingCampaign, MessagingDay, MessagingRecord, SegmentReach } from "@citeladder/adapters/messaging";
+import type { FlowStepDay } from "@citeladder/adapters/n8n";
 import { AD_PLATFORMS, LIMITS, type MessagingChannel, type Platform } from "@citeladder/core";
 import type { CleanTables, Database } from "@citeladder/db";
 import { eq, sql } from "drizzle-orm";
-import type { DemoData } from "@citeladder/mocks-server/airbyte";
 import { RAW_BATCH } from "@citeladder/ingest";
+import type { FlowListed } from "./crm-social.ts";
 import { excludedSet } from "./refresh/values.ts";
 
-export type EngineFixture = Pick<DemoData, "campaigns" | "segments" | "messaging" | "socialPosts" | "flows">;
+export type EngineFixture = {
+  readonly campaigns: readonly {
+    readonly platform: Platform;
+    readonly campaignId: string;
+    readonly name: string;
+    readonly status: string;
+    readonly utmCampaign: string | null;
+    readonly couponCode: string | null;
+    readonly audience: string | null;
+    readonly scheduledAt: string | null;
+  }[];
+  readonly segments: readonly {
+    readonly segmentId: string;
+    readonly name: string;
+    readonly size: number;
+    readonly emailReachable: number;
+    readonly waReachable: number;
+    readonly adAudienceRef: string | null;
+    readonly flows: readonly string[];
+  }[];
+  readonly messaging: readonly (Omit<MessagingDay, "kind" | "opened"> & {
+    readonly opened: number;
+    readonly orders: number;
+    readonly revenuePaise: number;
+    readonly costPaise: number;
+  })[];
+  readonly socialPosts: readonly {
+    readonly postId: string;
+    readonly channel: "instagram";
+    readonly title: string;
+    readonly campaignRef: string | null;
+    readonly scheduledAt: string;
+    readonly publishedAt: string | null;
+    readonly reach: number | null;
+    readonly clicks: number | null;
+  }[];
+  readonly flows: readonly (FlowStepDay | FlowListed)[];
+};
 export type EngineFixtureSource = (clientId: string) => EngineFixture | null;
 
 export type MessagingSource = {

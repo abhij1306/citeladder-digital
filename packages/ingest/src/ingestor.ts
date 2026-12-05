@@ -1,4 +1,4 @@
-import type { AirbyteSource } from "@citeladder/mocks-server/airbyte";
+import type { AirbyteSource } from "@citeladder/core";
 
 export const INGEST_TARGETS = ["shopify", "ads"] as const;
 export type IngestTarget = (typeof INGEST_TARGETS)[number];

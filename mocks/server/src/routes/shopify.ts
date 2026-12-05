@@ -20,11 +20,9 @@ const listQuery = z.object({
   offset: z.coerce.number().int().min(0).default(0),
   since_id: z.coerce.bigint().optional(),
   ids: z.string().optional(),
-  status: z.enum(["open", "closed", "cancelled", "any"]).default("open"),
   created_at_min: z.iso.datetime({ offset: true }).optional(),
   created_at_max: z.iso.datetime({ offset: true }).optional(),
   updated_at_min: z.iso.datetime({ offset: true }).optional(),
-  inventory_item_ids: z.string().optional(),
 });
 
 type ListQuery = z.infer<typeof listQuery>;
@@ -191,31 +189,6 @@ function filterRows<T>(rows: readonly T[], query: ListQuery, stamp: (row: T) => 
     .map((entry) => entry.row);
 }
 
-function matchesStatus(order: ShopifyOrder, status: ListQuery["status"]): boolean {
-  switch (status) {
-    case "any":
-      return true;
-    case "cancelled":
-      return order.cancelledAt !== null;
-    case "closed":
-      return order.closedAt !== null;
-    case "open":
-      return order.closedAt === null && order.cancelledAt === null;
-    default: {
-      const unreachable: never = status;
-      return unreachable;
-    }
-  }
-}
-
-function filterOrders(orders: readonly ShopifyOrder[], query: ListQuery): readonly ShopifyOrder[] {
-  return filterRows(orders, query, (order) => ({
-    id: order.id,
-    createdAt: order.createdAt,
-    updatedAt: orderUpdatedAt(order),
-  })).filter((order) => matchesStatus(order, query.status));
-}
-
 function listParams(c: Context): Record<string, string> {
   const { page_info: pageInfo, ...raw } = c.req.query();
   if (pageInfo === undefined) return raw;
@@ -246,31 +219,6 @@ export function shopifyRoutes(store: MockStore) {
   const app = new Hono();
   const invalid = (c: Context) => c.json({ errors: "Bad Request" }, 400);
 
-  app.get("/admin/api/:version/orders.json", (c) => {
-    const query = parseList(c);
-    if (query === undefined) return invalid(c);
-    const data = store.state().data;
-    const rows = filterOrders(data.shopify.orders, query);
-    return c.json({ orders: page(c, rows, query).map((order) => orderJson(order, data)) });
-  });
-
-  app.get("/admin/api/:version/orders/count.json", (c) => {
-    const query = parseList(c);
-    if (query === undefined) return invalid(c);
-    return c.json({ count: filterOrders(store.state().data.shopify.orders, query).length });
-  });
-
-  app.get("/admin/api/:version/products.json", (c) => {
-    const query = parseList(c);
-    if (query === undefined) return invalid(c);
-    const rows = filterRows(store.state().data.shopify.products, query, (product) => ({
-      id: product.id,
-      createdAt: product.createdAt,
-      updatedAt: product.createdAt,
-    }));
-    return c.json({ products: page(c, rows, query).map(productJson) });
-  });
-
   app.get("/admin/api/:version/customers.json", (c) => {
     const query = parseList(c);
     if (query === undefined) return invalid(c);
@@ -282,34 +230,6 @@ export function shopifyRoutes(store: MockStore) {
     }));
     return c.json({ customers: page(c, rows, query).map((customer) => customerJson(customer, data.shopify.orders)) });
   });
-
-  app.get("/admin/api/:version/inventory_levels.json", (c) => {
-    const query = parseList(c);
-    if (query === undefined) return invalid(c);
-    if (query.inventory_item_ids === undefined) return c.json({ errors: { inventory_item_ids: ["is required"] } }, 422);
-    const wanted = new Set(query.inventory_item_ids.split(","));
-    const data = store.state().data;
-    const levels = data.shopify.products
-      .flatMap((product) => product.variants.map((variant) => ({ variant, updatedAt: product.createdAt })))
-      .filter(({ variant }) => wanted.has(variant.inventoryItemId))
-      .map(({ variant, updatedAt }) => ({
-        inventory_item_id: Number(variant.inventoryItemId),
-        location_id: Number(data.shopify.locationId),
-        available: variant.available,
-        updated_at: updatedAt,
-        admin_graphql_api_id: gid(
-          "InventoryLevel",
-          `${data.shopify.locationId}?inventory_item_id=${variant.inventoryItemId}`,
-        ),
-      }));
-    return c.json({ inventory_levels: page(c, levels, query) });
-  });
-
-  app.get("/admin/api/:version/webhooks.json", (c) =>
-    c.json({
-      webhooks: store.state().webhooks.map(webhookJson),
-    }),
-  );
 
   app.post("/admin/api/:version/webhooks.json", async (c) => {
     const parsed = webhookBody.safeParse(await readParams(c));
@@ -324,14 +244,6 @@ export function shopifyRoutes(store: MockStore) {
     store.update((state) => ({ ...state, webhooks: [...state.webhooks, hook] }));
     store.record({ method: "POST", path: c.req.path, body: parsed.data });
     return c.json({ webhook: webhookJson(hook) }, 201);
-  });
-
-  app.delete("/admin/api/:version/webhooks/:file", (c) => {
-    const id = c.req.param("file").replace(/\.json$/, "");
-    if (!store.state().webhooks.some((hook) => hook.id === id)) return c.json({ errors: "Not Found" }, 404);
-    store.update((state) => ({ ...state, webhooks: state.webhooks.filter((hook) => hook.id !== id) }));
-    store.record({ method: "DELETE", path: c.req.path, body: null });
-    return c.json({});
   });
 
   return app;

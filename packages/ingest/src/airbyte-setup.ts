@@ -1,5 +1,5 @@
 import { clientObjects } from "@citeladder/db";
-import { AIRBYTE_SOURCES, type AirbyteSource } from "@citeladder/mocks-server/airbyte";
+import { AIRBYTE_SOURCES, type AirbyteSource } from "@citeladder/core";
 import { z } from "zod";
 import type { AirbyteClient, AirbyteConnections } from "./airbyte.ts";
 import { INGEST_TARGETS, TARGET_SOURCES, type IngestTarget } from "./ingestor.ts";

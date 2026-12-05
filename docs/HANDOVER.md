@@ -25,7 +25,7 @@ An internal Console where Cube27 marketers see each client's marketing in one pl
 | AI layer | `packages/agents`, `packages/agent-runtime` | 10 checks (the 9 in `03` plus `competitor_ads`) and 6 skills, behind `AgentRuntime` (managed Claude, or FakeRuntime in CI) |
 | Adapters | `packages/adapters` | Listmonk, Chatwoot, Twenty, n8n, Postiz and Meta Ads (budget, pause, ad launch), Meta Ad Library, the media generator, the asset store. Google Ads, GA4 and CiteLadder are read through MCP |
 | Engines | `deploy/compose.apps.yaml` | Twenty, Listmonk, Chatwoot, Postiz, n8n and Metabase, run unmodified. Airbyte runs on the data host |
-| Mocks | `mocks/server`, `mocks/fixtures` | Fake Shopify, Google Ads, Meta (Marketing API and Ad Library), WhatsApp Cloud API, GA4, CiteLadder and their MCP servers. The generator builds the demo client `demo_home_textiles` |
+| Mocks (tests and demo only) | `mocks/server`, `mocks/fixtures` | Test server for Meta (Marketing API and Ad Library), Google Ads, GA4, CiteLadder, the platform MCP tools, the media generator and the n8n flow run. The generator builds the demo client `demo_home_textiles`. Production code cannot import it (dev dependency, checked by `scripts/runtime-deps.test.ts`) |
 | Install | `deploy/` | `install.sh`, `upgrade.sh`, `uninstall.sh`, nightly backups with a weekly restore test, Uptime Kuma, Caddy, Cloudflare Tunnel, Airbyte |
 
 Quality at handover: CI green on `main`, with lint, typecheck, `check:policy`, 1,010 unit and integration tests (1,008 passed, 2 skipped: `@live` and the n8n flow run), 81 Playwright tests with axe in light and dark, and `pnpm eval` at 100 % on FakeRuntime (34/34 scenarios since PR-security-hardening added two ad writer scenarios). The nightly workflow builds every image and runs `install.sh` with all six engines in a fresh Ubuntu container. Final acceptance passed on 2026-12-05 (`progress.md`, "Final acceptance"). Final screenshots are in `docs/screens/final/`.
@@ -138,11 +138,11 @@ Everything external was mocked (`docs/06-mocks-and-fixtures.md`). Switching is c
 
 | Mocked | Mock | Switch to real |
 | --- | --- | --- |
-| Shopify orders, products, customers, inventory | `/shopify/...` on the mock server; fixture loader (`INGEST_MODE=fixture`) | Airbyte Shopify source per client, then `INGEST_MODE=airbyte` |
+| Shopify orders, products, customers, inventory | Demo seed only (`pnpm db:seed`); `INGEST_MODE=fixture` runs no ingestion | Airbyte Shopify source per client, then `INGEST_MODE=airbyte` |
 | Google Ads reports | `/google-ads/...`, `/mcp/google-ads` | Airbyte Google Ads source; gateway settings `GOOGLE_ADS_*` (operator guide) |
 | Meta insights, budget, pause, ad creation, audiences | `/meta/v27.0/...`, `/mcp/meta-ads` | Airbyte Facebook Marketing source; `META_GRAPH_BASE_URL=https://graph.facebook.com/v27.0`, per-client `META_*_<SLUG>` (also read by the gateway) |
 | Meta Ad Library | `/meta/v27.0/ads_archive` (seed only) | `META_AD_LIBRARY_TOKEN` |
-| WhatsApp Cloud API | `/whatsapp/...` | WhatsApp Cloud inbox in each client's Chatwoot account |
+| WhatsApp Cloud API | Not mocked (sends go through Chatwoot) | WhatsApp Cloud inbox in each client's Chatwoot account |
 | GA4 | `/ga4/...`, `/mcp/ga4` | Gateway settings `GA4_*` |
 | CiteLadder | `/citeladder/...`, `/mcp/citeladder` | Gateway settings `CITELADDER_*` |
 | Media generator | `/media/...` | `media-generator.ts set` with a real endpoint |

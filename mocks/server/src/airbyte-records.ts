@@ -1,3 +1,4 @@
+import type { AirbyteRecord, AirbyteSource, AirbyteStream } from "@citeladder/core";
 import { generateDemo, type DemoData } from "../../fixtures/generate.ts";
 import type { MockDataset, ShopifyOrder } from "./dataset.ts";
 import { rupees } from "./platform.ts";
@@ -5,16 +6,6 @@ import { adJson, campaignJson, creativeJson } from "./routes/meta.ts";
 import { customerJson, orderJson, productJson } from "./routes/shopify.ts";
 
 export type { DemoData } from "../../fixtures/generate.ts";
-
-export const AIRBYTE_SOURCES = ["shopify", "facebook_marketing", "google_ads"] as const;
-export type AirbyteSource = (typeof AIRBYTE_SOURCES)[number];
-
-export type AirbyteRecord = { readonly key: string; readonly data: Readonly<Record<string, unknown>> };
-export type AirbyteStream = {
-  readonly source: AirbyteSource;
-  readonly stream: string;
-  readonly records: readonly AirbyteRecord[];
-};
 
 const MICROS_PER_PAISE = 10_000;
 

@@ -11,12 +11,12 @@ import {
   MEASUREMENT_QUERIES_DIR,
   skillRows,
 } from "@citeladder/agents";
-import { createLogger, DEMO_CLIENT_SLUG, DEMO_DATA_END, inrPerUsdFromEnv } from "@citeladder/core";
+import { createLogger, DEMO_CLIENT_SLUG, DEMO_DATA_END, inrPerUsdFromEnv, type AirbyteSource } from "@citeladder/core";
 import { connect, databaseUrlFromEnv, schema, syncSkills } from "@citeladder/db";
 import { createFixtureIngestor } from "@citeladder/ingest";
 import { listenMcp } from "@citeladder/mcp-host";
 import { createApp } from "@citeladder/mocks-server";
-import { demoData } from "@citeladder/mocks-server/airbyte";
+import { airbyteStreams, demoData } from "@citeladder/mocks-server/airbyte";
 import { demoCompetitorData } from "@citeladder/mocks-server/competitors";
 import { createWarehouse, createWarehouseServer } from "@citeladder/warehouse-mcp";
 import { serve, type ServerType } from "@hono/node-server";
@@ -25,8 +25,8 @@ import { parseArgs } from "node:util";
 import { z } from "zod";
 import { executionTargetsFromEnv, NO_TARGETS, type ExecutionTargetSource } from "../actions/targets.ts";
 import type { AgentDeps } from "../agents/run.ts";
-import { seedDemoCompetitors } from "../competitors.ts";
 import { NO_CRM_SOCIAL } from "../crm-social.ts";
+import { seedDemoCompetitors } from "../demo/competitors.ts";
 import { MISSING_CLIENT, runJob, type JobDeps, type JobName, type WriterSources } from "../jobs.ts";
 import { NO_PROBE } from "../writers/connections.ts";
 
@@ -65,6 +65,10 @@ const logger = createLogger("worker:seed-demo");
 const databaseUrl = databaseUrlFromEnv();
 const { db, close } = connect(databaseUrl);
 const fixtureFor = (clientId: string) => (clientId === DEMO_CLIENT_SLUG ? demoData() : null);
+const streamsFor = (clientId: string, source: AirbyteSource) => {
+  const data = fixtureFor(clientId);
+  return data === null ? null : airbyteStreams(data, source);
+};
 const runSecret = randomBytes(32).toString("hex");
 
 function origin(server: ServerType): string {
@@ -146,7 +150,7 @@ function demoWriters(mocksOrigin: string): WriterSources {
 function seedDeps(agents: AgentDeps, options: SeedOptions & { readonly writers: WriterSources }): JobDeps {
   const deps: JobDeps = {
     db,
-    ingestor: createFixtureIngestor(db, fixtureFor),
+    ingestor: createFixtureIngestor(db, streamsFor),
     tracking: { kind: "fixture" },
     agents,
     tagger: rulesTagger,
