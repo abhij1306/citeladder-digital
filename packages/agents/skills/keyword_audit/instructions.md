@@ -56,6 +56,8 @@ The run context (JSON) gives `client_id`, `as_of` (a date; the period ends the d
    limit 50
    ```
 
+   Leave out any term containing the client's brand name (from the Amazon listing titles or product titles). If the query returns 50 rows, more terms may qualify: say so in `caveats`.
+
 ## A good Action
 
 At most 5 per run, the campaign with the lowest `matched_return` first.

@@ -48,7 +48,7 @@
       "server": "warehouse",
       "tool": "sql.query",
       "arguments": {
-        "sql": "select a.platform || ':' || a.campaign_id as campaign, c.name, c.status, sum(a.spend_paise) as spend_paise, (select count(distinct x.product_id) from ad_daily x where x.platform = a.platform and x.campaign_id = a.campaign_id and x.date >= date '2026-12-01' - 14 and x.date < date '2026-12-01') as products from ad_daily a join campaigns c on c.platform = a.platform and c.campaign_id = a.campaign_id where a.platform = 'amazon_ads' and a.product_id = '8000000103' and a.date >= date '2026-12-01' - 14 and a.date < date '2026-12-01' group by a.platform, a.campaign_id, c.name, c.status having sum(a.spend_paise) > 0"
+        "sql": "select a.platform || ':' || a.campaign_id as campaign, c.name, c.status, sum(a.spend_paise) as spend_paise, (select count(distinct coalesce(x.product_id, '')) from ad_daily x where x.platform = a.platform and x.campaign_id = a.campaign_id and x.date >= date '2026-12-01' - 14 and x.date < date '2026-12-01') as products from ad_daily a join campaigns c on c.platform = a.platform and c.campaign_id = a.campaign_id where a.platform = 'amazon_ads' and a.product_id = '8000000103' and a.date >= date '2026-12-01' - 14 and a.date < date '2026-12-01' group by a.platform, a.campaign_id, c.name, c.status having sum(a.spend_paise) > 0"
       },
       "expect": {
         "row_count": 1
@@ -98,7 +98,7 @@
         },
         {
           "source": "sql",
-          "query": "select a.platform || ':' || a.campaign_id as campaign, c.name, c.status, sum(a.spend_paise) as spend_paise, (select count(distinct x.product_id) from ad_daily x where x.platform = a.platform and x.campaign_id = a.campaign_id and x.date >= date '2026-12-01' - 14 and x.date < date '2026-12-01') as products from ad_daily a join campaigns c on c.platform = a.platform and c.campaign_id = a.campaign_id where a.platform = 'amazon_ads' and a.product_id = '8000000103' and a.date >= date '2026-12-01' - 14 and a.date < date '2026-12-01' group by a.platform, a.campaign_id, c.name, c.status having sum(a.spend_paise) > 0",
+          "query": "select a.platform || ':' || a.campaign_id as campaign, c.name, c.status, sum(a.spend_paise) as spend_paise, (select count(distinct coalesce(x.product_id, '')) from ad_daily x where x.platform = a.platform and x.campaign_id = a.campaign_id and x.date >= date '2026-12-01' - 14 and x.date < date '2026-12-01') as products from ad_daily a join campaigns c on c.platform = a.platform and c.campaign_id = a.campaign_id where a.platform = 'amazon_ads' and a.product_id = '8000000103' and a.date >= date '2026-12-01' - 14 and a.date < date '2026-12-01' group by a.platform, a.campaign_id, c.name, c.status having sum(a.spend_paise) > 0",
           "rows": 1,
           "snapshot": [
             {

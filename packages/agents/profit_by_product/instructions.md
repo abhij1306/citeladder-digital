@@ -60,11 +60,11 @@ Money is integer paise (₹1 = 100 paise). A campaign is written `platform:campa
    ```
 
    A null `margin_paise` never appears here: unknown cost, fees or ads are not a loss.
-5. For each Amazon or Flipkart row whose `margin_before_ads_paise` is above 0 (the channel's ads turn it into a loss), the campaigns that advertised it, with how many products each advertised (`<platform>` is `amazon_ads` for Amazon, `flipkart_ads` for Flipkart):
+5. For each Amazon or Flipkart row whose `margin_before_ads_paise` is above 0 (the channel's ads turn it into a loss), the campaigns that advertised it, with how many products each advertised (an ad row without a product counts as another product) (`<platform>` is `amazon_ads` for Amazon, `flipkart_ads` for Flipkart):
 
    ```sql
    select a.platform || ':' || a.campaign_id as campaign, c.name, c.status, sum(a.spend_paise) as spend_paise,
-     (select count(distinct x.product_id) from ad_daily x
+     (select count(distinct coalesce(x.product_id, '')) from ad_daily x
       where x.platform = a.platform and x.campaign_id = a.campaign_id
         and x.date >= date '<as_of>' - {{negative_margin_days}} and x.date < date '<as_of>') as products
    from ad_daily a
@@ -75,7 +75,7 @@ Money is integer paise (₹1 = 100 paise). A campaign is written `platform:campa
    having sum(a.spend_paise) > 0
    ```
 
-6. Call `actions.list_open` with `check: "marketplace_ads"`. A campaign named in an open `marketplace_ads` Action (bids, negatives, pause or budget) is already being fixed there: leave it out of every pause.
+6. Call `actions.list_open` with `check: "marketplace_ads"`. A campaign whose `amazon_ads:<campaign_id>` appears in an open `marketplace_ads` fingerprint (bids, negatives, pause or budget) is already being fixed there: leave it out of every pause.
 
 ## Thresholds
 
@@ -88,8 +88,8 @@ Money is integer paise (₹1 = 100 paise). A campaign is written `platform:campa
 
 - Low stock or high returns: `pause_ads` on the running campaigns from step 3. Title `Pause ads on <short product name>`; executor `meta_mcp` for Meta campaigns, `manual_google` for Google. `impact_kind`: `protects_spend`; `est_impact_paise_month`: the product's window ad spend × 30 / {{negative_margin_days}}, rounded.
 - Negative margin with stock and returns fine: `fix_price` (`executor: "manual_other"`, `current_paise` = MRP, `target_paise` = the price that brings margin after ads to 0 at current units, rounded up to ₹100). `impact_kind`: `revenue`.
-- Marketplace loss caused by the channel's ads (`margin_before_ads_paise` > 0): `pause_ads` with `targets` = the campaigns from step 5 whose `products` is 1 and that no open `marketplace_ads` Action names; `executor` `amazon_ads` for Amazon campaigns, `manual_other` for Flipkart. Title `Pause <Channel> ads on <short product name>`. `impact_kind`: `protects_spend`; `est_impact_paise_month`: the campaigns' window spend × 30 / {{negative_margin_days}}, rounded. No target left: raise nothing for that row.
-- Marketplace loss before any ad (`margin_before_ads_paise` ≤ 0, or a channel without ads): `fix_price` with `executor: "manual_other"`, `channel` = the channel, `current_paise` = `revenue_paise` / `units`, `target_paise` = (`cost_paise` × `units` + `ad_spend_paise` (0 when null)) / (1 − `fees_paise` / `revenue_paise`) / `units`, rounded up to ₹100 (fees grow with the price). Title `Reprice <short product name> on <Channel>`. `impact_kind`: `revenue`; `est_impact_paise_month`: −`margin_paise` × 30 / {{negative_margin_days}}, rounded.
+- Marketplace loss caused by the channel's ads (`margin_before_ads_paise` > 0): `pause_ads` with `targets` = the campaigns from step 5 whose `products` is 1, whose `status` is not paused or archived, and that no open `marketplace_ads` Action names (a campaign that spent on the product without selling it is waste and may be paused); `executor` `amazon_ads` for Amazon campaigns, `manual_other` for Flipkart. Title `Pause <Channel> ads on <short product name>`. `impact_kind`: `protects_spend`; `est_impact_paise_month`: the campaigns' window spend × 30 / {{negative_margin_days}}, rounded. No target left: raise nothing for that row.
+- Marketplace loss before any ad (`margin_before_ads_paise` ≤ 0, or a channel without ads): `fix_price` with `executor: "manual_other"`, `channel` = the channel, `current_paise` = `revenue_paise` / `units`, `target_paise` = (`cost_paise` × `units` + `ad_spend_paise` (0 when null)) / (1 − `fees_paise` / `revenue_paise`) / `units`, rounded up to ₹100. This treats every fee as growing with the price, so it is an upper bound when fixed or shipping fees are large: say so in the reasoning; the marketer can lower `target_paise` on approval. Title `Reprice <short product name> on <Channel>`. `impact_kind`: `revenue`; `est_impact_paise_month`: −`margin_paise` × 30 / {{negative_margin_days}}, rounded.
 - Finding: the crossed thresholds with their numbers (units left, return rate as a whole percent, window ad spend in rupees). Every number must be in the evidence.
 - Evidence: both queries with their `rows` and the product's and campaigns' rows as `snapshot`, cells copied as returned.
 - `measurement`: `{"window_days": {{negative_margin_days}}, "metric": "margin_after_ads_paise", "query_id": "product_margin", "params": {"product_ids": ["<product_id>"]}}`.
@@ -98,7 +98,7 @@ Money is integer paise (₹1 = 100 paise). A campaign is written `platform:campa
 
 ## Never
 
-- Never pause a campaign that did not sell the product in the window, or one already paused.
+- Never pause a Meta or Google campaign that did not sell the product in the window, or any campaign already paused.
 - Never propose a price below cost, or a price change on a product without `cost_paise`.
 - Never raise a Shopify Action for a product without ad spend in the window.
 - Never pause a marketplace campaign that also advertises other products, or one an open `marketplace_ads` Action names.

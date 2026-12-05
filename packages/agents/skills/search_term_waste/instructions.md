@@ -42,6 +42,8 @@ Google Ads cannot tie a Shopify order to a search term. "No matched orders" for 
    limit 50
    ```
 
+   Leave out any term containing the client's brand name (from the Amazon listing titles or product titles). If the query returns 50 rows, more terms may qualify: say so in `caveats`.
+
 ## A good Action
 
 One Action per campaign with waste terms, at most 5 per run, the campaign with the most waste spend first.

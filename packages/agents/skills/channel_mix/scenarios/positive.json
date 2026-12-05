@@ -113,6 +113,28 @@
         ]
       },
       {
+        "title": "Grow: Shopify",
+        "detail": "Shopify has the highest margin after ads at 50.1% on a 25.1% revenue share; more spend on the store's best ads earns more per rupee than any marketplace.",
+        "evidence": [
+          {
+            "source": "sql",
+            "query": "select channel, orders, units, revenue_paise, round((100 * revenue_share)::numeric, 1) as revenue_share_pct, fees_paise, ad_spend_paise, margin_paise, round(100.0 * margin_paise / nullif(revenue_paise, 0), 1) as margin_pct, out_of_stock_listings, last_order_on from v_channel_mix(date '2026-12-01' - 30, date '2026-12-01', 'Asia/Kolkata')",
+            "rows": 3,
+            "snapshot": [
+              {
+                "channel": "shopify",
+                "orders": "12",
+                "revenue_paise": "2398800",
+                "revenue_share_pct": "25.1",
+                "ad_spend_paise": "300000",
+                "margin_paise": "1202940",
+                "margin_pct": "50.1"
+              }
+            ]
+          }
+        ]
+      },
+      {
         "title": "Fix: Amazon",
         "detail": "Zig Zag Kelp Brown knitted king bed cover set (6 pcs) sold 3 units on Amazon and lost ₹1,356.61 after fees and ads; the profit by product and marketplace ads checks raise the fix.",
         "evidence": [

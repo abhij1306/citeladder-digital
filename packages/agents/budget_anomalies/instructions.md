@@ -100,7 +100,7 @@ Money is integer paise (₹1 = 100 paise). CPA = spend / matched orders on the s
      m.median_spend > 0 and abs(m.day_spend - m.median_spend::numeric) >= {{move_pct}} / 100.0 * m.median_spend::numeric as spend_anomaly,
      round(m.day_acos, 1) as day_acos_pct, round(m.median_acos::numeric, 1) as median_acos_pct,
      round(100 * (m.day_acos - m.median_acos::numeric) / nullif(m.median_acos::numeric, 0)) as acos_move_pct,
-     abs(m.day_acos - m.median_acos::numeric) >= {{move_pct}} / 100.0 * m.median_acos::numeric as acos_anomaly
+     m.median_acos > 0 and abs(m.day_acos - m.median_acos::numeric) >= {{move_pct}} / 100.0 * m.median_acos::numeric as acos_anomaly
    from moves m join campaigns c on c.platform = 'amazon_ads' and c.campaign_id = m.campaign_id
    order by m.day_spend desc
    ```
