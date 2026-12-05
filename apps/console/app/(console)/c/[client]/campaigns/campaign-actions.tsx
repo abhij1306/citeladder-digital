@@ -19,7 +19,7 @@ import { engineAnswerSchema, type EngineAnswer } from "@citeladder/core";
 import { useRef, useState, type FormEvent } from "react";
 import { z } from "zod";
 import type { RowMenu } from "@/lib/campaigns";
-import { freshKey, keyForChange, queuedText } from "@/lib/send-write";
+import { freshKey, keyForChange, queuedText, type HeldKey } from "@/lib/send-write";
 
 const VERBS = ["schedule", "pause", "test"] as const;
 type Verb = (typeof VERBS)[number];
@@ -114,19 +114,18 @@ function outcomeText(outcome: EngineAnswer): Sent {
   }
 }
 
-function bodyFor(verb: Verb, input: { value: string; key: string }) {
+function bodyFor(verb: Verb, value: string) {
   switch (verb) {
     case "schedule":
-      return { at: input.value, key: input.key };
+      return { at: value };
     case "pause":
-      return { key: input.key };
+      return {};
     case "test":
       return {
-        to: input.value
+        to: value
           .split(",")
           .map((address) => address.trim())
           .filter((address) => address !== ""),
-        key: input.key,
       };
     default: {
       const unreachable: never = verb;
@@ -139,9 +138,15 @@ function ChangeForm({
   verb,
   url,
   timeZone,
-  onPending,
-}: Readonly<{ verb: Verb; url: string; timeZone: string; onPending: (pending: boolean) => void }>) {
-  const [held, setHeld] = useState(freshKey);
+  held,
+  onSent,
+}: Readonly<{
+  verb: Verb;
+  url: string;
+  timeZone: string;
+  held: HeldKey;
+  onSent: (sent: { pending: boolean; held?: HeldKey }) => void;
+}>) {
   const [value, setValue] = useState("");
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Sent | undefined>();
@@ -154,13 +159,13 @@ function ChangeForm({
       return;
     }
     setBusy(true);
-    onPending(true);
-    const used = keyForChange(held, value);
-    const sent = await sendChange(url, bodyFor(verb, { value, key: used.key }), verb);
+    onSent({ pending: true });
+    const body = bodyFor(verb, value);
+    const used = keyForChange(held, { verb, body });
+    const sent = await sendChange(url, { ...body, key: used.key }, verb);
     setBusy(false);
-    onPending(false);
+    onSent({ pending: false, held: sent.kind === "waiting" ? used : freshKey() });
     setResult(sent);
-    setHeld(sent.kind === "waiting" ? used : freshKey());
     if (sent.kind === "field") document.getElementById(fieldId)?.focus();
   };
   if (result?.kind === "done") {
@@ -179,10 +184,7 @@ function ChangeForm({
   }
   const hasField = verb !== "pause";
   const fieldError = hasField && result?.kind === "field" ? result.text : undefined;
-  const notice =
-    result?.kind === "notice" || result?.kind === "waiting" || (!hasField && result?.kind === "field")
-      ? result.text
-      : undefined;
+  const notice = result?.kind === "notice" || (!hasField && result?.kind === "field") ? result.text : undefined;
   return (
     <form noValidate onSubmit={submit} className="flex flex-col gap-4">
       {verb === "schedule" ? (
@@ -212,6 +214,11 @@ function ChangeForm({
       {notice !== undefined ? (
         <Text as="p" role="alert" className="m-0 text-negative">
           {notice}
+        </Text>
+      ) : null}
+      {result?.kind === "waiting" ? (
+        <Text as="p" role="status" className="m-0">
+          {result.text}
         </Text>
       ) : null}
       <div className="flex justify-end gap-2">
@@ -248,7 +255,12 @@ export function CampaignRowActions({
   const trigger = useRef<HTMLButtonElement>(null);
   const [verb, setVerb] = useState<Verb | undefined>();
   const [pending, setPending] = useState(false);
+  const [held, setHeld] = useState(freshKey);
   if (menu.kind === "none") return null;
+  const sentChange = (sent: { pending: boolean; held?: HeldKey }) => {
+    setPending(sent.pending);
+    if (sent.held !== undefined) setHeld(sent.held);
+  };
   const url = (chosen: Verb) => `/api/c/${clientId}/campaigns/${encodeURIComponent(campaign.ref)}/${chosen}`;
   return (
     <>
@@ -298,7 +310,7 @@ export function CampaignRowActions({
               trigger.current?.focus();
             }}
           >
-            <ChangeForm verb={verb} url={url(verb)} timeZone={timeZone} onPending={setPending} />
+            <ChangeForm verb={verb} url={url(verb)} timeZone={timeZone} held={held} onSent={sentChange} />
           </DialogContent>
         )}
       </Dialog>

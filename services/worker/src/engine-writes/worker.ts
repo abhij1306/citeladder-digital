@@ -89,7 +89,7 @@ export function createEngineWriteWorker(
   return new Worker(ENGINE_WRITE_QUEUE, (job) => runEngineWrite(deps, job), {
     connection: settings.connection,
     prefix: settings.prefix,
-    concurrency: 2,
+    concurrency: 1,
   });
 }
 
