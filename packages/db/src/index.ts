@@ -4,6 +4,7 @@ export * from "./clients.ts";
 export * from "./competitor-ads.ts";
 export * from "./competitor-board.ts";
 export * from "./connection.ts";
+export * from "./connection-checks.ts";
 export * from "./directory.ts";
 export * from "./errors.ts";
 export * as schema from "./schema.ts";

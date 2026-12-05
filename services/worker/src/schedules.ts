@@ -8,6 +8,8 @@ export const SCHEDULES: readonly Schedule[] = [
   { job: "ingest_shopify", pattern: "5 * * * *" },
   { job: "ingest_ads", pattern: "0 4 * * *" },
   { job: "pull_engines", pattern: "20 * * * *" },
+  { job: "pull_citeladder", pattern: "0 5 * * 1" },
+  { job: "check_connections", pattern: "35 * * * *" },
   { job: "actions_sweep", pattern: "*/5 * * * *" },
 ];
 

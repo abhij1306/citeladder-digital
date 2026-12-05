@@ -7,7 +7,7 @@ import {
   type Platform,
   type Priority,
 } from "@citeladder/core";
-import type { ChannelSummary, HomeData, HomeKpis } from "@citeladder/db";
+import type { AiVisibility, ChannelSummary, HomeData, HomeKpis } from "@citeladder/db";
 import type { BadgeTone, Change } from "@citeladder/ui";
 import { raiserLabel } from "./actions";
 import { CHANNEL_LOOK, formatCount, formatTimes, hasSpendSource, money, type InsightWindow } from "./insights";
@@ -113,7 +113,27 @@ function returnOn(row: ChannelSummary): Display {
   return { kind: "shown", text: formatTimes(row.revenuePaise / row.spendPaise) };
 }
 
-export function channelRows(channels: readonly ChannelSummary[]): ChannelRowView[] {
+function aiAnswersRow(visibility: AiVisibility | null): ChannelRowView {
+  const notApplicable: Display = { kind: "absent", reason: "not_applicable" };
+  const unmeasured: Display = { kind: "absent", reason: visibility === null ? "not_connected" : "not_measured" };
+  const reach: Display =
+    visibility === null
+      ? unmeasured
+      : { kind: "shown", text: `Named in ${Math.round(visibility.mentionRate * 100)}% of answers` };
+  return {
+    key: "ai_answers",
+    label: "AI answers",
+    spend: notApplicable,
+    reach,
+    clicks: unmeasured,
+    orders: unmeasured,
+    revenue: unmeasured,
+    returnOn: notApplicable,
+    runsOn: "CiteLadder",
+  };
+}
+
+export function channelRows(channels: readonly ChannelSummary[], visibility: AiVisibility | null): ChannelRowView[] {
   const measured = channels.map((row) => ({
     key: row.channel,
     label: CHANNEL_LOOK[row.channel].label,
@@ -125,22 +145,7 @@ export function channelRows(channels: readonly ChannelSummary[]): ChannelRowView
     returnOn: returnOn(row),
     runsOn: CHANNEL_LOOK[row.channel].runsOn,
   }));
-  const notConnected: Display = { kind: "absent", reason: "not_connected" };
-  const notApplicable: Display = { kind: "absent", reason: "not_applicable" };
-  return [
-    ...measured,
-    {
-      key: "ai_answers",
-      label: "AI answers",
-      spend: notApplicable,
-      reach: notConnected,
-      clicks: notConnected,
-      orders: notConnected,
-      revenue: notConnected,
-      returnOn: notApplicable,
-      runsOn: "CiteLadder",
-    },
-  ];
+  return [...measured, aiAnswersRow(visibility)];
 }
 
 function reviewMeta(review: HomeData["review"]): string {
@@ -170,7 +175,7 @@ export function homeView(data: HomeData, window: InsightWindow): HomeView {
       name: campaign.name,
       revenue: money(campaign.revenuePaise, "not_measured"),
     })),
-    channels: channelRows(data.channels),
+    channels: channelRows(data.channels, data.aiVisibility),
     segments: data.segments.map((segment) => ({
       id: segment.id,
       name: segment.name,

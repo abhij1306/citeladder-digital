@@ -1,0 +1,43 @@
+import { citeladderHttpFromEnv, visibilityRun } from "@citeladder/adapters/citeladder";
+import type { EngineHttp } from "@citeladder/adapters/kit";
+import type { Database } from "@citeladder/db";
+import type { EngineSettings } from "../engine-sources.ts";
+import type { WriterSources } from "../jobs.ts";
+import { connectionProbeFromEnv } from "./connection-probes.ts";
+import type { ConnectionProbe } from "./connections.ts";
+import type { VisibilityReader } from "./visibility.ts";
+
+function citeladderReader(env: NodeJS.ProcessEnv, settings: EngineSettings): VisibilityReader | null {
+  let http: EngineHttp | null;
+  try {
+    http = citeladderHttpFromEnv(env, settings);
+  } catch (error) {
+    settings.logger.error("CiteLadder visibility off: invalid settings", { error: String(error) });
+    return null;
+  }
+  if (http === null) return null;
+  const configured = http;
+  return ({ projectId, week }) => visibilityRun({ http: configured, projectId }, week);
+}
+
+export const FIXTURE_CLIENT = "fixture data: the demo client keeps its seeded connection states";
+
+function skippingFixtures(probe: ConnectionProbe, fixtureClient: (clientId: string) => boolean): ConnectionProbe {
+  return (target) =>
+    fixtureClient(target.clientId) ? Promise.resolve({ kind: "unchecked", reason: FIXTURE_CLIENT }) : probe(target);
+}
+
+export function writerSourcesFromEnv(
+  env: NodeJS.ProcessEnv,
+  deps: {
+    readonly db: Database;
+    readonly settings: EngineSettings;
+    readonly contactKeySecret: string;
+    readonly fixtureClient: (clientId: string) => boolean;
+  },
+): WriterSources {
+  return {
+    connectionProbe: skippingFixtures(connectionProbeFromEnv(env, deps), deps.fixtureClient),
+    citeladder: citeladderReader(env, deps.settings),
+  };
+}

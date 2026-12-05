@@ -118,7 +118,26 @@ export type HomeData = {
   readonly running: readonly RunningCampaign[];
   readonly segments: readonly SegmentSize[];
   readonly review: ReviewQueue;
+  readonly aiVisibility: AiVisibility | null;
 };
+
+const aiVisibilitySchema = z
+  .object({ week: z.string(), mention_rate: z.coerce.number(), topics: int })
+  .transform((row) => ({ week: row.week, mentionRate: row.mention_rate, topics: row.topics }));
+export type AiVisibility = z.output<typeof aiVisibilitySchema>;
+
+async function aiVisibility(db: Database, query: InsightQuery): Promise<AiVisibility | null> {
+  const weekly = cleanObject(query.clientId, "visibility_weekly");
+  const rows = await db.execute(sql`
+    select week::text as week, avg(mention_rate) as mention_rate, count(*)::int as topics
+    from ${weekly}
+    where week = (
+      select max(week) from ${weekly}
+      where week <= ${query.period.to}::date and week > ${query.period.from}::date - 7
+    )
+    group by week`);
+  return rows.length === 0 ? null : first(rows, aiVisibilitySchema);
+}
 
 export type CheckSummary = {
   readonly text: string;
@@ -208,7 +227,7 @@ export async function homeData(
   query: InsightQuery & { readonly previous: PeriodRange },
 ): Promise<HomeData> {
   const segments = cleanObject(query.clientId, "v_segment_summary");
-  const [orders, current, previous, channels, running, segmentRows, review] = await Promise.all([
+  const [orders, current, previous, channels, running, segmentRows, review, visibility] = await Promise.all([
     hasOrders(db, query.clientId),
     db.execute(sql`select * from ${viewCall(query, "v_home_kpis", query.period)}`),
     db.execute(sql`select * from ${viewCall(query, "v_home_kpis", query.previous)}`),
@@ -224,6 +243,7 @@ export async function homeData(
       limit ${LIMITS.homeListRows}`),
     db.execute(sql`select segment_id, name, size from ${segments} limit ${LIMITS.homeListRows}`),
     reviewQueue(db, query.clientId),
+    aiVisibility(db, query),
   ]);
   return {
     hasOrders: orders,
@@ -233,6 +253,7 @@ export async function homeData(
     running: running.map((row) => runningSchema.parse(row)),
     segments: segmentRows.map((row) => segmentSchema.parse(row)),
     review,
+    aiVisibility: visibility,
   };
 }
 

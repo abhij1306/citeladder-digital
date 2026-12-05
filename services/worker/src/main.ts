@@ -14,6 +14,7 @@ import { listenHealth } from "./health.ts";
 import { withStoredSecrets } from "./secret-env.ts";
 import { closeAll, createQueues, createWorkers } from "./queues.ts";
 import { syncSchedules } from "./schedules.ts";
+import { writerSourcesFromEnv } from "./writers/sources.ts";
 
 const SCHEDULE_SYNC_MS = 5 * 60_000;
 const STALE_RUN_MARGIN_MS = 5 * 60_000;
@@ -64,6 +65,12 @@ const workers = createWorkers(
       contactKeySecret: config.contactKeySecret,
     }),
     executionTargets: executionTargetsFromEnv(engineEnv, { fetch, logger, now: () => new Date() }),
+    writers: writerSourcesFromEnv(engineEnv, {
+      db: connection.db,
+      settings: { fetch, logger, now: () => new Date() },
+      contactKeySecret: config.contactKeySecret,
+      fixtureClient: (clientId) => config.ingestMode === "fixture" && isDemo(clientId),
+    }),
     contactKeySecret: config.contactKeySecret,
     logger,
     now: () => new Date(),

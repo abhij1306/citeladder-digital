@@ -22,6 +22,15 @@ Conventions:
 
 Schedules run in Asia/Kolkata (`docs/02-data-model.md`, `docs/03-ai-layer.md`). Client time zones are used for display and period boundaries only.
 
+| Worker job | When | Writes |
+| --- | --- | --- |
+| `ingest_shopify` → `refresh` → `match_orders` | hourly :05 | orders, products, contacts, order attribution |
+| `ingest_ads` | daily 04:00 | ad stats |
+| `pull_engines` | hourly :20 | Listmonk, Chatwoot, Twenty, n8n and Postiz stats |
+| `pull_citeladder` | Monday 05:00 | `visibility_weekly` (Home's AI answers row, `paid_vs_ai_answers`) |
+| `check_connections` | hourly :35 and when a connection is added | Connections state, last good check and error |
+| `actions_sweep` | every 5 minutes | Action execution and measurement |
+
 ## Users
 
 The first admin comes from `ADMIN_EMAIL`. `db:migrate` creates it on every start, so changing `ADMIN_EMAIL` and running `sudo deploy/apps.sh up` adds another admin. Use Console → Admin → Invite a user for the others (roles `admin` and `marketer`). Each address must also be allowed by the Cloudflare Access policy. Deactivate leavers in Admin and remove them from Access.
@@ -58,7 +67,7 @@ Archive a client from the row menu in Admin. Offboarding rules (delete schemas, 
 
 ## Connect real accounts
 
-Each connection has two parts. The credential goes where the engine or worker reads it: Airbyte, `core.secrets`, or the engine's own UI. The record goes in Console → client → Connections and agents → **Add connection** (admins only), which shows the source, the account reference and the access level. A row stays "Off" until a sync writer exists (see `known-limits.md`).
+Each connection has two parts. The credential goes where the engine or worker reads it: Airbyte, `core.secrets`, or the engine's own UI. The record goes in Console → client → Connections and agents → **Add connection** (admins only), which shows the source, the account reference and the access level. The worker checks the connection right after it is saved and every hour: Healthy, Needs attention (the error shows on hover) or Off (settings missing; the hover names the variables to set). Shopify, Google Ads, GA4 and WhatsApp show Healthy once fresh data reaches the warehouse.
 
 ### Shopify
 
@@ -108,7 +117,7 @@ WhatsApp goes through each client's Chatwoot account. No WhatsApp token is held 
 
 ### GA4 and CiteLadder
 
-Agents read both through MCP only. Set `GA4_MCP_URL` and `CITELADDER_MCP_URL` to servers reachable from Anthropic over HTTPS (see `known-limits.md`), run `sudo deploy/apps.sh up`, then add the connections with the property id and the CiteLadder workspace id. The Console does not read CiteLadder visibility yet, so Home's AI answers row stays "not connected".
+Agents read both through MCP only. Set `GA4_MCP_URL` and `CITELADDER_MCP_URL` to servers reachable from Anthropic over HTTPS (see `known-limits.md`), run `sudo deploy/apps.sh up`, then add the connections with the property id and the CiteLadder project id. For the weekly visibility pull also set `CITELADDER_BASE_URL` (the CiteLadder API) and `CITELADDER_API_TOKEN` in `.env` and run `sudo deploy/install.sh` (it seals the token). Home's AI answers row then shows the latest mention rate; without them it stays "not connected".
 
 ### Email (Listmonk) and social (Postiz)
 

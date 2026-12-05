@@ -12,7 +12,7 @@ This page lists what the build leaves open as of 2026-12-05. Choices that need t
 | `.env` is not in the nightly backup set | A lost host without a copy of `.env` loses every sealed token | Keep `.env` in the password manager (operator guide) |
 | Per-client Meta, n8n flow and Chatwoot settings reach the worker through `client-settings.env`, but no approved Action has run against a real ad account, n8n or Chatwoot yet | A wrong value shows up only on the first real Action | Approve one Action per channel on a test account after setting the values (operator guide, "Per-client settings") |
 
-Fixed after handover: Console engine writes run as worker jobs, so engine tokens stay worker-only (PR-27a). In PR-fix-production-wiring, the worker now receives `META_GRAPH_BASE_URL` and the per-client settings through `client-settings.env`, `deploy/engines/bootstrap.sh` accepts the Console's client ids (underscores included), and `install.sh` and `upgrade.sh` seal `MEDIA_*` tokens from `.env`. A test in `scripts/compose-apps.test.ts` fails when an app reads a variable that production neither passes nor covers.
+Fixed after handover (PR-data-writers-a): wizard-added connections are checked on save and hourly (`check_connections`), and `pull_citeladder` fills `visibility_weekly`, so Home's AI answers row shows the mention rate. Console engine writes run as worker jobs, so engine tokens stay worker-only (PR-27a). In PR-fix-production-wiring, the worker now receives `META_GRAPH_BASE_URL` and the per-client settings through `client-settings.env`, `deploy/engines/bootstrap.sh` accepts the Console's client ids (underscores included), and `install.sh` and `upgrade.sh` seal `MEDIA_*` tokens from `.env`. A test in `scripts/compose-apps.test.ts` fails when an app reads a variable that production neither passes nor covers.
 
 ## AI layer
 
@@ -25,10 +25,9 @@ Fixed after handover: Console engine writes run as worker jobs, so engine tokens
 ## Data and writers that do not exist yet
 
 - **Per-flow orders and revenue:** `flow_steps_daily` orders and revenue stay 0, and Home shows Abandoned checkout from campaign data only.
-- **Connection state:** nothing updates `connections.last_sync_at` or `state`, so wizard-added connections stay "Off".
 - **Segment membership:** no rule-based writer fills `contacts.segments`. Segments come from engines and the demo.
 - **Segment AI notes:** none. Contacts shows "not measured".
-- **CiteLadder visibility in the warehouse:** the Console does not read it, so Home's AI answers row stays "not connected".
+- **Connection checks** for GA4 and WhatsApp use warehouse freshness; nothing writes `ai_referrals_daily` yet, so a GA4 connection shows Needs attention until a GA4 reader exists. Shopify and Google Ads also use freshness, so a store with no orders for 3 days shows Needs attention.
 - **Price mismatches:** "not measured" until the `audit_feed` job writes `feed_issues` for a real feed.
 - **Competitor ads:** no worker schedule pulls Meta Ad Library ads yet (the `pull_competitor_ads` job). Tagging re-runs on ads with empty tags. The screen's as-of date and the worker's as-of date are not aligned. `creatives.first_seen` is not filled.
 - **Airbyte raw rows** are read in id order. With append-mode syncs, read them in `_airbyte_extracted_at` order once the first incremental connection lands.

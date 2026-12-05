@@ -13,6 +13,7 @@ export const STORED_SECRET_OWNERS = [
   "POSTIZ",
   "WHATSAPP",
   "MEDIA",
+  "CITELADDER",
 ] as const;
 export const CLIENT_SETTING_PREFIXES = [
   "META_AD_ACCOUNT",

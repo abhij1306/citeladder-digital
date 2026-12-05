@@ -15,7 +15,8 @@
     "./n8n": "./n8n/index.ts",
     "./competitor-ads": "./competitor-ads/index.ts",
     "./asset-store": "./asset-store/index.ts",
-    "./media-generator": "./media-generator/index.ts"
+    "./media-generator": "./media-generator/index.ts",
+    "./citeladder": "./citeladder/index.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"

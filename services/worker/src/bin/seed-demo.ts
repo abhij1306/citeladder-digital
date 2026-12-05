@@ -1,6 +1,7 @@
 import type { AddressInfo } from "node:net";
 import { createActionsServer, loadMeasurementQueryIds } from "@citeladder/actions-mcp";
 import { assetStoreFromEnv } from "@citeladder/adapters/asset-store";
+import { citeladderHttpFromEnv, visibilityRun } from "@citeladder/adapters/citeladder";
 import { createFakeRuntime, rulesTagger } from "@citeladder/agent-runtime";
 import {
   catalogFakeScripts,
@@ -26,7 +27,8 @@ import { executionTargetsFromEnv, NO_TARGETS, type ExecutionTargetSource } from 
 import type { AgentDeps } from "../agents/run.ts";
 import { seedDemoCompetitors } from "../competitors.ts";
 import { NO_CRM_SOCIAL } from "../crm-social.ts";
-import { MISSING_CLIENT, runJob, type JobDeps, type JobName } from "../jobs.ts";
+import { MISSING_CLIENT, runJob, type JobDeps, type JobName, type WriterSources } from "../jobs.ts";
+import { NO_PROBE } from "../writers/connections.ts";
 
 const DEMO_ONLY_SECRET = "demo-fixture-contact-key-secret";
 const DEMO_CONNECTIONS = [
@@ -39,7 +41,14 @@ const DEMO_CONNECTIONS = [
   { kind: "listmonk", externalRef: "client:demo_home_textiles", method: "engine", scopes: ["send"] },
   { kind: "postiz", externalRef: "demo-organisation", method: "engine", scopes: ["publish"] },
 ] as const satisfies readonly Omit<typeof schema.connections.$inferInsert, "clientId">[];
-const SEED_JOBS: readonly JobName[] = ["ingest_shopify", "ingest_ads", "pull_engines", "refresh", "match_orders"];
+const SEED_JOBS: readonly JobName[] = [
+  "ingest_shopify",
+  "ingest_ads",
+  "pull_engines",
+  "pull_citeladder",
+  "refresh",
+  "match_orders",
+];
 const HOST = "127.0.0.1";
 const AGENT_RUN_LIMIT_MS = 10 * 60_000;
 
@@ -78,7 +87,7 @@ async function listenMocks(closers: Closers): Promise<string> {
   return origin(mocks);
 }
 
-async function localAgents(closers: Closers): Promise<AgentDeps> {
+async function localAgents(closers: Closers, mocksOrigin: string): Promise<AgentDeps> {
   const warehouse = createWarehouse({ url: databaseUrl, logger });
   closers.push(() => warehouse.close());
   const [queryIds, catalog, skills] = await Promise.all([
@@ -87,7 +96,6 @@ async function localAgents(closers: Closers): Promise<AgentDeps> {
     loadSkillCatalog(),
   ]);
   await syncSkills(db, skillRows(skills));
-  const mocksOrigin = await listenMocks(closers);
   const listen = async (factory: Parameters<typeof listenMcp>[0]["factory"]) => {
     const server = await listenMcp({ secret: runSecret, logger, port: 0, host: HOST, factory });
     closers.push(() => stop(server));
@@ -120,7 +128,18 @@ type SeedOptions = { readonly now: () => Date; readonly targets: ExecutionTarget
 
 const INLINE_FOLLOW_UPS: ReadonlySet<JobName> = new Set(["agent_run", "execute_action", "measure_action"]);
 
-function seedDeps(agents: AgentDeps, options: SeedOptions): JobDeps {
+function demoWriters(mocksOrigin: string): WriterSources {
+  const http = citeladderHttpFromEnv(
+    { CITELADDER_BASE_URL: `${mocksOrigin}/citeladder`, CITELADDER_API_TOKEN: "demo-mock-token" },
+    { fetch, logger },
+  );
+  return {
+    connectionProbe: NO_PROBE,
+    citeladder: http === null ? null : ({ projectId, week }) => visibilityRun({ http, projectId }, week),
+  };
+}
+
+function seedDeps(agents: AgentDeps, options: SeedOptions & { readonly writers: WriterSources }): JobDeps {
   const deps: JobDeps = {
     db,
     ingestor: createFixtureIngestor(db, fixtureFor),
@@ -131,6 +150,7 @@ function seedDeps(agents: AgentDeps, options: SeedOptions): JobDeps {
     messagingSources: () => [],
     crmSocialSources: () => NO_CRM_SOCIAL,
     executionTargets: options.targets,
+    writers: options.writers,
     contactKeySecret: secret,
     enqueue: () => Promise.resolve(),
     followUp: async (job) => {
@@ -177,15 +197,6 @@ async function runDemoSkill(deps: JobDeps, runId: string) {
 }
 
 async function seedDemo(deps: JobDeps) {
-  await SEED_JOBS.reduce<Promise<unknown>>(
-    (previous, name) =>
-      previous
-        .then(() => runJob(deps, { name, id: `${name}-seed`, payload: { clientId: DEMO_CLIENT_SLUG }, retried: false }))
-        .then((counts) => {
-          if (counts["skipped"] === MISSING_CLIENT) throw new Error(`${name} skipped: ${MISSING_CLIENT}`);
-        }),
-    Promise.resolve(),
-  );
   const syncedAt = new Date();
   await db
     .insert(schema.connections)
@@ -202,6 +213,15 @@ async function seedDemo(deps: JobDeps) {
       target: [schema.connections.clientId, schema.connections.kind, schema.connections.externalRef],
       set: { state: "healthy", lastSyncAt: syncedAt, lastError: null },
     });
+  await SEED_JOBS.reduce<Promise<unknown>>(
+    (previous, name) =>
+      previous
+        .then(() => runJob(deps, { name, id: `${name}-seed`, payload: { clientId: DEMO_CLIENT_SLUG }, retried: false }))
+        .then((counts) => {
+          if (counts["skipped"] === MISSING_CLIENT) throw new Error(`${name} skipped: ${MISSING_CLIENT}`);
+        }),
+    Promise.resolve(),
+  );
   const competitors = await seedDemoCompetitors(
     { db, assets: assetStoreFromEnv(process.env, fetch) },
     { clientId: DEMO_CLIENT_SLUG, data: demoCompetitorData() },
@@ -211,7 +231,8 @@ async function seedDemo(deps: JobDeps) {
 
 const closers: Closers = [];
 try {
-  const deps = seedDeps(await localAgents(closers), options);
+  const mocksOrigin = await listenMocks(closers);
+  const deps = seedDeps(await localAgents(closers, mocksOrigin), { ...options, writers: demoWriters(mocksOrigin) });
   if (skillRunId !== undefined) {
     await runDemoSkill(deps, skillRunId);
   } else if (args.sweep === true) {

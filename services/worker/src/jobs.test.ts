@@ -130,7 +130,7 @@ describe.skipIf(adminUrl === undefined || redisUrl === undefined)("worker jobs o
     expect(scheduled?.template?.data).toEqual({ clientId: demo.clientId, checkKey: "revenue_truth" });
     await syncSchedules(queues, []);
     const left = await Promise.all(Object.values(queues).map((queue) => queue.getJobSchedulersCount()));
-    expect(left).toEqual([0, 0, 0, 0]);
+    expect(left).toEqual([0, 0, 0, 0, 0]);
   });
 
   it(
