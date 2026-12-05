@@ -1,5 +1,5 @@
 {
-  "id": "046ce57c-de4f-43c8-a209-e10ef8c01238",
+  "id": "568292c6-3932-4bdc-85d9-298b55ccf11e",
   "prevId": "20c9e4f8-24f5-4618-8e79-733a0d8bca36",
   "version": "7",
   "dialect": "postgresql",
@@ -1923,7 +1923,7 @@
         },
         "report_imports_rejections": {
           "name": "report_imports_rejections",
-          "value": "jsonb_typeof(\"rejections\") = 'array' and jsonb_array_length(\"rejections\") <= 200"
+          "value": "jsonb_typeof(\"rejections\") = 'array' and jsonb_array_length(\"rejections\") <= 200 and not jsonb_path_exists(\"rejections\", '$[*] ? (@.type() != \"object\" || !exists(@.row) || !exists(@.reason) || @.row.type() != \"number\" || @.reason.type() != \"string\" || !(@.reason like_regex \"^.{0,240}$\" flag \"s\") || exists(@.keyvalue() ? (@.key != \"row\" && @.key != \"reason\")))')"
         },
         "report_imports_report_type_bytes": {
           "name": "report_imports_report_type_bytes",

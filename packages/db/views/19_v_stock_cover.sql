@@ -32,16 +32,22 @@ as $$
     from c_template.ad_daily
     where product_id is not null and date >= p_as_of - p_days and date < p_as_of
     group by 1, product_id
+  ),
+  ads_known as (
+    select distinct c_template.ad_channel(platform) as channel
+    from c_template.ad_daily
+    where platform in ('amazon_ads', 'flipkart_ads') and date >= p_as_of - p_days and date < p_as_of
   )
   select s.channel, s.product_id, p.title, s.stock,
     coalesce(sold.units, 0),
     coalesce(sold.units, 0)::double precision / p_days,
     s.stock::double precision * p_days / nullif(sold.units, 0),
-    case when s.channel in ('amazon', 'flipkart') then coalesce(a.spend, 0) end,
-    case when s.channel in ('amazon', 'flipkart') then coalesce(a.running, false) end
+    case when ak.channel is not null then coalesce(a.spend, 0) end,
+    case when ak.channel is not null then coalesce(a.running, false) end
   from stock s
   join c_template.products p on p.product_id = s.product_id
   left join sold on sold.channel = s.channel and sold.product_id = s.product_id
   left join ads a on a.channel = s.channel and a.product_id = s.product_id
+  left join ads_known ak on ak.channel = s.channel
   order by 7 nulls last, 1, 2
 $$

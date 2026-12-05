@@ -9,7 +9,7 @@ export type MarketplaceSeedResult = {
   readonly searchTermDays: number;
 };
 
-export async function seedDemoMarketplaces(
+export function seedDemoMarketplaces(
   db: Database,
   input: { readonly clientId: string; readonly data: DemoMarketplaceData },
 ): Promise<MarketplaceSeedResult> {

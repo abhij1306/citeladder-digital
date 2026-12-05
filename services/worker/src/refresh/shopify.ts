@@ -169,6 +169,7 @@ export function refreshOrders(scope: RefreshScope): Promise<RawRead> {
           .onConflictDoUpdate({
             target: [tables.orderLines.orderId, tables.orderLines.lineNo],
             set: excludedSet(tables.orderLines, ["orderId", "lineNo"]),
+            setWhere: sql`exists (select 1 from ${tables.orders} o where o.order_id = excluded.order_id and o.channel = 'shopify')`,
           });
       }
     });

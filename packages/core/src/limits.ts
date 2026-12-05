@@ -21,7 +21,7 @@ export const LIMITS = {
   externalIdBytes: 128,
   externalTextBytes: 2_048,
   reportRejectedRows: 200,
-  reportRejectReasonBytes: 300,
+  reportRejectReasonChars: 240,
   stockCoverDays: 14,
   userNameChars: 120,
   auditLogRows: 50,

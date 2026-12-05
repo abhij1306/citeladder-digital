@@ -563,7 +563,7 @@ export function cleanTables(schemaName: string) {
       check(
         "report_imports_rejections",
         sql.raw(
-          `jsonb_typeof("rejections") = 'array' and jsonb_array_length("rejections") <= ${LIMITS.reportRejectedRows}`,
+          `jsonb_typeof("rejections") = 'array' and jsonb_array_length("rejections") <= ${LIMITS.reportRejectedRows} and not jsonb_path_exists("rejections", '$[*] ? (@.type() != "object" || !exists(@.row) || !exists(@.reason) || @.row.type() != "number" || @.reason.type() != "string" || !(@.reason like_regex "^.{0,${LIMITS.reportRejectReasonChars}}$" flag "s") || exists(@.keyvalue() ? (@.key != "row" && @.key != "reason")))')`,
         ),
       ),
       idBound("report_imports", t.reportType),

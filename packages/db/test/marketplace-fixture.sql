@@ -1,11 +1,11 @@
-insert into c_template.orders (order_id, created_at, total_paise, financial_status, cancelled_at, channel, region_state) values
-  ('a1', '2026-11-05T06:00:00Z', 1100000, 'paid', null, 'amazon', 'Karnataka'),
-  ('a2', '2026-11-25T06:00:00Z', 300000, 'paid', null, 'amazon', 'Delhi'),
-  ('a3', '2026-11-26T06:00:00Z', 1100000, 'paid', '2026-11-26T09:00:00Z', 'amazon', 'Kerala'),
-  ('f1', '2026-11-20T06:00:00Z', 170000, 'paid', null, 'flipkart', 'Gujarat'),
-  ('b1', '2026-11-28T06:00:00Z', 199900, 'paid', null, 'blinkit', 'Maharashtra'),
-  ('f2', '2026-11-21T06:00:00Z', 170000, 'paid', null, 'flipkart', 'Gujarat'),
-  ('z1', '2026-11-22T06:00:00Z', 90000, 'paid', null, 'zepto', 'Delhi');
+insert into c_template.orders (order_id, created_at, total_paise, discount_paise, financial_status, cancelled_at, channel, region_state) values
+  ('a1', '2026-11-05T06:00:00Z', 1100000, 0, 'paid', null, 'amazon', 'Karnataka'),
+  ('a2', '2026-11-25T06:00:00Z', 300000, 0, 'paid', null, 'amazon', 'Delhi'),
+  ('a3', '2026-11-26T06:00:00Z', 1100000, 0, 'paid', '2026-11-26T09:00:00Z', 'amazon', 'Kerala'),
+  ('f1', '2026-11-20T06:00:00Z', 160000, 10000, 'paid', null, 'flipkart', 'Gujarat'),
+  ('b1', '2026-11-28T06:00:00Z', 199900, 0, 'paid', null, 'blinkit', 'Maharashtra'),
+  ('f2', '2026-11-21T06:00:00Z', 170000, 0, 'paid', null, 'flipkart', 'Gujarat'),
+  ('z1', '2026-11-22T06:00:00Z', 90000, 0, 'paid', null, 'zepto', 'Delhi');
 
 insert into c_template.order_lines (order_id, line_no, product_id, qty, price_paise) values
   ('a1', 1, 'p1', 1, 1100000),

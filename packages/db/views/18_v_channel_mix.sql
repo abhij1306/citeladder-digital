@@ -14,7 +14,7 @@ returns table (
 language sql stable
 as $$
   with kpis as (
-    select * from c_template.v_home_kpis_by_channel(p_from, p_to, p_tz)
+    select *, channel <> 'shopify' as marketplace from c_template.v_home_kpis_by_channel(p_from, p_to, p_tz)
   ),
   products as (
     select channel, sum(units)::bigint as units,
@@ -38,10 +38,9 @@ as $$
   select k.channel, k.orders, coalesce(p.units, 0), k.revenue_paise,
     k.revenue_paise::double precision / nullif(sum(k.revenue_paise) over (), 0),
     k.fees_paise, k.ad_spend_paise,
-    p.gross
-      - case when k.channel = 'shopify' then 0 else k.fees_paise end
-      - case when k.channel in ('shopify', 'amazon', 'flipkart') then k.ad_spend_paise else 0 end,
-    case when k.channel = 'shopify' then null else coalesce(so.listings, 0) end,
+    p.gross - case when k.marketplace then k.fees_paise else 0 end
+      - case when k.channel in ('amazon', 'flipkart') or not k.marketplace then k.ad_spend_paise else 0 end,
+    case when k.marketplace then coalesce(so.listings, 0) end,
     lo.last_on
   from kpis k
   left join products p on p.channel = k.channel

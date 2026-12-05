@@ -80,7 +80,7 @@ describe.skipIf(adminUrl === undefined)("marketplace channel tables and views", 
     expect(await rowsOf(`select * from "c_${a}".v_home_kpis_by_channel(${NOVEMBER})`)).toEqual([
       { channel: "shopify", fees_paise: null, ...(home as object) },
       { channel: "amazon", orders: 2, revenue_paise: 1_400_000, fees_paise: 612_894, ad_spend_paise: 310_000 },
-      { channel: "flipkart", orders: 2, revenue_paise: 340_000, fees_paise: 38_350, ad_spend_paise: null },
+      { channel: "flipkart", orders: 2, revenue_paise: 330_000, fees_paise: 38_350, ad_spend_paise: null },
       { channel: "blinkit", orders: 1, revenue_paise: 199_900, fees_paise: 58_971, ad_spend_paise: null },
       { channel: "zepto", orders: 1, revenue_paise: 90_000, fees_paise: 26_550, ad_spend_paise: null },
     ]);
@@ -123,7 +123,7 @@ describe.skipIf(adminUrl === undefined)("marketplace channel tables and views", 
         channel: "flipkart",
         product_id: "p2",
         units: 2,
-        revenue_paise: 340_000,
+        revenue_paise: 330_000,
         fees_paise: null,
         ad_spend_paise: null,
         margin_paise: null,
@@ -213,8 +213,8 @@ describe.skipIf(adminUrl === undefined)("marketplace channel tables and views", 
         stock: 50,
         units_sold: 2,
         days_cover: 350,
-        ad_spend_paise: 0,
-        ads_running: false,
+        ad_spend_paise: null,
+        ads_running: null,
       },
       {
         channel: "amazon",
@@ -266,6 +266,12 @@ describe.skipIf(adminUrl === undefined)("marketplace channel tables and views", 
     expect(await failureOf(report("imported"))).toBe("none");
     expect(await failureOf(report("imported"))).toBe(UNIQUE_VIOLATION);
     expect(await failureOf(report("rejected"))).toBe("none");
+    expect(
+      await failureOf(
+        `insert into "c_${a}".report_imports (channel, report_type, period_from, period_to, state, rows_read, rows_rejected, rejections, uploaded_by)
+         values ('zepto', 'sales_v1', '2026-11-01', '2026-12-01', 'rejected', 1, 1, '[{"row": 1, "reason": "bad", "cell": "a@b"}]', 'user-1')`,
+      ),
+    ).toBe(CHECK_VIOLATION);
     expect(
       await failureOf(
         `insert into "c_${a}".report_imports (channel, report_type, period_from, period_to, state, rows_read, rows_rejected, uploaded_by)

@@ -69,7 +69,7 @@ CREATE TABLE "c_template"."report_imports" (
 	CONSTRAINT "report_imports_state" CHECK ("state" in ('imported', 'rejected')),
 	CONSTRAINT "report_imports_period" CHECK ("period_to" > "period_from"),
 	CONSTRAINT "report_imports_rows" CHECK ("rows_rejected" between 0 and "rows_read"),
-	CONSTRAINT "report_imports_rejections" CHECK (jsonb_typeof("rejections") = 'array' and jsonb_array_length("rejections") <= 200),
+	CONSTRAINT "report_imports_rejections" CHECK (jsonb_typeof("rejections") = 'array' and jsonb_array_length("rejections") <= 200 and not jsonb_path_exists("rejections", '$[*] ? (@.type() != "object" || !exists(@.row) || !exists(@.reason) || @.row.type() != "number" || @.reason.type() != "string" || !(@.reason like_regex "^.{0,240}$" flag "s") || exists(@.keyvalue() ? (@.key != "row" && @.key != "reason")))')),
 	CONSTRAINT "report_imports_report_type_bytes" CHECK (octet_length("report_type") <= 128),
 	CONSTRAINT "report_imports_uploaded_by_bytes" CHECK (octet_length("uploaded_by") <= 128)
 );

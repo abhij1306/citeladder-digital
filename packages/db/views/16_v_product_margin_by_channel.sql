@@ -12,16 +12,24 @@ returns table (
 )
 language sql stable
 as $$
-  with lines as (
+  with gross as (
     select p.channel, l.order_id, l.line_no, l.product_id,
       (l.qty - l.refunded_qty)::bigint as units,
-      ((l.qty - l.refunded_qty) * l.price_paise)::bigint as revenue,
+      ((l.qty - l.refunded_qty) * l.price_paise)::numeric as gross,
+      o.discount_paise,
+      sum((l.qty - l.refunded_qty) * l.price_paise) over (partition by l.order_id) as order_gross,
       exists (
         select 1 from c_template.marketplace_fees f where f.order_id = l.order_id and f.line_no = l.line_no
       ) as has_fees
     from c_template.period_channel_orders(p_from, p_to, p_tz) p
+    join c_template.orders o on o.order_id = p.order_id
     join c_template.order_lines l on l.order_id = p.order_id
     where p.channel <> 'shopify'
+  ),
+  lines as (
+    select channel, product_id, units, has_fees,
+      round(gross - coalesce(discount_paise * gross / nullif(order_gross, 0), 0))::bigint as revenue
+    from gross
   ),
   sold as (
     select channel, product_id, sum(units)::bigint as units, sum(revenue)::bigint as revenue,
