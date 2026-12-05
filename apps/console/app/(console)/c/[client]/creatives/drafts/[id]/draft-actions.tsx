@@ -5,7 +5,7 @@ import { Button, Choice, Field, Text } from "@citeladder/ui";
 import { useRouter } from "next/navigation";
 import { useState, type ChangeEvent, type FormEvent } from "react";
 import type { z } from "zod";
-import { copyOutcomeSchema, generateOutcomeSchema } from "@/lib/ad-drafts";
+import { copyOutcomeSchema, formText, generateOutcomeSchema } from "@/lib/ad-drafts";
 import { failureText, sendJson } from "@/lib/send-json";
 
 type Scope = { readonly clientId: string; readonly draftId: string };
@@ -72,7 +72,7 @@ function base64Of(buffer: ArrayBuffer): string {
   const chunk = 0x8000;
   const parts: string[] = [];
   for (let start = 0; start < bytes.length; start += chunk) {
-    parts.push(String.fromCharCode(...bytes.subarray(start, start + chunk)));
+    parts.push(String.fromCodePoint(...bytes.subarray(start, start + chunk)));
   }
   return btoa(parts.join(""));
 }
@@ -157,7 +157,7 @@ export function Generate({ scope, disabled }: Readonly<{ scope: Scope; disabled:
   const [message, setMessage] = useState<Message>(null);
   const generate = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const note = String(new FormData(event.currentTarget).get("note") ?? "");
+    const note = formText(new FormData(event.currentTarget), "note");
     setBusy(true);
     setMessage(null);
     const answer = await postFor(`${base(scope)}/generate`, { note }, generateOutcomeSchema);
@@ -190,19 +190,23 @@ export function Generate({ scope, disabled }: Readonly<{ scope: Scope; disabled:
 
 export function AssetDecision({ scope, assetId }: Readonly<{ scope: Scope; assetId: string }>) {
   const router = useRouter();
+  const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const decide = async (decision: "accept" | "discard") => {
+    setBusy(true);
+    setMessage(null);
     const result = await sendJson({ url: `${base(scope)}/assets/${assetId}`, method: "POST", body: { decision } });
+    setBusy(false);
     if (result.kind === "ok") router.refresh();
     else setMessage(failureText(result));
   };
   return (
     <div className="flex flex-col gap-2">
       <div className="flex gap-2">
-        <Button size="sm" onClick={() => decide("accept")}>
+        <Button size="sm" disabled={busy} onClick={() => decide("accept")}>
           Accept
         </Button>
-        <Button size="sm" onClick={() => decide("discard")}>
+        <Button size="sm" disabled={busy} onClick={() => decide("discard")}>
           Discard
         </Button>
       </div>
@@ -246,7 +250,7 @@ export function AddAd({
   const add = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    const url = String(form.get("url") ?? "").trim();
+    const url = formText(form, "url").trim();
     if (!/^https?:\/\/\S+$/.test(url)) {
       setError("Enter the full product page address, starting with https://.");
       event.currentTarget.querySelector<HTMLInputElement>("#ad-url")?.focus();

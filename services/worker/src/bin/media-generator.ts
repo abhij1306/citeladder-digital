@@ -7,6 +7,14 @@ const databaseUrl = z.url({ protocol: /^postgres(ql)?$/ }).parse(process.env["DA
 const [command, json, ...extra] = process.argv.slice(2);
 const connection = connect(databaseUrl);
 
+function parseJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+}
+
 async function run(): Promise<number> {
   if (extra.length > 0) return fail(USAGE);
   switch (command) {
@@ -16,7 +24,7 @@ async function run(): Promise<number> {
       await setMediaGenerator(connection.db, { kind: "none" });
       break;
     case "set": {
-      const parsed = mediaGeneratorSchema.safeParse(JSON.parse(json ?? "null"));
+      const parsed = mediaGeneratorSchema.safeParse(parseJson(json ?? "null"));
       if (!parsed.success) return fail(z.prettifyError(parsed.error));
       await setMediaGenerator(connection.db, parsed.data);
       break;

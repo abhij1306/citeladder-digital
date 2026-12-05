@@ -82,7 +82,7 @@ function CopyBody({ draft }: Readonly<{ draft: AdDraftDetail }>) {
       return (
         <Text as="p" role="status" className="m-0 flex items-center gap-2">
           <span aria-hidden className="size-2 animate-pulse rounded-full bg-accent motion-reduce:animate-none" />
-          Claude is writing the copy. Reload the page in a minute.
+          {"Claude is writing the copy. Reload the page in a minute."}
         </Text>
       );
     case "failed":
@@ -110,9 +110,16 @@ function AssetTile({ asset, scope, label }: Readonly<{ asset: AdAssetRow; scope:
   return (
     <li aria-label={label} className="flex min-w-0 flex-col gap-2 rounded-md bg-muted p-3">
       {asset.kind === "image" ? (
-        <img src={src} alt={label} className="aspect-square w-full object-cover" />
+        <img src={src} alt={label} loading="lazy" decoding="async" className="aspect-square w-full object-cover" />
       ) : (
-        <video src={src} controls muted className="aspect-square w-full object-cover" aria-label={label} />
+        <video
+          src={src}
+          controls
+          muted
+          preload="metadata"
+          className="aspect-square w-full object-cover"
+          aria-label={label}
+        />
       )}
       <div className="flex min-w-0 flex-wrap items-center gap-2">
         <Text variant="label">{label}</Text>

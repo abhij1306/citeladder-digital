@@ -54,10 +54,12 @@ export function fakeCopy(input: AdWriterInput): CopyVariants {
   const name = shortName(title, LIMITS.rsaHeadlineChars);
   const hook = firstSentence(input.brief, LIMITS.adHookChars);
   const price = input.product?.price ?? null;
+  const offer = price === null ? "" : ` at ${price}`;
+  const named = shortName(title, LIMITS.adHookChars);
   return {
     primary_text: noted("primary_text", [
       hook,
-      `${title}${price === null ? "" : ` at ${price}`}.\nSee sizes and colours on our site.`,
+      `${named}${offer}.\nSee sizes and colours on our site.`,
       `Ready for a change at home?\n${hook}`,
     ]),
     headline: noted("headline", [name, "Shop the range", "Made for your home"]),

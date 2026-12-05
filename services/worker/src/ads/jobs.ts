@@ -62,16 +62,18 @@ async function writerInput(deps: AdJobDeps, clientId: string, draft: AdDraftDeta
 export async function runAdCopy(deps: AdJobDeps, payload: AdCopyPayload): Promise<AdCopyResult> {
   const draft = await adDraftById(deps.db, payload);
   if (draft === null) return { kind: "failed", reason: "The draft no longer exists." };
-  try {
-    const copy = await deps.writer.writeCopy(await writerInput(deps, payload.clientId, draft));
-    await saveCopy(deps.db, { ...payload, copy });
-    return { kind: "written" };
-  } catch (error) {
+  const input = await writerInput(deps, payload.clientId, draft);
+  const copy = await deps.writer.writeCopy(input).catch((error: unknown) => {
     deps.logger.warn("ad copy not written", { client: payload.clientId, draft: payload.draftId, error: reason(error) });
+    return null;
+  });
+  if (copy === null) {
     const failure = "Claude did not return usable copy. Try again.";
     await failCopy(deps.db, { ...payload, reason: failure });
     return { kind: "failed", reason: failure };
   }
+  await saveCopy(deps.db, { ...payload, copy });
+  return { kind: "written" };
 }
 
 async function actorOf(db: Database, userId: string) {
@@ -82,13 +84,29 @@ async function actorOf(db: Database, userId: string) {
   return user;
 }
 
+function savedOutcome(saved: "saved" | "full" | "capped", assets: number): AdGenerateResult {
+  switch (saved) {
+    case "saved":
+      return { kind: "generated", assets };
+    case "full":
+      return { kind: "failed", reason: "This draft holds the most visuals it can. Start a new draft." };
+    case "capped":
+      return {
+        kind: "capped",
+        reason: "This client reached its monthly generation cap while this ran. Nothing was added.",
+      };
+    default: {
+      const unreachable: never = saved;
+      return unreachable;
+    }
+  }
+}
+
 export async function runAdGenerate(deps: AdJobDeps, payload: AdGeneratePayload): Promise<AdGenerateResult> {
   const config = await mediaGeneratorConfig(deps.db);
   if (config.kind === "none") return { kind: "off" };
-  const allowance = generateAllowance(
-    config,
-    await generationUsage(deps.db, { clientId: payload.clientId, at: deps.now() }),
-  );
+  const at = deps.now();
+  const allowance = generateAllowance(config, await generationUsage(deps.db, { clientId: payload.clientId, at }));
   if (allowance.kind !== "allowed") return allowance;
   const [draft, actor] = await Promise.all([adDraftById(deps.db, payload), actorOf(deps.db, payload.userId)]);
   if (draft === null || actor === undefined) return { kind: "failed", reason: "The draft no longer exists." };
@@ -125,10 +143,9 @@ export async function runAdGenerate(deps: AdJobDeps, payload: AdGeneratePayload)
       draftId: payload.draftId,
       actor,
       assets,
+      cap: { config, at },
     });
-    return saved === "full"
-      ? { kind: "failed", reason: "This draft holds the most visuals it can. Start a new draft." }
-      : { kind: "generated", assets: assets.length };
+    return savedOutcome(saved, assets.length);
   } catch (error) {
     deps.logger.warn("ad generation failed", {
       client: payload.clientId,

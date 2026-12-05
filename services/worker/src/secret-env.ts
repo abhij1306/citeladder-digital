@@ -1,8 +1,24 @@
 import type { Logger } from "@citeladder/core";
 import { loadSecrets, secretBox, type Database, type SecretBox } from "@citeladder/db";
 
-export const STORED_SECRET_PATTERN =
-  /^(META|GOOGLE_ADS|SHOPIFY|GA4|LISTMONK|CHATWOOT|N8N|TWENTY|POSTIZ|WHATSAPP|MEDIA)_([A-Z0-9]+_)*(TOKEN|API_KEY|API_USER|CLIENT_SECRET)(_[A-Z0-9]+)*$/;
+const STORED_SECRET_OWNERS = [
+  "META",
+  "GOOGLE_ADS",
+  "SHOPIFY",
+  "GA4",
+  "LISTMONK",
+  "CHATWOOT",
+  "N8N",
+  "TWENTY",
+  "POSTIZ",
+  "WHATSAPP",
+  "MEDIA",
+] as const;
+const STORED_SECRET_SHAPE = /^(?:[A-Z0-9]+_)+(?:TOKEN|API_KEY|API_USER|CLIENT_SECRET)(?:_[A-Z0-9]+)*$/;
+
+export function isStoredSecretName(name: string): boolean {
+  return STORED_SECRET_SHAPE.test(name) && STORED_SECRET_OWNERS.some((owner) => name.startsWith(`${owner}_`));
+}
 
 export function boxFromEnv(env: NodeJS.ProcessEnv): SecretBox | null {
   const key = env["APP_ENCRYPTION_KEY"]?.trim() ?? "";
@@ -20,7 +36,7 @@ export async function withStoredSecrets(
   }
   const stored = await loadSecrets(db, box);
   const entries = Object.entries(stored.values);
-  const usable = entries.filter(([name]) => STORED_SECRET_PATTERN.test(name));
+  const usable = entries.filter(([name]) => isStoredSecretName(name));
   const ignored = entries.length - usable.length;
   if (stored.unreadable.length > 0) {
     input.logger.error("stored secrets cannot be decrypted with APP_ENCRYPTION_KEY", {
@@ -47,7 +63,7 @@ export function importLines(input: string): [string, string][] {
     if (separator < 1) return [];
     const name = line.slice(0, separator).trim();
     const value = unquoted(line.slice(separator + 1).trim());
-    return STORED_SECRET_PATTERN.test(name) && value !== "" ? [[name, value]] : [];
+    return isStoredSecretName(name) && value !== "" ? [[name, value]] : [];
   });
   return [...new Map(lines)];
 }

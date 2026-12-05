@@ -76,7 +76,11 @@ const caps = {
   monthly_paise_cap: z.number().int().min(0),
   cost_per_generation_paise: z.number().int().min(0),
 };
-const endpoint = z.url({ protocol: /^https?$/ });
+const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
+const endpoint = z.url({ protocol: /^https?$/ }).refine((url) => {
+  const parsed = new URL(url);
+  return parsed.protocol === "https:" || LOOPBACK_HOSTS.has(parsed.hostname);
+}, "the generator endpoint must use https");
 const secretRef = z.string().regex(/^MEDIA_GENERATOR_(?:[A-Z0-9]+_)*(?:TOKEN|API_KEY)$/);
 const model = z.string().trim().min(1).max(LIMITS.actionRefChars);
 
@@ -107,7 +111,7 @@ export type GenerateAllowance =
 export function generateAllowance(config: MediaGeneratorConfig, usage: GenerationUsage): GenerateAllowance {
   if (config.kind === "none") return { kind: "off" };
   if (config.monthly_count_cap === 0 || config.monthly_paise_cap === 0) {
-    return { kind: "capped", reason: "No monthly generation cap is set for this install." };
+    return { kind: "capped", reason: "Generation is off for this client: the monthly cap is 0." };
   }
   const byCount = config.monthly_count_cap - usage.count;
   const byMoney =
@@ -148,7 +152,7 @@ const BRANDING = ["logo", "trademark", "brand mark"];
 export type PromptCheck = { readonly kind: "ok" } | { readonly kind: "refused"; readonly reason: string };
 
 function mentions(text: string, term: string): boolean {
-  const escaped = term.toLowerCase().replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
+  const escaped = term.toLowerCase().replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&");
   return new RegExp(String.raw`(^|[^a-z0-9])${escaped}($|[^a-z0-9])`).test(text);
 }
 
@@ -206,10 +210,12 @@ export function adUtm(input: { readonly utmCampaign: string; readonly content: s
 
 export function withUtm(url: string, utm: string): string {
   const target = new URL(url);
-  for (const key of [...target.searchParams.keys()]) {
-    if (key.startsWith("utm_")) target.searchParams.delete(key);
+  const kept = new URLSearchParams();
+  for (const [key, value] of target.searchParams) {
+    if (!key.startsWith("utm_")) kept.append(key, value);
   }
-  for (const [key, value] of new URLSearchParams(utm)) target.searchParams.set(key, value);
+  for (const [key, value] of new URLSearchParams(utm)) kept.set(key, value);
+  target.search = kept.toString();
   return target.toString();
 }
 
@@ -266,7 +272,10 @@ export function preScoreBasis(score: PreScore): string {
   }
 }
 
-function csvCell(value: string): string {
+const FORMULA_START = /^[=+\-@\t\r]/;
+
+function csvCell(raw: string): string {
+  const value = FORMULA_START.test(raw) ? `'${raw}` : raw;
   return /[",\n\r]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value;
 }
 

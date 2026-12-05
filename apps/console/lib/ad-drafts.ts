@@ -46,16 +46,22 @@ export const addItemSchema = z
   })
   .strict();
 
-const base64Bytes = (data: string) => Math.floor((data.length * 3) / 4);
+export const base64Bytes = (data: string) => (data.length / 4) * 3 - (data.length - data.replace(/=+$/, "").length);
+
+export function formText(form: FormData, name: string): string {
+  const value = form.get(name);
+  return typeof value === "string" ? value : "";
+}
 
 export const uploadSchema = z
   .object({
     content_type: z.string().refine((value): value is AssetContentType => assetExtension(value) !== null),
     data: z
       .string()
-      .min(1)
+      .min(4)
       .regex(/^[A-Za-z0-9+/]+={0,2}$/)
-      .refine((data) => base64Bytes(data) <= LIMITS.adAssetBytes),
+      .refine((data) => data.length % 4 === 0)
+      .refine((data) => base64Bytes(data) > 0 && base64Bytes(data) <= LIMITS.adAssetBytes),
   })
   .strict();
 

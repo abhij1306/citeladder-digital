@@ -1,6 +1,6 @@
 "use client";
 
-import { AD_PLACEMENTS, PLACEMENT_NAMES, type AdPlacement } from "@citeladder/core";
+import { AD_PLACEMENTS, LIMITS, PLACEMENT_NAMES, type AdPlacement } from "@citeladder/core";
 import type { DraftCampaign, DraftProduct } from "@citeladder/db";
 import {
   Button,
@@ -21,7 +21,7 @@ import {
 import { ChevronDown } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import { draftCreatedSchema } from "@/lib/ad-drafts";
+import { draftCreatedSchema, formText } from "@/lib/ad-drafts";
 
 export type NewDraftProps = {
   readonly clientId: string;
@@ -82,8 +82,8 @@ function DraftForm({ clientId, campaigns, products, brief, briefActionId }: Read
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    const text = String(form.get("brief") ?? "").trim();
-    const adSet = String(form.get("ad_set_id") ?? "").trim();
+    const text = formText(form, "brief").trim();
+    const adSet = formText(form, "ad_set_id").trim();
     const found: Errors = {
       ...(text === "" ? { brief: "Write what the ads should say and to whom." } : {}),
       ...(campaign === NONE ? { campaign: "Pick the Meta campaign the ads run in." } : {}),
@@ -117,7 +117,15 @@ function DraftForm({ clientId, campaigns, products, brief, briefActionId }: Read
   };
   return (
     <form noValidate onSubmit={submit} className="flex flex-col gap-4">
-      <TextAreaField id="draft-brief" name="brief" label="Brief" defaultValue={brief} rows={4} error={errors.brief} />
+      <TextAreaField
+        id="draft-brief"
+        name="brief"
+        label="Brief"
+        defaultValue={brief}
+        rows={4}
+        maxLength={LIMITS.adBriefChars}
+        error={errors.brief}
+      />
       <Pick
         label="Product"
         value={product}

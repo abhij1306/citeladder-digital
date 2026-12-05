@@ -1,6 +1,7 @@
 import {
   addDays,
   adBriefSchema,
+  generateAllowance,
   copyVariantsSchema,
   LIMITS,
   localDate,
@@ -80,7 +81,7 @@ export type AdDraftSummary = {
   readonly updatedAt: Date;
 };
 
-export async function createAdDraft(
+export function createAdDraft(
   db: Database,
   input: { readonly clientId: string; readonly actor: Actor; readonly draft: NewAdDraft },
 ): Promise<string> {
@@ -208,7 +209,7 @@ export async function saveCopy(db: Database, input: DraftScope & { readonly copy
       copyError: null,
       updatedAt: sql`now()`,
     })
-    .where(ownDraft(input));
+    .where(and(ownDraft(input), eq(adDrafts.copyState, "writing")));
 }
 
 export async function failCopy(db: Database, input: DraftScope & { readonly reason: string }): Promise<void> {
@@ -219,7 +220,7 @@ export async function failCopy(db: Database, input: DraftScope & { readonly reas
       copyError: input.reason.slice(0, LIMITS.externalTextBytes / 4),
       updatedAt: sql`now()`,
     })
-    .where(ownDraft(input));
+    .where(and(ownDraft(input), eq(adDrafts.copyState, "writing")));
 }
 
 export type NewAdAsset =
@@ -235,12 +236,20 @@ export type NewAdAsset =
       readonly costPaise: number;
     };
 
-export async function insertAdAssets(
+export type GenerationCap = { readonly config: MediaGeneratorConfig; readonly at: Date };
+
+export function insertAdAssets(
   db: Database,
-  input: DraftScope & { readonly actor: Actor; readonly assets: readonly NewAdAsset[] },
-): Promise<"saved" | "full"> {
-  if (input.assets.length === 0) return "saved";
+  input: DraftScope & { readonly actor: Actor; readonly assets: readonly NewAdAsset[]; readonly cap?: GenerationCap },
+): Promise<"saved" | "full" | "capped"> {
+  if (input.assets.length === 0) return Promise.resolve("saved");
   return db.transaction(async (tx) => {
+    if (input.cap !== undefined) {
+      await tx.select({ id: clients.id }).from(clients).where(eq(clients.id, input.clientId)).for("update");
+      const usage = await generationUsage(tx, { clientId: input.clientId, at: input.cap.at });
+      const allowance = generateAllowance(input.cap.config, usage);
+      if (allowance.kind !== "allowed" || allowance.candidates < input.assets.length) return "capped";
+    }
     await tx.select({ id: adDrafts.id }).from(adDrafts).where(ownDraft(input)).for("update");
     const [held] = await tx
       .select({ n: count() })
@@ -290,7 +299,7 @@ export async function draftAssetRoom(db: Database, scope: DraftScope): Promise<n
 
 export type AssetDecision = "accept" | "discard";
 
-export async function decideAdAsset(
+export function decideAdAsset(
   db: Database,
   input: {
     readonly clientId: string;
@@ -312,12 +321,17 @@ export async function decideAdAsset(
         ? { acceptedBy: input.actor.id, acceptedAt: sql`now()` }
         : { discardedAt: sql`now()` };
     const rows = await tx.update(adAssets).set(set).where(pending).returning({ draftId: adAssets.draftId });
-    if (rows.length === 0) return "not_found";
+    const draftId = rows[0]?.draftId;
+    if (draftId === undefined) return "not_found";
+    await tx
+      .update(adDrafts)
+      .set({ updatedAt: sql`now()` })
+      .where(ownDraft({ clientId: input.clientId, draftId }));
     await tx.insert(auditLog).values({
       actor: input.actor.email,
       verb: `ad_asset.${input.decision}`,
       target: `ad_asset:${input.clientId}:${input.assetId}`,
-      payload: { draft_id: rows[0]?.draftId },
+      payload: { draft_id: draftId },
     });
     return "decided";
   });
@@ -337,6 +351,7 @@ export async function adAssetRef(
 }
 
 export type NewAdItem = {
+  readonly id: string;
   readonly assetId: string;
   readonly primaryText: string;
   readonly headline: string;
@@ -347,7 +362,7 @@ export type NewAdItem = {
   readonly critique: string | null;
 };
 
-export async function addAdItem(
+export function addAdItem(
   db: Database,
   input: DraftScope & { readonly actor: Actor; readonly item: NewAdItem },
 ): Promise<"added" | "not_found" | "asset_not_ready" | "full"> {
@@ -452,7 +467,7 @@ export async function setMediaGenerator(db: Database, input: MediaGeneratorConfi
 }
 
 export async function generationUsage(
-  db: Database,
+  db: Pick<Database, "select">,
   input: { readonly clientId: string; readonly at: Date },
 ): Promise<GenerationUsage> {
   const [client] = await db.select({ tz: clients.timezone }).from(clients).where(eq(clients.id, input.clientId));

@@ -67,6 +67,11 @@ describe("mediaGeneratorSchema", () => {
     expect(mediaGeneratorSchema.safeParse({ ...api, kind: "mcp", tool: "generate_image" }).success).toBe(true);
     expect(mediaGeneratorSchema.safeParse({ ...api, secret_ref: "META_TOKEN" }).success).toBe(false);
   });
+
+  it("needs https except on the loopback host", () => {
+    expect(mediaGeneratorSchema.safeParse({ ...api, endpoint: "http://media.example.com" }).success).toBe(false);
+    expect(mediaGeneratorSchema.safeParse({ ...api, endpoint: "http://127.0.0.1:4733/media" }).success).toBe(true);
+  });
 });
 
 describe("checkPrompt", () => {
@@ -154,6 +159,17 @@ describe("rsaCsv", () => {
     );
     expect(lines[1]).toContain(`Sleep cooler,"Soft, washed cotton",King size quilts,`);
     expect(lines[1]).toContain(`"Cotton quilts, ""pre-washed""",Free delivery over ₹999`);
+  });
+
+  it("keeps spreadsheet formulas out of the cells", () => {
+    const result = rsaCsv({
+      headlines: ["=HYPERLINK(1)", "+Soft", "-Cool"],
+      descriptions: ["@Free", "Easy returns"],
+      finalUrl: "https://shop.example.com/p",
+    });
+    const row = result.kind === "ok" ? (result.csv.split("\r\n")[1] ?? "") : "";
+    expect(row).toContain(`'=HYPERLINK(1),'+Soft,'-Cool,`);
+    expect(row).toContain(`'@Free,Easy returns`);
   });
 
   it("says what is missing when too few fit", () => {

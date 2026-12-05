@@ -6,10 +6,10 @@ import {
   adGeneratePayloadSchema,
   type AdCopyResult,
   type AdGenerateResult,
+  type Logger,
 } from "@citeladder/core";
 import { assetStoreFromEnv } from "@citeladder/adapters/asset-store";
 import { createAdWriter } from "@citeladder/agent-runtime";
-import type { Logger } from "@citeladder/core";
 import type { Database } from "@citeladder/db";
 import { Worker, type ConnectionOptions } from "bullmq";
 import { runAdCopy, runAdGenerate, type AdJobDeps } from "./jobs.ts";

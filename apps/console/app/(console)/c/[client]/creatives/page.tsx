@@ -150,6 +150,8 @@ export default async function CreativesPage({ params }: Readonly<PageProps<"/c/[
   const view = creativesView(data, { clientId: client.id, timeZone: client.timezone });
   const filled = view.cards.length > 0;
   const sample = client.id === DEMO_CLIENT_SLUG ? " · Sample data" : "";
+  const draftsCard =
+    drafts.length === 0 ? null : <DraftsCard drafts={drafts} clientId={client.id} timeZone={client.timezone} />;
   return (
     <PageFrame
       header={
@@ -178,22 +180,25 @@ export default async function CreativesPage({ params }: Readonly<PageProps<"/c/[
               <CreativeTile key={card.key} card={card} />
             ))}
           </div>
-          {drafts.length === 0 ? null : <DraftsCard drafts={drafts} clientId={client.id} timeZone={client.timezone} />}
+          {draftsCard}
         </>
       ) : (
-        <Card>
-          <EmptyState
-            title={data.hasCreatives ? "No creative ran in the last 7 weeks" : "No creatives yet"}
-            action={
-              <Button asChild variant="primary">
-                <Link href={`/c/${client.id}/settings`}>Open Connections and agents</Link>
-              </Button>
-            }
-          >
-            Creative health compares each ad creative&apos;s weekly click rate. Cards fill in after the Meta or Google
-            Ads sync brings ad results.
-          </EmptyState>
-        </Card>
+        <>
+          <Card>
+            <EmptyState
+              title={data.hasCreatives ? "No creative ran in the last 7 weeks" : "No creatives yet"}
+              action={
+                <Button asChild variant="primary">
+                  <Link href={`/c/${client.id}/settings`}>Open Connections and agents</Link>
+                </Button>
+              }
+            >
+              Creative health compares each ad creative&apos;s weekly click rate. Cards fill in after the Meta or Google
+              Ads sync brings ad results.
+            </EmptyState>
+          </Card>
+          {draftsCard}
+        </>
       )}
     </PageFrame>
   );

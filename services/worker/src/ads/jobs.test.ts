@@ -26,14 +26,14 @@ const actor: Actor = { id: "7c1e2d3f-9b1f-4c55-8f3e-2a8d4f1c7e90", email: "marke
 const caps = { monthly_count_cap: 3, monthly_paise_cap: 100_000, cost_per_generation_paise: 5_000 };
 const API: ConnectedGenerator = {
   kind: "api",
-  endpoint: "http://mocks.test/media",
+  endpoint: "https://mocks.test/media",
   model: "mock-image-1",
   secret_ref: "MEDIA_GENERATOR_API_KEY",
   ...caps,
 };
 const MCP: ConnectedGenerator = {
   kind: "mcp",
-  endpoint: "http://mocks.test/media/mcp",
+  endpoint: "https://mocks.test/media/mcp",
   tool: "generate_image",
   model: "mock-mcp-image",
   secret_ref: "MEDIA_GENERATOR_TOKEN",

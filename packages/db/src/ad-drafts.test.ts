@@ -85,6 +85,9 @@ describe.skipIf(adminUrl === undefined)("ad drafts", () => {
     const draft = await adDraftById(database.db, { clientId: clientA, draftId });
     expect(draft?.copyState).toBe("ready");
     expect(draft?.copy?.headline.map((item) => item.text)).toEqual(["Sleep cooler", "Soft cotton", "King size"]);
+    await saveCopy(database.db, { clientId: clientA, draftId, copy: { ...COPY, headline: COPY.primary_text } });
+    const kept = await adDraftById(database.db, { clientId: clientA, draftId });
+    expect(kept?.copy?.headline.map((item) => item.text)).toEqual(["Sleep cooler", "Soft cotton", "King size"]);
   });
 
   it("marks generated assets, needs a person to accept them and counts them against the month", async () => {
@@ -114,7 +117,38 @@ describe.skipIf(adminUrl === undefined)("ad drafts", () => {
       paise: 10_000,
     });
     expect(await generationUsage(database.db, { clientId: clientB, at: new Date() })).toEqual({ count: 0, paise: 0 });
+    const capped = await insertAdAssets(database.db, {
+      clientId: clientA,
+      draftId,
+      actor,
+      cap: {
+        at: new Date(),
+        config: {
+          kind: "api",
+          endpoint: "https://media.example.com/v1",
+          model: "mock-image-1",
+          secret_ref: "MEDIA_GENERATOR_API_KEY",
+          monthly_count_cap: 2,
+          monthly_paise_cap: 100_000,
+          cost_per_generation_paise: 5_000,
+        },
+      },
+      assets: [
+        {
+          origin: "generated",
+          id: "0a5d1b8e-5555-4c55-8f3e-2a8d4f1c7e90",
+          kind: "image",
+          storageRef: `ad-assets/${clientA}/0a5d1b8e-5555-4c55-8f3e-2a8d4f1c7e90.png`,
+          generatorKind: "api",
+          model: "mock-image-1",
+          prompt: "A cotton quilt in morning light",
+          costPaise: 5_000,
+        },
+      ],
+    });
+    expect(capped).toBe("capped");
     const item = {
+      id: "0a5d1b8e-4444-4c55-8f3e-2a8d4f1c7e90",
       assetId: ASSET_B,
       primaryText: "Soft cotton",
       headline: "Sleep cooler",

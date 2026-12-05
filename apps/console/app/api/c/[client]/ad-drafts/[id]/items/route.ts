@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { adUtm, copyNote, LIMITS, preScore, withUtm, type CopyField } from "@citeladder/core";
 import { addAdItem, adHistory, draftChoices } from "@citeladder/db";
 import { NextResponse } from "next/server";
@@ -19,9 +20,10 @@ export async function POST(request: Request, context: RouteContext<"/api/c/[clie
     draftChoices(db, client.id),
   ]);
   const campaign = choices.campaigns.find((row) => row.ref === draft.campaignRef);
+  const id = randomUUID();
   const utm = adUtm({
     utmCampaign: campaign?.utmCampaign ?? draft.campaignRef.replace(":", "-"),
-    content: `draft-${draft.id.slice(0, 8)}-${draft.items.length + 1}`,
+    content: `ad-${id}`,
   });
   const url = withUtm(item.url, utm);
   if (Buffer.byteLength(url) > LIMITS.externalTextBytes) return problem("invalid", ["url"]);
@@ -30,6 +32,7 @@ export async function POST(request: Request, context: RouteContext<"/api/c/[clie
     draftId: draft.id,
     actor: actorOf(scoped.scope),
     item: {
+      id,
       assetId: item.asset_id,
       primaryText: item.primary_text,
       headline: item.headline,
@@ -50,7 +53,18 @@ export async function POST(request: Request, context: RouteContext<"/api/c/[clie
       ]),
     },
   });
-  if (outcome === "not_found") return problem("not_found");
-  if (outcome !== "added") return problem("invalid", ["asset_id"]);
-  return NextResponse.json({ outcome }, { status: 201 });
+  switch (outcome) {
+    case "added":
+      return NextResponse.json({ outcome, id }, { status: 201 });
+    case "not_found":
+      return problem("not_found");
+    case "full":
+      return problem("conflict");
+    case "asset_not_ready":
+      return problem("invalid", ["asset_id"]);
+    default: {
+      const unreachable: never = outcome;
+      return unreachable;
+    }
+  }
 }

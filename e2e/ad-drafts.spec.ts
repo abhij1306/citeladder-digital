@@ -1,3 +1,6 @@
+import { rm } from "node:fs/promises";
+import { homedir } from "node:os";
+import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import postgres from "postgres";
@@ -22,12 +25,39 @@ async function setGenerator(row: Record<string, string | number | boolean | null
   await sql.end();
 }
 
+type GeneratorRow = Record<string, unknown>;
+let savedGenerator: readonly GeneratorRow[] = [];
+
+function assetRoot(): string | null {
+  if ((process.env["BACKUP_S3_BUCKET"] ?? "").trim() !== "") return null;
+  const dir = (process.env["ASSET_LOCAL_DIR"] ?? "").trim();
+  return dir === "" ? join(homedir(), ".citeladder", "assets") : dir;
+}
+
 async function clearDrafts() {
   const sql = database();
+  const refs = await sql<{ storage_ref: string }[]>`select storage_ref from core.ad_assets where client_id = ${demo}`;
   await sql`delete from core.ad_draft_items where client_id = ${demo}`;
   await sql`delete from core.ad_assets where client_id = ${demo}`;
   await sql`delete from core.ad_drafts where client_id = ${demo}`;
+  await sql.end();
+  const root = assetRoot();
+  if (root !== null) await Promise.all(refs.map((row) => rm(join(root, row.storage_ref), { force: true })));
+}
+
+async function saveGenerator() {
+  const sql = database();
+  savedGenerator = await sql<GeneratorRow[]>`select * from core.media_generator`;
   await sql`delete from core.media_generator`;
+  await sql.end();
+  await clearDrafts();
+}
+
+async function restoreGenerator() {
+  await clearDrafts();
+  const sql = database();
+  await sql`delete from core.media_generator`;
+  for (const row of savedGenerator) await sql`insert into core.media_generator ${sql(row as Record<string, string>)}`;
   await sql.end();
 }
 
@@ -50,8 +80,8 @@ test.describe("Ad drafts on the demo client", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
   let draftUrl = "";
 
-  test.beforeAll(clearDrafts);
-  test.afterAll(clearDrafts);
+  test.beforeAll(saveGenerator);
+  test.afterAll(restoreGenerator);
 
   test("a draft gets Claude copy, an uploaded visual and a paused ad with no Generate control", async ({ page }) => {
     await signIn(page);

@@ -24,6 +24,6 @@ export async function POST(request: Request, context: RouteContext<"/api/c/[clie
     actor: actorOf(scoped.scope),
     assets: [{ origin: "upload", id, kind: assetKind(contentType), storageRef }],
   });
-  if (saved === "full") return problem("conflict");
+  if (saved !== "saved") return problem("conflict");
   return NextResponse.json({ id }, { status: 201 });
 }

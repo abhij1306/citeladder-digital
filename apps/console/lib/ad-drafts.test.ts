@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { critiqueOf, draftMeta, generatorView, newDraftSchema, rsaExport, uploadSchema } from "./ad-drafts";
+import {
+  base64Bytes,
+  critiqueOf,
+  draftMeta,
+  generatorView,
+  newDraftSchema,
+  rsaExport,
+  uploadSchema,
+} from "./ad-drafts";
 
 const api = {
   kind: "api" as const,
@@ -68,5 +76,13 @@ describe("ad draft views", () => {
     expect(newDraftSchema.safeParse({ ...draft, ad_set_id: "act_2" }).success).toBe(false);
     expect(uploadSchema.safeParse({ content_type: "image/png", data: "iVBORw0K" }).success).toBe(true);
     expect(uploadSchema.safeParse({ content_type: "text/html", data: "iVBORw0K" }).success).toBe(false);
+    expect(uploadSchema.safeParse({ content_type: "image/png", data: "A" }).success).toBe(false);
+    expect(uploadSchema.safeParse({ content_type: "image/png", data: "iVBORw0" }).success).toBe(false);
+  });
+
+  it("counts decoded bytes without the padding", () => {
+    expect(base64Bytes("iVBORw0K")).toBe(6);
+    expect(base64Bytes("iVBORw==")).toBe(4);
+    expect(base64Bytes("iVBORw0=")).toBe(5);
   });
 });
