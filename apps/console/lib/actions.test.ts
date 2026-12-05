@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { approveSchema, declineSchema } from "./action-decision-schema";
 import {
   boardView,
+  cellText,
   evidenceTables,
   findingLabel,
   formatWhen,
@@ -175,6 +176,39 @@ describe("Action detail view", () => {
     ]);
     expect(table?.rows[1]?.[2]).toEqual({ kind: "absent", reason: "not_measured" });
     expect(table?.source).toBe("Google Ads MCP (google_ads.impression_share)");
+  });
+
+  it("keeps a platform result's own figures beside its rows and formats a share column only when all of it is fractions", () => {
+    const tables = evidenceTables([
+      {
+        source: "google_ads",
+        call: "google_ads.impression_share",
+        result: {
+          customer_id: "1234567890",
+          total_lost_budget: 0.21,
+          campaigns: [
+            { name: "Search: brand", lost_budget: 0.6 },
+            { name: "PMax", lost_budget: 12 },
+          ],
+        },
+      },
+    ]);
+    expect(tables.map((table) => table.columns.map((column) => column.key))).toEqual([
+      ["customer_id", "total_lost_budget"],
+      ["name", "lost_budget"],
+    ]);
+    expect(tables[0]?.rows[0]).toEqual([
+      { kind: "shown", text: "1234567890" },
+      { kind: "shown", text: "21%" },
+    ]);
+    expect(tables[1]?.rows.map((row) => row[1])).toEqual([
+      { kind: "shown", text: "0.6" },
+      { kind: "shown", text: "12" },
+    ]);
+    expect(cellText("campaign_id", { platform: "meta", id: "1" })).toEqual({
+      kind: "shown",
+      text: JSON.stringify({ platform: "meta", id: "1" }),
+    });
   });
 
   it("renders evidence as tables with sources and the timeline newest first", () => {

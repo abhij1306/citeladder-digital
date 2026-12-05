@@ -1,6 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
+import { z } from "zod";
 import { checkScreen, DEMO, SHOT_THEMES, SHOT_WIDTHS, signIn, withSql, type Screen } from "./final-screens.ts";
 
+const createdSchema = z.object({ id: z.uuid() });
 const BRIEF = "Cotton AC blankets that stay cool on summer nights.";
 
 async function newDraft(page: Page): Promise<string> {
@@ -15,10 +17,7 @@ async function newDraft(page: Page): Promise<string> {
     },
   });
   expect(created.status()).toBe(201);
-  const body: unknown = await created.json();
-  const id = typeof body === "object" && body !== null && "id" in body ? String(body.id) : "";
-  expect(id).not.toBe("");
-  return id;
+  return createdSchema.parse(await created.json()).id;
 }
 
 function dropDraft(id: string) {

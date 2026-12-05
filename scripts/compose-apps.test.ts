@@ -25,7 +25,7 @@ const composeSchema = z.object({
 const packageSchema = z.object({ name: z.string(), scripts: z.record(z.string(), z.string()).optional() });
 
 const appSources = { console: "apps/console", worker: "services/worker" } as const;
-const ENGINE_URL_READ = /env\[\s*"([A-Z0-9]+)_BASE_URL"\s*\]/g;
+const ENGINE_URL_READ = /env(?:\[\s*["'`]|\.)([A-Z0-9]+)_BASE_URL\b/g;
 const ADAPTER_IMPORT = /@citeladder\/adapters\/([a-z0-9-]+)/g;
 
 function sourceFiles(dir: string): string[] {

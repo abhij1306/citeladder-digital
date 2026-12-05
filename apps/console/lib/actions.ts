@@ -396,55 +396,75 @@ const numeric = z.union([z.number(), z.string().regex(/^-?\d+(\.\d+)?$/)]).trans
 const SHARE_KEY = /(^|_)(share|lost_budget|lost_rank)$/;
 const ID_KEY = /(^|_)id$/;
 
-export function cellText(column: string, value: unknown): Display {
+type ColumnFormat = "id" | "money" | "share" | "number" | "text";
+
+export function cellText(column: string, value: unknown, format: ColumnFormat = formatOf(column, [value])): Display {
   if (value === null || value === undefined) return { kind: "absent", reason: "not_measured" };
-  if (ID_KEY.test(column)) return shown(String(value));
+  if (format === "id" && (typeof value === "string" || typeof value === "number")) return shown(String(value));
   const number = numeric.safeParse(value);
-  if (number.success && MONEY_KEY.test(column)) return shown(formatInr(number.data));
-  if (number.success && SHARE_KEY.test(column) && Math.abs(number.data) <= 1) {
-    return shown(`${Math.round(number.data * 100)}%`);
+  if (number.success && format === "money") return shown(formatInr(number.data));
+  if (number.success && format === "share") return shown(`${Math.round(number.data * 100)}%`);
+  if (number.success && format !== "id") {
+    return shown(Number.isInteger(number.data) ? formatCount(number.data) : String(number.data));
   }
-  if (number.success) return shown(Number.isInteger(number.data) ? formatCount(number.data) : String(number.data));
   return shown(typeof value === "string" || typeof value === "boolean" ? String(value) : JSON.stringify(value));
+}
+
+function formatOf(column: string, values: readonly unknown[]): ColumnFormat {
+  if (ID_KEY.test(column)) return "id";
+  const present = values.filter((value) => value !== null && value !== undefined);
+  const numbers = present.map((value) => numeric.safeParse(value));
+  if (present.length === 0 || numbers.some((number) => !number.success)) return "text";
+  if (MONEY_KEY.test(column)) return "money";
+  const fractions = numbers.every((number) => number.success && Math.abs(number.data) <= 1);
+  return SHARE_KEY.test(column) && fractions ? "share" : "number";
 }
 
 function tableOf(
   records: readonly Readonly<Record<string, unknown>>[],
   meta: { key: string; source: string },
 ): EvidenceTable {
-  const columns = [...new Set(records.flatMap((record) => Object.keys(record)))];
-  const isNumeric = (column: string) => {
-    const values = records.map((record) => record[column]).filter((value) => value !== null && value !== undefined);
-    return !ID_KEY.test(column) && values.length > 0 && values.every((value) => numeric.safeParse(value).success);
-  };
+  const columns = [...new Set(records.flatMap((record) => Object.keys(record)))].map((key) => ({
+    key,
+    format: formatOf(
+      key,
+      records.map((record) => record[key]),
+    ),
+  }));
   return {
     ...meta,
-    columns: columns.map((column) => ({ key: column, label: humanize(column), numeric: isNumeric(column) })),
-    rows: records.map((record) => columns.map((column) => cellText(column, record[column]))),
+    columns: columns.map((column) => ({
+      key: column.key,
+      label: humanize(column.key),
+      numeric: column.format !== "id" && column.format !== "text",
+    })),
+    rows: records.map((record) => columns.map((column) => cellText(column.key, record[column.key], column.format))),
   };
 }
 
-const recordSchema = z.record(z.string(), z.unknown());
+const rowsSchema = z.array(z.record(z.string(), z.unknown())).min(1);
 
 function scalars(record: Readonly<Record<string, unknown>>): Record<string, unknown> {
   return Object.fromEntries(Object.entries(record).filter(([, value]) => value === null || typeof value !== "object"));
 }
 
-function platformRecords(result: Readonly<Record<string, unknown>>): Record<string, unknown>[] {
-  for (const value of Object.values(result)) {
-    const rows = z.array(recordSchema).min(1).safeParse(value);
-    if (rows.success) return rows.data.map(scalars);
-  }
-  return [scalars(result)];
+function platformTables(result: Readonly<Record<string, unknown>>, meta: { key: string; source: string }) {
+  const summary = scalars(result);
+  const lists = Object.entries(result).flatMap(([name, value]) => {
+    const rows = rowsSchema.safeParse(value);
+    return rows.success ? [{ name, rows: rows.data.map(scalars) }] : [];
+  });
+  const tables = lists.map((list) => tableOf(list.rows, { ...meta, key: `${meta.key}-${list.name}` }));
+  return Object.keys(summary).length > 0 || tables.length === 0 ? [tableOf([summary], meta), ...tables] : tables;
 }
 
 export function evidenceTables(evidence: readonly Evidence[]): EvidenceTable[] {
-  return evidence.map((item, index) => {
+  return evidence.flatMap((item, index) => {
     const key = `${item.source}-${index}`;
     if (item.source === "sql") {
-      return tableOf(item.snapshot, { key, source: `${SOURCE_NAMES.sql} (${formatCount(item.rows)} rows)` });
+      return [tableOf(item.snapshot, { key, source: `${SOURCE_NAMES.sql} (${formatCount(item.rows)} rows)` })];
     }
-    return tableOf(platformRecords(item.result), { key, source: `${SOURCE_NAMES[item.source]} (${item.call})` });
+    return platformTables(item.result, { key, source: `${SOURCE_NAMES[item.source]} (${item.call})` });
   });
 }
 

@@ -316,17 +316,19 @@
     animation: cl-pulse 1.6s ease-in-out infinite;
   }
 
-  .edge-fade-x {
-    --edge-fade: 32px;
-    mask-image: linear-gradient(
-      to right,
-      transparent,
-      #000 var(--edge-fade-start),
-      #000 calc(100% - var(--edge-fade-end)),
-      transparent
-    );
-    animation: cl-edge-fade linear both;
-    animation-timeline: scroll(x self);
+  @supports (animation-timeline: scroll()) {
+    .edge-fade-x {
+      --edge-fade: 32px;
+      mask-image: linear-gradient(
+        to right,
+        transparent,
+        #000 var(--edge-fade-start),
+        #000 calc(100% - var(--edge-fade-end)),
+        transparent
+      );
+      animation: cl-edge-fade linear both;
+      animation-timeline: scroll(x self);
+    }
   }
 
   .primary-depth {
