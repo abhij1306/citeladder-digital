@@ -116,8 +116,10 @@ const COPY_RULES = [
   "For each variant add a short note when it breaks a rule of the brief (first line too long, offer missing, objection not answered), else null.",
 ].join("\n");
 
-const PROMPT_RULES =
-  "Write one image generation prompt for a Meta ad from the brief and product facts. Describe the scene, light and product. No real people's faces or likeness, no brands or logos, no copyrighted characters, no text in the image.";
+const PROMPT_RULES = [
+  "Write one image generation prompt for a Meta ad from the brief and product facts. Describe the scene, light and product. No real people's faces or likeness, no brands or logos, no copyrighted characters, no text in the image.",
+  `Keep the prompt under ${LIMITS.adPromptChars - LIMITS.adPromptChars / 5} characters; it is refused above ${LIMITS.adPromptChars}.`,
+].join("\n");
 
 const variantJson = {
   type: "array",
@@ -136,7 +138,7 @@ const COPY_SCHEMA = {
 };
 const PROMPT_SCHEMA = {
   type: "object",
-  properties: { prompt: { type: "string" } },
+  properties: { prompt: { type: "string", maxLength: LIMITS.adPromptChars } },
   required: ["prompt"],
   additionalProperties: false,
 };

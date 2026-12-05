@@ -2,7 +2,7 @@
 
 Date: 2026-12-05 (final acceptance re-run on `main` at c01604d plus PR-final-acceptance-2; same results as the first run on 0a1ffce). Harness: `packages/agents/src/bin/run-scenarios.ts` (`pnpm eval`), quality bar from `docs/03-ai-layer.md`: at least 80 % of expected fingerprints found, 0 invalid Actions, every run within its check's token budget. CI runs the fake runtime and must stay at 100 %.
 
-Live eval: skipped: no key (ANTHROPIC_API_KEY is not set in the build session). Instructions were not tuned against a model; they stay as written in PR-09/PR-10 (checks), PR-29/PR-30 (skills) and PR-32 (`competitor_ads`).
+Live eval (2026-12-05, with the owner's key): partial. The two ad writer scenarios ran against real Claude and pass (see "Managed runtime"). The 10 checks and 6 skills did not run live: the managed agents call the MCP servers from Anthropic's network, and the build session could not expose public URLs for them. Check and skill instructions are still untuned against a model.
 
 ## Fake runtime (CI)
 
@@ -52,6 +52,40 @@ Bar met: yes
 | skill:search_term_waste | positive | positive | ok | 1/1 | - | 0 | 922 / 100000 | pass |
 | writer:ad_copy | cool_quilts | positive | ok | 0/0 | - | 0 | 340 / 20000 | pass |
 | writer:ad_prompt | balcony_light | positive | ok | 0/0 | - | 0 | 142 / 20000 | pass |
+
+## Managed runtime (2026-12-05)
+
+Run from the build session on `main` at a7955cb, `ANTHROPIC_API_KEY` set from the owner's key for the eval commands only.
+
+### Checks and skills: not run
+
+`AGENT_RUNTIME=managed pnpm --filter @citeladder/agents run eval -- --live` printed:
+
+```
+Runtime: managed
+Live eval skipped: the managed runtime reaches this machine's servers through public URLs; set ACTIONS_MCP_URL, WAREHOUSE_MCP_URL, MOCKS_BASE_URL, ACTIONS_MCP_PORT, WAREHOUSE_MCP_PORT, MOCKS_PORT (each URL forwarding to its port here).
+```
+
+The cloud build session has no inbound route, and opening a public tunnel from it was not allowed. The `@live` smoke test (`packages/agent-runtime/src/live.test.ts`) needs `LIVE_MOCKS_PUBLIC_URL` for the same reason and was skipped. So for the 10 checks and 6 skills there is no live pass rate, fingerprint count, invalid-Action count or token use yet. Run them on a machine with a tunnel (steps below).
+
+### Ad writers: run live
+
+The writer scenarios use no MCP tools, so they ran through `ManagedAgentsRuntime.runWriter` and `runWriterScenario` (the harness's writer path) directly, one scenario at a time. The API key was accepted (`GET /v1/models` 200).
+
+First run found a real defect: `writer:ad_prompt` / `balcony_light` failed with "the prompt answer did not fit". Claude wrote a 1,150-character prompt; `promptSchema` refuses more than `LIMITS.adPromptChars` (1,000), and neither the rules nor the answer schema told the model the limit. Fixed in `packages/agent-runtime/src/ad-writer.ts`: the prompt rules ask for under 800 characters and say it is refused above 1,000, and the answer schema sets `maxLength` 1,000 (unit test added). Then three more runs:
+
+| Run | Scenario | Status | Tokens / budget | Cost (list) | Seconds | Result |
+| --- | --- | --- | --- | --- | --- | --- |
+| before fix | writer:ad_copy / cool_quilts | ok | 4633 / 20000 | $0.02 | 11 | pass |
+| before fix | writer:ad_prompt / balcony_light | ok | 1346 / 20000 | $0.01 | 6 | fail: prompt over 1,000 characters |
+| 1 | writer:ad_copy / cool_quilts | ok | 1917 / 20000 | $0.02 | 11 | pass |
+| 1 | writer:ad_prompt / balcony_light | ok | 1259 / 20000 | $0.01 | 5 | pass |
+| 2 | writer:ad_copy / cool_quilts | ok | 2011 / 20000 | $0.02 | 12 | pass |
+| 2 | writer:ad_prompt / balcony_light | ok | 570 / 20000 | under $0.01 | 4 | pass |
+| 3 | writer:ad_copy / cool_quilts | ok | 1872 / 20000 | $0.02 | 11 | pass |
+| 3 | writer:ad_prompt / balcony_light | ok | 598 / 20000 | under $0.01 | 5 | pass |
+
+After the fix: 6/6 writer runs pass, no competitor named, every run under 11 % of its 20,000-token budget. Writers raise no Actions and have no fingerprints, so the quality bar's fingerprint and invalid-Action parts do not apply to them.
 
 ## Running the live eval after handover
 

@@ -2,6 +2,7 @@ import { copyVariantsSchema, LIMITS } from "@citeladder/core";
 import { describe, expect, it } from "vitest";
 import { createAdWriter, fakeAdWriterScript, fakeCopy, fakePrompt, type WriterRunRecord } from "./ad-writer.ts";
 import { createFakeRuntime, type FakeWriterScriptSource } from "./fake.ts";
+import type { RunWriterInput } from "./types.ts";
 
 const SECRET = "test-only-run-token-secret-0123456789abcdef";
 const input = {
@@ -82,5 +83,25 @@ describe("ad writer", () => {
     const { writer, records } = writerWith(fakeAdWriterScript);
     expect(await writer.writePrompt({ ...input, note: "Morning light on a balcony." })).toBe(expected);
     expect(records[0]?.task).toBe("ad_prompt");
+  });
+
+  it("tells the model the prompt length limit in the rules and the answer schema", async () => {
+    const runtime = createFakeRuntime({ secret: SECRET, scripts: () => undefined, writerScripts: fakeAdWriterScript });
+    const seen: RunWriterInput[] = [];
+    const writer = createAdWriter(
+      {
+        ...runtime,
+        runWriter: (writerInput) => {
+          seen.push(writerInput);
+          return runtime.runWriter(writerInput);
+        },
+      },
+      { onRun: async () => undefined },
+    );
+    await writer.writePrompt({ ...input, note: null });
+    expect(seen[0]?.instructions).toContain(`refused above ${LIMITS.adPromptChars}`);
+    expect(seen[0]?.outputSchema).toMatchObject({
+      properties: { prompt: { maxLength: LIMITS.adPromptChars } },
+    });
   });
 });
