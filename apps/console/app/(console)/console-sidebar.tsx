@@ -26,6 +26,7 @@ import {
   Plug,
   Receipt,
   ShieldCheck,
+  Store,
   Sparkles,
   Users,
   WandSparkles,
@@ -57,6 +58,7 @@ const groups: readonly { readonly label: string; readonly sections: readonly Sec
     sections: [
       { kind: "page", path: "revenue", label: "Revenue truth", icon: Receipt },
       { kind: "page", path: "products", label: "Products", icon: Package },
+      { kind: "page", path: "marketplaces", label: "Marketplaces", icon: Store },
       { kind: "page", path: "creatives", label: "Creatives", icon: Image },
       { kind: "page", path: "skills", label: "Skills", icon: WandSparkles },
       { kind: "page", path: "competitor-ads", label: "Competitor ads", icon: Binoculars },

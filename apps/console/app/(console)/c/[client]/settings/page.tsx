@@ -1,5 +1,13 @@
-import { CHECK_KEYS, LIMITS, localDate, zonedMidnight } from "@citeladder/core";
-import { agentBoard, clientConnections, type AgentRow, type ConnectionList, type ConnectionRow } from "@citeladder/db";
+import { CHECK_KEYS, formatLocalDate, LIMITS, localDate, zonedMidnight } from "@citeladder/core";
+import {
+  agentBoard,
+  clientConnections,
+  marketplaceDataDays,
+  type AgentRow,
+  type ChannelDay,
+  type ConnectionList,
+  type ConnectionRow,
+} from "@citeladder/db";
 import {
   Badge,
   Card,
@@ -30,6 +38,7 @@ import {
   shortDate,
   shortDateTime,
 } from "@/lib/settings";
+import { CHANNEL_LEVELS, channelName } from "@/lib/marketplaces";
 import { AddConnection } from "./add-connection";
 import { AgentsCard, type AgentView } from "./agents-card";
 
@@ -120,17 +129,56 @@ function ConnectionsTable({ rows, timeZone }: Readonly<{ rows: readonly Connecti
   );
 }
 
+function SalesChannelsCard({ days }: Readonly<{ days: readonly ChannelDay[] }>) {
+  return (
+    <Card aria-labelledby="sales-channels-title">
+      <CardHeader
+        titleId="sales-channels-title"
+        title="Sales channels"
+        meta="Level of access and the newest day of data"
+      />
+      <CardFlush>
+        <Table minWidth={720} label="Sales channel levels">
+          <TableHeader>
+            <TableRow className="hover:bg-transparent">
+              <TableHead identity>Channel</TableHead>
+              <TableHead>Level</TableHead>
+              <TableHead>Through</TableHead>
+              <TableHead>Last data</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {days.map((row) => (
+              <TableRow key={row.channel}>
+                <TableCell identity>
+                  <Text variant="label">{channelName(row.channel)}</Text>
+                </TableCell>
+                <TableCell className="whitespace-nowrap">{CHANNEL_LEVELS[row.channel].level}</TableCell>
+                <TableCell>
+                  <Text tone="secondary">{CHANNEL_LEVELS[row.channel].detail}</Text>
+                </TableCell>
+                <TableCell className="whitespace-nowrap tabular-nums">{formatLocalDate(row.lastOn)}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </CardFlush>
+    </Card>
+  );
+}
+
 export default async function SettingsPage({ params }: Readonly<PageProps<"/c/[client]/settings">>) {
   const [client, viewer] = await Promise.all([requireClient((await params).client), requireUser()]);
   const now = new Date();
   const db = database();
-  const [connections, board] = await Promise.all([
+  const [connections, board, channelDays] = await Promise.all([
     clientConnections(db, client.id),
     agentBoard(db, {
       clientId: client.id,
       since: new Date(now.getTime() - LIMITS.agentStatsDays * DAY_MS),
       todayFrom: zonedMidnight(localDate(now, client.timezone), client.timezone),
     }),
+    marketplaceDataDays(db, { clientId: client.id, timeZone: client.timezone }),
   ]);
   const admin = viewer.user.role === "admin";
   const agents = [...board.agents]
@@ -165,6 +213,7 @@ export default async function SettingsPage({ params }: Readonly<PageProps<"/c/[c
           </CardFlush>
         )}
       </Card>
+      {channelDays.length === 0 ? null : <SalesChannelsCard days={channelDays} />}
       <AgentsCard clientId={client.id} agents={agents} canToggle={admin} />
     </PageFrame>
   );

@@ -2,7 +2,7 @@
 
 One row per merged PR (GitHub number in brackets). Builders add their row inside their own PR. The PR plan is in `docs/10-plan.md`; details of each PR are in its description on GitHub.
 
-**Current milestone:** M7 (Marketplaces), MP-1 and MP-4 merged. M0 to M6 passed; final acceptance passed 2026-12-05.
+**Current milestone:** M7 (Marketplaces), MP-1 to MP-6 merged; M7 gate next. M0 to M6 passed; final acceptance passed 2026-12-05.
 
 | PR | Date | Summary |
 | --- | --- | --- |
@@ -77,3 +77,4 @@ None.
 | M6 | 2026-12-05 | Passed; final acceptance items 1 to 6 passed on `main` c01604d (1,008 tests, 81 e2e, eval 34/34, nightly install run 47496716502) |
 | MP-3 | 2026-12-05 | T082: `amazonAds` adapter (LWA; campaigns, keywords, targets, negatives; campaign, keyword, target, search-term and product reports; approved negative, bid, pause and budget writes with a state re-check), executor `amazon_ads` (negatives, bids, pause, budget shift; drift aborts with a note), `marketplace_ads` check (daily 06:30) with positive and negative scenarios and measurement queries `search_term_waste`, `campaign_acos`, mock Ads API routes, connection kind `amazon_ads` (migration 0012). Eval 36/36; 12 demo Actions unchanged. Deferred: `ingest_amazon_ads` report pull |
 | MP-5 (#61) | 2026-12-05 | T084: `profit_by_product` per channel after fees and ads (pause single-product marketplace campaigns or reprice on the channel), `feed_audit` listing audit (price parity, missing/inactive/out-of-stock listings, thin content), new `stock_cover` check (migration 0013), `budget_anomalies` on Amazon spend and ACoS, Keyword audit and Search-term waste read Amazon terms, new `channel_mix` skill, optional `channel` on `fix_price`/`fix_listing`, measurement queries `channel_product_margin`, `channel_units`; demo loads channel data before checks; test that revenue truth reads never change with marketplace sales. Eval 48/48 fake; demo Actions still 12 |
+| MP-6 (#62) | 2026-12-05 | T085: Marketplaces screen `/c/[client]/marketplaces` (per-channel cards: sales, fees, ad spend, margin after fees and ads, stock-outs, last data date; tabs Products by channel, Ads, Listing health, Imports), upload page with rejected rows and missing periods (`POST /api/c/:client/report-imports` on `importReport`), Channel menu on Home, Products and Revenue truth (marketplace ad sales labelled attributed by the marketplace), Sales channels card on Connections with level and last data date; e2e `marketplaces.spec.ts` (Kelp on Amazon −₹5,089, malformed Blinkit report reasons, axe, light/dark, 390). Deferred: none |
