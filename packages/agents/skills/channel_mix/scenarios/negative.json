@@ -1,0 +1,25 @@
+{
+  "kind": "negative",
+  "description": "No channel took an order in the period, so there is nothing to compare",
+  "as_of": "2026-12-01",
+  "inputs": {
+    "period_days": 30
+  },
+  "fixture": [],
+  "calls": [
+    {
+      "server": "warehouse",
+      "tool": "sql.query",
+      "arguments": {
+        "sql": "select channel, orders, units, revenue_paise, round((100 * revenue_share)::numeric, 1) as revenue_share_pct, fees_paise, ad_spend_paise, margin_paise, round(100.0 * margin_paise / nullif(revenue_paise, 0), 1) as margin_pct, out_of_stock_listings, last_order_on from v_channel_mix(date '2026-12-01' - 30, date '2026-12-01', 'Asia/Kolkata')"
+      }
+    }
+  ],
+  "actions": [],
+  "expected_fingerprints": [],
+  "report": {
+    "answer": "No sales channel took an order in the period, so there is no channel mix to compare yet.",
+    "findings": [],
+    "caveats": ["Marketplace sales appear once the channel is connected or its portal reports are uploaded."]
+  }
+}

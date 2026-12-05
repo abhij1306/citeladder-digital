@@ -24,6 +24,16 @@
       }
     },
     {
+      "server": "actions",
+      "tool": "actions.list_open",
+      "arguments": {
+        "check": "profit_by_product"
+      },
+      "expect": {
+        "count": 0
+      }
+    },
+    {
       "server": "warehouse",
       "tool": "sql.query",
       "arguments": {

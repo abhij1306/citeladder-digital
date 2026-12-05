@@ -95,6 +95,7 @@ export const CHECK_KEYS = [
   "incrementality_plan",
   "competitor_ads",
   "marketplace_ads",
+  "stock_cover",
 ] as const;
 export type CheckKey = (typeof CHECK_KEYS)[number];
 
@@ -120,6 +121,17 @@ export type MarketplaceChannel = (typeof MARKETPLACE_CHANNELS)[number];
 
 export const SALES_CHANNELS = ["shopify", ...MARKETPLACE_CHANNELS] as const;
 export type SalesChannel = (typeof SALES_CHANNELS)[number];
+
+export const SALES_CHANNEL_NAMES: Readonly<Record<SalesChannel, string>> = {
+  shopify: "Shopify",
+  amazon: "Amazon",
+  flipkart: "Flipkart",
+  blinkit: "Blinkit",
+  zepto: "Zepto",
+  instamart: "Instamart",
+  myntra: "Myntra",
+  nykaa: "Nykaa",
+};
 
 export const MARKETPLACE_AD_PLATFORMS = ["amazon_ads", "flipkart_ads"] as const;
 export type MarketplaceAdPlatform = (typeof MARKETPLACE_AD_PLATFORMS)[number];

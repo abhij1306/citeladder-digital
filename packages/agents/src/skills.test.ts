@@ -19,9 +19,10 @@ const termsEvidence = {
 };
 
 describe("skill catalog", () => {
-  it("installs the six skills of the first set as folders", () => {
+  it("installs the first set and the channel mix skill as folders", () => {
     expect([...catalog.keys()]).toEqual([
       "campaign_post_mortem",
+      "channel_mix",
       "client_month_report",
       "keyword_audit",
       "landing_page_check",
@@ -30,12 +31,13 @@ describe("skill catalog", () => {
     ]);
   });
 
-  it("keeps the client month report free of Actions and every other positive scenario raising one", () => {
+  it("keeps the report-only skills free of Actions and every other positive scenario raising one", () => {
     for (const skill of skills) {
       const raised = skill.scenarios.flatMap((scenario) => scenario.expected_fingerprints);
       expect(raised.length > 0).toBe(skill.meta.raises_actions);
     }
     expect(catalog.get("client_month_report")?.meta.raises_actions).toBe(false);
+    expect(catalog.get("channel_mix")?.meta.raises_actions).toBe(false);
   });
 
   it("refuses scenarios that do not match whether the skill raises Actions", () => {
@@ -62,7 +64,7 @@ describe("skill catalog", () => {
   });
 
   it.each(skills)("$key has a positive and a negative scenario whose inputs parse", (skill) => {
-    expect(skill.scenarios.map((scenario) => scenario.kind).toSorted()).toEqual(["negative", "positive"]);
+    expect([...new Set(skill.scenarios.map((scenario) => scenario.kind))].toSorted()).toEqual(["negative", "positive"]);
     for (const scenario of skill.scenarios) {
       expect(skillInputValuesSchema(skill.inputs).safeParse(scenario.inputs).success).toBe(true);
     }

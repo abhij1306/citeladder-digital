@@ -1,6 +1,6 @@
 {
   "title": "Search-term waste",
-  "description": "Google search terms with spend and no conversions in the period, and the negative keywords to add.",
+  "description": "Google and Amazon search terms with spend and no conversions or attributed orders in the period, and the negative keywords to add.",
   "check_key": "paid_vs_ai_answers",
-  "version": 1
+  "version": 2
 }

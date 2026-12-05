@@ -1,0 +1,39 @@
+{
+  "kind": "negative",
+  "description": "Amazon holds 120 AC blankets (40 days of cover) and the store holds 40 ZOLA sets: nothing runs short",
+  "as_of": "2026-12-01",
+  "fixture": [
+    "insert into products (product_id, title, handle, mrp_paise, cost_paise, stock, status) values ('8000000107', 'Knitted cotton AC blanket, double', 'knitted-cotton-ac-blanket-double', 179900, 89802, 340, 'active'), ('8000000108', 'ZOLA Natural Melange knitted king bed cover set (6 pcs)', 'zola-natural-melange-king', 1299900, 756997, 40, 'active')",
+    "insert into listings (channel, product_id, channel_product_id, price_paise, mrp_paise, stock, status, available, title, bullet_points, image_count, observed_at) values ('amazon', '8000000107', 'B0DHT00007', 169900, 179900, 120, 'active', true, 'Knitted cotton AC blanket, double', array['feature 1', 'feature 2', 'feature 3', 'feature 4', 'feature 5']::text[], 7, timestamptz '2026-11-30 16:30:00+00')",
+    "insert into campaigns (platform, campaign_id, name, objective, status, daily_budget_paise) values ('amazon_ads', '310000000002', 'SP | AC blanket | auto', 'SPONSORED_PRODUCTS', 'ENABLED', 40000)",
+    "insert into ad_daily (platform, campaign_id, ad_id, date, spend_paise, impressions, clicks, platform_orders, platform_revenue_paise, product_id) select 'amazon_ads', '310000000002', '320000000002', date '2026-11-16' + g, 30000, 3800, 21, 1, 169900, '8000000107' from generate_series(1, 14) g",
+    "insert into orders (order_id, created_at, total_paise, financial_status, channel) select 'amz-ac-' || g, timestamptz '2026-11-17 04:00:00+00' + ((g - 1) % 14) * interval '1 day', 169900, 'paid', 'amazon' from generate_series(1, 42) g",
+    "insert into order_lines (order_id, line_no, product_id, qty, price_paise) select order_id, 1, '8000000107', 1, total_paise from orders where order_id like 'amz-ac-%'",
+    "insert into orders (order_id, created_at, total_paise, financial_status, channel) select 'shp-zola-' || g, timestamptz '2026-11-18 05:00:00+00' + (g * 2) * interval '1 day', 1299900, 'paid', 'shopify' from generate_series(1, 6) g",
+    "insert into order_lines (order_id, line_no, product_id, qty, price_paise) select order_id, 1, '8000000108', 1, total_paise from orders where order_id like 'shp-zola-%'"
+  ],
+  "calls": [
+    {
+      "server": "actions",
+      "tool": "actions.list_open",
+      "arguments": {
+        "check": "stock_cover"
+      },
+      "expect": {
+        "count": 0
+      }
+    },
+    {
+      "server": "warehouse",
+      "tool": "sql.query",
+      "arguments": {
+        "sql": "select s.channel, s.product_id, s.title, s.stock, s.units_sold, round(s.days_cover::numeric, 1) as days_cover, s.ads_running, p.stock as own_stock from v_stock_cover(date '2026-12-01', 14) s join products p on p.product_id = s.product_id where s.units_sold >= 5 and s.days_cover < 10 order by s.days_cover, s.channel limit 20"
+      },
+      "expect": {
+        "row_count": 0
+      }
+    }
+  ],
+  "actions": [],
+  "expected_fingerprints": []
+}

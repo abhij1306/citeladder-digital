@@ -22,7 +22,7 @@ Money is integer paise (₹1 = 100 paise). An Amazon campaign is written `amazon
 
 ## Method
 
-1. Call `actions.list_open` with `check: "marketplace_ads"`. Never raise a fingerprint that is already open.
+1. Call `actions.list_open` with `check: "marketplace_ads"`. Never raise a fingerprint that is already open. Then call it with `check: "profit_by_product"`: a campaign named in an open `profit_by_product` pause is already handled there; raise nothing on it.
 2. Search terms with spend and no sales in the window:
 
    ```sql

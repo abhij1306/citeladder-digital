@@ -3,6 +3,7 @@ import {
   display,
   formatInr,
   LIMITS,
+  SALES_CHANNEL_NAMES,
   type ActionStatus,
   type Display,
   type Evidence,
@@ -236,6 +237,13 @@ function budgetRows(
   ];
 }
 
+function productRows(proposal: Extract<Proposal, { type: "fix_listing" | "fix_price" }>): Row[] {
+  const product = { label: "Product", value: shown(proposal.product_id) };
+  return proposal.channel === undefined
+    ? [product]
+    : [product, { label: "Channel", value: shown(SALES_CHANNEL_NAMES[proposal.channel]) }];
+}
+
 function changeRows(proposal: Proposal, campaigns: ReadonlyMap<string, CampaignInfo>): Row[] {
   switch (proposal.type) {
     case "budget_shift":
@@ -245,13 +253,10 @@ function changeRows(proposal: Proposal, campaigns: ReadonlyMap<string, CampaignI
     case "resume_ads":
       return proposal.targets.map((ref) => ({ label: campaignLabel(ref, campaigns), value: shown("Resume") }));
     case "fix_listing":
-      return [
-        { label: "Product", value: shown(proposal.product_id) },
-        { label: "Fix", value: shown(proposal.fields.join(", ")) },
-      ];
+      return [...productRows(proposal), { label: "Fix", value: shown(proposal.fields.join(", ")) }];
     case "fix_price":
       return [
-        { label: "Product", value: shown(proposal.product_id) },
+        ...productRows(proposal),
         { label: "Price", value: shown(`${formatInr(proposal.current_paise)} → ${formatInr(proposal.target_paise)}`) },
       ];
     case "bid_change":
