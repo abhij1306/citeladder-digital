@@ -7,7 +7,7 @@ Conventions:
 - The install directory is `/opt/citeladder-digital` (`--dir` on every script changes it). Settings live in `/opt/citeladder-digital/.env` (mode 600).
 - Commands run as root from the repository checkout that was used to install.
 - `deploy/apps.sh` wraps `docker compose` for the production stack: `up`, `build`, `pull`, `down`, `exec`, `restart`, `ps`, `logs`, `config`.
-- `<slug>` is the client id (`[a-z0-9_]`, 2 to 32 characters). `<SLUG>` is the same id in upper case, used as an env suffix: client `acme_home` uses `META_PAGE_ID_ACME_HOME`.
+- `<slug>` is the client id (`[a-z0-9_]`, 2 to 32 characters). `<SLUG>` is the same id in upper case, used as an env suffix: client `acmehome` uses `META_PAGE_ID_ACMEHOME`. Use lowercase letters and digits only: the engine bootstrap rejects underscores, and the Console rejects hyphens.
 - Never paste a token on the command line. Read it into a variable first: `read -rs T` (then paste and press Enter), and pipe `"$T"` into the command.
 
 ## Everyday checks
@@ -36,7 +36,7 @@ The first admin comes from `ADMIN_EMAIL`. `db:migrate` creates it on every start
      --client <slug> --env-file /opt/citeladder-digital/.env --non-interactive
    ```
 
-   List only the engines in `ENGINES`. The script is safe to re-run. It writes `TWENTY_API_KEY_<SLUG>`, `CHATWOOT_ACCOUNT_ID_<SLUG>` and `POSTIZ_API_KEY_<SLUG>` to `.env`.
+   List only the engines in `ENGINES`. The script is safe to re-run and rejects client ids containing an underscore. It writes `TWENTY_API_KEY_<SLUG>`, `CHATWOOT_ACCOUNT_ID_<SLUG>` and `POSTIZ_API_KEY_<SLUG>` to `.env`.
 3. Seal the new tokens and restart the worker. Either run `sudo deploy/upgrade.sh`, which also backs up and rebuilds, or run:
 
    ```sh
@@ -57,21 +57,28 @@ Each connection has two parts. The credential goes where the engine or worker re
 ### Shopify
 
 1. In the store admin, create a custom app with read access to orders, products, customers and inventory. Keep the Admin API access token.
-2. Airbyte: fill `shopify_shop` and `shopify_api_password` in a copy of `deploy/airbyte/templates/values.example.json`, kept outside the repository. Then follow `deploy/airbyte/README.md` step 3: `airbyte:connect --client <slug> --source shopify`, replace `AIRBYTE_CONNECTIONS` in `.env`, set `INGEST_MODE=airbyte` and run `sudo deploy/apps.sh up`.
+2. Airbyte: fill `shopify_shop` and `shopify_api_password` in a copy of `deploy/airbyte/templates/values.example.json`, kept outside the repository. Then, as in `deploy/airbyte/README.md` step 3:
+
+   ```sh
+   set -a; . /opt/citeladder-digital/.env; set +a
+   pnpm --filter @citeladder/ingest airbyte:connect --client <slug> --source shopify --values /abs/path/values.json
+   ```
+
+   Replace `AIRBYTE_CONNECTIONS` in `.env` with the value it prints, set `INGEST_MODE=airbyte` and run `sudo deploy/apps.sh up`.
 3. Flows: create a Shopify credential in n8n (`https://flows.<domain>`) and register Shopify webhooks to the flow's `https://flows.<domain>/webhook/...` path. That path bypasses Access. Put the n8n credential ids in `N8N_FLOW_CREDENTIALS_<SLUG>` (JSON with `shopify`, `chatwoot`, `listmonk`, `meta`) and the flow settings in `N8N_FLOW_SETTINGS_<SLUG>`. Approved `create_flow` Actions are refused until both are set.
 4. Connections → Add connection → Shopify, with the shop domain.
 
 ### Google Ads (read only)
 
 1. You need a Google Ads developer token, an OAuth client (id and secret) and a refresh token for a user with access to the client's account. Keep the customer id without dashes.
-2. Airbyte: fill the `google_*` values, then run `airbyte:connect --client <slug> --source google_ads`, and update `AIRBYTE_CONNECTIONS` as for Shopify.
+2. Airbyte: fill the `google_*` values, run the same `airbyte:connect` command with `--source google_ads`, and update `AIRBYTE_CONNECTIONS` as for Shopify.
 3. Agents read Google Ads through `GOOGLE_ADS_MCP_URL`. See `known-limits.md` for what that server must accept.
 4. Connections → Add connection → Google Ads, with the customer id.
 
 ### Meta Ads (read, plus approved writes and launches)
 
 1. In Business Manager, create a system user with `ads_management` on the client's ad account and page, and keep its access token. The write scope is used only by `execute_action` and `launch_ads`.
-2. Airbyte: fill `facebook_account_ids` (without `act_`) and `facebook_access_token`, then run `airbyte:connect --client <slug> --source facebook_marketing`.
+2. Airbyte: fill `facebook_account_ids` (without `act_`) and `facebook_access_token`, then run the same `airbyte:connect` command with `--source facebook_marketing`.
 3. Worker writes: in `.env`, set
    - `META_GRAPH_BASE_URL=https://graph.facebook.com/v27.0` (once per install)
    - `META_ACCESS_TOKEN_<SLUG>` (sealed by `upgrade.sh`, or with `secrets.ts put`)
@@ -171,4 +178,4 @@ To roll back a failed upgrade, `upgrade.sh` already restores the previous images
 ## Upgrade and uninstall
 
 - Upgrade: `git pull` then `sudo deploy/upgrade.sh`.
-- Uninstall: `sudo deploy/uninstall.sh` removes containers and timers and keeps data; `--purge` also deletes every volume, the images and the install directory with its `.env`.
+- Uninstall: `sudo deploy/uninstall.sh` removes containers and timers and keeps data; `--purge` also deletes every volume, the images and the install directory with its `.env`. That directory holds local backups (`backups/nightly` when no bucket is set) and the pre-upgrade dumps, so copy them off first.

@@ -31,7 +31,7 @@ Quality at handover: CI green on `main`, with lint, typecheck, `check:policy`, a
 
 ## 2. Install
 
-Hosts and sizes are in `docs/07-infra-and-install.md`. The apps host needs 8 vCPU / 32 GB / 200 GB on Ubuntu 24.04. A separate data host runs Airbyte, unless you install with `--single-host`.
+Hosts and sizes are in `docs/07-infra-and-install.md`. The apps host needs 8 vCPU / 32 GB / 200 GB on Ubuntu 24.04. A separate data host (4 vCPU / 8 GB) runs Airbyte. With `--single-host`, one host needs 12 vCPU / 48 GB.
 
 1. Cloudflare: create a tunnel and the Access applications as described in `deploy/cloudflared/README.md`. Keep the tunnel token, the team domain and the Console application's AUD tag.
 2. On the apps host, from a checkout of this repository:
@@ -52,21 +52,21 @@ Do these in order. The details for each step are in `operator-guide.md`.
 
 1. **First admin.** `db:migrate` creates the Console admin from `ADMIN_EMAIL` on every start. Open `https://console.<domain>` with that address (Access must allow it). Then use Admin → Invite a user for each marketer and admin.
 2. **Trigger the nightly workflow once by hand** on GitHub: Actions → nightly → Run workflow, or `gh workflow run nightly`. It confirms that images build and `install.sh` passes on the current `main` before the first scheduled run at 20:30 UTC (02:00 IST).
-3. **Turn on the real agent runtime.** Set `ANTHROPIC_API_KEY` (`AGENT_RUNTIME=managed` follows). With a tunnel, `install.sh` points `ACTIONS_MCP_URL` and `WAREHOUSE_MCP_URL` at `https://mcp.<domain>/...`. Then run the live eval once (see the operator guide). It was never run during the build.
-4. **Add each client** in Admin → Add a client, then bootstrap that client's engine containers (operator guide, "Add a client").
+3. **Turn on the real agent runtime.** Set `ANTHROPIC_API_KEY` in `.env` and re-run `sudo deploy/install.sh`. `apps.sh up` alone keeps the `AGENT_RUNTIME=fake` written by an install without a key. The re-run switches to `managed`, and with a tunnel it points `ACTIONS_MCP_URL` and `WAREHOUSE_MCP_URL` at `https://mcp.<domain>/...`. Then run the live eval once (see the operator guide). It was never run during the build.
+4. **Add each client** in Admin → Add a client, then bootstrap that client's engine containers (operator guide, "Add a client"). Use client ids of lowercase letters and digits only: the engine bootstrap rejects underscores, and the Console rejects hyphens.
 5. **Connect real accounts** for each client: Shopify, Google Ads and Meta through Airbyte; Meta writes, WhatsApp through Chatwoot, GA4 and CiteLadder through MCP; Instagram and Pinterest in Postiz. Record each one in Connections → Add connection.
 6. **Install-level settings** in `/opt/citeladder-digital/.env`, applied with `sudo deploy/apps.sh up`, or with `sudo deploy/upgrade.sh` for tokens:
 
    | Setting | Needed for | Default |
    | --- | --- | --- |
    | `META_ACCESS_TOKEN_<SLUG>`, `META_AD_ACCOUNT_<SLUG>`, `META_PAGE_ID_<SLUG>` | Approved Meta Actions (budget, pause, retire) and `launch_ads`. A launch is refused without the page id | unset: Meta writes refused |
-   | `META_GRAPH_BASE_URL` | Meta writes and the Ad Library. Set it to `https://graph.facebook.com/v27.0` | the mock |
+   | `META_GRAPH_BASE_URL` | Meta writes and the Ad Library. Set it to `https://graph.facebook.com/v27.0` | unset: Meta writes and the Ad Library are off |
    | `META_AD_LIBRARY_TOKEN`, `META_AD_LIBRARY_COUNTRIES` | Competitor ads from the Meta Ad Library. The token comes from an identity-verified Meta app | off |
    | `N8N_FLOW_SETTINGS_<SLUG>`, `N8N_FLOW_CREDENTIALS_<SLUG>` | Approved `create_flow` Actions (JSON: the n8n flow settings, and the n8n credential ids for shopify, chatwoot, listmonk and meta) | unset: refused |
    | `INR_PER_USD` | Turns skill-run cost into paise for the per-client daily skill cap | 90 |
    | `ASSET_S3_ACCESS_KEY_ID`, `ASSET_S3_SECRET_ACCESS_KEY` | Competitor-ad and ad-draft assets in the backup bucket under `<BACKUP_S3_PREFIX>-assets/`, with a key scoped to that prefix | local volume `competitor-assets` |
-   | Media generator | Generate visuals on ad drafts: `sudo deploy/apps.sh exec worker node src/bin/media-generator.ts set '<json>'` (`show`, `off`). Its credential goes to `MEDIA_GENERATOR_API_KEY` or `MEDIA_GENERATOR_TOKEN` and is sealed | `none` (Upload only) |
-   | `GOOGLE_ADS_MCP_URL`, `META_ADS_MCP_URL`, `GA4_MCP_URL`, `CITELADDER_MCP_URL` | Platform reads by agents | unset |
+   | Media generator | Generate visuals on ad drafts: `sudo deploy/apps.sh exec worker node src/bin/media-generator.ts set '<json>'` (`show`, `off`). Seal its credential with `secrets.ts put MEDIA_GENERATOR_API_KEY` (or `MEDIA_GENERATOR_TOKEN`). `upgrade.sh` does not import MEDIA names from `.env` | `none` (Upload only) |
+   | `GOOGLE_ADS_MCP_URL`, `META_ADS_MCP_URL`, `GA4_MCP_URL`, `CITELADDER_MCP_URL` | Platform reads by agents | the mock address, which is not running in production, so those tool calls fail |
    | `INGEST_MODE=airbyte` and `AIRBYTE_*` | Real ingestion (`deploy/airbyte/README.md`) | `fixture` |
    | `EXTRA_CA_FILE` | Image builds behind a TLS-intercepting proxy. Keep the CA file inside the checkout: a path outside it only works if compose is allowed to read that path at build time | empty |
 
@@ -86,7 +86,7 @@ These are visible design or product choices that were recorded as "proposed, nee
 | 3 | Home and Actions estimated impact is +₹68,689 a month from 4 Actions that carry an estimate (mockup +₹82,000; row impacts +₹40,650 / +₹18,000 / +₹9,000 vs +₹38,000 / +₹24,000 / +₹9,500). Accepted and Verified gain show "not measured" until decisions exist | Home "AI found this week", Actions header | Accept (figures come from the checks), or align the check scenario impacts |
 | 4 | Home "Running now" and "Segments" rows come from real rows: Abandoned checkout at ₹71,000 (flows have no revenue writer), Welcome series instead of "New baby gift sets launch", and the demo segment names | Home | Accept |
 | 5 | Revenue truth over-claim chips are +75 / +34 / 0 / +9 % with one formula, (claimed − matched) ÷ matched (mockup +38 / +43 / 0 / +8 %, which fit no single formula) | `/c/<client>/revenue`, `apps/console/lib/revenue.ts` | Accept the single formula |
-| 6 | Campaigns shows 12 campaigns (mockup 14). Diwali gifting shows as Paused (mockup Ended), and Abandoned checkout uses generator numbers | `/c/<client>/campaigns` | Accept, or extend the demo spec |
+| 6 | Campaigns shows 12 campaigns (mockup 14; 11 before PR-15 added the retargeting campaign to the Meta mock). Diwali gifting shows as Paused (mockup Ended), and Abandoned checkout uses generator numbers | `/c/<client>/campaigns` | Accept, or extend the demo spec |
 | 7 | Contacts: repeat buyers 325 (mockup 1,380). AI note shows "not measured" (no segment note writer). Search is deferred because the Console holds only hashed keys | `/c/<client>/contacts` | Accept the count; build a keyed server-side search (admins) and a segment note writer |
 | 8 | Creatives shows 7 weekly bars and "first and last week" click rates instead of "Last 14 days". Demo spend differs, and there are no WhatsApp or email creative cards | `/c/<client>/creatives` | Accept |
 
@@ -117,7 +117,7 @@ These are visible design or product choices that were recorded as "proposed, nee
 | 24 | Higgsfield's MCP signs in with OAuth, so its token has to be stored by hand under the generator's `secret_ref` | Media generator | Decide where that sign-in token is kept |
 | 25 | The Shopify webhook HMAC is not verified inside n8n. This is mitigated by a secret webhook path, re-reading the customer and consent from Shopify, and pinning links to the shop domain | n8n flow templates | Add a Crypto-node HMAC check |
 | 26 | Every client needs `META_PAGE_ID_<SLUG>`, or launches are refused. The launch measurement window is a fixed 14 days | `launch_ads` | Keep the refusal; decide whether the window becomes per-client |
-| 27 | Console engine writes (Listmonk campaign schedule, pause and test send; n8n flow pause and parameter edits; Twenty new segment) need engine tokens that only the worker holds. A fix PR moving them to worker jobs is in progress (see `known-limits.md`) | Campaigns, Flows, Contacts | Worker jobs (keeps tokens worker-only) |
+| 27 | Console engine writes (Listmonk campaign schedule, pause and test send; n8n flow pause and parameter edits; Twenty new segment) need engine tokens that only the worker holds. Moving them to worker jobs was in progress at handover on branch `pr/fix-console-engine-writes` (see `known-limits.md`) | Campaigns, Flows, Contacts | Worker jobs (keeps tokens worker-only) |
 
 ## 5. Deferred work and known limits (summary)
 
@@ -126,6 +126,7 @@ The full list is in [`known-limits.md`](known-limits.md). The main items:
 - The live agent eval was never run (no API key in the build). Instructions are untuned against a model.
 - Platform MCP servers (Google Ads, Meta Ads, GA4, CiteLadder): the managed runtime sends them the per-run bearer token, and the install points at one URL per platform, not per client. Real servers need a gateway that accepts the token and maps the client to its account.
 - Production configuration gaps: the worker container does not receive the per-client non-secret settings, and Console engine writes are being moved to worker jobs.
+- Client ids: the engine bootstrap accepts only lowercase letters, digits and hyphens, and the Console only lowercase letters, digits and underscores, so use letters and digits only. Media generator credentials must be sealed with `secrets.ts put`.
 - Nothing writes per-flow orders and revenue, `connections.last_sync_at` and `state` (wizard-added connections stay "Off"), segment membership from rules, or segment AI notes.
 - No worker schedule pulls Meta Ad Library ads yet. Competitor ads come from the seeded data until that schedule exists.
 - Deferred features: contact search, report export, the generator settings screen, Bull Board at `/admin/jobs`, a per-skill on/off switch, video ads, and editing a launch while it is in review.
@@ -148,4 +149,4 @@ Everything external was mocked (`docs/06-mocks-and-fixtures.md`). Switching is c
 | Engines | Real containers in dev and CI; recorded fixtures for contract tests | Already real in production |
 | Demo client `demo_home_textiles` | `pnpm db:seed` (dev and CI only) | Production starts with no clients. Do not seed the demo there |
 
-The mock server is not part of the production compose. If a platform URL is unset in production, that source stays off or the call fails. Real data never mixes with mock data.
+The mock server is not part of the production compose. An unset Meta setting turns that source off; an unset platform MCP URL points at the mock address, so those agent tool calls fail. Real data never mixes with mock data.
