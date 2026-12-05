@@ -18,7 +18,6 @@
     "@citeladder/db": "workspace:*",
     "@citeladder/ingest": "workspace:*",
     "@citeladder/mcp-host": "workspace:*",
-    "@citeladder/mocks-server": "workspace:*",
     "@citeladder/warehouse-mcp": "workspace:*",
     "@hono/node-server": "2.1.11",
     "bullmq": "6.7.8",
@@ -27,6 +26,7 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@citeladder/mocks-server": "workspace:*",
     "@types/node": "22.20.7",
     "typescript": "6.0.3",
     "vitest": "5.1.2"

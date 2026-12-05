@@ -14,7 +14,8 @@ import {
 import { testDatabaseUrl } from "@citeladder/db/testing";
 import { demoCompetitorData } from "@citeladder/mocks-server/competitors";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { clientScopedId, seedDemoCompetitors, tagCompetitorAd } from "./competitors.ts";
+import { tagCompetitorAd } from "./competitors.ts";
+import { clientScopedId, seedDemoCompetitors } from "./demo/competitors.ts";
 import { createDemoClient, type DemoClient } from "./test-support.ts";
 
 const adminUrl = testDatabaseUrl();

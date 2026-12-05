@@ -89,7 +89,7 @@ function claimBar(row: Channel): string {
   return `${claimed} → ${formatInrCompact(row.revenue_paise)}`;
 }
 
-describe.skipIf(adminUrl === undefined)("demo numbers reconcile with the mockups (Nov 2026)", () => {
+describe.skipIf(adminUrl === undefined)("demo numbers reconcile with the demo targets (Nov 2026)", () => {
   let demo: DemoClient;
 
   async function view<T>(name: string, period: { from: string; to: string }, schema: z.ZodType<T>): Promise<T[]> {

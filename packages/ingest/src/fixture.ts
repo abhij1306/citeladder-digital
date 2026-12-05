@@ -1,17 +1,17 @@
+import type { AirbyteSource, AirbyteStream } from "@citeladder/core";
 import type { Database } from "@citeladder/db";
-import { airbyteStreams, type DemoData } from "@citeladder/mocks-server/airbyte";
 import { TARGET_SOURCES, type Ingestor } from "./ingestor.ts";
 import { rawTableName, replaceRawStream } from "./raw.ts";
 
-export type FixtureSource = (clientId: string) => DemoData | null;
+export type FixtureStreams = (clientId: string, source: AirbyteSource) => readonly AirbyteStream[] | null;
 
-export function createFixtureIngestor(db: Database, fixtureFor: FixtureSource): Ingestor {
+export function createFixtureIngestor(db: Database, streamsFor: FixtureStreams): Ingestor {
   return {
     ingest: async ({ clientId, target }) => {
-      const data = fixtureFor(clientId);
-      if (data === null) return { kind: "skipped", reason: "no fixture for client" };
+      const loaded = TARGET_SOURCES[target].map((source) => streamsFor(clientId, source));
+      if (loaded.includes(null)) return { kind: "skipped", reason: "no fixture for client" };
       const extractedAt = new Date();
-      const streams = TARGET_SOURCES[target].flatMap((source) => airbyteStreams(data, source));
+      const streams = loaded.flatMap((entry) => entry ?? []);
       const counts = await db.transaction((tx) =>
         streams.reduce<Promise<Record<string, number>>>(async (previous, stream) => {
           const done = await previous;

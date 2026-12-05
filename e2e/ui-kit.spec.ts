@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
 const themes = ["light", "dark"] as const;
-const shotDir = process.env["UPDATE_DIRECTION_SHOTS"] === "1" ? "docs/design/direction" : "test-results";
+const shotDir = "test-results/screens/ui-kit";
 
 for (const theme of themes) {
   test.describe(`UI kit in the ${theme} theme`, () => {

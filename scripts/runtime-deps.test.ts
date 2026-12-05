@@ -84,7 +84,7 @@ function resolveWorkspaceImport(workspaces: Workspace[], specifier: string): str
   return target && entry ? relative(root, resolve(root, target.dir, entry)) : undefined;
 }
 
-function missingRuntimeDependencies(): string[] {
+function walkProductionImports(): { readonly missing: string[]; readonly reached: string[] } {
   const workspaces = loadWorkspaces();
   const seen = new Set<string>();
   const queue = productionEntries.map((file) => ({ file, importer: owner(workspaces, file) }));
@@ -110,11 +110,15 @@ function missingRuntimeDependencies(): string[] {
       if (next) queue.push({ file: next, importer: owner(workspaces, next) });
     }
   }
-  return [...missing].sort();
+  return { missing: [...missing].sort(), reached: [...seen].sort() };
 }
 
 describe("worker, MCP and migrate images", () => {
   it("list every package their runtime code imports under dependencies, which survive the prod install", () => {
-    expect(missingRuntimeDependencies()).toEqual([]);
+    expect(walkProductionImports().missing).toEqual([]);
+  });
+
+  it("never reach the mock server or the demo fixtures", () => {
+    expect(walkProductionImports().reached.filter((file) => file.startsWith("mocks/"))).toEqual([]);
   });
 });

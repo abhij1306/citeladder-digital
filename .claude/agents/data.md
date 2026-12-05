@@ -13,7 +13,7 @@ Rules:
 - Per-client schemas `raw_<client>` and `c_<client>`; agent role `agent_ro_<client>` reads only `c_<client>`.
 - Contacts are hashed (`contact_key`) before they reach `c_<client>`; never store plain email/phone there.
 - Mock APIs copy real field names and shapes: read the real API docs first. Keep mocks deterministic and resettable.
-- The demo generator is seeded and deterministic; its November 2026 totals must equal the targets in `docs/06-mocks-and-fixtures.md` and the mockups.
+- The demo generator is seeded and deterministic; its November 2026 totals must equal the targets in `docs/06-mocks-and-fixtures.md` and the tests that pin them.
 
 You own **one PR** from branch to merge, then you end. Follow "One PR, start to finish" in `CLAUDE.md` exactly.
 

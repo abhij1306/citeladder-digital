@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
-const shots = "docs/screens/M4";
+const shots = "test-results/screens/M4";
 const demo = "demo_home_textiles";
 const board = `/c/${demo}/campaigns?week=2026-11-30&month=2026-11`;
 

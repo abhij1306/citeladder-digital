@@ -91,7 +91,7 @@ describe("Home view", () => {
     expect(insightWindow("bad", { today: "2026-03-02", timeZone: "Asia/Kolkata" }).label).toBe("1–28 Feb 2026");
   });
 
-  it("shows the KPI row of the Main mockup with the revenue change in a chip and its basis in the hint", () => {
+  it("shows the Home KPI row with the revenue change in a chip and its basis in the hint", () => {
     const view = homeView(data, months);
     expect(view.kpis.map((kpi) => [kpi.label, kpi.value])).toEqual([
       ["Attributed revenue", { kind: "shown", text: "₹4.8L" }],

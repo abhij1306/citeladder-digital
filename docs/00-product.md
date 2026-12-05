@@ -19,7 +19,7 @@ No client logins. No public access: everything sits behind Cloudflare Access.
 
 ## Scope of this build (full product)
 
-1. **Multi-client Console** (client switcher) with these native screens, with the content of `docs/design/mockups/` (facts, columns, labels, numbers) in a new design per `docs/design/direction.md`:
+1. **Multi-client Console** (client switcher) with these native screens, with the content listed in `docs/04-console-ui.md` and the demo numbers pinned in `services/worker/src/reconcile.test.ts`, `mocks/fixtures/generate.test.ts` and the e2e specs, in the design of `docs/design/direction.md`:
    Home, Actions, Action detail, Revenue truth, Products, Creatives, Campaigns, Flows, Contacts and segments, Connections and agents.
 2. **Warehouse**: one Postgres with per-client schemas, fed by ingestion (Shopify, Google Ads, Meta Ads; Airbyte in production, fixture loaders in dev/test) and by pulls from each engine.
 3. **AI layer**: 9 checks as Claude agents (`docs/03-ai-layer.md`) that raise Actions through the Actions MCP server; approval, execution and measurement.

@@ -15,7 +15,7 @@ The owner's view: most issues are consistency. Looks can change; **one value per
 ## Authority
 
 - Owner rulings in `docs/decisions.md` override this skill and any review. Agent readings are not decisions.
-- During the unattended build, the approved look is: `docs/design/direction.md` (new design inspired by BoardUI; the mockups in `docs/design/mockups/` fix content and numbers only), the tokens in `docs/design/tokens.json`, `docs/04-console-ui.md`, and this skill. Where they disagree, the newest dated owner ruling wins (this skill's rulings are dated after the design-system README).
+- During the unattended build, the approved look is: `docs/design/direction.md` (new design inspired by BoardUI; `docs/04-console-ui.md` and the tests' pinned demo numbers fix content and numbers), the tokens in `docs/design/tokens.json`, `docs/04-console-ui.md`, and this skill. Where they disagree, the newest dated owner ruling wins (this skill's rulings are dated after the design-system README).
 - A visible change beyond those references is not invented by a builder: record it in `docs/decisions.md` as "proposed, needs owner" and list it in `docs/HANDOVER.md`.
 - Never turn these rules into CI style bans.
 
@@ -130,7 +130,7 @@ Run on every touched screen before the PR:
 5. axe: zero violations. Contrast script: lowest ratio ≥ 4.5:1 for text.
 6. Type roles only; spacing from the scale; controls 24/32/44; rows 40.
 7. Copy rules: sentence case, no em dashes, no restating, numbers with period and basis.
-8. Screenshot saved to the milestone folder and compared with `docs/design/direction.md` (content and numbers with the mockup).
+8. Screenshot saved under `test-results/screens/` and compared with `docs/design/direction.md` (content and numbers with `docs/04-console-ui.md` and the pinned demo numbers).
 
 ## Rubric
 

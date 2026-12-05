@@ -101,6 +101,15 @@ export type AdPlatform = (typeof AD_PLATFORMS)[number];
 export const PLATFORMS = ["meta", "google", "whatsapp", "email", "social"] as const;
 export type Platform = (typeof PLATFORMS)[number];
 
+export const AIRBYTE_SOURCES = ["shopify", "facebook_marketing", "google_ads"] as const;
+export type AirbyteSource = (typeof AIRBYTE_SOURCES)[number];
+export type AirbyteRecord = { readonly key: string; readonly data: Readonly<Record<string, unknown>> };
+export type AirbyteStream = {
+  readonly source: AirbyteSource;
+  readonly stream: string;
+  readonly records: readonly AirbyteRecord[];
+};
+
 export const COST_SOURCES = ["shopify", "sheet"] as const;
 export type CostSource = (typeof COST_SOURCES)[number];
 

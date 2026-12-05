@@ -2,7 +2,7 @@ import { rulesTagger, type AgentRuntime } from "@citeladder/agent-runtime";
 import { createLogger, DEFAULT_INR_PER_USD } from "@citeladder/core";
 import { createClient } from "@citeladder/db";
 import { createTestDatabase, type TestDatabase } from "@citeladder/db/testing";
-import { demoData } from "@citeladder/mocks-server/airbyte";
+import { airbyteStreams, demoData } from "@citeladder/mocks-server/airbyte";
 import { createFixtureIngestor } from "@citeladder/ingest";
 import { NO_TARGETS } from "./actions/targets.ts";
 import type { AgentDeps } from "./agents/run.ts";
@@ -50,7 +50,10 @@ export function demoDeps(demo: DemoClient, agents: AgentDeps = NO_AGENTS): Omit<
   const fixtureFor = (clientId: string) => (clientId === demo.clientId ? demoData() : null);
   return {
     db: demo.database.db,
-    ingestor: createFixtureIngestor(demo.database.db, fixtureFor),
+    ingestor: createFixtureIngestor(demo.database.db, (clientId, source) => {
+      const data = fixtureFor(clientId);
+      return data === null ? null : airbyteStreams(data, source);
+    }),
     tracking: { kind: "fixture" },
     agents,
     tagger: rulesTagger,

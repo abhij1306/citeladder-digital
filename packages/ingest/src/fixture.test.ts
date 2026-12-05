@@ -1,6 +1,6 @@
 import { createClient } from "@citeladder/db";
 import { createTestDatabase, testDatabaseUrl, type TestDatabase } from "@citeladder/db/testing";
-import { demoData } from "@citeladder/mocks-server/airbyte";
+import { airbyteStreams, demoData } from "@citeladder/mocks-server/airbyte";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createFixtureIngestor } from "./fixture.ts";
@@ -38,7 +38,9 @@ describe.skipIf(adminUrl === undefined)("fixture ingestor", () => {
     other = `${database.prefix}_other`;
     await createClient(database.db, { client: { slug: demo, name: "Demo Home Textiles" }, actor: "test" });
     await createClient(database.db, { client: { slug: other, name: "Other client" }, actor: "test" });
-    ingestor = createFixtureIngestor(database.db, (clientId) => (clientId === demo ? demoData() : null));
+    ingestor = createFixtureIngestor(database.db, (clientId, source) =>
+      clientId === demo ? airbyteStreams(demoData(), source) : null,
+    );
   }, 120_000);
 
   afterAll(async () => {

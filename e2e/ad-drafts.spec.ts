@@ -8,7 +8,7 @@ import postgres from "postgres";
 import { z } from "zod";
 import { E2E_MOCKS_PORT } from "./seed-demo.ts";
 
-const shots = "docs/screens/M5b";
+const shots = "test-results/screens/M5b";
 const demo = "demo_home_textiles";
 const mocks = `http://127.0.0.1:${E2E_MOCKS_PORT}`;
 const media = `${mocks}/media`;

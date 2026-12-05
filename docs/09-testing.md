@@ -11,7 +11,7 @@
 
 ## Visual check
 
-For each screen, Playwright takes a screenshot of the demo client and the reviewer compares it with the matching mockup in `docs/design/mockups/` for content (columns, labels, numbers) and with `docs/design/direction.md` for layout and look. Store screenshots in `docs/screens/` at each milestone gate.
+For each screen, Playwright takes a screenshot of the demo client into `test-results/screens/` (ignored, never committed); the reviewer checks content against `docs/04-console-ui.md` and the pinned demo numbers, and layout and look against `docs/design/direction.md`.
 
 ## Definition of done (every PR)
 

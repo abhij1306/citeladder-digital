@@ -10,7 +10,6 @@ import { GOOGLE_OAUTH_PREFIX, googleOauthRoutes } from "./routes/google-oauth.ts
 import { MEDIA_PREFIX, mediaRoutes } from "./routes/media.ts";
 import { metaPlatform, metaRoutes } from "./routes/meta.ts";
 import { shopifyPlatform, shopifyRoutes } from "./routes/shopify.ts";
-import { whatsappPlatform, whatsappRoutes } from "./routes/whatsapp.ts";
 import { createStore, type MockStore } from "./store.ts";
 
 export type AppOptions = Partial<AdminOptions>;
@@ -35,7 +34,6 @@ export function createApp(store: MockStore = createStore(), options: AppOptions 
     [shopifyPlatform, shopifyRoutes(store)],
     [googleAdsPlatform, googleAdsRoutes(store)],
     [metaPlatform, metaRoutes(store)],
-    [whatsappPlatform, whatsappRoutes(store)],
     [ga4Platform, ga4Routes(store)],
     [citeladderPlatform, citeladderRoutes(store)],
     [chatwootPlatform, chatwootRoutes(store)],

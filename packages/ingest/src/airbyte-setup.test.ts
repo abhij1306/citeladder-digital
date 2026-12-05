@@ -1,7 +1,8 @@
 import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { AIRBYTE_SOURCES, airbyteStreams, demoData } from "@citeladder/mocks-server/airbyte";
+import { AIRBYTE_SOURCES } from "@citeladder/core";
+import { airbyteStreams, demoData } from "@citeladder/mocks-server/airbyte";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { connectClient, defaultTemplateDir, parseConnectArgs } from "./airbyte-connect.ts";

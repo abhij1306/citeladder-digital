@@ -1,6 +1,6 @@
 # Console design direction
 
-The look of every Console screen. Mockups in `docs/design/mockups/` fix **content** (facts, columns, labels, copy, demo numbers). This file fixes **layout and look**. Owner rulings in `docs/decisions.md` and the `design-head` skill win where this file is silent or disagrees.
+The look of every Console screen. `docs/04-console-ui.md` and the tests' pinned demo numbers fix **content** (facts, columns, labels, copy, demo numbers). This file fixes **layout and look**. Owner rulings in `docs/decisions.md` and the `design-head` skill win where this file is silent or disagrees.
 
 Every value below already exists as a token or component in `packages/ui`. A screen picks components and fills slots; it never sets its own size, colour, padding or radius. If a screen needs something this file does not cover, record it in `docs/decisions.md` as "proposed, needs owner".
 
@@ -184,7 +184,7 @@ Primary: deep Flare fill, white label (light) / Flare fill, ink label (dark), fa
 
 ## 7. Screens
 
-Content per screen comes from its mockup (names in brackets). Demo client: Demo Home Textiles. Widths below are at 1440 × 900; under 1280 every multi-column row stacks in the order written.
+Content per screen comes from `docs/04-console-ui.md` (former mockup names in brackets). Demo client: Demo Home Textiles. Widths below are at 1440 × 900; under 1280 every multi-column row stacks in the order written.
 
 ### Home `/c/[client]` (Main), data page
 ```
@@ -312,16 +312,11 @@ Tabs Clients | Users; each a card with one table and a primary "Add client" / "I
 ## 8. Responsive and checks
 
 - 1440 and 1366: as sketched. 1280 to 1024: sidebar rail, 2/3 + 1/3 rows stack. 900 and below: 16 px page padding, KPI rows 2 columns, tables scroll inside their card. 390 and 320: one column, no sideways page scroll.
-- Every screen ships an e2e test: demo client numbers, axe in both themes, screenshot to `docs/screens/<milestone>/`.
+- Every screen ships an e2e test: demo client numbers, axe in both themes, screenshot to `test-results/screens/<milestone>/` (ignored).
 
 ## 9. Reference screenshots
 
-`/ui` at 1440 × 900, device scale 1. Regenerate with `UPDATE_DIRECTION_SHOTS=1 pnpm exec playwright test e2e/ui-kit.spec.ts`.
-
-| Light | Dark |
-| --- | --- |
-| ![UI kit, light](direction/ui-light.png) | ![UI kit, dark](direction/ui-dark.png) |
-| ![UI kit, light, full](direction/ui-light-full.png) | ![UI kit, dark, full](direction/ui-dark-full.png) |
+`/ui` at 1440 × 900, device scale 1: `pnpm exec playwright test e2e/ui-kit.spec.ts` writes them to the ignored `test-results/screens/ui-kit/` (committed images were removed, owner 2026-12-05).
 
 ## 10. Proposed, needs owner
 
