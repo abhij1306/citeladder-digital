@@ -10,6 +10,7 @@ export const SHOT_WIDTHS = [
   { label: "390", width: 390, height: 844 },
 ] as const;
 const TALLEST_SHOT = 6000;
+const MAX_FONT_WEIGHT = 500;
 
 export type Screen = { readonly name: string; readonly path: string; readonly title: string | RegExp };
 
@@ -49,5 +50,9 @@ export async function checkScreen(page: Page, input: { screen: Screen; theme: st
     "document.documentElement.scrollWidth - document.documentElement.clientWidth",
   );
   expect(overflow).toBe(0);
+  const heaviest: unknown = await page.evaluate(
+    "Math.max(...Array.from(document.querySelectorAll('body *'), (node) => Number(getComputedStyle(node).fontWeight) || 400))",
+  );
+  expect(heaviest).toBeLessThanOrEqual(MAX_FONT_WEIGHT);
   await shootWholeMain(page, `${FINAL_SHOTS}/${input.screen.name}-${input.theme}-${input.label}.png`);
 }

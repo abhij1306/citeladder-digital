@@ -13,7 +13,7 @@ export function EmptyState({ title, children, action, level = 2, className }: Re
   const Heading = level === 1 ? "h1" : "h2";
   return (
     <div className={cn("mx-auto flex max-w-[480px] flex-col items-center gap-2 px-4 py-12 text-center", className)}>
-      <Heading className="m-0 text-base leading-6 font-semibold text-foreground">{title}</Heading>
+      <Heading className="m-0 text-base leading-6 font-medium text-foreground">{title}</Heading>
       <div className="text-sm leading-5 text-muted-foreground">{children}</div>
       {action ? <div className="mt-2 flex items-center gap-2">{action}</div> : null}
     </div>

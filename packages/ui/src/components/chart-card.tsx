@@ -42,7 +42,7 @@ export function ChartCard({
       <CardHeader title={title} meta={meta} actions={actions} />
       {figure ? (
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1 px-4 pt-1">
-          <span className="text-2xl leading-8 font-semibold text-foreground tabular-nums">{figure.value}</span>
+          <span className="text-2xl leading-8 font-medium text-foreground tabular-nums">{figure.value}</span>
           {figure.change ? <Delta change={figure.change} className="self-center" /> : null}
           {figure.basis ? <span className="text-xs leading-4 text-muted-foreground">{figure.basis}</span> : null}
         </div>

@@ -64,7 +64,7 @@ An ad with an empty `angles` array is not tagged yet: leave it out of angle coun
 
 ## Recent declines for this check
 
-Do not repeat a declined idea unless its numbers moved by 20 % or more:
+Do not repeat a declined idea unless its numbers moved by 20% or more:
 
 {{decline_reasons}}
 

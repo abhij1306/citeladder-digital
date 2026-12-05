@@ -252,14 +252,14 @@ export default async function SkillReportPage({ params }: Readonly<PageProps<"/c
           <Stat label="Cost" value={skillCost(run.costUsdMicros, rate)} hint={`Agent cost at ₹${rate} a US dollar`} />
           <Stat
             label="Run time"
-            value={<Value value={runTime(run)} />}
+            value={<Value value={runTime(run)} spelled />}
             hint="From the start of the run to its report"
           />
           <Stat
             label="Findings"
             value={
               report === null ? (
-                <Value value={{ kind: "absent", reason: "unavailable" }} />
+                <Value value={{ kind: "absent", reason: "unavailable" }} spelled />
               ) : (
                 formatCount(report.findings.length)
               )

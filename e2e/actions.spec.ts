@@ -80,8 +80,8 @@ test.describe("Actions on the demo client", () => {
     expect(await figures(page)).toEqual([
       "Open Actions12",
       "Estimated impact+₹68,689",
-      "Accepted last 30 days—not measured",
-      "Verified gain—not measured",
+      "Accepted last 30 daysnot measured",
+      "Verified gainnot measured",
     ]);
     const rows = tableRows(page, "To review");
     await expect(rows).toHaveCount(12);
@@ -110,6 +110,12 @@ test.describe("Actions on the demo client", () => {
         .getByText(/^Source: /)
         .first(),
     ).toBeVisible();
+    const evidenceFrames = page.getByRole("region", { name: /^Evidence: / });
+    await expect(evidenceFrames.first()).toBeVisible();
+    const hidden: unknown = await evidenceFrames.evaluateAll((frames) =>
+      frames.map((frame) => frame.scrollWidth - frame.clientWidth),
+    );
+    expect(hidden).toEqual([0, 0]);
     const change = page.getByRole("region", { name: "Proposed change" });
     await expect(change).toContainText("₹15,000 a month");
     await expect(change).toContainText("AC blankets, summer prospecting");

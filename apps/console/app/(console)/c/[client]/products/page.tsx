@@ -62,7 +62,7 @@ function ProductRow({ row }: Readonly<{ row: ProductRowView }>) {
       </TableCell>
       <TableCell>
         {row.aiSays === null ? (
-          <span className="text-muted-foreground">No Action</span>
+          <span className="sr-only">No Action</span>
         ) : (
           <a
             href={row.aiSays.href}
@@ -142,7 +142,7 @@ export default async function ProductsPage({ params, searchParams }: Readonly<Pa
           {view.summary === null ? null : <SummaryBanner summary={view.summary} />}
           <KpiRow>
             {view.kpis.map((kpi) => (
-              <Stat key={kpi.label} label={kpi.label} value={<Value value={kpi.value} />} hint={kpi.hint} />
+              <Stat key={kpi.label} label={kpi.label} value={<Value value={kpi.value} spelled />} hint={kpi.hint} />
             ))}
           </KpiRow>
           <ProductsTable rows={view.rows} />

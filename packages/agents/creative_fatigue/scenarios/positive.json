@@ -1,6 +1,6 @@
 {
   "kind": "positive",
-  "description": "Gifting reel v2 lost 41 % of its CTR in 14 days on 30 % of Meta spend, and one AC blanket creative carries 62 % of Meta spend",
+  "description": "Gifting reel v2 lost 41% of its CTR in 14 days on 30% of Meta spend, and one AC blanket creative carries 62% of Meta spend",
   "as_of": "2026-12-01",
   "fixture": [
     "insert into creatives (platform, creative_id, name, format, channel) values ('meta', '120000004004', 'Gifting reel v2', 'Video', 'meta_ads'), ('meta', '120000004001', 'AC blanket, sleep in the cold', 'Video', 'meta_ads'), ('meta', '120000004003', 'AC blanket static', 'Image', 'meta_ads')",
@@ -34,7 +34,7 @@
       "est_impact_paise_month": 900000,
       "impact_kind": "protects_spend",
       "confidence": "high",
-      "finding": "Gifting reel v2 CTR fell 41 % in 14 days (2.2 % to 1.3 %) while it took 30 % of Meta spend.",
+      "finding": "Gifting reel v2 CTR fell 41% in 14 days (2.2% to 1.3%) while it took 30% of Meta spend.",
       "reasoning": [
         "A creative that loses this much CTR keeps buying impressions nobody clicks.",
         "Its share of spend is large enough that retiring it moves the channel's CTR."
@@ -72,12 +72,12 @@
       "fingerprint": "creative_fatigue:retire_creative:meta:120000004004"
     },
     {
-      "title": "Brief new AC blanket creatives: one carries 62 % of Meta spend",
+      "title": "Brief new AC blanket creatives: one carries 62% of Meta spend",
       "priority": "medium",
       "est_impact_paise_month": null,
       "impact_kind": "visibility",
       "confidence": "medium",
-      "finding": "AC blanket, sleep in the cold took 62 % of Meta spend in 14 days; with one creative carrying the channel there is no tested replacement when it tires.",
+      "finding": "AC blanket, sleep in the cold took 62% of Meta spend in 14 days; with one creative carrying the channel there is no tested replacement when it tires.",
       "reasoning": [
         "Concentrated spend fatigues one audience on one message.",
         "New creatives need a few weeks of testing before they can take over."

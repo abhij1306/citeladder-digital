@@ -46,7 +46,7 @@ function SidebarButton({
       <span
         aria-hidden
         className={cn(
-          "inline-flex size-6 shrink-0 items-center justify-center text-xs leading-4 font-semibold",
+          "inline-flex size-6 shrink-0 items-center justify-center text-xs leading-4 font-medium",
           marks[mark],
         )}
       >

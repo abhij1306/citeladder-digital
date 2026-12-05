@@ -78,7 +78,7 @@ Money is integer paise (₹1 = 100 paise). A platform's channel is `<platform>_a
 
 ## Recent declines for this check
 
-Do not repeat a declined idea unless its numbers moved by 20 % or more:
+Do not repeat a declined idea unless its numbers moved by 20% or more:
 
 {{decline_reasons}}
 

@@ -25,7 +25,7 @@ describe("unsourcedMentions", () => {
     ).toEqual([]);
   });
 
-  it("keeps rounded lakh, crore and thousand amounts within 5 %", () => {
+  it("keeps rounded lakh, crore and thousand amounts within 5%", () => {
     expect(unsourcedMentions("₹1 crore", evidenceNumbers([{ paise: 600_000_000 }]))).toEqual(["₹1 crore"]);
     expect(unsourcedMentions("₹1 crore", evidenceNumbers([{ paise: 1_020_000_000 }]))).toEqual([]);
   });
@@ -38,7 +38,7 @@ describe("unsourcedMentions", () => {
 describe("evidenceMoved", () => {
   const before = [{ snapshot: [{ claimed: 58, matched: 41 }] }];
 
-  it("is true when a shared number moved by at least 20 %", () => {
+  it("is true when a shared number moved by at least 20%", () => {
     expect(evidenceMoved(before, [{ snapshot: [{ claimed: 70, matched: 41 }] }])).toBe(true);
     expect(evidenceMoved([{ value: 0 }], [{ value: 3 }])).toBe(true);
   });

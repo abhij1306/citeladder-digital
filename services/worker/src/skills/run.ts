@@ -8,6 +8,7 @@ import {
   reportJson,
   reportMarkdown,
   skillReportDraftSchema,
+  tidyPercents,
   type SkillReport,
   type SkillRunPayload,
 } from "@citeladder/core";
@@ -46,7 +47,7 @@ async function startQueued(db: Database, run: RunKey & { readonly now: Date }): 
 
 function parseReport(text: string | null) {
   if (text === null) return { kind: "missing" as const };
-  const parsed = skillReportDraftSchema.safeParse(reportJson(text));
+  const parsed = skillReportDraftSchema.safeParse(reportJson(tidyPercents(text)));
   return parsed.success ? { kind: "parsed" as const, draft: parsed.data } : { kind: "invalid" as const };
 }
 

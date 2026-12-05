@@ -5,6 +5,7 @@ import { approveSchema, declineSchema } from "./action-decision-schema";
 import {
   boardView,
   cellText,
+  evidenceMinWidth,
   evidenceTables,
   findingLabel,
   formatWhen,
@@ -176,6 +177,7 @@ describe("Action detail view", () => {
     ]);
     expect(table?.rows[1]?.[2]).toEqual({ kind: "absent", reason: "not_measured" });
     expect(table?.source).toBe("Google Ads MCP (google_ads.impression_share)");
+    expect(table === undefined ? null : evidenceMinWidth(table.columns)).toBe(160 + 128 + 88 + 88);
   });
 
   it("keeps a platform result's own figures beside its rows and formats a share column only when all of it is fractions", () => {
