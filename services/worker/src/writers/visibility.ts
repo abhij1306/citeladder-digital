@@ -1,6 +1,6 @@
 import type { VisibilityRun } from "@citeladder/adapters/citeladder";
 import { addDays, LIMITS } from "@citeladder/core";
-import { cleanTablesFor, connectionRefs, type Database } from "@citeladder/db";
+import { cleanObject, cleanTablesFor, connectionRefs, type Database } from "@citeladder/db";
 import { sql } from "drizzle-orm";
 
 export type VisibilityReader = (input: {
@@ -86,26 +86,39 @@ export async function pullVisibility(
   const rows = rowsOf(runs);
   const fitting = rows.filter((row) => fitsKey(row.topic));
   const kept = mergeProjects(fitting);
-  if (kept.length > 0) {
-    const table = cleanTablesFor(clientId).visibilityWeekly;
-    await deps.db
-      .insert(table)
-      .values(kept)
-      .onConflictDoUpdate({
-        target: [table.topic, table.week],
-        set: {
-          mentionRate: sql`excluded.mention_rate`,
-          ownedCitationRate: sql`excluded.owned_citation_rate`,
-          topCompetitor: sql`excluded.top_competitor`,
-          competitorRate: sql`excluded.competitor_rate`,
-        },
-      });
-  }
+  const weeks = [...new Set(runs.map((run) => run.week))];
+  const removed = await deps.db.transaction(async (tx) => {
+    if (kept.length > 0) {
+      const table = cleanTablesFor(clientId).visibilityWeekly;
+      await tx
+        .insert(table)
+        .values(kept)
+        .onConflictDoUpdate({
+          target: [table.topic, table.week],
+          set: {
+            mentionRate: sql`excluded.mention_rate`,
+            ownedCitationRate: sql`excluded.owned_citation_rate`,
+            topCompetitor: sql`excluded.top_competitor`,
+            competitorRate: sql`excluded.competitor_rate`,
+          },
+        });
+    }
+    if (failed.length > 0 || weeks.length === 0) return 0;
+    const pairs = JSON.stringify(kept.map((row) => ({ topic: row.topic, week: row.week })));
+    const gone = await tx.execute(sql`
+      delete from ${cleanObject(clientId, "visibility_weekly")} as v
+      where v.week in (select jsonb_array_elements_text(${JSON.stringify(weeks)}::jsonb)::date)
+        and not exists (select 1 from jsonb_to_recordset(${pairs}::jsonb) as k(topic text, week date)
+                        where k.topic = v.topic and k.week = v.week)
+      returning v.topic`);
+    return gone.length;
+  });
   return {
     projects: projects.length,
     projectsFailed: failed.length,
-    weeks: new Set(runs.map((run) => run.week)).size,
+    weeks: weeks.length,
     topics: kept.length,
+    topicsRemoved: removed,
     topicsTooLong: rows.length - fitting.length,
   };
 }

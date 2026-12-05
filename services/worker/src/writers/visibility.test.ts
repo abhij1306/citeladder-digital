@@ -95,10 +95,20 @@ describe.skipIf(adminUrl === undefined)("pull_citeladder writer", () => {
         payload: { clientId: demo.clientId },
         retried: false,
       });
-    const first = await run();
-    expect(first).toEqual({ projects: 1, projectsFailed: 0, weeks: 2, topics: expect.any(Number), topicsTooLong: 0 });
-    expect(await run()).toEqual(first);
     const sql = db.$client;
+    await sql`
+      insert into ${sql(`c_${demo.clientId}`)}.visibility_weekly (topic, week, mention_rate, owned_citation_rate)
+      values ('dropped topic', '2026-11-30', 0.9, 0.9)`;
+    const first = await run();
+    expect(first).toEqual({
+      projects: 1,
+      projectsFailed: 0,
+      weeks: 2,
+      topics: expect.any(Number),
+      topicsRemoved: 1,
+      topicsTooLong: 0,
+    });
+    expect(await run()).toEqual({ ...first, topicsRemoved: 0 });
     const rows = await sql<{ week: string; topics: number; top: number }[]>`
       select week::text as week, count(*)::int as topics, max(mention_rate) as top
       from ${sql(`c_${demo.clientId}`)}.visibility_weekly group by week order by week`;
@@ -125,10 +135,14 @@ describe.skipIf(adminUrl === undefined)("pull_citeladder writer", () => {
     const good = mockReader();
     const flaky: VisibilityReader = (input) =>
       input.projectId === "broken_project" ? Promise.reject(new Error("503 from CiteLadder")) : good(input);
+    await db.$client`
+      insert into ${db.$client(`c_${demo.clientId}`)}.visibility_weekly (topic, week, mention_rate, owned_citation_rate)
+      values ('kept while a project fails', '2026-11-30', 0.1, 0.1)`;
     expect(await pullVisibility({ db, citeladder: flaky }, demo.clientId)).toMatchObject({
       projects: 2,
       projectsFailed: 1,
       weeks: 2,
+      topicsRemoved: 0,
     });
     const down: VisibilityReader = () => Promise.reject(new Error("503 from CiteLadder"));
     await expect(pullVisibility({ db, citeladder: down }, demo.clientId)).rejects.toThrow("503 from CiteLadder");
