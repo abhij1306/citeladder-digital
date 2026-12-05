@@ -30,7 +30,12 @@ http://social.{$BASE_DOMAIN} {
 }
 
 http://flows.{$BASE_DOMAIN} {
-	import upstream n8n:5678
+	handle /webhook/* {
+		import upstream worker:8090
+	}
+	handle {
+		import upstream n8n:5678
+	}
 }
 
 http://bi.{$BASE_DOMAIN} {

@@ -97,6 +97,7 @@ describe.skipIf(adminUrl === undefined)("agent runs in the worker", () => {
         return fake.runCheck(input);
       },
       runSkill: fake.runSkill,
+      runWriter: fake.runWriter,
     };
     const mocksOrigin = origin(mocks);
     agents = {

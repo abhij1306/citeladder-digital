@@ -33,7 +33,7 @@ export type AdJobDeps = {
   readonly db: Database;
   readonly writer: AdWriter;
   readonly store: AssetStore;
-  readonly env: NodeJS.ProcessEnv;
+  readonly secret: (name: string) => Promise<string | null>;
   readonly fetch: Fetch;
   readonly logger: Logger;
   readonly now: () => Date;
@@ -50,6 +50,7 @@ async function writerInput(deps: AdJobDeps, clientId: string, draft: AdDraftDeta
     competitorNames(deps.db, clientId),
   ]);
   return {
+    clientId,
     brief: draft.brief.text,
     product:
       product === null
@@ -113,7 +114,16 @@ export async function runAdGenerate(deps: AdJobDeps, payload: AdGeneratePayload)
   const room = await draftAssetRoom(deps.db, payload);
   if (room < 1) return { kind: "failed", reason: "This draft holds the most visuals it can. Start a new draft." };
   const input = await writerInput(deps, payload.clientId, draft);
-  const secret = deps.env[config.secret_ref]?.trim() ?? "";
+  const secret = await deps.secret(config.secret_ref).then(
+    (value) => value?.trim() ?? "",
+    (error: unknown) => {
+      deps.logger.warn("generator credential unreadable", { ref: config.secret_ref, error: reason(error) });
+      return null;
+    },
+  );
+  if (secret === null) {
+    return { kind: "failed", reason: `The generator credential ${config.secret_ref} cannot be read. Seal it again.` };
+  }
   if (secret === "") return { kind: "failed", reason: `The generator credential ${config.secret_ref} is not stored.` };
   try {
     const prompt = await deps.writer.writePrompt({ ...input, note: payload.note });

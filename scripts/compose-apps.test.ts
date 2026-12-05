@@ -5,6 +5,7 @@ import { join, relative } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { CLIENT_SLUG_PATTERN } from "../packages/core/src/domain.ts";
+import { DEFAULT_WEBHOOK_GATE_PORT } from "../services/worker/src/config.ts";
 import {
   CLIENT_SETTING_PREFIXES,
   isStoredSecretName,
@@ -61,6 +62,8 @@ const unsetInProduction = new Map<string, string>([
   ["TEST_DATABASE_URL", "tests only"],
   ["INR_PER_USD", "defaults to 90; only skill cost reads it"],
   ["CONSOLE_ADMIN_EMAIL", "read by db:migrate, which runs in the migrate service"],
+  ["WAREHOUSE_READER_PASSWORD", "read by db:migrate, which runs in the migrate service"],
+  ["worker:WEBHOOK_GATE_PORT", "defaults to the port the Caddy flows site sends /webhook/* to"],
   ["console:META_GRAPH_BASE_URL", "the Console imports only manualSource from competitor-ads"],
   ["console:META_AD_LIBRARY_COUNTRIES", "the Console imports only manualSource from competitor-ads"],
   ["console:INGEST_MODE", "the Console uses only the HTTP retry helpers of ingest, through the adapter kit"],
@@ -173,6 +176,10 @@ function bash(script: string) {
   return result.stdout;
 }
 
+function bashWithStderr(script: string) {
+  return bash(`{ ${script}; } 2>&1`);
+}
+
 describe.skipIf(!dockerAvailable)("production compose", () => {
   const all = () => Object.entries(appsConfig("*"));
 
@@ -228,6 +235,13 @@ describe.skipIf(!dockerAvailable)("production compose", () => {
     expect(holders("CONTACT_KEY_SECRET")).toEqual(["worker"]);
     expect(holders("BACKUP_S3_SECRET_ACCESS_KEY")).toEqual([]);
     expect(holders("ASSET_S3_SECRET_ACCESS_KEY")).toEqual(["console", "worker"]);
+    expect(holders("WAREHOUSE_READER_PASSWORD")).toEqual(["migrate"]);
+    const tokenNames = all().flatMap(([service, value]) =>
+      Object.keys(value.environment ?? {})
+        .filter((name) => /^(MEDIA_GENERATOR|SHOPIFY)_/.test(name))
+        .map((name) => `${service}:${name}`),
+    );
+    expect(tokenNames).toEqual([]);
   });
 
   it("reads build secrets from inside the repository unless a CA bundle is given", () => {
@@ -242,7 +256,7 @@ describe.skipIf(!dockerAvailable)("production compose", () => {
     );
   });
 
-  it("connects every engine except Temporal to its own database with its own role", () => {
+  it("connects every engine, Temporal included, to its own database with its own role", () => {
     const services = Object.fromEntries(all());
     const env = (service: string, key: string) => services[service]?.environment?.[key] ?? "";
     expect(env("listmonk", "LISTMONK_db__user")).toBe("listmonk");
@@ -251,9 +265,29 @@ describe.skipIf(!dockerAvailable)("production compose", () => {
     expect(env("metabase", "MB_DB_USER")).toBe("metabase");
     expect(env("twenty", "PG_DATABASE_URL")).toMatch(/^postgres:\/\/twenty:ci-only-twenty-db@postgres:5432\/twenty$/);
     expect(env("postiz", "DATABASE_URL")).toMatch(/^postgresql:\/\/postiz:ci-only-postiz-db@postgres:5432\/postiz$/);
-    for (const name of ["listmonk", "n8n", "twenty", "chatwoot", "postiz", "metabase"]) {
+    expect(env("temporal", "POSTGRES_USER")).toBe("temporal");
+    expect(env("temporal", "POSTGRES_PWD")).toBe("ci-only-temporal-db");
+    expect(env("temporal", "SKIP_DB_CREATE")).toBe("true");
+    expect(env("engine-db", "ENGINE_DATABASES").split(" ")).toContain("temporal");
+    for (const name of ["listmonk", "n8n", "twenty", "chatwoot", "postiz", "metabase", "temporal"]) {
       expect(env("engine-db", `ENGINE_DB_PASSWORD_${name.toUpperCase()}`), name).toBe(`ci-only-${name}-db`);
     }
+    const postgresUsers = all().filter(([, service]) =>
+      Object.entries(service.environment ?? {}).some(
+        ([key, value]) =>
+          /^postgres(ql)?:\/\/postgres:/.test(value ?? "") || (/USER(NAME)?$/.test(key) && value === "postgres"),
+      ),
+    );
+    expect(postgresUsers.map(([name]) => name).sort()).toEqual([
+      "actions-mcp",
+      "console",
+      "engine-db",
+      "migrate",
+      "platform-mcp",
+      "postgres",
+      "warehouse-mcp",
+      "worker",
+    ]);
   });
 
   it.each(Object.entries(appSources))(
@@ -274,6 +308,17 @@ describe.skipIf(!dockerAvailable)("production compose", () => {
       }
     },
   );
+
+  it("sends public flow webhooks through the worker's HMAC gate and everything else on flows to n8n", () => {
+    const caddy = readFileSync(join(root, "deploy/caddy/Caddyfile"), "utf8");
+    const flows = /http:\/\/flows\.\{\$BASE_DOMAIN\} \{([\s\S]*?)\n\}/.exec(caddy)?.[1] ?? "";
+    expect(flows).toMatch(
+      new RegExp(String.raw`handle /webhook/\* \{\s*import upstream worker:${DEFAULT_WEBHOOK_GATE_PORT}\s*\}`),
+    );
+    expect(flows.match(/n8n:5678/g)).toHaveLength(1);
+    expect(flows).toMatch(/handle \{\s*import upstream n8n:5678\s*\}/);
+    expect(appsConfig("worker").worker?.environment?.["N8N_BASE_URL"]).toBe("http://n8n:5678");
+  });
 
   it("passes the install's public engine links to the Console, blank for engines not installed", () => {
     const environment = appsConfig("console").console?.environment ?? {};
@@ -431,9 +476,9 @@ describe("deploy/lib/common.sh", () => {
     }
   });
 
-  it("imports every stored token owner from .env, including the media generator", () => {
+  it("imports every stored token owner from .env except the media generator, which only its CLI seals", () => {
     expect(bash(`printf '%s' "$CITELADDER_TOKEN_PREFIXES"`).split("|").sort()).toEqual(
-      [...STORED_SECRET_OWNERS].sort(),
+      STORED_SECRET_OWNERS.filter((owner) => owner !== "MEDIA").sort(),
     );
     const fake = join(work, "fake-root");
     const piped = join(work, "piped.txt");
@@ -447,8 +492,9 @@ describe("deploy/lib/common.sh", () => {
       env,
       "COMPOSE_PROFILES='console,worker'\nPOSTGRES_PASSWORD='secret'\nMEDIA_GENERATOR_API_KEY='key'\nTWENTY_API_KEY_ACME='t'\n",
     );
-    bash(`store_platform_tokens "${fake}" "${env}"`);
-    expect(readFileSync(piped, "utf8")).toBe("MEDIA_GENERATOR_API_KEY='key'\nTWENTY_API_KEY_ACME='t'\n");
+    const output = bashWithStderr(`store_platform_tokens "${fake}" "${env}"`);
+    expect(readFileSync(piped, "utf8")).toBe("TWENTY_API_KEY_ACME='t'\n");
+    expect(output).toMatch(/MEDIA_GENERATOR_\* in .* is not sealed/);
   });
 
   it("rejects unknown engine profiles", () => {

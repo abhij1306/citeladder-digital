@@ -6,10 +6,10 @@ Live eval: skipped: no key (ANTHROPIC_API_KEY is not set in the build session). 
 
 ## Fake runtime (CI)
 
-Covers the 10 checks (the 9 in `03` plus `competitor_ads`) and the 6 skills, one positive and one negative scenario each. Skill scenarios also fail when a report figure is missing from the evidence.
+Covers the 10 checks (the 9 in `03` plus `competitor_ads`) and the 6 skills, one positive and one negative scenario each, plus two ad writer scenarios (`writer:ad_copy`, `writer:ad_prompt`, added by PR-security-hardening). Skill scenarios also fail when a report figure is missing from the evidence.
 
 Runtime: fake
-Scenarios passed: 32/32 (100 %)
+Scenarios passed: 34/34 (100 %)
 Expected fingerprints found: 22/22 (100 %)
 Contract rejections: 0; Actions in negative scenarios: 0
 Runs failed: 0; stopped at budget: 0
@@ -50,6 +50,8 @@ Bar met: yes
 | skill:product_deep_dive | positive | positive | ok | 1/1 | - | 0 | 937 / 120000 | pass |
 | skill:search_term_waste | negative | negative | ok | 0/0 | - | 0 | 85 / 100000 | pass |
 | skill:search_term_waste | positive | positive | ok | 1/1 | - | 0 | 922 / 100000 | pass |
+| writer:ad_copy | cool_quilts | positive | ok | 0/0 | - | 0 | 340 / 20000 | pass |
+| writer:ad_prompt | balcony_light | positive | ok | 0/0 | - | 0 | 142 / 20000 | pass |
 
 ## Running the live eval after handover
 

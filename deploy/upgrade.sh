@@ -35,6 +35,7 @@ for key in APP_ENCRYPTION_KEY CONTACT_KEY_SECRET MCP_RUN_TOKEN_SECRET; do
   [[ -n "$(env_get "$env_file" "$key")" ]] || env_set "$env_file" "$key" "$(random_hex 32)"
 done
 ensure_engine_db_passwords "$env_file"
+metabase_warehouse_settings "$env_file"
 export CITELADDER_DIR="$dir"
 apps=(bash "$root/deploy/apps.sh")
 stamp="$(date -u +%Y%m%dT%H%M%SZ)"
@@ -81,4 +82,8 @@ log "building CiteLadder images (version $next)"
 log "starting $(env_get "$env_file" COMPOSE_PROFILES), running migrations and waiting for health"
 "${apps[@]}" up || rollback
 store_platform_tokens "$root" "$env_file" || warn "tokens were not sealed into the store; re-run deploy/upgrade.sh"
+if [[ ",$(env_get "$env_file" ENGINES)," == *,bi,* ]]; then
+  ENGINE_EXEC_SCRIPT="$root/deploy/apps.sh" bash "$root/deploy/engines/bootstrap.sh" metabase --env-file "$env_file" \
+    --non-interactive || warn "Metabase still reads with its old warehouse login; re-run deploy/engines/bootstrap.sh metabase"
+fi
 log "upgraded to $next; backup kept at $dump"

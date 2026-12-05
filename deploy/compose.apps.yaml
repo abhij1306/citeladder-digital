@@ -126,13 +126,14 @@ services:
       PGUSER: postgres
       PGPASSWORD: ${POSTGRES_PASSWORD:?}
       PGDATABASE: citeladder
-      ENGINE_DATABASES: listmonk n8n twenty chatwoot postiz metabase
+      ENGINE_DATABASES: listmonk n8n twenty chatwoot postiz metabase temporal
       ENGINE_DB_PASSWORD_LISTMONK: ${ENGINE_DB_PASSWORD_LISTMONK:?}
       ENGINE_DB_PASSWORD_N8N: ${ENGINE_DB_PASSWORD_N8N:?}
       ENGINE_DB_PASSWORD_TWENTY: ${ENGINE_DB_PASSWORD_TWENTY:?}
       ENGINE_DB_PASSWORD_CHATWOOT: ${ENGINE_DB_PASSWORD_CHATWOOT:?}
       ENGINE_DB_PASSWORD_POSTIZ: ${ENGINE_DB_PASSWORD_POSTIZ:?}
       ENGINE_DB_PASSWORD_METABASE: ${ENGINE_DB_PASSWORD_METABASE:?}
+      ENGINE_DB_PASSWORD_TEMPORAL: ${ENGINE_DB_PASSWORD_TEMPORAL:?}
     volumes:
       - ./engines/create-databases.sh:/usr/local/bin/create-databases.sh:ro
     command: ["bash", "/usr/local/bin/create-databases.sh"]
@@ -151,6 +152,7 @@ services:
     environment:
       <<: *app-env
       CONSOLE_ADMIN_EMAIL: ${ADMIN_EMAIL:?}
+      WAREHOUSE_READER_PASSWORD: ${WAREHOUSE_READER_PASSWORD:?}
     depends_on:
       postgres:
         condition: service_healthy
@@ -520,16 +522,17 @@ services:
     image: ${TEMPORAL_IMAGE:?set in deploy/versions.env}
     restart: unless-stopped
     depends_on:
-      postgres:
-        condition: service_healthy
+      engine-db:
+        condition: service_completed_successfully
       temporal-elasticsearch:
         condition: service_healthy
     environment:
       DB: postgres12
       DB_PORT: "5432"
       POSTGRES_SEEDS: postgres
-      POSTGRES_USER: postgres
-      POSTGRES_PWD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_USER: temporal
+      POSTGRES_PWD: ${ENGINE_DB_PASSWORD_TEMPORAL:?}
+      SKIP_DB_CREATE: "true"
       ENABLE_ES: "true"
       ES_SEEDS: temporal-elasticsearch
       ES_VERSION: v7

@@ -1,4 +1,4 @@
-import Anthropic from "@anthropic-ai/sdk";
+import { randomUUID } from "node:crypto";
 import {
   COPY_FIELDS,
   copyNote,
@@ -9,17 +9,36 @@ import {
   type CopyVariants,
 } from "@citeladder/core";
 import { z } from "zod";
-import { chooseRuntime } from "./create.ts";
-import { DEFAULT_AGENT_MODEL } from "./managed.ts";
+import {
+  errorMessage,
+  type AgentRuntime,
+  type RunResult,
+  type RunWriterInput,
+  type WriterRunResult,
+  type WriterTask,
+} from "./types.ts";
 
-export type AdWriterInput = {
+export type AdFacts = {
   readonly brief: string;
   readonly product: { readonly title: string; readonly price: string | null } | null;
+};
+
+export type AdWriterInput = AdFacts & {
+  readonly clientId: string;
   readonly competitors: readonly string[];
 };
 
+export type WriterRunRecord = Pick<
+  RunResult,
+  "status" | "tokensIn" | "tokensOut" | "costUsdMicros" | "transcriptRef"
+> & {
+  readonly clientId: string;
+  readonly runId: string;
+  readonly task: WriterTask;
+  readonly error: string | null;
+};
+
 export type AdWriter = {
-  readonly kind: "fake" | "claude";
   readonly writeCopy: (input: AdWriterInput) => Promise<CopyVariants>;
   readonly writePrompt: (input: AdWriterInput & { readonly note: string | null }) => Promise<string>;
 };
@@ -49,7 +68,7 @@ function noted(field: CopyField, texts: readonly string[]) {
   return texts.map((text) => ({ text, note: copyNote(field, text) }));
 }
 
-export function fakeCopy(input: AdWriterInput): CopyVariants {
+export function fakeCopy(input: AdFacts): CopyVariants {
   const title = input.product?.title ?? "Our range";
   const name = shortName(title, LIMITS.rsaHeadlineChars);
   const hook = firstSentence(input.brief, LIMITS.adHookChars);
@@ -71,7 +90,7 @@ export function fakeCopy(input: AdWriterInput): CopyVariants {
   };
 }
 
-export function fakePrompt(input: AdWriterInput & { readonly note: string | null }): string {
+export function fakePrompt(input: AdFacts & { readonly note: string | null }): string {
   const subject = input.product?.title ?? "home textiles";
   const direction = input.note === null ? "" : ` ${input.note}`;
   return `Product photo of ${subject} in a bright, lived-in Indian home, natural light, no text.${direction}`.slice(
@@ -97,6 +116,9 @@ const COPY_RULES = [
   "For each variant add a short note when it breaks a rule of the brief (first line too long, offer missing, objection not answered), else null.",
 ].join("\n");
 
+const PROMPT_RULES =
+  "Write one image generation prompt for a Meta ad from the brief and product facts. Describe the scene, light and product. No real people's faces or likeness, no brands or logos, no copyrighted characters, no text in the image.";
+
 const variantJson = {
   type: "array",
   items: {
@@ -120,72 +142,99 @@ const PROMPT_SCHEMA = {
 };
 const promptSchema = z.object({ prompt: z.string().trim().min(1).max(LIMITS.adPromptChars) });
 
-const MAX_TOKENS = 4_000;
+const writerFactsSchema = z.object({
+  brief: z.string(),
+  product: z.object({ title: z.string(), price: z.string().nullable() }).nullable(),
+  direction: z.string().nullable().default(null),
+});
 
-function claudeWriter(client: Anthropic, model: string): AdWriter {
-  const ask = async (system: string, input: unknown, schema: Record<string, unknown>): Promise<unknown> => {
-    const message = await client.messages.create({
-      model,
-      max_tokens: MAX_TOKENS,
-      system,
-      messages: [{ role: "user", content: JSON.stringify(input) }],
-      output_config: { format: { type: "json_schema", schema } },
-    });
-    const text = message.content.flatMap((block) => (block.type === "text" ? [block.text] : [])).join("");
-    try {
-      return JSON.parse(text);
-    } catch {
-      throw new AdWriterError("the copy answer was not JSON");
+export function fakeAdWriterScript(input: RunWriterInput): unknown {
+  const facts = writerFactsSchema.parse(input.input);
+  switch (input.task) {
+    case "ad_copy":
+      return fakeCopy(facts);
+    case "ad_prompt":
+      return { prompt: fakePrompt({ ...facts, note: facts.direction }) };
+    default: {
+      const unreachable: never = input.task;
+      return unreachable;
     }
+  }
+}
+
+export type AdWriterOptions = {
+  readonly onRun?: (record: WriterRunRecord) => Promise<void>;
+};
+
+async function runOrFail(runtime: AgentRuntime, input: RunWriterInput): Promise<WriterRunResult> {
+  try {
+    return await runtime.runWriter(input);
+  } catch (error) {
+    return {
+      status: "failed",
+      error: errorMessage(error),
+      tokensIn: 0,
+      tokensOut: 0,
+      costUsdMicros: 0,
+      transcriptRef: `failed:${input.runId}`,
+      output: null,
+    };
+  }
+}
+
+export function createAdWriter(runtime: AgentRuntime, options: AdWriterOptions = {}): AdWriter {
+  const run = async (job: {
+    readonly clientId: string;
+    readonly task: WriterTask;
+    readonly instructions: string;
+    readonly input: Record<string, unknown>;
+    readonly outputSchema: Record<string, unknown>;
+  }): Promise<unknown> => {
+    const runId = randomUUID();
+    const result = await runOrFail(runtime, {
+      ...job,
+      runId,
+      tokenBudget: LIMITS.adWriterTokenBudget,
+      maxRunSeconds: LIMITS.adWriterRunSeconds,
+    });
+    await options.onRun?.({
+      clientId: job.clientId,
+      runId,
+      task: job.task,
+      status: result.status,
+      tokensIn: result.tokensIn,
+      tokensOut: result.tokensOut,
+      costUsdMicros: result.costUsdMicros,
+      transcriptRef: result.transcriptRef,
+      error: result.status === "failed" ? result.error : null,
+    });
+    if (result.status !== "ok") throw new AdWriterError(`the ${job.task} run ended ${result.status}`);
+    return result.output;
   };
   return {
-    kind: "claude",
     writeCopy: async (input) => {
-      const raw = await ask(COPY_RULES, { brief: input.brief, product: input.product }, COPY_SCHEMA);
+      const raw = await run({
+        clientId: input.clientId,
+        task: "ad_copy",
+        instructions: COPY_RULES,
+        input: { brief: input.brief, product: input.product },
+        outputSchema: COPY_SCHEMA,
+      });
       const parsed = copyVariantsSchema.safeParse(raw);
       if (!parsed.success) throw new AdWriterError("the copy answer did not fit the variant limits");
       return withoutCompetitors(parsed.data, input.competitors);
     },
     writePrompt: async (input) => {
-      const raw = await ask(
-        "Write one image generation prompt for a Meta ad from the brief and product facts. Describe the scene, light and product. No real people's faces or likeness, no brands or logos, no copyrighted characters, no text in the image.",
-        { brief: input.brief, product: input.product, direction: input.note },
-        PROMPT_SCHEMA,
-      );
+      const raw = await run({
+        clientId: input.clientId,
+        task: "ad_prompt",
+        instructions: PROMPT_RULES,
+        input: { brief: input.brief, product: input.product, direction: input.note },
+        outputSchema: PROMPT_SCHEMA,
+      });
       const parsed = promptSchema.safeParse(raw);
       if (!parsed.success) throw new AdWriterError("the prompt answer did not fit");
       return parsed.data.prompt;
     },
   };
-}
-
-const writerEnvSchema = z.object({
-  AGENT_RUNTIME: z.preprocess(
-    (value) => (typeof value === "string" && value.trim() !== "" ? value.trim() : undefined),
-    z.enum(["managed", "sdk", "fake"]).optional(),
-  ),
-  ANTHROPIC_API_KEY: z.preprocess(
-    (value) => (typeof value === "string" && value.trim() !== "" ? value.trim() : undefined),
-    z.string().optional(),
-  ),
-  AGENT_MODEL: z.preprocess(
-    (value) => (typeof value === "string" && value.trim() !== "" ? value.trim() : undefined),
-    z.string().default(DEFAULT_AGENT_MODEL),
-  ),
-});
-
-export function createAdWriter(env: Readonly<Record<string, string | undefined>>): AdWriter {
-  const parsed = writerEnvSchema.parse(env);
-  const choice = chooseRuntime({
-    ...(parsed.AGENT_RUNTIME === undefined ? {} : { AGENT_RUNTIME: parsed.AGENT_RUNTIME }),
-    ANTHROPIC_API_KEY: parsed.ANTHROPIC_API_KEY,
-  });
-  if (choice === "fake") {
-    return {
-      kind: "fake",
-      writeCopy: async (input) => withoutCompetitors(fakeCopy(input), input.competitors),
-      writePrompt: async (input) => fakePrompt(input),
-    };
-  }
-  return claudeWriter(new Anthropic({ apiKey: parsed.ANTHROPIC_API_KEY ?? null }), parsed.AGENT_MODEL);
 }
