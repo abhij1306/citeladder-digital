@@ -24,12 +24,17 @@ export type ActionListRow = {
   readonly id: string;
   readonly title: string;
   readonly checkKey: CheckKey;
+  readonly skillTitle: string | null;
   readonly priority: Priority;
   readonly status: ActionStatus;
   readonly impactPaise: number | null;
   readonly impactKind: ImpactKind;
   readonly finding: string;
 };
+
+export const skillTitleColumn = sql<string | null>`(${sql.raw(
+  `select s.title from core.skill_runs r join core.skills s on s.skill_key = r.skill_key where r.client_id = "actions"."client_id" and r.id = "actions"."skill_run_id"`,
+)})`;
 
 export type ActionBoard = {
   readonly rows: readonly ActionListRow[];
@@ -51,6 +56,7 @@ export async function actionBoard(db: Database, input: { clientId: string; now: 
         id: actions.id,
         title: actions.title,
         checkKey: actions.checkKey,
+        skillTitle: skillTitleColumn,
         priority: actions.priority,
         status: actions.status,
         impactPaise: actions.estImpactPaiseMonth,
@@ -122,6 +128,7 @@ export type CampaignInfo = { readonly name: string; readonly dailyBudgetPaise: n
 export type ActionDetail = z.output<typeof detailSchema> & {
   readonly id: string;
   readonly checkKey: CheckKey;
+  readonly skillTitle: string | null;
   readonly title: string;
   readonly priority: Priority;
   readonly status: ActionStatus;
@@ -165,11 +172,12 @@ export async function actionDetail(
   db: Database,
   input: { clientId: string; actionId: string },
 ): Promise<ActionDetail | null> {
-  const [row] = await db
-    .select()
+  const [found] = await db
+    .select({ row: actions, skillTitle: skillTitleColumn })
     .from(actions)
     .where(and(eq(actions.clientId, input.clientId), eq(actions.id, input.actionId)));
-  if (row === undefined) return null;
+  if (found === undefined) return null;
+  const { row, skillTitle } = found;
   const result = detailSchema.safeParse(row);
   if (!result.success) return null;
   const parsed = result.data;
@@ -192,6 +200,7 @@ export async function actionDetail(
     ...parsed,
     id: row.id,
     checkKey: row.checkKey,
+    skillTitle,
     title: row.title,
     priority: row.priority,
     status: row.status,

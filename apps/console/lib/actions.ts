@@ -26,6 +26,16 @@ import { formatCount } from "./insights";
 
 export type Look = { readonly tone: BadgeTone; readonly word: string };
 
+type Raiser = { readonly checkKey: keyof typeof CHECK_NAMES; readonly skillTitle: string | null };
+
+export function raiserLabel(raiser: Raiser): string {
+  return raiser.skillTitle === null ? CHECK_NAMES[raiser.checkKey] : `${raiser.skillTitle} skill`;
+}
+
+export function raiserPhrase(raiser: Raiser): string {
+  return raiser.skillTitle === null ? `${CHECK_NAMES[raiser.checkKey]} check` : `${raiser.skillTitle} skill`;
+}
+
 export const PRIORITY_LOOK: Readonly<Record<Priority, Look>> = {
   high: { tone: "negative", word: "High" },
   medium: { tone: "warning", word: "Medium" },
@@ -111,7 +121,7 @@ function rowView(row: ActionListRow): ActionRowView {
   return {
     id: row.id,
     title: row.title,
-    check: CHECK_NAMES[row.checkKey],
+    check: raiserLabel(row),
     priority: PRIORITY_LOOK[row.priority],
     status: STATUS_LOOK[row.status],
     impact: impactOf(row),
@@ -347,7 +357,7 @@ export type EvidenceTable = {
   readonly source: string;
 };
 
-const SOURCE_NAMES: Readonly<Record<Evidence["source"], string>> = {
+export const SOURCE_NAMES: Readonly<Record<Evidence["source"], string>> = {
   sql: "Warehouse query",
   google_ads: "Google Ads MCP",
   meta_ads: "Meta Ads MCP",
@@ -491,7 +501,7 @@ function eventText(event: ActionTimelineEvent, scope: Scope): Pick<TimelineItem,
   const note = payload.note;
   switch (event.type) {
     case "created":
-      return { title: `Raised by the ${check} check` };
+      return { title: `Raised by the ${check}` };
     case "approved":
       return { title: "Approved", ...(note === undefined ? {} : { detail: note }) };
     case "edited":
@@ -519,7 +529,7 @@ function eventText(event: ActionTimelineEvent, scope: Scope): Pick<TimelineItem,
 }
 
 export function timeline(detail: ActionDetail, timeZone: string): TimelineItem[] {
-  const check = CHECK_NAMES[detail.checkKey];
+  const check = raiserPhrase(detail);
   return detail.events.map((event) => ({
     id: event.id,
     ...eventText(event, { check, campaigns: detail.campaigns }),

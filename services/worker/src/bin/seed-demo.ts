@@ -20,6 +20,7 @@ import { demoCompetitorData } from "@citeladder/mocks-server/competitors";
 import { createWarehouse, createWarehouseServer } from "@citeladder/warehouse-mcp";
 import { serve, type ServerType } from "@hono/node-server";
 import { randomBytes } from "node:crypto";
+import { parseArgs } from "node:util";
 import { z } from "zod";
 import { NO_TARGETS } from "../actions/targets.ts";
 import type { AgentDeps } from "../agents/run.ts";
@@ -139,9 +140,20 @@ function seedDeps(agents: AgentDeps): JobDeps {
   return deps;
 }
 
-const closers: Closers = [];
-try {
-  const deps = seedDeps(await localAgents(closers));
+const { values: args } = parseArgs({ options: { "skill-run": { type: "string" } } });
+const skillRunId = args["skill-run"] === undefined ? undefined : z.uuid().parse(args["skill-run"]);
+
+async function runDemoSkill(deps: JobDeps, runId: string) {
+  const counts = await runJob(deps, {
+    name: "skill_run",
+    id: `skill_run--${runId}`,
+    payload: { clientId: DEMO_CLIENT_SLUG, skillRunId: runId },
+    retried: false,
+  });
+  logger.info("demo skill run finished", { clientId: DEMO_CLIENT_SLUG, ...counts });
+}
+
+async function seedDemo(deps: JobDeps) {
   await SEED_JOBS.reduce<Promise<unknown>>(
     (previous, name) =>
       previous
@@ -172,6 +184,16 @@ try {
     { clientId: DEMO_CLIENT_SLUG, data: demoCompetitorData() },
   );
   logger.info("demo client data and agent runs loaded", { clientId: DEMO_CLIENT_SLUG, ...competitors });
+}
+
+const closers: Closers = [];
+try {
+  const deps = seedDeps(await localAgents(closers));
+  if (skillRunId !== undefined) {
+    await runDemoSkill(deps, skillRunId);
+  } else {
+    await seedDemo(deps);
+  }
 } catch (error) {
   logger.error("demo seed failed", { error: error instanceof Error ? error.message : String(error) });
   process.exitCode = 1;

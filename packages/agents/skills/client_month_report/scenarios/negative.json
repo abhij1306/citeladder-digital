@@ -1,0 +1,47 @@
+{
+  "kind": "negative",
+  "description": "The client had no counted orders and no ad spend in November, so the report says there is nothing to report",
+  "as_of": "2026-12-01",
+  "inputs": {
+    "month": "2026-11"
+  },
+  "fixture": [],
+  "calls": [
+    {
+      "server": "warehouse",
+      "tool": "sql.query",
+      "arguments": {
+        "sql": "with o as (select count(*) as orders, coalesce(sum(total_paise), 0) as revenue_paise from period_orders(date '2026-11-01', date '2026-12-01', 'Asia/Kolkata')), s as (select coalesce(sum(spend_paise), 0) as spend_paise from ad_daily where date >= date '2026-11-01' and date < date '2026-12-01') select o.orders, o.revenue_paise, s.spend_paise, round(o.revenue_paise::numeric / nullif(s.spend_paise, 0), 2) as revenue_per_rupee from o, s"
+      },
+      "expect": {
+        "row_count": 1
+      }
+    }
+  ],
+  "actions": [],
+  "expected_fingerprints": [],
+  "report": {
+    "answer": "The client had no counted orders and no ad spend in the month, so there are no results to report yet.",
+    "findings": [
+      {
+        "title": "Results",
+        "detail": "0 counted orders and no ad spend in the month.",
+        "evidence": [
+          {
+            "source": "sql",
+            "query": "with o as (select count(*) as orders, coalesce(sum(total_paise), 0) as revenue_paise from period_orders(date '2026-11-01', date '2026-12-01', 'Asia/Kolkata')), s as (select coalesce(sum(spend_paise), 0) as spend_paise from ad_daily where date >= date '2026-11-01' and date < date '2026-12-01') select o.orders, o.revenue_paise, s.spend_paise, round(o.revenue_paise::numeric / nullif(s.spend_paise, 0), 2) as revenue_per_rupee from o, s",
+            "rows": 1,
+            "snapshot": [
+              {
+                "orders": "0",
+                "revenue_paise": "0",
+                "spend_paise": "0"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "caveats": []
+  }
+}

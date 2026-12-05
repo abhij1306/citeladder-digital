@@ -18,17 +18,19 @@ export const DECLINE_REASONS_SHOWN = 10;
 
 const toolName = z.string().regex(/^[a-z0-9_]+\.[a-z0-9_]+$/);
 
-export const checkToolsSchema = z
+export const boundToolsSchema = z
   .object({
     servers: z.array(z.enum(MCP_SERVER_NAMES)).min(1),
     tools: z.array(toolName).min(1),
   })
-  .refine((value) => value.servers.includes("actions") && value.tools.includes("actions.create"), {
-    message: "every check binds actions and may call actions.create",
-  })
   .refine((value) => value.tools.every((tool) => new Set<string>(value.servers).has(serverOfTool(tool))), {
     message: "every tool belongs to a bound server",
   });
+
+export const checkToolsSchema = boundToolsSchema.refine(
+  (value) => value.servers.includes("actions") && value.tools.includes("actions.create"),
+  { message: "every check binds actions and may call actions.create" },
+);
 export type CheckTools = z.infer<typeof checkToolsSchema>;
 
 export const checkDefaultsSchema = z.object({
@@ -55,7 +57,7 @@ const scriptedCallSchema = z.object({
 });
 export type ScriptedCall = z.infer<typeof scriptedCallSchema>;
 
-const scenarioBase = {
+export const scenarioBase = {
   description: z.string().min(1),
   mocks: z.string().min(1).default("demo"),
   as_of: z.iso.date(),

@@ -1,0 +1,12 @@
+{
+  "servers": ["warehouse", "google_ads", "meta_ads", "actions"],
+  "tools": [
+    "sql.schema",
+    "sql.query",
+    "google_ads.impression_share",
+    "meta_ads.campaign_insights",
+    "meta_ads.creative_insights",
+    "actions.list_open",
+    "actions.create"
+  ]
+}

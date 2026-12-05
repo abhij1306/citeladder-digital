@@ -1,0 +1,9 @@
+{
+  "fields": [
+    {
+      "kind": "url",
+      "key": "url",
+      "label": "Product URL"
+    }
+  ]
+}

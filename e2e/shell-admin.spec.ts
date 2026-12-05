@@ -159,6 +159,7 @@ test("every sidebar link opens its built screen and an unknown address is not fo
     `/c/${demo.id}/revenue`,
     `/c/${demo.id}/products`,
     `/c/${demo.id}/creatives`,
+    `/c/${demo.id}/skills`,
     `/c/${demo.id}/competitor-ads`,
     `/c/${demo.id}/campaigns`,
     `/c/${demo.id}/flows`,

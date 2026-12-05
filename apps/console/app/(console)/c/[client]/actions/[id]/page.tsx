@@ -1,4 +1,4 @@
-import { addDays, CHECK_NAMES, LIMITS, localDate, zonedMidnight } from "@citeladder/core";
+import { addDays, LIMITS, localDate, zonedMidnight } from "@citeladder/core";
 import { actionDetail, draftChoices, editableFields, type ActionDetail } from "@citeladder/db";
 import {
   Badge,
@@ -29,6 +29,7 @@ import {
   measureRows,
   PRIORITY_LOOK,
   proposedRows,
+  raiserPhrase,
   STATUS_LOOK,
   timeline,
   type Row,
@@ -79,7 +80,7 @@ function FindingCard({ detail, timeZone }: Readonly<{ detail: ActionDetail; time
         <span className="font-mono text-xs leading-4 font-medium">AI finding</span>
         <Badge tone={priority.tone}>{priority.word}</Badge>
         <Text variant="caption" className="min-w-0 truncate">
-          {`${CHECK_NAMES[detail.checkKey]} check · ${formatWhen(detail.createdAt, timeZone)}`}
+          {`${raiserPhrase(detail)} · ${formatWhen(detail.createdAt, timeZone)}`}
         </Text>
       </div>
       <Text as="p" className="m-0 [text-wrap:pretty]">

@@ -1,0 +1,138 @@
+{
+  "kind": "positive",
+  "description": "The Meta catalog sells the Cecilia set ₹1,000 below its page, and 80 product pages lack dated Offer prices",
+  "as_of": "2026-12-01",
+  "inputs": {
+    "url": null
+  },
+  "fixture": [
+    "insert into products (product_id, title, handle, mrp_paise, cost_paise, stock, status) values ('8000000106', 'Cecilia Ivory embroidered king bed cover set (4 pcs)', 'cecilia-ivory-embroidered-king', 1199900, 741700, 19, 'active')",
+    "insert into feed_issues (source, item_ref, issue, detail, first_seen, last_seen) values ('meta_catalog', '8000000106', 'price_mismatch', 'catalog_paise=1099900', '2026-11-28T00:30:00Z', '2026-11-30T00:30:00Z')",
+    "insert into feed_issues (source, item_ref, issue, detail, first_seen, last_seen) select 'site', 'https://shop.example.invalid/products/item-' || g, 'offer_missing', 'Offer has no priceValidUntil', '2026-11-10T00:30:00Z', '2026-11-30T00:30:00Z' from generate_series(1, 80) g",
+    "insert into campaigns (platform, campaign_id, name, status, utm_campaign) values ('meta', '120000001001', 'AC blankets, summer prospecting', 'ACTIVE', 'ac_blankets_summer_prospecting')",
+    "insert into ad_daily (platform, campaign_id, ad_id, date, spend_paise, impressions, clicks, platform_orders, platform_revenue_paise) select 'meta', '120000001001', '120000003001', date '2026-11-23' + g, 250000, 9000, 120, 4, 720000 from generate_series(1, 7) g"
+  ],
+  "calls": [
+    {
+      "server": "actions",
+      "tool": "actions.list_open",
+      "arguments": {},
+      "expect": {
+        "count": 0
+      }
+    },
+    {
+      "server": "warehouse",
+      "tool": "sql.query",
+      "arguments": {
+        "sql": "select issue, source, count(*) as items, min(first_seen)::date as first_seen from feed_issues where last_seen >= (date '2026-12-01' - 1)::timestamp at time zone 'Asia/Kolkata' group by issue, source order by items desc"
+      },
+      "expect": {
+        "row_count": 2
+      }
+    },
+    {
+      "server": "warehouse",
+      "tool": "sql.query",
+      "arguments": {
+        "sql": "select f.item_ref as product_id, p.title, p.mrp_paise as site_paise, f.source, f.detail, f.first_seen::date as first_seen from feed_issues f join products p on p.product_id = f.item_ref where f.issue = 'price_mismatch' and f.last_seen >= (date '2026-12-01' - 1)::timestamp at time zone 'Asia/Kolkata' order by p.mrp_paise desc limit 20"
+      },
+      "expect": {
+        "row_count": 1
+      }
+    }
+  ],
+  "actions": [
+    {
+      "title": "Fix the Meta catalog price of Cecilia Ivory set",
+      "priority": "high",
+      "est_impact_paise_month": null,
+      "impact_kind": "conversion",
+      "confidence": "high",
+      "finding": "The site sells Cecilia Ivory embroidered king bed cover set at ₹11,999 but the Meta catalog shows ₹10,999, first seen on 2026-11-28.",
+      "reasoning": [
+        "Ads built from the Meta catalog show a price the product page does not honour.",
+        "A shopper who clicks through sees a higher price than the ad promised and is likely to leave.",
+        "The open price issue is watched for 7 days to confirm the catalog matches the site."
+      ],
+      "evidence": [
+        {
+          "source": "sql",
+          "query": "select f.item_ref as product_id, p.title, p.mrp_paise as site_paise, f.source, f.detail, f.first_seen::date as first_seen from feed_issues f join products p on p.product_id = f.item_ref where f.issue = 'price_mismatch' and f.last_seen >= (date '2026-12-01' - 1)::timestamp at time zone 'Asia/Kolkata' order by p.mrp_paise desc limit 20",
+          "rows": 1,
+          "snapshot": [
+            {
+              "product_id": "8000000106",
+              "title": "Cecilia Ivory embroidered king bed cover set (4 pcs)",
+              "site_paise": "1199900",
+              "source": "meta_catalog",
+              "detail": "catalog_paise=1099900",
+              "first_seen": "2026-11-28T00:00:00.000Z"
+            }
+          ]
+        }
+      ],
+      "proposal": {
+        "type": "fix_listing",
+        "executor": "manual_other",
+        "product_id": "8000000106",
+        "fields": ["meta_catalog.price"]
+      },
+      "measurement": {
+        "window_days": 7,
+        "metric": "open_feed_issues",
+        "query_id": "open_feed_issues",
+        "params": {
+          "issue": "price_mismatch",
+          "item_refs": ["8000000106"]
+        }
+      },
+      "fingerprint": "skill:fix_listing:8000000106"
+    }
+  ],
+  "expected_fingerprints": ["skill:fix_listing:8000000106"],
+  "report": {
+    "answer": "The Meta catalog shows Cecilia Ivory set at ₹10,999 while its page sells it at ₹11,999, and 80 product pages publish no dated Offer price.",
+    "findings": [
+      {
+        "title": "Cecilia Ivory set: catalog price below the page",
+        "detail": "The page sells it at ₹11,999 and the Meta catalog shows ₹10,999, first seen on 2026-11-28.",
+        "evidence": [
+          {
+            "source": "sql",
+            "query": "select f.item_ref as product_id, p.title, p.mrp_paise as site_paise, f.source, f.detail, f.first_seen::date as first_seen from feed_issues f join products p on p.product_id = f.item_ref where f.issue = 'price_mismatch' and f.last_seen >= (date '2026-12-01' - 1)::timestamp at time zone 'Asia/Kolkata' order by p.mrp_paise desc limit 20",
+            "rows": 1,
+            "snapshot": [
+              {
+                "product_id": "8000000106",
+                "site_paise": "1199900",
+                "source": "meta_catalog",
+                "detail": "catalog_paise=1099900",
+                "first_seen": "2026-11-28T00:00:00.000Z"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "title": "Pages without a dated price",
+        "detail": "80 product pages publish an Offer without priceValidUntil, so AI answers cannot quote a current price.",
+        "evidence": [
+          {
+            "source": "sql",
+            "query": "select issue, source, count(*) as items, min(first_seen)::date as first_seen from feed_issues where last_seen >= (date '2026-12-01' - 1)::timestamp at time zone 'Asia/Kolkata' group by issue, source order by items desc",
+            "rows": 2,
+            "snapshot": [
+              {
+                "issue": "offer_missing",
+                "source": "site",
+                "items": "80"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "caveats": ["Load time is not measured in the mock data; only price, stock and offer data are checked."]
+  }
+}

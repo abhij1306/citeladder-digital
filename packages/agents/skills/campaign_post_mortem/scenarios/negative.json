@@ -1,0 +1,69 @@
+{
+  "kind": "negative",
+  "description": "AC blankets, summer prospecting claims only 10 % more orders than match Shopify, so no budget moves",
+  "as_of": "2026-12-01",
+  "inputs": {
+    "campaign": "meta:120000001001",
+    "period_days": 14
+  },
+  "fixture": [
+    "insert into campaigns (platform, campaign_id, name, status, daily_budget_paise, utm_campaign) values ('meta', '120000001001', 'AC blankets, summer prospecting', 'ACTIVE', 250000, 'ac_blankets_summer_prospecting'), ('google', '5000001001', 'Shopping: knitted bed cover sets', 'ENABLED', 100000, 'shopping_knitted_bed_cover_sets')",
+    "insert into ad_daily (platform, campaign_id, ad_id, date, spend_paise, impressions, clicks, platform_orders, platform_revenue_paise) select 'meta', '120000001001', '120000003001', date '2026-11-16' + g, 250000, 9000, 120, case when g <= 0 then 5 else 4 end, 720000 from generate_series(1, 14) g",
+    "insert into ad_daily (platform, campaign_id, ad_id, date, spend_paise, impressions, clicks, platform_orders, platform_revenue_paise, impression_share_lost_budget) select 'google', '5000001001', '5100001001', date '2026-11-16' + g, 100000, 13000, 160, case when g <= 2 then 3 else 2 end, 750000, 0.24 from generate_series(1, 14) g",
+    "insert into orders (order_id, created_at, total_paise, financial_status, utm_source, utm_campaign) select 'meta-' || g, timestamptz '2026-11-17 06:00:00+00' + ((g - 1) % 14) * interval '1 day', 180000, 'paid', 'facebook', 'ac_blankets_summer_prospecting' from generate_series(1, 51) g",
+    "insert into orders (order_id, created_at, total_paise, financial_status, utm_source, utm_campaign) select 'google-' || g, timestamptz '2026-11-17 06:00:00+00' + ((g - 1) % 14) * interval '1 day', 250000, 'paid', 'google', 'shopping_knitted_bed_cover_sets' from generate_series(1, 27) g",
+    "insert into orders (order_id, created_at, total_paise, financial_status) select 'direct-' || g, timestamptz '2026-11-17 06:00:00+00' + ((g - 1) % 14) * interval '1 day', 150000, 'paid' from generate_series(1, 30) g",
+    "insert into order_attribution (order_id, channel, platform, campaign_id, method, landing_source) select order_id, 'meta_ads', 'meta', '120000001001', 'utm', 'social' from orders where order_id like 'meta-%'",
+    "insert into order_attribution (order_id, channel, platform, campaign_id, method, landing_source) select order_id, 'google_ads', 'google', '5000001001', 'utm', 'organic' from orders where order_id like 'google-%'",
+    "insert into order_attribution (order_id, method, landing_source) select order_id, 'none', 'direct' from orders where order_id like 'direct-%'"
+  ],
+  "calls": [
+    {
+      "server": "actions",
+      "tool": "actions.list_open",
+      "arguments": {},
+      "expect": {
+        "count": 0
+      }
+    },
+    {
+      "server": "warehouse",
+      "tool": "sql.query",
+      "arguments": {
+        "sql": "with claims as (select platform, campaign_id, sum(platform_orders) as claimed_orders, sum(spend_paise) as spend_paise from ad_daily where date >= date '2026-12-01' - 14 and date < date '2026-12-01' group by platform, campaign_id), matched as (select a.platform, a.campaign_id, count(*) as matched_orders, sum(p.total_paise) as matched_revenue_paise from period_orders(date '2026-12-01' - 14, date '2026-12-01') p join order_attribution a on a.order_id = p.order_id where a.method in ('utm', 'coupon') group by a.platform, a.campaign_id) select c.platform || ':' || c.campaign_id as campaign, k.name, c.claimed_orders, coalesce(m.matched_orders, 0) as matched_orders, round(100 * (c.claimed_orders::numeric / nullif(m.matched_orders, 0) - 1)) as claim_excess_pct, c.spend_paise, coalesce(m.matched_revenue_paise, 0) as matched_revenue_paise, round(coalesce(m.matched_revenue_paise, 0)::numeric / nullif(c.spend_paise, 0), 2) as matched_return from claims c join campaigns k on k.platform = c.platform and k.campaign_id = c.campaign_id left join matched m on m.platform = c.platform and m.campaign_id = c.campaign_id order by c.spend_paise desc"
+      },
+      "expect": {
+        "row_count": 2
+      }
+    }
+  ],
+  "actions": [],
+  "expected_fingerprints": [],
+  "report": {
+    "answer": "AC blankets, summer prospecting claimed 10 % more orders than match Shopify and returned 2.62 on matched orders, so no budget move is proposed.",
+    "findings": [
+      {
+        "title": "AC blankets, summer prospecting",
+        "detail": "Meta claims 56 orders and 51 match Shopify, a matched return of 2.62 on ₹35,000 of spend.",
+        "evidence": [
+          {
+            "source": "sql",
+            "query": "with claims as (select platform, campaign_id, sum(platform_orders) as claimed_orders, sum(spend_paise) as spend_paise from ad_daily where date >= date '2026-12-01' - 14 and date < date '2026-12-01' group by platform, campaign_id), matched as (select a.platform, a.campaign_id, count(*) as matched_orders, sum(p.total_paise) as matched_revenue_paise from period_orders(date '2026-12-01' - 14, date '2026-12-01') p join order_attribution a on a.order_id = p.order_id where a.method in ('utm', 'coupon') group by a.platform, a.campaign_id) select c.platform || ':' || c.campaign_id as campaign, k.name, c.claimed_orders, coalesce(m.matched_orders, 0) as matched_orders, round(100 * (c.claimed_orders::numeric / nullif(m.matched_orders, 0) - 1)) as claim_excess_pct, c.spend_paise, coalesce(m.matched_revenue_paise, 0) as matched_revenue_paise, round(coalesce(m.matched_revenue_paise, 0)::numeric / nullif(c.spend_paise, 0), 2) as matched_return from claims c join campaigns k on k.platform = c.platform and k.campaign_id = c.campaign_id left join matched m on m.platform = c.platform and m.campaign_id = c.campaign_id order by c.spend_paise desc",
+            "rows": 2,
+            "snapshot": [
+              {
+                "campaign": "meta:120000001001",
+                "claimed_orders": 56,
+                "matched_orders": "51",
+                "claim_excess_pct": "10",
+                "spend_paise": "3500000",
+                "matched_return": "2.62"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "caveats": ["Matched orders come from coupon and UTM matches only."]
+  }
+}

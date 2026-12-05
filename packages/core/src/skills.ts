@@ -3,6 +3,7 @@ import { evidenceSchema } from "./action.ts";
 import { clientSlugSchema } from "./domain.ts";
 import { LIMITS } from "./limits.ts";
 import { formatInr } from "./money.ts";
+import { monthSchema } from "./time.ts";
 
 export const SKILL_KEY_PATTERN = /^[a-z][a-z0-9_]{1,39}$/;
 export const skillKeySchema = z.string().regex(SKILL_KEY_PATTERN, "skill key must match [a-z][a-z0-9_]{1,39}");
@@ -63,6 +64,9 @@ export const skillInputFieldSchema = z.discriminatedUnion("kind", [
     label: text(LIMITS.skillTitleChars),
     platform: z.enum(PLATFORMS),
   }),
+  z.object({ kind: z.literal("product"), key: inputKey, label: text(LIMITS.skillTitleChars) }),
+  z.object({ kind: z.literal("url"), key: inputKey, label: text(LIMITS.skillTitleChars) }),
+  z.object({ kind: z.literal("month"), key: inputKey, label: text(LIMITS.skillTitleChars) }),
 ]);
 export type SkillInputField = z.infer<typeof skillInputFieldSchema>;
 
@@ -86,6 +90,16 @@ function fieldParser(field: SkillInputField): z.ZodType<string | number | null> 
         .default(ALL_CAMPAIGNS);
     case "account":
       return z.string().trim().min(1).max(LIMITS.externalIdBytes).nullable().default(null);
+    case "product":
+      return z.string().trim().min(1).max(LIMITS.externalIdBytes);
+    case "url":
+      return z
+        .url({ protocol: /^https?$/ })
+        .max(LIMITS.skillUrlChars)
+        .nullable()
+        .default(null);
+    case "month":
+      return monthSchema.nullable().default(null);
     default: {
       const unreachable: never = field;
       return unreachable;

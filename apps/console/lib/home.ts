@@ -1,5 +1,4 @@
 import {
-  CHECK_NAMES,
   display,
   formatCompact,
   formatInr,
@@ -10,6 +9,7 @@ import {
 } from "@citeladder/core";
 import type { ChannelSummary, HomeData, HomeKpis } from "@citeladder/db";
 import type { BadgeTone, Change } from "@citeladder/ui";
+import { raiserLabel } from "./actions";
 import { CHANNEL_LOOK, formatCount, formatTimes, hasSpendSource, money, type InsightWindow } from "./insights";
 
 export type KpiView = {
@@ -160,7 +160,7 @@ export function homeView(data: HomeData, window: InsightWindow): HomeView {
         id: action.id,
         title: action.title,
         priority: PRIORITY_LOOK[action.priority],
-        check: CHECK_NAMES[action.checkKey],
+        check: raiserLabel(action),
         impact: display(action.impactPaise, { format: (paise) => `+${formatInr(paise)}`, whenNull: "not_measured" }),
       })),
     },

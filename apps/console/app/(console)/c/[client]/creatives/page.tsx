@@ -35,6 +35,7 @@ import { requireClient } from "@/lib/clients";
 import { creativesView, type CreativeCard } from "@/lib/creatives";
 import { database } from "@/lib/db";
 import { DraftBrief } from "./draft-brief";
+import { RunSkillLink } from "@/components/run-skill-link";
 import { NewDraft } from "./new-draft";
 
 export const metadata: Metadata = { title: "Creatives" };
@@ -199,14 +200,11 @@ export default async function CreativesPage({ params }: Readonly<PageProps<"/c/[
           crumbs={[{ label: client.name, href: `/c/${client.id}` }, { label: "Insights" }]}
           meta={filled ? `${view.meta}${sample}` : undefined}
           actions={
-            filled ? (
-              <>
-                {newDraft}
-                <DraftBrief clientId={client.id} />
-              </>
-            ) : (
-              (newDraft ?? undefined)
-            )
+            <>
+              <RunSkillLink clientId={client.id} />
+              {newDraft}
+              {filled ? <DraftBrief clientId={client.id} /> : null}
+            </>
           }
         />
       }

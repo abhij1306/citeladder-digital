@@ -1,0 +1,15 @@
+{
+  "fields": [
+    {
+      "kind": "product",
+      "key": "product",
+      "label": "Product"
+    },
+    {
+      "kind": "period_days",
+      "key": "period_days",
+      "label": "Period (days)",
+      "default": 14
+    }
+  ]
+}

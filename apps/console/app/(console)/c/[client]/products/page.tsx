@@ -27,6 +27,7 @@ import { database } from "@/lib/db";
 import { insightWindow } from "@/lib/insights";
 import { productsView, type ProductRowView } from "@/lib/products";
 import { CostUpload } from "./cost-upload";
+import { RunSkillLink } from "@/components/run-skill-link";
 
 export const metadata: Metadata = { title: "Products" };
 
@@ -127,7 +128,12 @@ export default async function ProductsPage({ params, searchParams }: Readonly<Pa
           title="Products"
           crumbs={[{ label: client.name, href: `/c/${client.id}` }, { label: "Insights" }]}
           meta={data.hasProducts ? `${view.meta}${sample}` : undefined}
-          actions={data.hasProducts ? <CostUpload clientId={client.id} /> : undefined}
+          actions={
+            <>
+              <RunSkillLink clientId={client.id} />
+              {data.hasProducts ? <CostUpload clientId={client.id} /> : null}
+            </>
+          }
         />
       }
     >

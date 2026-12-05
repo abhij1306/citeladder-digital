@@ -1,0 +1,69 @@
+{
+  "kind": "negative",
+  "description": "ZOLA set has 40 units, no returns and a positive margin after ads, so nothing is proposed",
+  "as_of": "2026-12-01",
+  "inputs": {
+    "product": "8000000109",
+    "period_days": 14
+  },
+  "fixture": [
+    "insert into products (product_id, title, handle, mrp_paise, cost_paise, stock, status) values ('8000000109', 'ZOLA Natural Melange knitted king bed cover set (6 pcs)', 'zola-natural-melange-king', 1299900, 985000, 40, 'active'), ('8000000105', 'Cushion cover set of 5', 'cushion-cover-set-of-5', 199900, 112200, 160, 'active')",
+    "insert into campaigns (platform, campaign_id, name, status, utm_campaign) values ('meta', '120000001003', 'ZOLA king set, retargeting', 'ACTIVE', 'zola_king_retargeting')",
+    "insert into ad_daily (platform, campaign_id, ad_id, date, spend_paise, impressions, clicks, platform_orders, platform_revenue_paise) select 'meta', '120000001003', '120000003006', date '2026-11-16' + g, 60000, 4000, 50, 1, 1299900 from generate_series(1, 14) g",
+    "insert into orders (order_id, created_at, total_paise, financial_status, utm_source, utm_campaign) select 'zola-' || g, timestamptz '2026-11-17 06:00:00+00' + ((g - 1) % 14) * interval '1 day', 1299900, case when g <= 0 then 'refunded' else 'paid' end, 'facebook', 'zola_king_retargeting' from generate_series(1, 11) g",
+    "insert into order_lines (order_id, line_no, product_id, qty, price_paise, refunded_qty) select 'zola-' || g, 1, '8000000109', 1, 1299900, case when g <= 0 then 1 else 0 end from generate_series(1, 11) g",
+    "insert into order_attribution (order_id, channel, platform, campaign_id, method, landing_source) select 'zola-' || g, 'meta_ads', 'meta', '120000001003', 'utm', 'social' from generate_series(1, 11) g",
+    "insert into orders (order_id, created_at, total_paise, financial_status) select 'cushion-' || g, timestamptz '2026-11-17 06:00:00+00' + ((g - 1) % 14) * interval '1 day', 199900, 'paid' from generate_series(1, 20) g",
+    "insert into order_lines (order_id, line_no, product_id, qty, price_paise) select 'cushion-' || g, 1, '8000000105', 1, 199900 from generate_series(1, 20) g"
+  ],
+  "calls": [
+    {
+      "server": "actions",
+      "tool": "actions.list_open",
+      "arguments": {},
+      "expect": {
+        "count": 0
+      }
+    },
+    {
+      "server": "warehouse",
+      "tool": "sql.query",
+      "arguments": {
+        "sql": "select product_id, title, stock, units, revenue_paise, ad_spend_paise, margin_paise, round(return_rate::numeric, 3) as return_rate from v_product_margin(date '2026-12-01' - 14, date '2026-12-01') where product_id = '8000000109'"
+      },
+      "expect": {
+        "row_count": 1
+      }
+    }
+  ],
+  "actions": [],
+  "expected_fingerprints": [],
+  "report": {
+    "answer": "ZOLA Natural Melange set has 40 units in stock, no returns and ₹26,239 of margin after ads, so no change is proposed.",
+    "findings": [
+      {
+        "title": "Margin after ads",
+        "detail": "11 units sold for ₹1,42,989 on ₹8,400 of ad spend, leaving ₹26,239 of margin after ads.",
+        "evidence": [
+          {
+            "source": "sql",
+            "query": "select product_id, title, stock, units, revenue_paise, ad_spend_paise, margin_paise, round(return_rate::numeric, 3) as return_rate from v_product_margin(date '2026-12-01' - 14, date '2026-12-01') where product_id = '8000000109'",
+            "rows": 1,
+            "snapshot": [
+              {
+                "product_id": "8000000109",
+                "stock": 40,
+                "units": "11",
+                "revenue_paise": "14298900",
+                "ad_spend_paise": "840000",
+                "margin_paise": "2623900",
+                "return_rate": "0.000"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "caveats": []
+  }
+}

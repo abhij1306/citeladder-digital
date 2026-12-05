@@ -86,3 +86,30 @@ describe("report markdown", () => {
     expect(markdown).toContain("- Term-level orders are unknown.");
   });
 });
+
+describe("product, page and month inputs", () => {
+  const fields = {
+    fields: [
+      { kind: "product" as const, key: "product", label: "Product" },
+      { kind: "url" as const, key: "url", label: "Product URL" },
+      { kind: "month" as const, key: "month", label: "Month" },
+    ],
+  };
+
+  it("needs a product, and lets the page and month fall back to their defaults", () => {
+    const parse = skillInputValuesSchema(fields);
+    expect(parse.safeParse({}).success).toBe(false);
+    expect(parse.parse({ product: "8000000109" })).toEqual({ product: "8000000109", url: null, month: null });
+    expect(parse.parse({ product: "8000000109", url: "https://shop.example/p/zola", month: "2026-11" })).toEqual({
+      product: "8000000109",
+      url: "https://shop.example/p/zola",
+      month: "2026-11",
+    });
+  });
+
+  it("refuses a page that is not a web address and a month that does not exist", () => {
+    const parse = skillInputValuesSchema(fields);
+    expect(parse.safeParse({ product: "1", url: "javascript:alert(1)" }).success).toBe(false);
+    expect(parse.safeParse({ product: "1", month: "2026-13" }).success).toBe(false);
+  });
+});

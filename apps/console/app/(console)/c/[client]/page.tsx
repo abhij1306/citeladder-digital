@@ -30,6 +30,7 @@ import { homeView, type HomeView } from "@/lib/home";
 import { insightWindow } from "@/lib/insights";
 import { NewCampaignMenu } from "./campaigns/campaign-actions";
 import { ShareReport } from "./share-report";
+import { RunSkillLink } from "@/components/run-skill-link";
 
 export const metadata: Metadata = { title: "Home" };
 
@@ -230,6 +231,7 @@ export default async function ClientHomePage({ params, searchParams }: Readonly<
           meta={data.hasOrders ? `${months.comparison}${sample}` : undefined}
           actions={
             <>
+              <RunSkillLink clientId={client.id} />
               {data.hasOrders ? <ShareReport /> : null}
               <NewCampaignMenu
                 links={{ email: links.listmonk === null ? null : newCampaignUrl(links.listmonk), social: links.postiz }}
