@@ -90,7 +90,7 @@ for (const queue of Object.values(queues)) queue.on("error", logBullmqError);
 
 async function syncActiveSchedules(): Promise<void> {
   const active = await connection.db
-    .select({ id: schema.clients.id, timezone: schema.clients.timezone })
+    .select({ id: schema.clients.id })
     .from(schema.clients)
     .where(eq(schema.clients.active, true));
   const enabled = await connection.db

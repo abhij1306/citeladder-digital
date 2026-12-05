@@ -1,6 +1,6 @@
 import { NO_WAIT } from "@citeladder/adapters/kit/testing";
-import { createLogger, type ConnectionKind } from "@citeladder/core";
-import { addConnection, clientConnections, createClient } from "@citeladder/db";
+import { createLogger, LIMITS, type ConnectionKind } from "@citeladder/core";
+import { addConnection, boundedError, clientConnections, createClient } from "@citeladder/db";
 import { testDatabaseUrl } from "@citeladder/db/testing";
 import { createApp } from "@citeladder/mocks-server";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -149,6 +149,38 @@ describe.skipIf(adminUrl === undefined)("check_connections writer", () => {
     const rows = (await clientConnections(db, demo.clientId)).rows;
     const demoProject = rows.find((row) => row.externalRef === "demo_home_textiles");
     expect(demoProject).toMatchObject({ state: "attention", lastSyncAt: TEST_NOW, lastError: "socket hang up" });
+  });
+
+  it("refuses a Meta connection whose account differs from the worker's, or a token without its account", async () => {
+    const db = demo.database.db;
+    const env = envFor(demo.clientId);
+    const target = {
+      clientId: demo.clientId,
+      kind: "meta_ads" as const,
+      externalRef: "act_999",
+      timeZone: "Asia/Kolkata",
+    };
+    const probe = connectionProbeFromEnv(env, { db, settings, contactKeySecret: "x".repeat(16) });
+    expect(await probe(target)).toEqual({
+      kind: "down",
+      reason: `This connection is act_999 but META_AD_ACCOUNT_${demo.clientId.toUpperCase()} is act_100000000001`,
+    });
+    const tokenOnly = connectionProbeFromEnv(
+      { ...env, [`META_AD_ACCOUNT_${demo.clientId.toUpperCase()}`]: "" },
+      { db, settings, contactKeySecret: "x".repeat(16) },
+    );
+    expect(await tokenOnly(target)).toEqual({
+      kind: "down",
+      reason: `Set META_GRAPH_BASE_URL and META_AD_ACCOUNT_${demo.clientId.toUpperCase()} for this Meta token`,
+    });
+  });
+
+  it("bounds a long error to the external text limit on a character boundary", () => {
+    const long = "é".repeat(LIMITS.externalTextBytes);
+    const bounded = boundedError(long) ?? "";
+    expect(Buffer.byteLength(bounded)).toBe(LIMITS.externalTextBytes);
+    expect(bounded).toBe("é".repeat(LIMITS.externalTextBytes / 2));
+    expect(boundedError("short")).toBe("short");
   });
 
   it("runs as the check_connections job for one client", async () => {

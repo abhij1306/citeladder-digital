@@ -10,6 +10,7 @@ import { createDemoClient, demoDeps, type DemoClient } from "../test-support.ts"
 import {
   CITELADDER_NOT_CONFIGURED,
   NO_CITELADDER_CONNECTION,
+  mergeProjects,
   pullVisibility,
   type VisibilityReader,
 } from "./visibility.ts";
@@ -30,6 +31,28 @@ function mockReader(): VisibilityReader {
   if (http === null) throw new Error("not configured");
   return ({ projectId, week }) => visibilityRun({ http, projectId }, week);
 }
+
+describe("visibility rows from several projects", () => {
+  it("averages the rates of one topic and week and keeps the strongest competitor", () => {
+    const row = {
+      topic: "throws",
+      week: "2026-11-30",
+      ownedCitationRate: 0.2,
+      topCompetitor: null,
+      competitorRate: null,
+    };
+    expect(
+      mergeProjects([
+        { ...row, mentionRate: 0.5, topCompetitor: "A", competitorRate: 0.3 },
+        { ...row, mentionRate: 0.1, ownedCitationRate: 0.4, topCompetitor: "B", competitorRate: 0.5 },
+        { ...row, topic: "rugs", mentionRate: 0.2 },
+      ]),
+    ).toEqual([
+      { ...row, mentionRate: 0.3, ownedCitationRate: expect.closeTo(0.3), topCompetitor: "B", competitorRate: 0.4 },
+      { ...row, topic: "rugs", mentionRate: 0.2 },
+    ]);
+  });
+});
 
 describe.skipIf(adminUrl === undefined)("pull_citeladder writer", () => {
   let demo: DemoClient;
@@ -87,8 +110,7 @@ describe.skipIf(adminUrl === undefined)("pull_citeladder writer", () => {
       period: periodRange({ kind: "month", month: "2026-11" }, "Asia/Kolkata"),
       previous: periodRange({ kind: "month", month: "2026-10" }, "Asia/Kolkata"),
     });
-    expect(home.aiVisibility).toMatchObject({ week: "2026-11-30" });
-    expect(home.aiVisibility?.mentionRate).toBeGreaterThan(0);
+    expect(home.aiVisibility).toMatchObject({ kind: "week", week: "2026-11-30", topics: rows.at(-1)?.topics });
   });
 
   it("keeps the other projects when one project fails, and fails when every project does", async () => {

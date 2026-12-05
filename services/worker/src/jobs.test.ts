@@ -99,11 +99,10 @@ describe.skipIf(adminUrl === undefined || redisUrl === undefined)("worker jobs o
     await demo.database.close();
   });
 
-  it("schedules each client's jobs and enabled checks in its time zone and removes schedules of archived clients", async () => {
+  it("schedules each client's jobs and enabled checks in IST and removes schedules of archived clients", async () => {
     const synced = await syncSchedules(queues, [
       {
         id: demo.clientId,
-        timezone: "Asia/Kolkata",
         checks: [
           { checkKey: "revenue_truth", scheduleCron: "0 6 * * 1" },
           { checkKey: "feed_audit", scheduleCron: "every wednesday" },

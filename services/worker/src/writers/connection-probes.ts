@@ -1,6 +1,6 @@
 import { chatwoot, chatwootAccount, chatwootHttpFromEnv } from "@citeladder/adapters/chatwoot";
 import { citeladderHealth, citeladderHttpFromEnv } from "@citeladder/adapters/citeladder";
-import { memoryLedger, type EngineHttp, type HealthResult } from "@citeladder/adapters/kit";
+import { blankToNull, memoryLedger, type EngineHttp, type HealthResult } from "@citeladder/adapters/kit";
 import { listmonk, listmonkHttpFromEnv } from "@citeladder/adapters/listmonk";
 import { metaAdsHealth, metaAdsTargetFromEnv } from "@citeladder/adapters/meta-ads";
 import { n8n, n8nHttpFromEnv } from "@citeladder/adapters/n8n";
@@ -149,7 +149,22 @@ export function connectionProbeFromEnv(
       case "meta_ads": {
         const meta = build(() => metaAdsTargetFromEnv(env, { clientSlug: target.clientId, settings }));
         if (meta.kind === "failed") return { kind: "down", reason: meta.reason };
-        if (meta.value === null) return freshness(db, { target, kind: "meta_ads", now: settings.now() });
+        if (meta.value === null) {
+          if (blankToNull(env[`META_ACCESS_TOKEN_${suffix}`]) !== null) {
+            return {
+              kind: "down",
+              reason: `Set META_GRAPH_BASE_URL and META_AD_ACCOUNT_${suffix} for this Meta token`,
+            };
+          }
+          return freshness(db, { target, kind: "meta_ads", now: settings.now() });
+        }
+        const connected = target.externalRef.replace(/^act_/, "");
+        if (connected !== meta.value.adAccountId) {
+          return {
+            kind: "down",
+            reason: `This connection is act_${connected} but META_AD_ACCOUNT_${suffix} is act_${meta.value.adAccountId}`,
+          };
+        }
         return metaAdsHealth({ ...meta.value, ledger: memoryLedger() });
       }
       case "shopify":

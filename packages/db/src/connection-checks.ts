@@ -46,17 +46,22 @@ export type ConnectionCheck = {
   readonly error: string | null;
 };
 
-function bounded(text: string | null): string | null {
-  if (text === null) return null;
-  const bytes = Buffer.from(text);
-  if (bytes.byteLength <= LIMITS.externalTextBytes) return text;
-  return new TextDecoder().decode(bytes.subarray(0, LIMITS.externalTextBytes)).replace(/\uFFFD+$/u, "");
+export function boundedError(text: string | null): string | null {
+  if (text === null || Buffer.byteLength(text) <= LIMITS.externalTextBytes) return text;
+  const kept: string[] = [];
+  let size = 0;
+  for (const char of text) {
+    size += Buffer.byteLength(char);
+    if (size > LIMITS.externalTextBytes) break;
+    kept.push(char);
+  }
+  return kept.join("");
 }
 
 export async function recordConnectionCheck(db: Database, check: ConnectionCheck): Promise<void> {
   const synced = check.syncedAt === null ? {} : { lastSyncAt: check.syncedAt };
   await db
     .update(connections)
-    .set({ state: check.state, lastError: bounded(check.error), ...synced })
+    .set({ state: check.state, lastError: boundedError(check.error), ...synced })
     .where(and(eq(connections.clientId, check.clientId), eq(connections.id, check.id)));
 }
