@@ -149,12 +149,17 @@ export async function adDraftById(db: Database, scope: DraftScope): Promise<AdDr
   const owned = (table: typeof adAssets | typeof adDraftItems) =>
     and(eq(table.clientId, scope.clientId), eq(table.draftId, scope.draftId));
   const [assets, items] = await Promise.all([
-    db.select().from(adAssets).where(owned(adAssets)).orderBy(asc(adAssets.createdAt)).limit(LIMITS.adDraftAssets),
+    db
+      .select()
+      .from(adAssets)
+      .where(owned(adAssets))
+      .orderBy(asc(adAssets.createdAt), asc(adAssets.id))
+      .limit(LIMITS.adDraftAssets),
     db
       .select()
       .from(adDraftItems)
       .where(owned(adDraftItems))
-      .orderBy(asc(adDraftItems.createdAt))
+      .orderBy(asc(adDraftItems.createdAt), asc(adDraftItems.id))
       .limit(LIMITS.adDraftItems),
   ]);
   return {

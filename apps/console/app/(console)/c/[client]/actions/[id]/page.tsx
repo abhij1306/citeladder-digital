@@ -29,6 +29,7 @@ import {
   measureRows,
   PRIORITY_LOOK,
   proposedRows,
+  findingLabel,
   raiserPhrase,
   STATUS_LOOK,
   timeline,
@@ -74,10 +75,11 @@ function Rows({ rows }: Readonly<{ rows: readonly Row[] }>) {
 
 function FindingCard({ detail, timeZone }: Readonly<{ detail: ActionDetail; timeZone: string }>) {
   const priority = PRIORITY_LOOK[detail.priority];
+  const label = findingLabel(detail);
   return (
-    <section aria-label="AI finding" className="flex min-w-0 flex-col gap-2 rounded-lg bg-accent-soft px-4 py-3">
+    <section aria-label={label} className="flex min-w-0 flex-col gap-2 rounded-lg bg-accent-soft px-4 py-3">
       <div className="flex min-w-0 flex-wrap items-center gap-2">
-        <span className="font-mono text-xs leading-4 font-medium">AI finding</span>
+        <span className="font-mono text-xs leading-4 font-medium">{label}</span>
         <Badge tone={priority.tone}>{priority.word}</Badge>
         <Text variant="caption" className="min-w-0 truncate">
           {`${raiserPhrase(detail)} · ${formatWhen(detail.createdAt, timeZone)}`}

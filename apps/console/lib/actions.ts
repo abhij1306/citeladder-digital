@@ -26,14 +26,30 @@ import { formatCount } from "./insights";
 
 export type Look = { readonly tone: BadgeTone; readonly word: string };
 
-type Raiser = { readonly checkKey: keyof typeof CHECK_NAMES; readonly skillTitle: string | null };
+type Raiser = {
+  readonly checkKey: keyof typeof CHECK_NAMES;
+  readonly skillTitle: string | null;
+  readonly fromAdDraft: boolean;
+};
+
+export const AD_DRAFT_RAISER = "Ad draft";
 
 export function raiserLabel(raiser: Raiser): string {
+  if (raiser.fromAdDraft) return AD_DRAFT_RAISER;
   return raiser.skillTitle === null ? CHECK_NAMES[raiser.checkKey] : `${raiser.skillTitle} skill`;
 }
 
 export function raiserPhrase(raiser: Raiser): string {
+  if (raiser.fromAdDraft) return AD_DRAFT_RAISER;
   return raiser.skillTitle === null ? `${CHECK_NAMES[raiser.checkKey]} check` : `${raiser.skillTitle} skill`;
+}
+
+export function findingLabel(raiser: Raiser): string {
+  return raiser.fromAdDraft ? "Sent for approval" : "AI finding";
+}
+
+function createdTitle(raiser: Raiser): string {
+  return raiser.fromAdDraft ? "Sent for approval from an ad draft" : `Raised by the ${raiserPhrase(raiser)}`;
 }
 
 export const PRIORITY_LOOK: Readonly<Record<Priority, Look>> = {
@@ -489,7 +505,7 @@ function executedTitle(payload: Payload): string {
   }
 }
 
-type Scope = { readonly check: string; readonly campaigns: ReadonlyMap<string, CampaignInfo> };
+type Scope = { readonly created: string; readonly campaigns: ReadonlyMap<string, CampaignInfo> };
 
 function raiseText(payload: Payload, campaigns: Scope["campaigns"]): Pick<TimelineItem, "title" | "detail"> {
   const raise = payload.raise ?? { ref: "", daily_paise: 0 };
@@ -506,12 +522,12 @@ function raiseText(payload: Payload, campaigns: Scope["campaigns"]): Pick<Timeli
 }
 
 function eventText(event: ActionTimelineEvent, scope: Scope): Pick<TimelineItem, "title" | "detail"> {
-  const { check, campaigns } = scope;
+  const { created, campaigns } = scope;
   const payload = payloadSchema.parse(event.payload);
   const note = payload.note;
   switch (event.type) {
     case "created":
-      return { title: `Raised by the ${check}` };
+      return { title: created };
     case "approved":
       return { title: "Approved", ...(note === undefined ? {} : { detail: note }) };
     case "edited":
@@ -539,10 +555,10 @@ function eventText(event: ActionTimelineEvent, scope: Scope): Pick<TimelineItem,
 }
 
 export function timeline(detail: ActionDetail, timeZone: string): TimelineItem[] {
-  const check = raiserPhrase(detail);
+  const created = createdTitle(detail);
   return detail.events.map((event) => ({
     id: event.id,
-    ...eventText(event, { check, campaigns: detail.campaigns }),
+    ...eventText(event, { created, campaigns: detail.campaigns }),
     by: event.actorName ?? "CiteLadder",
     when: formatWhen(event.at, timeZone),
   }));

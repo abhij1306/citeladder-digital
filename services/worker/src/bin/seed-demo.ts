@@ -22,7 +22,7 @@ import { serve, type ServerType } from "@hono/node-server";
 import { randomBytes } from "node:crypto";
 import { parseArgs } from "node:util";
 import { z } from "zod";
-import { NO_TARGETS } from "../actions/targets.ts";
+import { executionTargetsFromEnv, NO_TARGETS, type ExecutionTargetSource } from "../actions/targets.ts";
 import type { AgentDeps } from "../agents/run.ts";
 import { seedDemoCompetitors } from "../competitors.ts";
 import { NO_CRM_SOCIAL } from "../crm-social.ts";
@@ -116,7 +116,11 @@ async function localAgents(closers: Closers): Promise<AgentDeps> {
   };
 }
 
-function seedDeps(agents: AgentDeps): JobDeps {
+type SeedOptions = { readonly now: () => Date; readonly targets: ExecutionTargetSource };
+
+const INLINE_FOLLOW_UPS: ReadonlySet<JobName> = new Set(["agent_run", "execute_action", "measure_action"]);
+
+function seedDeps(agents: AgentDeps, options: SeedOptions): JobDeps {
   const deps: JobDeps = {
     db,
     ingestor: createFixtureIngestor(db, fixtureFor),
@@ -126,22 +130,41 @@ function seedDeps(agents: AgentDeps): JobDeps {
     engineFixtures: fixtureFor,
     messagingSources: () => [],
     crmSocialSources: () => NO_CRM_SOCIAL,
-    executionTargets: () => NO_TARGETS,
+    executionTargets: options.targets,
     contactKeySecret: secret,
     enqueue: () => Promise.resolve(),
     followUp: async (job) => {
-      if (job.name === "agent_run") {
+      if (INLINE_FOLLOW_UPS.has(job.name)) {
         await runJob(deps, { name: job.name, id: job.jobId, payload: job.payload, retried: false });
       }
     },
     logger,
-    now: () => new Date(),
+    now: options.now,
   };
   return deps;
 }
 
-const { values: args } = parseArgs({ options: { "skill-run": { type: "string" } } });
+const { values: args } = parseArgs({
+  options: { "skill-run": { type: "string" }, sweep: { type: "boolean" }, at: { type: "string" } },
+});
 const skillRunId = args["skill-run"] === undefined ? undefined : z.uuid().parse(args["skill-run"]);
+if (args.at !== undefined && args.sweep !== true) throw new Error("--at needs --sweep");
+const sweepAt = args.at === undefined ? null : new Date(z.iso.datetime().parse(args.at));
+const now = () => sweepAt ?? new Date();
+const options: SeedOptions =
+  args.sweep === true
+    ? { now, targets: executionTargetsFromEnv(process.env, { fetch, logger, now }) }
+    : { now, targets: () => NO_TARGETS };
+
+async function sweepDemo(deps: JobDeps) {
+  const counts = await runJob(deps, {
+    name: "actions_sweep",
+    id: `actions_sweep--${DEMO_CLIENT_SLUG}--${now().toISOString()}`,
+    payload: { clientId: DEMO_CLIENT_SLUG },
+    retried: false,
+  });
+  logger.info("demo actions sweep finished", { clientId: DEMO_CLIENT_SLUG, ...counts });
+}
 
 async function runDemoSkill(deps: JobDeps, runId: string) {
   const counts = await runJob(deps, {
@@ -188,9 +211,11 @@ async function seedDemo(deps: JobDeps) {
 
 const closers: Closers = [];
 try {
-  const deps = seedDeps(await localAgents(closers));
+  const deps = seedDeps(await localAgents(closers), options);
   if (skillRunId !== undefined) {
     await runDemoSkill(deps, skillRunId);
+  } else if (args.sweep === true) {
+    await sweepDemo(deps);
   } else {
     await seedDemo(deps);
   }

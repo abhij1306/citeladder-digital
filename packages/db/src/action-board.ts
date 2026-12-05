@@ -25,6 +25,7 @@ export type ActionListRow = {
   readonly title: string;
   readonly checkKey: CheckKey;
   readonly skillTitle: string | null;
+  readonly fromAdDraft: boolean;
   readonly priority: Priority;
   readonly status: ActionStatus;
   readonly impactPaise: number | null;
@@ -35,6 +36,8 @@ export type ActionListRow = {
 export const skillTitleColumn = sql<string | null>`(${sql.raw(
   `select s.title from core.skill_runs r join core.skills s on s.skill_key = r.skill_key where r.client_id = "actions"."client_id" and r.id = "actions"."skill_run_id"`,
 )})`;
+
+export const fromAdDraftColumn = sql<boolean>`coalesce((${actions.proposal} ->> 'type') = 'launch_ads', false)`;
 
 export type ActionBoard = {
   readonly rows: readonly ActionListRow[];
@@ -57,6 +60,7 @@ export async function actionBoard(db: Database, input: { clientId: string; now: 
         title: actions.title,
         checkKey: actions.checkKey,
         skillTitle: skillTitleColumn,
+        fromAdDraft: fromAdDraftColumn,
         priority: actions.priority,
         status: actions.status,
         impactPaise: actions.estImpactPaiseMonth,
@@ -129,6 +133,7 @@ export type ActionDetail = z.output<typeof detailSchema> & {
   readonly id: string;
   readonly checkKey: CheckKey;
   readonly skillTitle: string | null;
+  readonly fromAdDraft: boolean;
   readonly title: string;
   readonly priority: Priority;
   readonly status: ActionStatus;
@@ -202,6 +207,7 @@ export async function actionDetail(
     id: row.id,
     checkKey: row.checkKey,
     skillTitle,
+    fromAdDraft: parsed.proposal.type === "launch_ads",
     title: row.title,
     priority: row.priority,
     status: row.status,
