@@ -1,3 +1,4 @@
+import { amazonSpCredentialsFromEnv, amazonSpHealth, openAmazonSp } from "@citeladder/adapters/amazon-sp";
 import { chatwoot, chatwootAccount, chatwootHttpFromEnv } from "@citeladder/adapters/chatwoot";
 import { citeladderHealth, citeladderHttpFromEnv } from "@citeladder/adapters/citeladder";
 import { blankToNull, memoryLedger, type EngineHttp, type HealthResult } from "@citeladder/adapters/kit";
@@ -146,6 +147,22 @@ export function connectionProbeFromEnv(
           variables: "CITELADDER_API_BASE and CITELADDER_API_TOKEN",
           check: (http) => citeladderHealth({ http, projectId: target.externalRef }),
         });
+      case "amazon_sp": {
+        const credentials = build(() => amazonSpCredentialsFromEnv(env, target.clientId));
+        if (credentials.kind === "failed") return { kind: "down", reason: credentials.reason };
+        if (credentials.value === null) {
+          return notConfigured(
+            `AMAZON_SP_API_BASE, AMAZON_SP_CLIENT_ID, AMAZON_SP_CLIENT_SECRET and AMAZON_SP_REFRESH_TOKEN_${suffix}`,
+          );
+        }
+        try {
+          return await amazonSpHealth(
+            await openAmazonSp(credentials.value, { sellerId: target.externalRef, settings }),
+          );
+        } catch (error) {
+          return { kind: "down", reason: error instanceof Error ? error.message : String(error) };
+        }
+      }
       case "meta_ads": {
         const meta = build(() => metaAdsTargetFromEnv(env, { clientSlug: target.clientId, settings }));
         if (meta.kind === "failed") return { kind: "down", reason: meta.reason };

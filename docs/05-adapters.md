@@ -29,12 +29,15 @@ Every adapter: typed request/response (zod), retries with backoff on 429/5xx, id
 | `citeladder` | Project per client | Topic visibility → `visibility_weekly`; objections for `customer_voice_copy` | none | CiteLadder project URL | Mock server |
 | `competitorAds` (`competitor-ads`) | Per client competitor list | Manual capture, Meta Ad Library `ads_archive`, provider stub → `competitor_ads` | none | Ad Library URL | Mock server |
 | `mediaGenerator` (`media-generator`) | Install-level | — | `generate` (`api`: `POST <endpoint>/v1/images/generations`; `mcp`: one tool call), person-started only | — | Mock server |
+| `amazonSp` (`amazon-sp`) | Seller account per client (connection external ref = seller id) | Orders, order items (no buyer data), FBA inventory, listings, financial event groups and their events, catalog items → `orders`, `order_lines`, `marketplace_fees`, `listings`, `product_channel_map` | none | — | Mock server |
 | `assetStore` (`asset-store`) | Prefix per client in the backup bucket | Private competitor and ad-draft assets | `put`, `get` | — | Unit tests |
 | `whatsappCloud` (no separate adapter) | WABA per client, connected in Chatwoot | Template approval status (not read yet) | none (sends go through the Chatwoot adapter) | — | Chatwoot adapter tests |
 
 `@citeladder/adapters/meta-ads` writes with a state re-check first (`drifted` / `unchanged` / `refused` / `applied`), Ads Manager links in `links.ts`, contract tests against the in-process mock and its `/_admin/log`. `createAds` (`create-ads.ts`): `POST act_<id>/adimages` (`bytes`), `adcreatives` (`object_story_spec.link_data` on the client's page, `META_PAGE_ID_<SLUG>`), `ads` (`status: PAUSED`), read-back, then `status: ACTIVE`; it stops at the first refused ad and reports live and paused ads.
 
 `@citeladder/adapters/citeladder` reads `GET /v1/projects/<project>/visibility[?week=]` with a bearer token (`CITELADDER_API_BASE`, `CITELADDER_API_TOKEN` sealed in `core.secrets`); a week with no run answers `null`. `citeladderHealth` reads the latest run. Contract test against the in-process mock.
+
+`@citeladder/adapters/amazon-sp` exchanges the client's LWA refresh token (`AMAZON_SP_LWA_URL`, `AMAZON_SP_CLIENT_ID`, `AMAZON_SP_CLIENT_SECRET`, `AMAZON_SP_REFRESH_TOKEN_<SLUG>`) for an access token sent as `x-amz-access-token` to `AMAZON_SP_API_BASE` (no SigV4). Reads: `GET /orders/v0/orders` (`LastUpdatedAfter`), `/orders/v0/orders/{id}/orderItems`, `/fba/inventory/v1/summaries`, `/listings/2021-08-01/items/{sellerId}`, `/finances/v0/financialEventGroups` and `/{id}/financialEvents`, `/catalog/2022-04-01/items/{asin}`; health reads `/sellers/v1/marketplaceParticipations`. Marketplace `AMAZON_SP_MARKETPLACE_ID` (default Amazon.in `A21TJRUUN4KGV`). No writes; restricted data tokens are never requested. Contract tests against the in-process mock.
 
 ## Deep links
 

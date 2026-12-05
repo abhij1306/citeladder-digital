@@ -1,4 +1,6 @@
 import { generateDemo } from "../../fixtures/generate.ts";
+import { generateMarketplaceDemo } from "../../fixtures/marketplaces.ts";
+import { amazonSpFromDemo } from "./amazon-sp-data.ts";
 import { emptyDataset, loadSeedDataset, type MockDataset } from "./dataset.ts";
 
 export type WriteRecord = {
@@ -53,7 +55,7 @@ export type MockStore = {
   readonly loadScenario: (name: string) => boolean;
 };
 
-export const PLATFORM_PREFIXES = ["/shopify", "/google-ads", "/meta", "/ga4", "/citeladder"] as const;
+export const PLATFORM_PREFIXES = ["/shopify", "/google-ads", "/meta", "/ga4", "/citeladder", "/amazon-sp"] as const;
 
 const FIRST_ID = 900_000_001;
 
@@ -74,7 +76,7 @@ function builtInDatasets(): ReadonlyMap<string, DatasetSource> {
   };
   let demo: MockDataset | undefined;
   const loadDemo = () => {
-    demo ??= generateDemo().dataset;
+    demo ??= { ...generateDemo().dataset, amazonSp: amazonSpFromDemo(generateMarketplaceDemo()) };
     return demo;
   };
   return new Map<string, DatasetSource>([

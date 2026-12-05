@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { guard, type Platform } from "./platform.ts";
 import { adminRoutes, type AdminOptions } from "./routes/admin.ts";
+import { amazonSpPlatform, amazonSpRoutes } from "./routes/amazon-sp.ts";
 import { citeladderPlatform, citeladderRoutes } from "./routes/citeladder.ts";
 import { chatwootPlatform, chatwootRoutes, listmonkPlatform, listmonkRoutes } from "./routes/engines.ts";
 import { ga4Platform, ga4Routes } from "./routes/ga4.ts";
@@ -38,6 +39,7 @@ export function createApp(store: MockStore = createStore(), options: AppOptions 
     [citeladderPlatform, citeladderRoutes(store)],
     [chatwootPlatform, chatwootRoutes(store)],
     [listmonkPlatform, listmonkRoutes(store)],
+    [amazonSpPlatform, amazonSpRoutes(store)],
   ];
   for (const [platform, routes] of platforms) {
     app.use(`${platform.prefix}/*`, guard(platform, store));

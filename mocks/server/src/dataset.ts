@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { z } from "zod";
+import { amazonSpSchema } from "./amazon-sp-data.ts";
 
 const numericId = z.string().regex(/^\d{1,20}$/);
 const day = z.iso.date();
@@ -313,6 +314,7 @@ export const datasetSchema = z.object({
   whatsapp: whatsappSchema,
   ga4: ga4Schema,
   citeladder: citeladderSchema,
+  amazonSp: amazonSpSchema.optional(),
 });
 
 export type MockDataset = z.infer<typeof datasetSchema>;

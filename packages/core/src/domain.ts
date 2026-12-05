@@ -23,6 +23,7 @@ export const CONNECTION_KINDS = [
   "n8n",
   "postiz",
   "whatsapp",
+  "amazon_sp",
 ] as const;
 export type ConnectionKind = (typeof CONNECTION_KINDS)[number];
 

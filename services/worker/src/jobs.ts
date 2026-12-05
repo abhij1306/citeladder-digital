@@ -50,6 +50,7 @@ import { checkConnections, type ConnectionProbe } from "./writers/connections.ts
 import { attributeFlows } from "./writers/flow-attribution.ts";
 import { updateSegmentMembership } from "./writers/segments.ts";
 import { pullVisibility, type VisibilityReader } from "./writers/visibility.ts";
+import { ingestAmazonSp, type AmazonSpConnect } from "./writers/amazon-sp.ts";
 
 export const JOB_NAMES = [
   "ingest_shopify",
@@ -69,6 +70,7 @@ export const JOB_NAMES = [
   "actions_sweep",
   "execute_action",
   "measure_action",
+  "ingest_amazon_sp",
 ] as const;
 export type JobName = (typeof JOB_NAMES)[number];
 
@@ -105,6 +107,7 @@ export type WriterSources = {
   readonly connectionProbe: ConnectionProbe;
   readonly citeladder: VisibilityReader | null;
   readonly competitorPulls: readonly PullSource[];
+  readonly amazonSp: AmazonSpConnect;
 };
 
 export type JobDeps = {
@@ -248,6 +251,19 @@ export function engineLookbackStart(now: Date, timeZone: string): Date {
   return zonedMidnight(addDays(localDate(now, timeZone), -LIMITS.engineLookbackDays), timeZone);
 }
 
+async function ingestAmazon(deps: JobDeps, run: ClientRun): Promise<JobCounts> {
+  const timeZone = await clientTimeZone(deps.db, run.clientId);
+  const today = localDate(deps.now(), timeZone);
+  return ingestAmazonSp(
+    { db: deps.db, connect: deps.writers.amazonSp, now: deps.now },
+    {
+      clientId: run.clientId,
+      ordersSince: zonedMidnight(addDays(today, -LIMITS.amazonSpOrderLookbackDays), timeZone),
+      settlementsSince: zonedMidnight(addDays(today, -LIMITS.amazonSpSettlementLookbackDays), timeZone),
+    },
+  );
+}
+
 type Loaded = readonly [EnginePullResult, CrmSocialResult];
 
 async function loadEngines(deps: JobDeps, run: ClientRun, tables: CleanTables): Promise<Loaded> {
@@ -365,6 +381,8 @@ async function dispatch(deps: JobDeps, run: ClientRun): Promise<JobCounts> {
       return executeAction(deps, actionJobPayloadSchema.parse(run.payload));
     case "measure_action":
       return measureAction(deps, actionJobPayloadSchema.parse(run.payload));
+    case "ingest_amazon_sp":
+      return ingestAmazon(deps, run);
     default: {
       const unreachable: never = run.name;
       return unreachable;

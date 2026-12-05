@@ -1,0 +1,413 @@
+import {
+  catalogItem,
+  listInventory,
+  listListings,
+  listOrders,
+  listSettlements,
+  orderItems,
+  settlementEvents,
+  type AmazonSpConfig,
+  type SpFee,
+  type SpListing,
+  type SpOrder,
+  type SpOrderItem,
+} from "@citeladder/adapters/amazon-sp";
+import { DEFAULT_CURRENCY, LIMITS, type ListingStatus } from "@citeladder/core";
+import { cleanTablesFor, connectionRefs, type Database } from "@citeladder/db";
+import { and, eq, inArray, sql } from "drizzle-orm";
+
+export type AmazonSpConnect = (input: {
+  readonly clientId: string;
+  readonly sellerId: string;
+}) => Promise<AmazonSpConfig> | null;
+
+export type AmazonSpCounts = Readonly<Record<string, number | string>>;
+
+export const NO_AMAZON_SP_CONNECTION = "no Amazon Selling Partner connection";
+export const AMAZON_SP_NOT_CONFIGURED =
+  "AMAZON_SP_API_BASE, AMAZON_SP_CLIENT_ID, AMAZON_SP_CLIENT_SECRET or AMAZON_SP_REFRESH_TOKEN_<SLUG> is not set";
+
+const CHANNEL = "amazon" as const;
+
+export type FeeAmounts = {
+  readonly commissionPaise: number;
+  readonly fixedFeePaise: number;
+  readonly shippingPaise: number;
+  readonly returnsPaise: number;
+  readonly adDeductionPaise: number;
+  readonly taxOnFeesPaise: number;
+};
+
+type FeeBucket = "taxOnFeesPaise" | "commissionPaise" | "shippingPaise" | "fixedFeePaise";
+
+const NO_FEES: FeeAmounts = {
+  commissionPaise: 0,
+  fixedFeePaise: 0,
+  shippingPaise: 0,
+  returnsPaise: 0,
+  adDeductionPaise: 0,
+  taxOnFeesPaise: 0,
+};
+
+export function feeBucket(type: string): FeeBucket {
+  if (/tax|gst/i.test(type)) return "taxOnFeesPaise";
+  if (/commission/i.test(type)) return "commissionPaise";
+  if (/fba|shipping|weight|pick|fulfil|delivery/i.test(type)) return "shippingPaise";
+  return "fixedFeePaise";
+}
+
+function cost(fees: readonly SpFee[]): number {
+  return -fees.reduce((total, fee) => total + fee.paise, 0);
+}
+
+export function shipmentFees(fees: readonly SpFee[]): FeeAmounts {
+  const sums = new Map<FeeBucket, number>();
+  for (const fee of fees) sums.set(feeBucket(fee.type), (sums.get(feeBucket(fee.type)) ?? 0) - fee.paise);
+  const bucket = (name: FeeBucket) => Math.max(0, sums.get(name) ?? 0);
+  return {
+    ...NO_FEES,
+    commissionPaise: bucket("commissionPaise"),
+    fixedFeePaise: bucket("fixedFeePaise"),
+    shippingPaise: bucket("shippingPaise"),
+    taxOnFeesPaise: bucket("taxOnFeesPaise"),
+  };
+}
+
+export function refundFees(fees: readonly SpFee[]): FeeAmounts {
+  return { ...NO_FEES, returnsPaise: Math.max(0, cost(fees)) };
+}
+
+function fits(text: string): boolean {
+  return Buffer.byteLength(text) <= LIMITS.externalIdBytes;
+}
+
+function fitsText(text: string | null): string | null {
+  return text !== null && Buffer.byteLength(text) <= LIMITS.externalTextBytes ? text : null;
+}
+
+type FetchedOrder = { readonly order: SpOrder; readonly items: readonly SpOrderItem[] };
+
+async function itemsOneAtATimeForRateLimit(cfg: AmazonSpConfig, orderIds: readonly string[]) {
+  const fetched = new Map<string, readonly SpOrderItem[]>();
+  for (const orderId of orderIds) fetched.set(orderId, await orderItems(cfg, orderId));
+  return fetched;
+}
+
+function lineNumbers(items: readonly SpOrderItem[]): Map<string, number> {
+  return new Map(
+    items
+      .toSorted((left, right) => left.orderItemId.localeCompare(right.orderItemId))
+      .map((item, index) => [item.orderItemId, index + 1]),
+  );
+}
+
+async function confirmedProducts(db: Database, clientId: string): Promise<Map<string, string>> {
+  const map = cleanTablesFor(clientId).productChannelMap;
+  const rows = await db
+    .select({ asin: map.channelProductId, productId: map.productId })
+    .from(map)
+    .where(and(eq(map.channel, CHANNEL), eq(map.matchStatus, "confirmed")));
+  return new Map(rows.flatMap((row) => (row.productId === null ? [] : [[row.asin, row.productId]])));
+}
+
+async function knownOrders(db: Database, input: { clientId: string; orderIds: readonly string[] }) {
+  if (input.orderIds.length === 0) return [];
+  const orders = cleanTablesFor(input.clientId).orders;
+  const rows = await db
+    .select({ orderId: orders.orderId })
+    .from(orders)
+    .where(and(eq(orders.channel, CHANNEL), inArray(orders.orderId, [...input.orderIds])));
+  return rows.map((row) => row.orderId);
+}
+
+function listingStatus(listing: SpListing, stock: number | null): ListingStatus {
+  const buyable = listing.statuses.includes("BUYABLE");
+  if (stock === 0) return "out_of_stock";
+  if (buyable) return "active";
+  return listing.hasErrors ? "suppressed" : "inactive";
+}
+
+function orderRow(fetched: FetchedOrder) {
+  const { order, items } = fetched;
+  const cancelled = order.status === "Canceled";
+  return {
+    orderId: order.orderId,
+    createdAt: order.purchasedAt,
+    totalPaise: order.totalPaise ?? items.reduce((total, item) => total + (item.itemPricePaise ?? 0), 0),
+    currency: order.currency ?? DEFAULT_CURRENCY,
+    financialStatus: cancelled ? "voided" : "paid",
+    cancelledAt: cancelled ? order.updatedAt : null,
+    channel: CHANNEL,
+    regionState: order.regionState !== null && fits(order.regionState) ? order.regionState : null,
+  } as const;
+}
+
+function lineRows(fetched: FetchedOrder, products: ReadonlyMap<string, string>) {
+  const numbers = lineNumbers(fetched.items);
+  return fetched.items.flatMap((item) => {
+    const lineNo = numbers.get(item.orderItemId);
+    if (lineNo === undefined || item.qty <= 0 || !fits(item.asin)) return [];
+    return [
+      {
+        orderId: fetched.order.orderId,
+        lineNo,
+        productId: products.get(item.asin) ?? item.asin,
+        qty: item.qty,
+        pricePaise: Math.max(0, Math.round((item.itemPricePaise ?? 0) / item.qty)),
+      },
+    ];
+  });
+}
+
+type FeeRow = FeeAmounts & {
+  readonly feeId: string;
+  readonly channel: typeof CHANNEL;
+  readonly orderId: string | null;
+  readonly lineNo: number | null;
+  readonly settlementRef: string | null;
+  readonly postedAt: Date;
+};
+
+async function feeRowsInTurn(
+  cfg: AmazonSpConfig,
+  input: { clientId: string; db: Database; since: Date; lines: Map<string, Map<string, number>> },
+): Promise<FeeRow[]> {
+  const groups = await listSettlements(cfg, input.since);
+  const rows: FeeRow[] = [];
+  for (const group of groups) {
+    const events = await settlementEvents(cfg, group.groupId);
+    const lineEvents = [
+      ...events.shipments.map((event) => ({ event, kind: "ship", amounts: shipmentFees(event.fees) })),
+      ...events.refunds.map((event) => ({ event, kind: "refund", amounts: refundFees(event.fees) })),
+    ];
+    const missing = [...new Set(lineEvents.map(({ event }) => event.orderId))].filter((id) => !input.lines.has(id));
+    const known = await knownOrders(input.db, { clientId: input.clientId, orderIds: missing });
+    const fetched = await itemsOneAtATimeForRateLimit(cfg, known);
+    for (const [orderId, items] of fetched) input.lines.set(orderId, lineNumbers(items));
+    const settledAt = group.endedAt ?? group.startedAt ?? new Date(0);
+    for (const { event, kind, amounts } of lineEvents) {
+      const lineNo = input.lines.get(event.orderId)?.get(event.orderItemId) ?? null;
+      rows.push({
+        ...amounts,
+        feeId: `amzn:${event.orderId}:${event.orderItemId}:${kind}:${event.postedAt.toISOString()}`,
+        channel: CHANNEL,
+        orderId: lineNo === null ? null : event.orderId,
+        lineNo,
+        settlementRef: group.groupId,
+        postedAt: event.postedAt,
+      });
+    }
+    events.serviceFees.forEach((event, index) => {
+      rows.push({
+        ...shipmentFees(event.fees),
+        feeId: `amzn:${group.groupId}:service:${index}`,
+        channel: CHANNEL,
+        orderId: null,
+        lineNo: null,
+        settlementRef: group.groupId,
+        postedAt: settledAt,
+      });
+    });
+    for (const event of events.productAds) {
+      rows.push({
+        ...NO_FEES,
+        adDeductionPaise: Math.max(0, -event.paise),
+        feeId: `amzn:${group.groupId}:ads:${event.invoiceId}`,
+        channel: CHANNEL,
+        orderId: null,
+        lineNo: null,
+        settlementRef: group.groupId,
+        postedAt: event.postedAt,
+      });
+    }
+  }
+  return rows.filter((row) => fits(row.feeId) && fits(row.settlementRef ?? ""));
+}
+
+async function listingRowsInTurn(cfg: AmazonSpConfig, input: { products: ReadonlyMap<string, string>; now: Date }) {
+  const [listings, inventory] = await Promise.all([listListings(cfg), listInventory(cfg)]);
+  const fulfillable = new Map<string, number>();
+  for (const row of inventory) fulfillable.set(row.asin, (fulfillable.get(row.asin) ?? 0) + row.fulfillable);
+  const seen = new Set<string>();
+  const matched = listings.flatMap((listing) => {
+    const productId = listing.asin === null ? undefined : input.products.get(listing.asin);
+    if (listing.asin === null || productId === undefined || seen.has(productId) || listing.pricePaise === null) {
+      return [];
+    }
+    seen.add(productId);
+    return [{ listing, asin: listing.asin, productId, pricePaise: listing.pricePaise }];
+  });
+  const rows = [];
+  for (const entry of matched) {
+    const catalog = await catalogItem(cfg, entry.asin);
+    const amazonStock = fulfillable.get(entry.asin);
+    const known = [amazonStock, entry.listing.merchantQuantity ?? undefined].filter((value) => value !== undefined);
+    const stock = known.length === 0 ? null : known.reduce((total, value) => total + value, 0);
+    const status = listingStatus(entry.listing, stock);
+    rows.push({
+      channel: CHANNEL,
+      productId: entry.productId,
+      channelProductId: entry.asin,
+      pricePaise: entry.pricePaise,
+      mrpPaise: entry.listing.listPricePaise ?? entry.pricePaise,
+      stock,
+      status,
+      available: status === "active",
+      title: fitsText(entry.listing.title ?? catalog.title),
+      bulletPoints: [...entry.listing.bulletPoints],
+      imageCount: catalog.imageCount,
+      observedAt: input.now,
+    });
+  }
+  return { rows, listings };
+}
+
+type SellerResult = {
+  readonly orders: number;
+  readonly ordersPending: number;
+  readonly lines: number;
+  readonly linesUnmatched: number;
+  readonly lineFees: number;
+  readonly settlementFees: number;
+  readonly listings: number;
+  readonly listingsUnmatched: number;
+  readonly newChannelProducts: number;
+};
+
+async function ingestSeller(
+  deps: { readonly db: Database; readonly now: () => Date },
+  input: { cfg: AmazonSpConfig; clientId: string; ordersSince: Date; settlementsSince: Date },
+): Promise<SellerResult> {
+  const { cfg, clientId } = input;
+  const orders = await listOrders(cfg, input.ordersSince);
+  const ready = orders.filter((order) => order.status !== "Pending" && fits(order.orderId));
+  const items = await itemsOneAtATimeForRateLimit(
+    cfg,
+    ready.map((order) => order.orderId),
+  );
+  const fetched = ready.map((order) => ({ order, items: items.get(order.orderId) ?? [] }));
+  const products = await confirmedProducts(deps.db, clientId);
+  const matchedIds = new Set(products.values());
+  const orderRows = fetched.map(orderRow);
+  const lines = fetched.flatMap((entry) => lineRows(entry, products));
+  const lineMap = new Map(fetched.map((entry) => [entry.order.orderId, lineNumbers(entry.items)]));
+  const fees = await feeRowsInTurn(cfg, { clientId, db: deps.db, since: input.settlementsSince, lines: lineMap });
+  const listed = await listingRowsInTurn(cfg, { products, now: deps.now() });
+  const asins = new Set(
+    [
+      ...fetched.flatMap((entry) => entry.items.map((item) => item.asin)),
+      ...listed.listings.flatMap((listing) => listing.asin ?? []),
+    ].filter((asin) => !products.has(asin) && fits(asin)),
+  );
+  const tables = cleanTablesFor(clientId);
+  const newProducts = await deps.db.transaction(async (tx) => {
+    const added =
+      asins.size === 0
+        ? []
+        : await tx
+            .insert(tables.productChannelMap)
+            .values(
+              [...asins].map((asin) => ({
+                channel: CHANNEL,
+                channelProductId: asin,
+                productId: null,
+                matchStatus: "unmatched" as const,
+              })),
+            )
+            .onConflictDoNothing()
+            .returning({ asin: tables.productChannelMap.channelProductId });
+    if (orderRows.length > 0) {
+      await tx
+        .insert(tables.orders)
+        .values(orderRows)
+        .onConflictDoUpdate({
+          target: tables.orders.orderId,
+          set: {
+            totalPaise: sql`excluded.total_paise`,
+            currency: sql`excluded.currency`,
+            financialStatus: sql`excluded.financial_status`,
+            cancelledAt: sql`excluded.cancelled_at`,
+            regionState: sql`excluded.region_state`,
+          },
+          setWhere: sql`${tables.orders.channel} = 'amazon'`,
+        });
+    }
+    if (lines.length > 0) {
+      await tx
+        .insert(tables.orderLines)
+        .values(lines)
+        .onConflictDoUpdate({
+          target: [tables.orderLines.orderId, tables.orderLines.lineNo],
+          set: { productId: sql`excluded.product_id`, qty: sql`excluded.qty`, pricePaise: sql`excluded.price_paise` },
+        });
+    }
+    if (fees.length > 0) {
+      await tx
+        .insert(tables.marketplaceFees)
+        .values(fees)
+        .onConflictDoUpdate({
+          target: tables.marketplaceFees.feeId,
+          set: {
+            orderId: sql`excluded.order_id`,
+            lineNo: sql`excluded.line_no`,
+            settlementRef: sql`excluded.settlement_ref`,
+            postedAt: sql`excluded.posted_at`,
+            commissionPaise: sql`excluded.commission_paise`,
+            fixedFeePaise: sql`excluded.fixed_fee_paise`,
+            shippingPaise: sql`excluded.shipping_paise`,
+            returnsPaise: sql`excluded.returns_paise`,
+            adDeductionPaise: sql`excluded.ad_deduction_paise`,
+            taxOnFeesPaise: sql`excluded.tax_on_fees_paise`,
+          },
+        });
+    }
+    if (listed.rows.length > 0) {
+      await tx
+        .insert(tables.listings)
+        .values(listed.rows)
+        .onConflictDoUpdate({
+          target: [tables.listings.channel, tables.listings.productId],
+          set: {
+            channelProductId: sql`excluded.channel_product_id`,
+            pricePaise: sql`excluded.price_paise`,
+            mrpPaise: sql`excluded.mrp_paise`,
+            stock: sql`excluded.stock`,
+            status: sql`excluded.status`,
+            available: sql`excluded.available`,
+            title: sql`excluded.title`,
+            bulletPoints: sql`excluded.bullet_points`,
+            imageCount: sql`excluded.image_count`,
+            observedAt: sql`excluded.observed_at`,
+          },
+        });
+    }
+    return added.length;
+  });
+  return {
+    orders: orderRows.length,
+    ordersPending: orders.length - ready.length,
+    lines: lines.length,
+    linesUnmatched: lines.filter((line) => !matchedIds.has(line.productId)).length,
+    lineFees: fees.filter((fee) => fee.orderId !== null).length,
+    settlementFees: fees.filter((fee) => fee.orderId === null).length,
+    listings: listed.rows.length,
+    listingsUnmatched: listed.listings.length - listed.rows.length,
+    newChannelProducts: newProducts,
+  };
+}
+
+export async function ingestAmazonSp(
+  deps: { readonly db: Database; readonly connect: AmazonSpConnect; readonly now: () => Date },
+  input: { readonly clientId: string; readonly ordersSince: Date; readonly settlementsSince: Date },
+): Promise<AmazonSpCounts> {
+  const sellers = await connectionRefs(deps.db, { clientId: input.clientId, kind: "amazon_sp" });
+  if (sellers.length === 0) return { skipped: NO_AMAZON_SP_CONNECTION };
+  const totals = new Map<string, number>();
+  for (const sellerId of sellers) {
+    const opening = deps.connect({ clientId: input.clientId, sellerId });
+    if (opening === null) return { skipped: AMAZON_SP_NOT_CONFIGURED };
+    const result = await ingestSeller(deps, { ...input, cfg: await opening });
+    for (const [key, value] of Object.entries(result)) totals.set(key, (totals.get(key) ?? 0) + value);
+  }
+  return { sellers: sellers.length, ...Object.fromEntries(totals) };
+}
