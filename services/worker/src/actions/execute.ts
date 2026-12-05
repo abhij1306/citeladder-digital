@@ -111,6 +111,7 @@ type BudgetWrite = {
 type Shift = {
   readonly plan: Extract<Plan, { kind: "meta_budget" | "amazon_budget" }>;
   readonly idOf: (ref: string) => string | null;
+  readonly minDailyPaise: number;
   readonly write: (input: BudgetWrite) => Promise<WriteResult>;
 };
 
@@ -123,8 +124,12 @@ function shiftBudget(run: Run, shift: Shift): Promise<Outcome> {
   if (from === null || to === null || fromId === null || toId === null) {
     return Promise.resolve(refused("the last sync has no campaign daily budget for both campaigns"));
   }
-  if (from - plan.dailyPaise <= 0) {
-    return Promise.resolve(refused(`${plan.from} has ${from} paise a day, less than the ${plan.dailyPaise} to move`));
+  if (from - plan.dailyPaise < shift.minDailyPaise) {
+    return Promise.resolve(
+      refused(
+        `${plan.from} has ${from} paise a day; moving ${plan.dailyPaise} leaves less than ${shift.minDailyPaise}`,
+      ),
+    );
   }
   const step = (input: { ref: string; campaignId: string; next: number; expected: number; key: string }): Write => [
     `applyBudget ${input.ref}`,
@@ -145,7 +150,12 @@ function shiftBudget(run: Run, shift: Shift): Promise<Outcome> {
 function amazonWrites(amazon: AmazonAdsConfig, run: Run, plan: AmazonPlan): Promise<Outcome> {
   switch (plan.kind) {
     case "amazon_budget":
-      return shiftBudget(run, { plan, idOf: amazonId, write: (input) => setCampaignBudget(amazon, input) });
+      return shiftBudget(run, {
+        plan,
+        idOf: amazonId,
+        minDailyPaise: LIMITS.amazonAdsMinBudgetPaise,
+        write: (input) => setCampaignBudget(amazon, input),
+      });
     case "amazon_pause":
       return applyInOrderStopOnDrift(
         run.log,
@@ -335,7 +345,7 @@ async function automatic(deps: ActionDeps, run: Run, plan: Ready): Promise<Outco
     case "meta_budget":
       return meta === null
         ? refused("Meta Ads is not connected for this client")
-        : shiftBudget(run, { plan, idOf: metaId, write: (input) => applyBudget(meta, input) });
+        : shiftBudget(run, { plan, idOf: metaId, minDailyPaise: 1, write: (input) => applyBudget(meta, input) });
     case "amazon_budget":
     case "amazon_pause":
     case "amazon_negatives":

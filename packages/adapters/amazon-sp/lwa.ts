@@ -18,7 +18,13 @@ const TOKEN_EARLY_REFRESH_MS = 60_000;
 
 export function secureUrl(name: string, value: string): string {
   const url = new URL(parseBaseUrl(name, value));
-  const local = !url.hostname.includes(".") || url.hostname.endsWith(".test") || url.hostname === "127.0.0.1";
+  const host = url.hostname;
+  const local =
+    host === "localhost" ||
+    host === "127.0.0.1" ||
+    host === "[::1]" ||
+    host.endsWith(".test") ||
+    host.endsWith(".localhost");
   if (url.protocol !== "https:" && !local) throw new Error(`${name} must use https`);
   return value;
 }

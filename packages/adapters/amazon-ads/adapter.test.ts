@@ -76,6 +76,12 @@ describe("amazonAds adapter against the mock Ads API", () => {
         { clientSlug: "demo", settings, ledger: memoryLedger() },
       ),
     ).toThrow("must use https");
+    expect(() =>
+      amazonAdsFromEnv(
+        { ...ENV, AMAZON_ADS_LWA_URL: "http://lwa/auth/o2/token" },
+        { clientSlug: "demo", settings, ledger: memoryLedger() },
+      ),
+    ).toThrow("AMAZON_ADS_LWA_URL must use https");
   });
 
   it("checks health on the profile and sends the LWA token, client id and profile scope", async () => {

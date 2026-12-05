@@ -52,7 +52,7 @@ function paise(rupeeAmount: number): number {
   return Math.round(rupeeAmount * 100);
 }
 
-async function body(c: Context): Promise<unknown> {
+function body(c: Context): Promise<unknown> {
   return c.req.json<unknown>().catch(() => null);
 }
 

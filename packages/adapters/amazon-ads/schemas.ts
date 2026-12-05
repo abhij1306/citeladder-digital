@@ -1,8 +1,6 @@
 import { z } from "zod";
 
-export const adsId = z
-  .union([z.string().regex(/^\d{1,30}$/), z.number().int().nonnegative().safe()])
-  .transform((value) => String(value));
+export const adsId = z.union([z.string().regex(/^\d{1,30}$/), z.number().int().nonnegative().safe()]).transform(String);
 const state = z.enum(["ENABLED", "PAUSED", "ARCHIVED"]);
 const amount = z.number().nonnegative().finite();
 const count = z.number().int().nonnegative().safe();

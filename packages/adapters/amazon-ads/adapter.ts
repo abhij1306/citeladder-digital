@@ -316,7 +316,7 @@ export type SetCampaignBudget = {
 };
 
 export async function setCampaignBudget(cfg: AmazonAdsConfig, input: SetCampaignBudget): Promise<WriteResult> {
-  if (!Number.isSafeInteger(input.dailyBudgetPaise) || input.dailyBudgetPaise < 100) {
+  if (!Number.isSafeInteger(input.dailyBudgetPaise) || input.dailyBudgetPaise < LIMITS.amazonAdsMinBudgetPaise) {
     return { kind: "refused", note: "the daily budget must be at least ₹1 in whole paise" };
   }
   const campaign = await campaignOf(cfg, input.campaignId);

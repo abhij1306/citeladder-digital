@@ -150,6 +150,7 @@ export const LIMITS = {
   amazonAdsPageSize: 100,
   amazonAdsWriteBatch: 100,
   amazonAdsMinBidPaise: 100,
+  amazonAdsMinBudgetPaise: 100,
   amazonAdsReportPolls: 60,
   amazonAdsReportPollMs: 5_000,
   amazonAdsReportBytes: 52_428_800,
