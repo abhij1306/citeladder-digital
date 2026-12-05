@@ -7,12 +7,14 @@ export const CONVENTIONS = [
 ] as const;
 
 export const DESCRIPTIONS: Readonly<Record<string, string>> = {
-  orders: "One row per Shopify order: totals, discounts, landing UTMs, hashed customer, financial status.",
+  orders:
+    "One row per order and sales channel (shopify or a marketplace): totals, discounts, landing UTMs and hashed customer (Shopify only), state-level region (marketplaces), financial status.",
   order_lines: "Order line items: product, variant, quantity, price and refunds per line.",
   products: "Catalog: price, cost, stock and status per product.",
-  campaigns: "Ad and messaging campaigns per platform with status, daily budget and UTM campaign.",
+  campaigns:
+    "Ad and messaging campaigns per platform (including amazon_ads and flipkart_ads) with status, daily budget and UTM campaign.",
   ad_daily:
-    "Daily ad metrics per platform, campaign and ad: spend, impressions, clicks, platform-claimed orders and revenue.",
+    "Daily ad metrics per platform, campaign and ad: spend, impressions, clicks, platform-claimed orders and revenue; product_id is the advertised product on marketplace ad platforms.",
   creatives: "Ad creatives with platform, format, channel and first seen date.",
   creative_daily: "Daily spend, impressions and clicks per creative.",
   order_attribution: "How each order was matched to a channel and campaign (method, landing source).",
@@ -26,10 +28,31 @@ export const DESCRIPTIONS: Readonly<Record<string, string>> = {
   feed_issues: "Open product feed and listing issues by source and item.",
   visibility_weekly: "Weekly AI-answer and search visibility per topic, with the top competitor.",
   ai_referrals_daily: "Daily sessions and orders referred by AI assistants per source domain.",
+  product_channel_map: "Client product to marketplace product id (ASIN, FSN, platform SKU) with match status.",
+  listings:
+    "Current marketplace listing per channel and product: price, MRP, stock, status, buy-box or availability flag, content and when it was observed.",
+  marketplace_fees:
+    "Marketplace fees per order line or settlement: commission, fixed fee, shipping, returns, ad deductions, taxes on fees.",
+  report_imports:
+    "Uploaded marketplace portal reports: channel, report type, period, rows read and rejected with reasons, uploader.",
+  search_term_daily:
+    "Daily search-term results per ad platform and campaign: spend, impressions, clicks, platform-claimed orders and revenue (marketplace figures are attributed by the marketplace).",
   product_returns_90d: "Units sold, returned and return rate per product over the last 90 days.",
   v_segment_summary: "Segments with size, email and WhatsApp reachable counts, ad audience and flows.",
-  period_orders: "Counted orders (not cancelled, refunded or voided) created in the period.",
-  product_returns: "Units sold, returned and return rate per product up to p_until.",
+  period_orders: "Counted Shopify orders (not cancelled, refunded or voided) created in the period.",
+  period_channel_orders: "Counted orders of every sales channel created in the period, with their channel.",
+  product_returns: "Shopify units sold, returned and return rate per product up to p_until.",
+  ad_channel: "Sales channel an ad platform's spend belongs to (meta and google: shopify).",
+  channel_fees:
+    "Marketplace fees for the period's orders and settlements posted in the period, excluding ad deductions (ad cost comes from ad_daily).",
+  v_home_kpis_by_channel:
+    "Per sales channel for the period: orders, revenue, marketplace fees and ad spend; the shopify row equals v_home_kpis.",
+  v_product_margin_by_channel:
+    "Per product and sales channel for the period: units, revenue, fees, ad spend and margin after fees and ads; shopify rows equal v_product_margin.",
+  v_channel_mix:
+    "Per sales channel for the period: orders, units, revenue and its share, fees, ad spend, margin after fees and ads, out-of-stock listings and last order day.",
+  v_stock_cover:
+    "Per channel and product: stock, units sold in the p_days before p_as_of, days of cover, and ad spend and whether ads ran on the last day (marketplace ads).",
   v_home_kpis:
     "Headline KPIs for the period: orders, revenue, matched orders and revenue, ad and message spend, return on spend, new contacts.",
   v_channel_summary:

@@ -11,7 +11,7 @@
       "server": "warehouse",
       "tool": "sql.query",
       "arguments": {
-        "sql": "with o as (select count(*) as orders, coalesce(sum(total_paise), 0) as revenue_paise from period_orders(date '2026-11-01', date '2026-12-01', 'Asia/Kolkata')), s as (select coalesce(sum(spend_paise), 0) as spend_paise from ad_daily where date >= date '2026-11-01' and date < date '2026-12-01') select o.orders, o.revenue_paise, s.spend_paise, round(o.revenue_paise::numeric / nullif(s.spend_paise, 0), 2) as revenue_per_rupee from o, s"
+        "sql": "with o as (select count(*) as orders, coalesce(sum(total_paise), 0) as revenue_paise from period_orders(date '2026-11-01', date '2026-12-01', 'Asia/Kolkata')), s as (select coalesce(sum(spend_paise), 0) as spend_paise from ad_daily where platform in ('meta', 'google') and date >= date '2026-11-01' and date < date '2026-12-01') select o.orders, o.revenue_paise, s.spend_paise, round(o.revenue_paise::numeric / nullif(s.spend_paise, 0), 2) as revenue_per_rupee from o, s"
       },
       "expect": {
         "row_count": 1
@@ -29,7 +29,7 @@
         "evidence": [
           {
             "source": "sql",
-            "query": "with o as (select count(*) as orders, coalesce(sum(total_paise), 0) as revenue_paise from period_orders(date '2026-11-01', date '2026-12-01', 'Asia/Kolkata')), s as (select coalesce(sum(spend_paise), 0) as spend_paise from ad_daily where date >= date '2026-11-01' and date < date '2026-12-01') select o.orders, o.revenue_paise, s.spend_paise, round(o.revenue_paise::numeric / nullif(s.spend_paise, 0), 2) as revenue_per_rupee from o, s",
+            "query": "with o as (select count(*) as orders, coalesce(sum(total_paise), 0) as revenue_paise from period_orders(date '2026-11-01', date '2026-12-01', 'Asia/Kolkata')), s as (select coalesce(sum(spend_paise), 0) as spend_paise from ad_daily where platform in ('meta', 'google') and date >= date '2026-11-01' and date < date '2026-12-01') select o.orders, o.revenue_paise, s.spend_paise, round(o.revenue_paise::numeric / nullif(s.spend_paise, 0), 2) as revenue_per_rupee from o, s",
             "rows": 1,
             "snapshot": [
               {

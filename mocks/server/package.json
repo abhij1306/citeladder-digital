@@ -6,7 +6,8 @@
   "exports": {
     ".": "./src/app.ts",
     "./airbyte": "./src/airbyte-records.ts",
-    "./competitors": "./src/competitors.ts"
+    "./competitors": "./src/competitors.ts",
+    "./marketplaces": "./src/marketplaces.ts"
   },
   "scripts": {
     "dev": "node --watch src/main.ts",

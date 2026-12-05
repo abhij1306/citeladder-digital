@@ -29,6 +29,7 @@ In memory, one typed dataset (`src/dataset.ts`, zod-parsed; money in paise, date
 - Creatives: 6 with fatiguing CTR curves.
 - Contacts: 18,420; email opt-in 12,900; WhatsApp 6,100; segments as on Contacts.
 - CiteLadder: 9 topics with visibility (bed cover sets 50 %, cushion covers 25 %, baby gifts 25 %, blankets 10 %, others 0 %).
+- Marketplaces (`mocks/fixtures/marketplaces.ts`, its own seeded RNG, loaded by `pnpm db:seed` after the Shopify jobs, so Shopify figures and the 12 Actions are unchanged): November sales as new channel rows, about 35 % Amazon (187 orders, ₹6.7L), 10 % Flipkart (92, ₹1.89L) and 5 % quick commerce (Blinkit, Zepto, Instamart) next to Shopify's ₹9.6L, with fees per line, listings, product map, Amazon and Flipkart ad campaigns and Amazon search terms. Planted (pinned by `marketplaces.test.ts` and `reconcile.test.ts`): Zig Zag Kelp Brown profitable on Shopify but losing money on Amazon after fees and ads; Amazon search terms with spend and no sales ("free bed sheet", "cotton bedsheet double cheap", "sofa cushion"); the AC blanket with 4 days of Amazon stock while its ads run; cushion covers 15 % cheaper on Flipkart than on Shopify.
 
 Do not use real brand or person names anywhere in fixtures. Contacts are "Customer 10001" to "Customer 28420".
 

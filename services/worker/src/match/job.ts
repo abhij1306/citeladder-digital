@@ -1,6 +1,6 @@
 import { PLATFORMS } from "@citeladder/core";
 import type { CleanTables, Database } from "@citeladder/db";
-import { and, gt, gte, inArray, isNull, notInArray, or, sql } from "drizzle-orm";
+import { and, eq, gt, gte, inArray, isNull, notInArray, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { RAW_BATCH } from "@citeladder/ingest";
 import { excludedSet } from "../refresh/values.ts";
@@ -24,6 +24,7 @@ async function loadIndex(db: Database, tables: CleanTables): Promise<CampaignInd
       couponCode: tables.campaigns.couponCode,
     })
     .from(tables.campaigns)
+    .where(inArray(tables.campaigns.platform, [...PLATFORMS]))
     .orderBy(tables.campaigns.platform, tables.campaigns.campaignId);
   return indexCampaigns(rows.map((row) => campaignSchema.parse(row)));
 }
@@ -35,6 +36,7 @@ export async function campaignFingerprint(db: Database, tables: CleanTables): Pr
   const [row] = await db.execute(sql`
     select md5(string_agg(json_build_array(${campaigns.platform}, ${campaigns.campaignId}, lower(${campaigns.utmCampaign}), upper(${campaigns.couponCode}))::text, ',' order by ${campaigns.platform}, ${campaigns.campaignId})) as fingerprint
     from ${campaigns}
+    where ${inArray(campaigns.platform, [...PLATFORMS])}
   `);
   return fingerprintSchema.parse(row).fingerprint ?? "";
 }
@@ -62,7 +64,7 @@ export async function matchOrders(
     const batch = await db
       .select()
       .from(orders)
-      .where(and(gt(orders.orderId, after), due))
+      .where(and(gt(orders.orderId, after), eq(orders.channel, "shopify"), due))
       .orderBy(orders.orderId)
       .limit(RAW_BATCH);
     const last = batch.at(-1);

@@ -18,4 +18,9 @@ export const {
   feedIssues,
   visibilityWeekly,
   aiReferralsDaily,
+  productChannelMap,
+  listings,
+  marketplaceFees,
+  reportImports,
+  searchTermDaily,
 } = cleanTables(CLEAN_TEMPLATE_SCHEMA);

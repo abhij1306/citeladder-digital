@@ -27,7 +27,7 @@ Money is integer paise (₹1 = 100 paise). A platform's channel is `<platform>_a
    select min(date) as first_spend_day, (date '<as_of>' - min(date)) / 7 as history_weeks,
      (date '<as_of>' - min(date)) / 7.0 >= {{min_history_weeks}} as enough_history
    from ad_daily
-   where spend_paise > 0 and date < date '<as_of>'
+   where platform in ('meta', 'google') and spend_paise > 0 and date < date '<as_of>'
    ```
 
    If `enough_history` is not true, stop: create nothing.
@@ -37,7 +37,7 @@ Money is integer paise (₹1 = 100 paise). A platform's channel is `<platform>_a
    with spend as (
      select platform || '_ads' as channel, sum(spend_paise) as spend_paise
      from ad_daily
-     where date >= date '<as_of>' - {{share_window_days}} and date < date '<as_of>'
+     where platform in ('meta', 'google') and date >= date '<as_of>' - {{share_window_days}} and date < date '<as_of>'
      group by platform
    ), revenue as (
      select a.channel, sum(o.total_paise) as matched_revenue_paise

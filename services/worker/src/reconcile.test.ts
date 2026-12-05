@@ -1,9 +1,11 @@
-import { formatCompact, formatInr, formatInrCompact } from "@citeladder/core";
+import { formatCompact, formatInr, formatInrCompact, LIMITS } from "@citeladder/core";
 import { cleanSchemaName } from "@citeladder/db";
 import { testDatabaseUrl } from "@citeladder/db/testing";
+import { generateMarketplaceDemo, MARKETPLACE_SCENARIOS } from "@citeladder/mocks-server/marketplaces";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
+import { seedDemoMarketplaces } from "./demo/marketplaces.ts";
 import { createDemoClient, runInline, type DemoClient } from "./test-support.ts";
 
 const adminUrl = testDatabaseUrl();
@@ -55,6 +57,30 @@ const productSchema = z.object({
   return_rate: nullableFloat,
 });
 
+const channelKpiSchema = z.object({
+  channel: z.string(),
+  orders: int,
+  revenue_paise: int,
+  fees_paise: nullableInt,
+  ad_spend_paise: nullableInt,
+});
+const mixSchema = z.object({
+  channel: z.string(),
+  orders: int,
+  revenue_paise: int,
+  revenue_share: z.coerce.number(),
+  margin_paise: nullableInt,
+  out_of_stock_listings: nullableInt,
+});
+const channelMarginSchema = z.object({
+  channel: z.string(),
+  product_id: z.string(),
+  units: int,
+  revenue_paise: int,
+  ad_spend_paise: nullableInt,
+  margin_paise: nullableInt,
+});
+
 type Channel = z.infer<typeof channelSchema>;
 
 const count = new Intl.NumberFormat("en-IN");
@@ -103,7 +129,9 @@ describe.skipIf(adminUrl === undefined)("demo numbers reconcile with the demo ta
   beforeAll(async () => {
     demo = await createDemoClient(adminUrl ?? "");
     await runInline(demo, { names: ["pull_engines", "ingest_shopify", "ingest_ads"] });
-  }, 180_000);
+    await seedDemoMarketplaces(demo.database.db, { clientId: demo.clientId, data: generateMarketplaceDemo() });
+    await runInline(demo, { names: ["ingest_shopify"] });
+  }, 240_000);
 
   afterAll(async () => {
     await demo.database.close();
@@ -271,5 +299,96 @@ describe.skipIf(adminUrl === undefined)("demo numbers reconcile with the demo ta
       lowStockWithAds: ["ZOLA Natural Melange knitted king bed cover set (6 pcs)"],
       topTwoMargin: "₹1.07L",
     });
+  });
+
+  it("Marketplaces: the Shopify split equals today's totals and the channel mix is half marketplaces", async () => {
+    const [home] = await view(
+      "v_home_kpis",
+      NOVEMBER,
+      z.object({ orders: int, revenue_paise: int, ad_spend_paise: int }),
+    );
+    const kpis = await view("v_home_kpis_by_channel", NOVEMBER, channelKpiSchema);
+    expect(kpis.find((row) => row.channel === "shopify")).toEqual({
+      channel: "shopify",
+      orders: home?.orders,
+      revenue_paise: home?.revenue_paise,
+      fees_paise: null,
+      ad_spend_paise: home?.ad_spend_paise,
+    });
+    const mix = await view("v_channel_mix", NOVEMBER, mixSchema);
+    expect(mix.map((row) => [row.channel, row.orders, formatInrCompact(row.revenue_paise)])).toEqual([
+      ["shopify", 402, "₹9.6L"],
+      ["amazon", 187, "₹6.7L"],
+      ["flipkart", 92, "₹1.89L"],
+      ["blinkit", 26, "₹49K"],
+      ["zepto", 13, "₹28K"],
+      ["instamart", 10, "₹19K"],
+    ]);
+    const share = (channels: readonly string[]) =>
+      Math.round(
+        mix.filter((row) => channels.includes(row.channel)).reduce((sum, row) => sum + row.revenue_share, 0) * 100,
+      );
+    expect({
+      shopify: share(["shopify"]),
+      amazon: share(["amazon"]),
+      flipkart: share(["flipkart"]),
+      quickCommerce: share(["blinkit", "zepto", "instamart"]),
+      flipkartStockOuts: mix.find((row) => row.channel === "flipkart")?.out_of_stock_listings,
+    }).toEqual({ shopify: 50, amazon: 35, flipkart: 10, quickCommerce: 5, flipkartStockOuts: 1 });
+  });
+
+  it("Marketplaces: the planted loss, low stock with ads, price gap and wasted search terms", async () => {
+    const margins = await view("v_product_margin_by_channel", NOVEMBER, channelMarginSchema);
+    const shopifyMargins = await view(
+      "v_product_margin",
+      NOVEMBER,
+      z.object({ product_id: z.string(), margin_paise: nullableInt }),
+    );
+    expect(margins.filter((row) => row.channel === "shopify").map((row) => [row.product_id, row.margin_paise])).toEqual(
+      shopifyMargins.map((row) => [row.product_id, row.margin_paise]),
+    );
+    const { lossOnAmazon, lowStockWithAds, priceGap, wastedSearchTerms } = MARKETPLACE_SCENARIOS;
+    const marginOf = (channel: string) =>
+      margins.find((row) => row.channel === channel && row.product_id === lossOnAmazon.productId)?.margin_paise;
+    expect(marginOf("shopify")).toBeGreaterThan(0);
+    expect(marginOf("amazon")).toBeLessThan(0);
+    expect(
+      margins.filter((row) => row.channel !== "shopify" && (row.margin_paise ?? 0) < 0).map((row) => row.product_id),
+    ).toEqual([lossOnAmazon.productId]);
+
+    const schemaName = sql.raw(`"${cleanSchemaName(demo.clientId)}"`);
+    const cover = await demo.database.db.execute(sql`
+      select channel, product_id, stock, days_cover, ads_running
+      from ${schemaName}.v_stock_cover('2026-12-01', ${LIMITS.stockCoverDays}, ${TZ})
+      where channel <> 'shopify' and days_cover < 7`);
+    expect(cover).toEqual([
+      {
+        channel: lowStockWithAds.channel,
+        product_id: lowStockWithAds.productId,
+        stock: lowStockWithAds.stock,
+        days_cover: lowStockWithAds.days,
+        ads_running: true,
+      },
+    ]);
+
+    const gaps = await demo.database.db.execute(sql`
+      select l.channel, l.product_id, l.price_paise, round(100.0 * (p.mrp_paise - l.price_paise) / p.mrp_paise)::int as gap_pct
+      from ${schemaName}.listings l join ${schemaName}.products p using (product_id)
+      where abs(p.mrp_paise - l.price_paise) > 0.1 * p.mrp_paise`);
+    expect(gaps).toEqual([
+      {
+        channel: priceGap.channel,
+        product_id: priceGap.productId,
+        price_paise: String(priceGap.pricePaise),
+        gap_pct: 15,
+      },
+    ]);
+
+    const wasted = await demo.database.db.execute(sql`
+      select search_term from ${schemaName}.search_term_daily
+      where platform = 'amazon_ads' and date >= '2026-11-17' and date < '2026-12-01'
+      group by search_term having sum(spend_paise) > 0 and sum(platform_orders) = 0
+      order by search_term`);
+    expect(wasted.map((row) => row["search_term"])).toEqual([...wastedSearchTerms].toSorted());
   });
 });

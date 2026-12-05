@@ -37,7 +37,7 @@ as $$
   campaign_spend as (
     select platform, campaign_id, sum(spend_paise) as spend
     from c_template.ad_daily
-    where date >= p_from and date < p_to
+    where platform in ('meta', 'google') and date >= p_from and date < p_to
     group by platform, campaign_id
   ),
   campaign_product as (
@@ -53,7 +53,9 @@ as $$
     from campaign_product
   ),
   ads_known as (
-    select exists (select 1 from c_template.ad_daily where date >= p_from and date < p_to) as known
+    select exists (
+      select 1 from c_template.ad_daily where platform in ('meta', 'google') and date >= p_from and date < p_to
+    ) as known
   ),
   product_ads as (
     select s.product_id, round(sum(cs.spend * s.share))::bigint as spend

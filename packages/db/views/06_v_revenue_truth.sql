@@ -41,7 +41,7 @@ as $$
   ads as (
     select sum(platform_orders) as claimed, sum(platform_revenue_paise)::bigint as revenue
     from c_template.ad_daily
-    where date >= p_from and date < p_to
+    where platform in ('meta', 'google') and date >= p_from and date < p_to
   ),
   messages as (
     select sum(orders)::double precision as claimed, sum(revenue_paise)::bigint as revenue

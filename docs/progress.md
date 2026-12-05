@@ -2,7 +2,7 @@
 
 One row per merged PR (GitHub number in brackets). Builders add their row inside their own PR. The PR plan is in `docs/10-plan.md`; details of each PR are in its description on GitHub.
 
-**Current milestone:** M7 (Marketplaces), not started. M0 to M6 passed; final acceptance passed 2026-12-05.
+**Current milestone:** M7 (Marketplaces), MP-1 merged. M0 to M6 passed; final acceptance passed 2026-12-05.
 
 | PR | Date | Summary |
 | --- | --- | --- |
@@ -60,6 +60,7 @@ One row per merged PR (GitHub number in brackets). Builders add their row inside
 | PR-ci-parallel (#54) | 2026-12-05 | CI as parallel jobs behind the `checks` aggregate |
 | PR-mock-cleanup (#55) | 2026-12-05 | Test-only mock server; design HTML and screenshots removed |
 | PR-docs-trim (#56) | 2026-12-05 | Docs trimmed to current content; `11-additions` merged; M7 Marketplaces planned |
+| MP-1 (#57) | 2026-12-05 | Marketplace channel data model (`orders.channel`, product map, listings, fees, report imports, search terms, marketplace ad platforms), channel views (`v_home_kpis_by_channel`, `v_product_margin_by_channel`, `v_channel_mix`, `v_stock_cover`), demo channel data; Shopify numbers and 12 Actions unchanged |
 
 ## Blocked
 

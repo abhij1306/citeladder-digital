@@ -28,7 +28,7 @@ Money is integer paise (₹1 = 100 paise). A campaign is written `platform:campa
    with claims as (
      select platform, campaign_id, sum(platform_orders) as claimed_orders, sum(spend_paise) as spend_paise
      from ad_daily
-     where date >= date '<as_of>' - {{claim_excess_days}} and date < date '<as_of>'
+     where platform in ('meta', 'google') and date >= date '<as_of>' - {{claim_excess_days}} and date < date '<as_of>'
      group by platform, campaign_id
    ),
    matched as (

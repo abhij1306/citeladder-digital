@@ -31,7 +31,7 @@ const presentSchema = z.object({ present: z.boolean() });
 
 export async function hasAdData(db: Database, clientId: string): Promise<boolean> {
   const [row] = await db.execute(
-    sql`select exists (select 1 from ${sql.identifier(cleanSchemaName(clientId))}.ad_daily) as present`,
+    sql`select exists (select 1 from ${sql.identifier(cleanSchemaName(clientId))}.ad_daily where platform in ('meta', 'google')) as present`,
   );
   return presentSchema.parse(row).present;
 }

@@ -200,7 +200,8 @@ async function attributionInput(db: Database, scope: AttributionScope, from: str
       select order_id, (created_at at time zone ${scope.timeZone})::date::text as day, total_paise, customer_key,
              utm_campaign, landing_site, discount_codes, financial_status, cancelled_at is not null as cancelled
       from ${table("orders")}
-      where created_at >= ${zonedMidnight(from, scope.timeZone).toISOString()}::timestamptz
+      where channel = 'shopify'
+        and created_at >= ${zonedMidnight(from, scope.timeZone).toISOString()}::timestamptz
         and (lower(trim(utm_campaign)) in (select jsonb_array_elements_text(${refs}::jsonb))
           or exists (select 1 from unnest(discount_codes) used
                      where lower(trim(used)) in (select jsonb_array_elements_text(${codes}::jsonb))))`),

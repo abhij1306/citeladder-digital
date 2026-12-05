@@ -1,6 +1,6 @@
 import { DEFAULT_CURRENCY, LIMITS } from "@citeladder/core";
 import { contactValue, type CleanTables, type ContactKeyer, type Database } from "@citeladder/db";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { CONSENT_COLUMNS, newestConsentSet } from "../consent.ts";
 import { eachRawBatch, type RawRead, type RawRow } from "@citeladder/ingest";
@@ -157,7 +157,11 @@ export function refreshOrders(scope: RefreshScope): Promise<RawRead> {
       await tx
         .insert(tables.orders)
         .values(orders.map((order) => orderRow(order, scope.contactKey)))
-        .onConflictDoUpdate({ target: tables.orders.orderId, set: excludedSet(tables.orders, ["orderId"]) });
+        .onConflictDoUpdate({
+          target: tables.orders.orderId,
+          set: excludedSet(tables.orders, ["orderId", "channel", "regionState"]),
+          setWhere: eq(tables.orders.channel, "shopify"),
+        });
       if (lines.length > 0) {
         await tx
           .insert(tables.orderLines)
@@ -165,6 +169,7 @@ export function refreshOrders(scope: RefreshScope): Promise<RawRead> {
           .onConflictDoUpdate({
             target: [tables.orderLines.orderId, tables.orderLines.lineNo],
             set: excludedSet(tables.orderLines, ["orderId", "lineNo"]),
+            setWhere: sql`exists (select 1 from ${tables.orders} o where o.order_id = excluded.order_id and o.channel = 'shopify')`,
           });
       }
     });
