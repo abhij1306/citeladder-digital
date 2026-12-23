@@ -2,10 +2,12 @@ import { describe, expect, it } from "vitest";
 import {
   alertMessage,
   alertSettings,
+  canRepeat,
   dailySummary,
   evaluateAlerts,
   teamMessageSchema,
   type AlertFacts,
+  type GoalFact,
   type SummaryFacts,
 } from "./alerts.ts";
 import { LIMITS } from "./limits.ts";
@@ -23,6 +25,7 @@ const FACTS: AlertFacts = {
   ordersThrough: "2026-11-30",
   spend: steadySpend,
   orders: steadyOrders,
+  goals: [],
   lowStock: [],
   brokenConnections: [],
   highPriorityActions: [],
@@ -165,8 +168,61 @@ describe("alertMessage", () => {
   });
 });
 
+const MID_MONTH = "2026-12-16";
+const goal = (over: Partial<GoalFact>): GoalFact => ({
+  metric: "leads",
+  month: "2026-12",
+  target: 310,
+  actual: 75,
+  coverage: { elapsedDays: 15, totalDays: 31, startsLate: false, from: "2026-12-01", through: "2026-12-15" },
+  ...over,
+});
+const goalAlerts = (goals: readonly GoalFact[], today = MID_MONTH) =>
+  evaluateAlerts({ ...FACTS, today, spend: [], orders: [], goals }, DEFAULTS).filter(
+    (alert) => alert.rule === "goal_off_track",
+  );
+
+describe("goals off track", () => {
+  it("says where the month is heading, once per goal and month", () => {
+    expect(goalAlerts([goal({})])).toEqual([
+      {
+        rule: "goal_off_track",
+        subject: "2026-12:leads",
+        title: "Leads heading 50% below the goal",
+        detail: expect.stringMatching(
+          /^Heading for 155 by the end of the month, against a goal of 310\. Data to 15 Dec/,
+        ),
+        path: "/goals?month=2026-12",
+      },
+    ]);
+    expect(canRepeat("goal_off_track")).toBe(false);
+    expect(canRepeat("spend_spike")).toBe(true);
+  });
+
+  it("reads a cost goal as a limit, and spend as a plan with two sides", () => {
+    const cost = goal({ metric: "cost_per_lead", target: 50_000, actual: 75_000 });
+    expect(goalAlerts([cost])[0]).toMatchObject({ title: "Cost per lead heading 50% above the goal" });
+    expect(goalAlerts([goal({ metric: "cost_per_lead", target: 50_000, actual: 20_000 })])).toEqual([]);
+    const spend = goalAlerts([goal({ metric: "spend", target: 31_000_000, actual: 7_500_000 })]);
+    expect(spend[0]?.title).toBe("Spend heading 50% below the goal");
+  });
+
+  it("stays quiet when close to the goal, early in the month, on old data or without a result", () => {
+    const coverage = goal({}).coverage;
+    const quiet = [
+      goal({ actual: 135 }),
+      goal({ actual: 10, coverage: { ...coverage, elapsedDays: 6, through: "2026-12-14" } }),
+      goal({ actual: null }),
+      goal({ coverage: { ...coverage, startsLate: true } }),
+    ];
+    expect(goalAlerts(quiet)).toEqual([]);
+    expect(goalAlerts([goal({})], "2026-12-17")).toHaveLength(1);
+    expect(goalAlerts([goal({})], "2026-12-18")).toEqual([]);
+  });
+});
+
 describe("dailySummary", () => {
-  const facts: SummaryFacts = { ...FACTS, toReview: 12, highPriority: 5, alertTitles: ["Ad spend up 60%"] };
+  const facts: SummaryFacts = { ...FACTS, leads: [], toReview: 12, highPriority: 5, alertTitles: ["Ad spend up 60%"] };
 
   it("gives yesterday's orders and spend with their averages, then what waits", () => {
     const summary = dailySummary("Acme", facts);
@@ -193,5 +249,17 @@ describe("dailySummary", () => {
     expect(dailySummary("Acme", { ...facts, adsThrough: "2026-11-28" }).lines[1]).toMatch(/^Ads: data reaches .*28/);
     const lead = dailySummary("Acme", { ...facts, sellsOnline: false, adsThrough: null, toReview: 0, alertTitles: [] });
     expect(lead.lines).toEqual(["Actions: nothing to review.", "Alerts: none in the last day."]);
+  });
+
+  it("gives a lead generation client its leads and the goals that need a look", () => {
+    const leads = days(42).map((date) => ({ date, leads: 6 }));
+    const base = { ...facts, sellsOnline: false, adsThrough: null };
+    expect(dailySummary("Acme", { ...base, leads }).lines[0]).toBe("Leads: 6, 14-day average 6.");
+    expect(dailySummary("Acme", { ...base, leads: leads.slice(-2) }).lines[0]).toBe("Leads: 6.");
+    expect(dailySummary("Acme", { ...base, leads: leads.slice(0, -2) }).lines[0]).toMatch(
+      /^Leads: none loaded for the day\. The last one is from .*28.*, 14-day average 6\.$/,
+    );
+    const behind = dailySummary("Acme", { ...base, today: MID_MONTH, goals: [goal({})] });
+    expect(behind.lines).toContain("Goals off track: leads.");
   });
 });

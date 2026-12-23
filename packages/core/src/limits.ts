@@ -256,6 +256,8 @@ export const LIMITS = {
   alertStockMaxAgeDays: 3,
   alertCandidates: 100,
   alertsPerRule: 5,
+  alertGoalMinDays: 7,
+  alertGoalSourceLagDays: 1,
   alertRepeatDays: 3,
   alertActionLookbackHours: 24,
   alertRowsShown: 50,
