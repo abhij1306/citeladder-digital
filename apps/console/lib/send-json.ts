@@ -51,13 +51,9 @@ export function notSentText(failure: SendFailure, notSent: string): string {
   return failure.kind === "rejected" && ACCESS_OR_CONFLICT.has(failure.code) ? failureText(failure) : notSent;
 }
 
-export async function requestJson<S extends z.ZodType>(request: JsonRequest, schema: S): Promise<Answer<z.output<S>>> {
+async function answerOf<S extends z.ZodType>(sent: Promise<Response>, schema: S): Promise<Answer<z.output<S>>> {
   try {
-    const response = await fetch(request.url, {
-      method: request.method,
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(request.body),
-    });
+    const response = await sent;
     const json: unknown = await response.json().catch(() => undefined);
     if (response.ok) {
       const parsed = schema.safeParse(json);
@@ -70,6 +66,23 @@ export async function requestJson<S extends z.ZodType>(request: JsonRequest, sch
   } catch {
     return { kind: "failed" };
   }
+}
+
+export function requestJson<S extends z.ZodType>(request: JsonRequest, schema: S): Promise<Answer<z.output<S>>> {
+  return answerOf(
+    fetch(request.url, {
+      method: request.method,
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(request.body),
+    }),
+    schema,
+  );
+}
+
+export function sendFile(url: string, file: File): Promise<SendResult> {
+  const body = new FormData();
+  body.set("asset", file);
+  return answerOf(fetch(url, { method: "POST", body }), z.unknown());
 }
 
 export function postJson<S extends z.ZodType>(url: string, body: unknown, schema: S): Promise<Answer<z.output<S>>> {

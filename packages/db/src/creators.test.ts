@@ -1,4 +1,5 @@
-import type { BookingTerms, DeliverableChange } from "@citeladder/core";
+import { LIMITS, type BookingTerms, type DeliverableChange } from "@citeladder/core";
+import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Actor } from "./ad-drafts.ts";
 import { createClient } from "./clients.ts";
@@ -15,8 +16,10 @@ import {
   revealCreatorContact,
   setCreatorContact,
   submitDeliverableFile,
+  takesFile,
   type Saved,
 } from "./creators.ts";
+import { creators } from "./creator-schema.ts";
 import { users } from "./schema.ts";
 import { secretBox } from "./secrets.ts";
 import { createTestDatabase, pgErrorCode, testDatabaseUrl, type TestDatabase } from "./test-database.ts";
@@ -91,6 +94,24 @@ describe.skipIf(adminUrl === undefined)("creator campaigns", () => {
     expect(await creator(clientB, "Handle.One")).toMatch(/^[0-9a-f-]{36}$/);
   });
 
+  it("refuses a creator past the list limit, even when two arrive together, so lists and totals are never cut short", async () => {
+    const clientId = `${database.prefix}_b`;
+    const held = await database.db.$count(creators, eq(creators.clientId, clientId));
+    await database.db.execute(sql`
+      insert into core.creators (client_id, name, platform, handle, created_by)
+      select ${clientId}, 'Bulk', 'youtube', 'bulk' || n, ${actor.id}::uuid
+      from generate_series(1, ${LIMITS.creatorRows - held - 1}::int) n`);
+    const add = (handle: string) =>
+      createCreator(database.db, {
+        ...by(clientId),
+        creator: { name: "Bulk", platform: "x", handle, followers: null, niche: null },
+      });
+    const together = await Promise.all([add("one.more"), add("two.more")]);
+    expect(together.map((saved) => saved.kind).sort()).toEqual(["full", "saved"]);
+    expect(await add("three.more")).toEqual({ kind: "full", limit: LIMITS.creatorRows });
+    await database.db.delete(creators).where(eq(creators.name, "Bulk"));
+  });
+
   it("stores contact details sealed, audits each view and erases them when the creator is archived", async () => {
     const creatorId = await creator(clientA, "sealed");
     const contact = JSON.stringify({ email: "creator@example.invalid", phone: null });
@@ -145,6 +166,8 @@ describe.skipIf(adminUrl === undefined)("creator campaigns", () => {
       posted_on: "2026-11-22",
     };
     expect(await change(approve)).toEqual({ kind: "not_found" });
+    const open = (clientId = clientA) => takesFile(database.db, { clientId, deliverableId });
+    expect([await open(), await open(clientB)]).toEqual([true, false]);
     const assetRef = `creator-content/${clientA}/${deliverableId}.png`;
     expect((await submitDeliverableFile(database.db, { ...by(clientA), deliverableId, assetRef })).kind).toBe("saved");
     expect(await change(approve, clientB)).toEqual({ kind: "not_found" });
@@ -152,6 +175,7 @@ describe.skipIf(adminUrl === undefined)("creator campaigns", () => {
     expect(await change(post)).toEqual({ kind: "not_found" });
     expect((await submitDeliverableFile(database.db, { ...by(clientA), deliverableId, assetRef })).kind).toBe("saved");
     expect((await change(approve)).kind).toBe("saved");
+    expect(await open()).toBe(false);
     expect(await submitDeliverableFile(database.db, { ...by(clientA), deliverableId, assetRef })).toEqual({
       kind: "not_found",
     });

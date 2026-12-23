@@ -8,6 +8,7 @@ const sections = [
   "/competitor-ads",
   "/contacts",
   "/creatives",
+  "/creators",
   "/flows",
   "/marketplaces",
   "/marketplaces/upload",
