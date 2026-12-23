@@ -56,7 +56,7 @@ Do these in order. The details for each step are in `operator-guide.md`.
 2. **Trigger the nightly workflow once by hand** on GitHub: Actions → nightly → Run workflow, or `gh workflow run nightly`. It confirms that images build and `install.sh` passes on the current `main` before the first scheduled run at 20:30 UTC (02:00 IST).
 3. **Turn on the real agent runtime.** Set `ANTHROPIC_API_KEY` in `.env` and re-run `sudo deploy/install.sh`. `apps.sh up` alone keeps the `AGENT_RUNTIME=fake` written by an install without a key. The re-run switches to `managed`, and with a tunnel it points `ACTIONS_MCP_URL`, `WAREHOUSE_MCP_URL` and `PLATFORM_MCP_URL` at `https://mcp.<domain>/...`. Then run the live eval for checks and skills once (see `eval-report.md`); only the ad writers have run live so far.
 4. **Add each client** in Admin → Add a client, then bootstrap that client's engine containers (operator guide, "Add a client"). Client ids are lowercase letters, digits and underscores (2 to 32 characters) in both the Console and the engine bootstrap.
-5. **Connect real accounts** for each client: Shopify, Google Ads and Meta through Airbyte; Meta writes, WhatsApp through Chatwoot, GA4 and CiteLadder through MCP; Instagram and Pinterest in Postiz. Record each one in Connections → Add connection.
+5. **Connect real accounts** for each client: Shopify, Google Ads and Meta in the Console (operator guide; request the platform approvals listed there early); Meta writes, WhatsApp through Chatwoot, GA4 and CiteLadder through MCP; Instagram and Pinterest in Postiz. Record each one in Connections → Add connection.
 6. **Install-level and per-client settings** in `/opt/citeladder-digital/.env`, applied with `sudo deploy/apps.sh up`, or with `sudo deploy/upgrade.sh` for tokens. `apps.sh` copies the per-client settings (`META_AD_ACCOUNT_<SLUG>`, `META_PAGE_ID_<SLUG>`, `N8N_FLOW_*_<SLUG>`, `CHATWOOT_ACCOUNT_ID_<SLUG>`) to `client-settings.env`, which only the worker loads:
 
    | Setting | Needed for | Default |
@@ -136,9 +136,9 @@ Tests and the demo use the test mock server (`docs/06-mocks-and-fixtures.md`). S
 
 | Mocked | Mock | Switch to real |
 | --- | --- | --- |
-| Shopify orders, products, customers, inventory | Demo seed only (`pnpm db:seed`); `INGEST_MODE=fixture` runs no ingestion | Airbyte Shopify source per client, then `INGEST_MODE=airbyte` |
-| Google Ads reports | `/google-ads/...`, `/mcp/google-ads` | Airbyte Google Ads source; gateway settings `GOOGLE_ADS_*` (operator guide) |
-| Meta insights, budget, pause, ad creation, audiences | `/meta/v27.0/...`, `/mcp/meta-ads` | Airbyte Facebook Marketing source; `META_GRAPH_BASE_URL=https://graph.facebook.com/v27.0`, per-client `META_*_<SLUG>` (also read by the gateway) |
+| Shopify orders, products, customers, inventory | `/shopify/admin/...` and the demo seed | Connect the store in the Console, or Airbyte with `INGEST_MODE=airbyte` |
+| Google Ads reports | `/google-ads/...`, `/mcp/google-ads` | Connect the account in the Console, or Airbyte; gateway settings `GOOGLE_ADS_*` (operator guide) |
+| Meta insights, budget, pause, ad creation, audiences | `/meta/v27.0/...`, `/mcp/meta-ads` | Connect the account in the Console, or Airbyte; `META_GRAPH_BASE_URL=https://graph.facebook.com/v27.0`, per-client `META_*_<SLUG>` (also read by the gateway) |
 | Meta Ad Library | `/meta/v27.0/ads_archive` (seed only) | `META_AD_LIBRARY_TOKEN` |
 | WhatsApp Cloud API | Not mocked (sends go through Chatwoot) | WhatsApp Cloud inbox in each client's Chatwoot account |
 | GA4 | `/ga4/...`, `/mcp/ga4` | Gateway settings `GA4_*` |
