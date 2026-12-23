@@ -31,7 +31,7 @@ function RecentAlerts({ alerts, timeZone }: Readonly<{ alerts: readonly AlertVie
       <CardHeader titleId="recent-title" title="Recent alerts" meta={`Newest first · Times in ${timeZone}`} />
       {alerts.length === 0 ? (
         <EmptyState title="No alerts yet">
-          Spend, sales, stock, connections and new Actions are checked every hour. Anything unusual shows here.
+          Spend, sales, stock, connections and new Actions are checked hourly from 08:50 to 21:50 IST. Anything unusual shows here.
         </EmptyState>
       ) : (
         <CardFlush>
@@ -78,7 +78,6 @@ export default async function AlertsPage({ params }: Readonly<PageProps<"/c/[cli
   const admin = viewer.user.role === "admin";
   return (
     <PageFrame
-      width="reading"
       header={<PageHeader title="Alerts" crumbs={[{ label: client.name, href: `/c/${client.id}` }]} />}
     >
       <RecentAlerts alerts={view.recent} timeZone={client.timezone} />

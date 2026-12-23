@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { alertRuleChangeSchema, newAlertRecipientSchema } from "./alert-settings.ts";
+import { alertRecipientChangeSchema, alertRuleChangeSchema, newAlertRecipientSchema } from "./alert-settings.ts";
 
 const wants = { alerts: true, dailySummary: false };
 
@@ -33,6 +33,13 @@ describe("newAlertRecipientSchema", () => {
   it("stores one spelling of an email", () => {
     const read = newAlertRecipientSchema.parse({ channel: "email", address: " Priya@Example.com ", ...wants });
     expect(read.address).toBe("priya@example.com");
+  });
+});
+
+describe("alertRecipientChangeSchema", () => {
+  it("lets a listed person be paused by turning both messages off", () => {
+    const paused = { alerts: false, dailySummary: false };
+    expect(alertRecipientChangeSchema.parse(paused)).toEqual(paused);
   });
 });
 

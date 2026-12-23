@@ -1,6 +1,6 @@
 "use client";
 
-import { ALERT_CHANNELS, newAlertRecipientSchema, type AlertChannel } from "@citeladder/core";
+import { ALERT_CHANNELS, LIMITS, newAlertRecipientSchema, type AlertChannel } from "@citeladder/core";
 import { Button, Choice, Dialog, DialogClose, DialogContent, DialogTrigger, Field, Text } from "@citeladder/ui";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
@@ -18,6 +18,8 @@ const ADDRESS: Readonly<
   },
 };
 
+const LIST_FULL = `This client already has ${LIMITS.alertRecipients} people, the most allowed. Remove one first.`;
+
 type Errors = Readonly<Partial<Record<"address" | "agreed" | "alerts", string>>>;
 
 function formErrors(channel: AlertChannel, fields: readonly string[]): Errors {
@@ -28,9 +30,12 @@ function formErrors(channel: AlertChannel, fields: readonly string[]): Errors {
   };
 }
 
-function refusalOf(failure: SendFailure): Errors | undefined {
-  if (failure.kind !== "rejected" || failure.code !== "conflict") return undefined;
-  return failure.fields.includes("address") ? { address: "This person is already on the list." } : undefined;
+function isConflict(failure: SendFailure, field: string): boolean {
+  return failure.kind === "rejected" && failure.code === "conflict" && failure.fields.includes(field);
+}
+
+function focusFirst(form: HTMLFormElement, errors: Errors) {
+  form.querySelector<HTMLInputElement>(`[name="${Object.keys(errors)[0]}"]`)?.focus();
 }
 
 function ErrorLine({ id, text }: Readonly<{ id: string; text: string | undefined }>) {
@@ -66,7 +71,7 @@ function RecipientForm({ clientId, done }: Readonly<{ clientId: string; done: ()
         parsed.error.issues.map((issue) => String(issue.path[0])),
       );
       setErrors(next);
-      form.querySelector<HTMLInputElement>(`[name="${Object.keys(next)[0]}"]`)?.focus();
+      focusFirst(form, next);
       return;
     }
     setErrors({});
@@ -78,9 +83,13 @@ function RecipientForm({ clientId, done }: Readonly<{ clientId: string; done: ()
       router.refresh();
       return;
     }
-    const refused = refusalOf(sent);
-    if (refused === undefined) setNotice(failureText(sent));
-    else setErrors(refused);
+    if (isConflict(sent, "address")) {
+      const taken = { address: "This person is already on the list." };
+      setErrors(taken);
+      focusFirst(form, taken);
+      return;
+    }
+    setNotice(isConflict(sent, "recipients") ? LIST_FULL : failureText(sent));
   };
 
   const address = ADDRESS[channel];
@@ -101,6 +110,7 @@ function RecipientForm({ clientId, done }: Readonly<{ clientId: string; done: ()
               onChange={() => {
                 setChannel(option);
                 setErrors({});
+                setNotice(undefined);
               }}
             />
           ))}

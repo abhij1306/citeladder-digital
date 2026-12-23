@@ -151,6 +151,7 @@ export function RecipientsCard({ clientId, recipients, admin }: Readonly<Recipie
                         {row.address}
                       </Text>
                       <Text tone="secondary">{row.channel}</Text>
+                      {row.alerts || row.dailySummary ? null : <Badge tone="neutral">Paused</Badge>}
                     </span>
                   </TableCell>
                   <TableCell>

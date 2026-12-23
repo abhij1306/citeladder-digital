@@ -100,7 +100,7 @@ export function alertsView(board: AlertBoard, client: AlertsClient): AlertsView 
 export function testMessage(clientName: string): TeamMessage {
   return {
     title: `${clientName}: test message`,
-    lines: ["This is a test. Alerts and the daily summary will arrive here."],
+    lines: ["This is a test. Messages about this client will arrive here."],
     path: "/alerts",
   };
 }

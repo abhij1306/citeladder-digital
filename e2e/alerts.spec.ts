@@ -27,6 +27,7 @@ test("an admin reads the alerts, changes a rule and lists who is told", async ({
   await page.getByLabel("Alert from this change, in percent").fill("5");
   await page.getByRole("button", { name: "Save limit" }).click();
   await expect(page.getByText("Enter a whole number from 10 to 500.")).toBeVisible();
+  await expect(page.getByLabel("Alert from this change, in percent")).toBeFocused();
   await page.getByLabel("Alert from this change, in percent").fill("60");
   await page.getByRole("button", { name: "Save limit" }).click();
   await expect(page.getByText("Limit saved for Ad spend jumps.")).toBeVisible();
@@ -55,6 +56,8 @@ test("an admin reads the alerts, changes a rule and lists who is told", async ({
 
   await row.getByRole("switch", { name: /Daily summary/ }).click();
   await expect(page.getByText("Saved what +919800000001 gets.")).toBeVisible();
+  await row.getByRole("switch", { name: /Alerts for/ }).click();
+  await expect(row).toContainText("Paused");
   await row.getByRole("button", { name: /Send test/ }).click();
   await expect(page.getByText(/Test queued for \+919800000001/)).toBeVisible();
   await expect(row).toContainText("Waiting");

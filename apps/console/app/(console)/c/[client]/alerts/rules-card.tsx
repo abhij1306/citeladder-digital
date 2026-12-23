@@ -48,6 +48,7 @@ function LimitDialog({ label, limit, disabled, save }: Readonly<LimitDialogProps
     const typed = Number(new FormData(event.currentTarget).get("limit"));
     if (!Number.isInteger(typed) || typed < min || typed > max) {
       setError(`Enter a whole number from ${min} to ${max}.`);
+      event.currentTarget.querySelector<HTMLInputElement>('[name="limit"]')?.focus();
       return;
     }
     setOpen(false);
