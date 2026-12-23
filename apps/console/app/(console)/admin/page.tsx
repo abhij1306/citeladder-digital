@@ -3,6 +3,7 @@ import {
   agencyDetails,
   listClients,
   listUsers,
+  mediaGeneratorConfig,
   recentAudit,
   serviceKeyDates,
   type AgencyProfile,
@@ -33,7 +34,7 @@ import { database } from "@/lib/db";
 import { single } from "@/lib/search-params";
 import { AgencyCard, type AgencyView } from "./agency-card";
 import { AddClientDialog, ClientRowMenu, InviteUserDialog, UserRowMenu } from "./admin-actions";
-import { ServiceKeys } from "./service-keys";
+import { AiVideos, ServiceKeys } from "./service-keys";
 
 export const metadata: Metadata = { title: "Admin" };
 
@@ -55,12 +56,13 @@ export default async function AdminPage({ searchParams }: Readonly<PageProps<"/a
   const [viewer, query] = await Promise.all([requireAdmin(), searchParams]);
   const tab = single(query["tab"]);
   const db = database();
-  const [clients, users, audit, keyDates, agency] = await Promise.all([
+  const [clients, users, audit, keyDates, agency, generator] = await Promise.all([
     listClients(db),
     listUsers(db),
     recentAudit(db),
     serviceKeyDates(db),
     agencyDetails(db),
+    mediaGeneratorConfig(db),
   ]);
   const archived = clients.filter((client) => !client.active).length;
   return (
@@ -169,7 +171,10 @@ export default async function AdminPage({ searchParams }: Readonly<PageProps<"/a
           </Card>
         </TabsContent>
         <TabsContent value="keys">
-          <ServiceKeys setOn={keyDates} />
+          <div className="flex flex-col gap-4">
+            <ServiceKeys setOn={keyDates} />
+            <AiVideos config={generator} />
+          </div>
         </TabsContent>
         <TabsContent value="agency">
           <AgencyCard agency={agencyView(agency)} />

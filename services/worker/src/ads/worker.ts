@@ -3,6 +3,7 @@ import {
   AD_GENERATE_JOB,
   AD_QUEUE,
   AD_SETS_JOB,
+  AD_VISUAL_QUEUE,
   adCopyPayloadSchema,
   adGeneratePayloadSchema,
   adSetsPayloadSchema,
@@ -20,6 +21,7 @@ import { metaAdsTargetFromEnv } from "@citeladder/adapters/meta-ads";
 import { createAdWriter, type AgentRuntime, type WriterRunRecord } from "@citeladder/agent-runtime";
 import { loadSecret, schema, type Database } from "@citeladder/db";
 import { Worker, type ConnectionOptions } from "bullmq";
+import { setTimeout } from "node:timers/promises";
 import { boxFromEnv } from "../secret-env.ts";
 import { configured } from "../configured.ts";
 import { runAdSetsCheck } from "./ad-sets.ts";
@@ -42,6 +44,18 @@ export function runAdJob(
     default:
       throw new Error(`unknown ad job ${job.name}`);
   }
+}
+
+export function createAdVisualWorker(
+  settings: { readonly connection: ConnectionOptions; readonly prefix: string },
+  deps: AdJobDeps,
+): Worker {
+  return new Worker(AD_VISUAL_QUEUE, (job) => runAdJob(deps, job), {
+    connection: settings.connection,
+    prefix: settings.prefix,
+    concurrency: 1,
+    maxStalledCount: 0,
+  });
 }
 
 export function createAdWorker(
@@ -98,6 +112,7 @@ export function adJobDepsFromEnv(
         return target === null ? null : { ...target, ledger: memoryLedger() };
       }),
     fetch,
+    sleep: setTimeout,
     logger: input.logger,
     now: () => new Date(),
   };

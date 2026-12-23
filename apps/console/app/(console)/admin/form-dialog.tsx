@@ -1,6 +1,16 @@
 "use client";
 
-import { Button, Choice, Dialog, DialogClose, DialogContent, DialogTrigger, Field, Text } from "@citeladder/ui";
+import {
+  Button,
+  Choice,
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogTrigger,
+  Field,
+  SelectField,
+  Text,
+} from "@citeladder/ui";
 import { useRouter } from "next/navigation";
 import { useId, useState, type FormEvent } from "react";
 import type { z } from "zod";
@@ -12,10 +22,19 @@ export type FieldSpec =
       readonly name: string;
       readonly label: string;
       readonly type?: "text" | "email" | "password";
+      readonly inputMode?: "numeric";
       readonly help?: string;
       readonly defaultValue?: string;
       readonly invalid: string;
       readonly conflict?: string;
+    }
+  | {
+      readonly kind: "select";
+      readonly name: string;
+      readonly label: string;
+      readonly options: readonly { readonly value: string; readonly label: string }[];
+      readonly defaultValue: string;
+      readonly invalid: string;
     }
   | {
       readonly kind: "choice";
@@ -38,6 +57,58 @@ export type FormDialogProps = {
 
 type Errors = Readonly<Record<string, string>>;
 
+function FormField({ field, id, error }: Readonly<{ field: FieldSpec; id: string; error: string | undefined }>) {
+  switch (field.kind) {
+    case "text":
+      return (
+        <Field
+          id={id}
+          name={field.name}
+          label={field.label}
+          type={field.type ?? "text"}
+          inputMode={field.inputMode}
+          defaultValue={field.defaultValue}
+          autoComplete={field.type === "password" ? "new-password" : "off"}
+          help={field.help}
+          error={error}
+        />
+      );
+    case "select":
+      return (
+        <SelectField id={id} name={field.name} label={field.label} defaultValue={field.defaultValue} error={error}>
+          {field.options.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </SelectField>
+      );
+    case "choice":
+      return (
+        <fieldset className="m-0 flex min-w-0 flex-col gap-1 border-0 p-0">
+          <Text as="legend" variant="label" className="p-0">
+            {field.label}
+          </Text>
+          <div className="flex flex-wrap gap-x-4">
+            {field.options.map((option, index) => (
+              <Choice
+                key={option.value}
+                name={field.name}
+                value={option.value}
+                label={option.label}
+                defaultChecked={index === 0}
+              />
+            ))}
+          </div>
+        </fieldset>
+      );
+    default: {
+      const unreachable: never = field;
+      return unreachable;
+    }
+  }
+}
+
 function FormBody({ props, done }: Readonly<{ props: FormDialogProps; done: () => void }>) {
   const id = useId();
   const router = useRouter();
@@ -55,7 +126,8 @@ function FormBody({ props, done }: Readonly<{ props: FormDialogProps; done: () =
 
   const clearError = (event: FormEvent<HTMLFormElement>) => {
     const target = event.target;
-    if (!(target instanceof HTMLInputElement) || errors[target.name] === undefined) return;
+    if (!(target instanceof HTMLInputElement || target instanceof HTMLSelectElement)) return;
+    if (errors[target.name] === undefined) return;
     setErrors(Object.fromEntries(Object.entries(errors).filter(([name]) => name !== target.name)));
   };
 
@@ -110,38 +182,9 @@ function FormBody({ props, done }: Readonly<{ props: FormDialogProps; done: () =
 
   return (
     <form noValidate onSubmit={submit} onInput={clearError} className="m-0 flex flex-col gap-4">
-      {props.fields.map((field) =>
-        field.kind === "text" ? (
-          <Field
-            key={field.name}
-            id={`${id}-${field.name}`}
-            name={field.name}
-            label={field.label}
-            type={field.type ?? "text"}
-            defaultValue={field.defaultValue}
-            autoComplete={field.type === "password" ? "new-password" : "off"}
-            help={field.help}
-            error={errors[field.name]}
-          />
-        ) : (
-          <fieldset key={field.name} className="m-0 flex min-w-0 flex-col gap-1 border-0 p-0">
-            <Text as="legend" variant="label" className="p-0">
-              {field.label}
-            </Text>
-            <div className="flex flex-wrap gap-x-4">
-              {field.options.map((option, index) => (
-                <Choice
-                  key={option.value}
-                  name={field.name}
-                  value={option.value}
-                  label={option.label}
-                  defaultChecked={index === 0}
-                />
-              ))}
-            </div>
-          </fieldset>
-        ),
-      )}
+      {props.fields.map((field) => (
+        <FormField key={field.name} field={field} id={`${id}-${field.name}`} error={errors[field.name]} />
+      ))}
       {notice === undefined ? null : (
         <Text as="p" role="alert" className="m-0 text-negative">
           {notice}

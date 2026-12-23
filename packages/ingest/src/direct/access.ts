@@ -1,9 +1,10 @@
 import {
-  clientSecretName,
+  clientEnvName,
   DEFAULT_META_GRAPH_BASE,
   normalizeAccount,
   parseServiceAccountKey,
   SECRET_PREFIXES,
+  SHOPIFY_WEBHOOK_SECRET_PREFIX,
   type DirectSource,
   type Logger,
 } from "@citeladder/core";
@@ -121,11 +122,13 @@ export async function loadAccess(
   if (box === null) throw new SourceAccessError("APP_ENCRYPTION_KEY is not set on the worker");
   const missing = () => new SourceAccessError(`Enter the ${SOURCE_NAMES[row.source]} credentials again`);
   const read = async (prefix: string): Promise<string> => {
-    const name = clientSecretName(prefix, row.clientId);
+    const name = clientEnvName({ prefix, clientSlug: row.clientId });
     const value = await loadSecret(deps.db, { box, name }).catch(() => null);
     if (value === null) throw missing();
     return value;
   };
+  const shopifyAppSecret = () =>
+    read(SECRET_PREFIXES.shopifyClientSecret).catch(() => read(SHOPIFY_WEBHOOK_SECRET_PREFIX));
   const account = normalizeAccount(row.source, row.account);
   if (account === null) throw new SourceAccessError(`${row.account} is not a ${SOURCE_NAMES[row.source]} account`);
   const appId = () => {
@@ -139,7 +142,7 @@ export async function loadAccess(
         shop: account,
         login:
           row.auth === "app"
-            ? { kind: "app", clientId: appId(), clientSecret: await read(SECRET_PREFIXES.shopifyClientSecret) }
+            ? { kind: "app", clientId: appId(), clientSecret: await shopifyAppSecret() }
             : { kind: "token", token: await read(SECRET_PREFIXES.shopifyToken) },
       };
     case "facebook_marketing":

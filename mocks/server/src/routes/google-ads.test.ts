@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 import { AUTH, mockApp } from "../testing.ts";
 
 const search = "/google-ads/v26/customers/1234567890/googleAds:search";
@@ -8,6 +9,22 @@ function query(text: string) {
 }
 
 describe("google ads search mock", () => {
+  it("returns the rest of a long answer with a page token", async () => {
+    const text =
+      "SELECT campaign.id, segments.date, metrics.clicks FROM campaign WHERE segments.date BETWEEN '2026-11-01' AND '2026-11-30'";
+    const whole = await mockApp().send(search, query(text));
+    const { send } = mockApp({ app: { googlePageRows: 3 } });
+    const pageSchema = z.object({ results: z.array(z.unknown()), nextPageToken: z.string().optional() });
+    const read = async (pageToken?: string): Promise<unknown[]> => {
+      const answer = await send(search, { headers: AUTH.google, json: { query: text, pageToken } });
+      const page = pageSchema.parse(answer.body);
+      return page.nextPageToken === undefined ? page.results : [...page.results, ...(await read(page.nextPageToken))];
+    };
+    const rows = await read();
+    expect(rows.length).toBeGreaterThan(3);
+    expect(rows).toEqual(pageSchema.parse(whole.body).results);
+  });
+
   it("returns campaign metrics by day in camelCase with int64 as strings", async () => {
     const { send } = mockApp();
     const { body } = await send(

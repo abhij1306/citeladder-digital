@@ -107,7 +107,7 @@ describe("ad writer", () => {
     const { writer: verbose, records: stopped } = writerWith(() => ({
       prompt: "x".repeat(LIMITS.adWriterTokenBudget * 5),
     }));
-    await expect(verbose.writePrompt({ ...input, note: null })).rejects.toThrow(/budget_stopped/);
+    await expect(verbose.writePrompt({ ...input, note: null, medium: "image" })).rejects.toThrow(/budget_stopped/);
     const { writer: silent, records: missing } = writerWith(() => undefined);
     await expect(silent.writeCopy(input)).rejects.toThrow(/failed/);
     expect([records[0]?.status, stopped[0]?.status, missing[0]?.status]).toEqual(["ok", "budget_stopped", "failed"]);
@@ -130,7 +130,7 @@ describe("ad writer", () => {
       "Product photo of ZOLA Natural Melange cotton king quilt in a bright, lived-in Indian home, natural light, no text. Morning light on a balcony.";
     expect(fakePrompt({ ...input, note: "Morning light on a balcony." })).toBe(expected);
     const { writer, records } = writerWith(fakeAdWriterScript);
-    expect(await writer.writePrompt({ ...input, note: "Morning light on a balcony." })).toBe(expected);
+    expect(await writer.writePrompt({ ...input, note: "Morning light on a balcony.", medium: "image" })).toBe(expected);
     expect(records[0]?.task).toBe("ad_prompt");
   });
 
@@ -147,7 +147,7 @@ describe("ad writer", () => {
       },
       { onRun: async () => undefined },
     );
-    await writer.writePrompt({ ...input, note: null });
+    await writer.writePrompt({ ...input, note: null, medium: "image" });
     expect(seen[0]?.instructions).toContain(`refused above ${LIMITS.adPromptChars}`);
     expect(seen[0]?.outputSchema).toMatchObject({
       properties: { prompt: { maxLength: LIMITS.adPromptChars } },
@@ -157,8 +157,8 @@ describe("ad writer", () => {
   it("counts the prompt limit in characters, as the answer schema does", async () => {
     const wide = "🛏".repeat(LIMITS.adPromptChars);
     const { writer } = writerWith(() => ({ prompt: wide }));
-    expect(await writer.writePrompt({ ...input, note: null })).toBe(wide);
+    expect(await writer.writePrompt({ ...input, note: null, medium: "image" })).toBe(wide);
     const { writer: over } = writerWith(() => ({ prompt: `${wide}x` }));
-    await expect(over.writePrompt({ ...input, note: null })).rejects.toThrow(/did not fit/);
+    await expect(over.writePrompt({ ...input, note: null, medium: "image" })).rejects.toThrow(/did not fit/);
   });
 });

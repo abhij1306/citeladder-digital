@@ -26,6 +26,13 @@ export class SourceTooLargeError extends Error {
   }
 }
 
+export class SourceMissingError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "SourceMissingError";
+  }
+}
+
 export type SourceHttp = {
   readonly fetch: Fetch;
   readonly retry: RetryPolicy;

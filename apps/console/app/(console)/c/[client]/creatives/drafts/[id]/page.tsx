@@ -6,6 +6,7 @@ import {
   draftChoices,
   generationUsage,
   mediaGeneratorConfig,
+  startPictures,
   type AdAssetRow,
   type AdDraftDetail,
   type CreatorVisual,
@@ -193,6 +194,30 @@ function AssetTile({ asset, scope, label, from, editable, sent }: Readonly<TileP
   );
 }
 
+function VisualProgress({ visual }: Readonly<{ visual: AdDraftDetail["visual"] }>) {
+  switch (visual.kind) {
+    case "idle":
+      return null;
+    case "making":
+      return (
+        <Text as="p" role="status" className="m-0 flex items-center gap-2">
+          <span aria-hidden className="size-2 animate-pulse rounded-full bg-accent motion-reduce:animate-none" />
+          {"The visual is being made. A video can take several minutes. Reload the page to see it."}
+        </Text>
+      );
+    case "failed":
+      return (
+        <Text as="p" role="alert" className="m-0 text-negative">
+          {visual.reason}
+        </Text>
+      );
+    default: {
+      const unreachable: never = visual;
+      return unreachable;
+    }
+  }
+}
+
 function VisualsCard({
   draft,
   scope,
@@ -213,7 +238,18 @@ function VisualsCard({
         actions={<UploadVisual scope={scope} />}
       />
       <CardBody className="flex flex-col gap-4">
-        {generator.kind === "on" ? <Generate scope={scope} disabled={generator.disabled} /> : null}
+        {generator.kind === "on" ? (
+          <Generate
+            scope={scope}
+            disabled={draft.visual.kind === "making" ? "A visual is being made for this draft." : generator.disabled}
+            video={generator.video}
+            pictures={startPictures(draft, creatorContent).map((asset) => ({
+              id: asset.id,
+              label: visualLabel(draft.assets, asset.id),
+            }))}
+          />
+        ) : null}
+        <VisualProgress visual={draft.visual} />
         {draft.assets.length === 0 ? (
           <Text tone="secondary">No visuals yet. Upload images or videos made by the designers.</Text>
         ) : (
