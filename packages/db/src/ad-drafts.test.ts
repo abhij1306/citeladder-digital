@@ -2,7 +2,6 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   addAdItems,
   adDraftById,
-  adHistory,
   createAdDraft,
   decideAdAsset,
   generationUsage,
@@ -226,25 +225,5 @@ describe.skipIf(adminUrl === undefined)("ad drafts", () => {
     expect(await mediaGeneratorConfig(database.db)).toEqual(mcp);
     await setMediaGenerator(database.db, { kind: "none" });
     expect(await mediaGeneratorConfig(database.db)).toEqual({ kind: "none" });
-  });
-
-  it("counts past ads whose campaigns have matched orders", async () => {
-    const schema = `c_${clientA}`;
-    await database.db.$client.unsafe(`
-      insert into ${schema}.ad_daily (platform, campaign_id, ad_id, date, spend_paise, impressions, clicks, platform_orders, platform_revenue_paise)
-      values ('meta', '1', 'a1', current_date - 3, 10000, 100, 5, 0, 0),
-             ('meta', '1', 'a2', current_date - 3, 10000, 100, 5, 0, 0),
-             ('meta', '2', 'a3', current_date - 3, 10000, 100, 5, 0, 0),
-             ('meta', '1', 'old', current_date - 500, 10000, 100, 5, 0, 0);
-      insert into ${schema}.orders (order_id, created_at, total_paise, discount_paise, currency, financial_status)
-      values ('o1', now() - interval '2 days', 80000, 0, 'INR', 'paid');
-      insert into ${schema}.order_attribution (order_id, channel, platform, campaign_id, method, landing_source)
-      values ('o1', 'meta_ads', 'meta', '1', 'utm', 'social');
-    `);
-    const history = await adHistory(database.db, { clientId: clientA, timeZone: "Asia/Kolkata", at: new Date() });
-    expect(history).toEqual([
-      { campaign: "meta:1", matchedReturn: 4 },
-      { campaign: "meta:1", matchedReturn: 4 },
-    ]);
   });
 });

@@ -181,12 +181,12 @@ The source is a plug (`CompetitorAdSource`, `@citeladder/adapters/competitor-ads
 
 ## Ad creation
 
-Marketers build ad drafts on Creatives (or from a `creative_brief` Action): the model writes the copy, a person supplies the visuals, the tool pre-scores, a marketer approves, and the worker launches on Meta.
+Marketers build ad drafts on Creatives (or from a `creative_brief` Action): the model writes the copy, a person supplies the visuals, the tool scores each ad, a marketer approves, and the worker launches on Meta.
 
 1. **Copy.** `runWriter` (`ad_copy`) writes 3 to 5 variants each of primary text, headline and description in the client's tone; no claims the product page does not support, no competitor names, price and offer only from the feed.
 2. **Visuals.** Uploaded by people. The `MediaGenerator` slot (install-level `none` (default), `mcp` such as Higgsfield, or `api`) can generate candidates when connected.
 3. **Assemble.** Visual + copy variant + URL with UTM tags (so revenue truth can match its orders) + ad set + placement, status paused.
-4. **Pre-score** 0 to 100 from the client's own past ads with matched orders, basis shown ("based on 46 past ads"); under 20 such ads it shows "not enough history". The model's critique never changes the number. Weak drafts are flagged, never blocked.
+4. **Creative score** 0 to 100, where 50 is the client's usual (`packages/core/src/creative-scores.ts`). Every Meta ad of the last 12 months has a format (image, video, carousel), angles and an offer read from its own text by fixed rules, never by the model. For each value, ads that have it are compared with ads that do not, inside the same campaign only, on orders (leads for a lead generation client) for the money spent. The score is pulled towards 50 when little data backs it and always comes with a likely range, the number of ads and "early sign" until both sides have 5 ads and 50 expected results. Under 2 ads or 15 expected results on either side there is no score. A draft ad takes the middle of the scores of its own format, angles and offer. The model's critique never changes the number. Low scores never block an ad; the approval lists every ad's score.
 5. **Approve.** "Send for approval" creates one `launch_ads` Action for the batch (1 to 100 ads, at most 50 in an ad set). Ads can also come from an ad sheet: every row is checked, and the worker job `ad_sets_check` asks Meta about each ad set (read only) before anything is added.
 6. **Launch and measure.** As in "Ad launches" above; measured on matched orders after 14 days.
 

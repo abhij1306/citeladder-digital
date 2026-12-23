@@ -14,9 +14,9 @@ const EXPECTED_RAW_ROWS = {
   shopify_raw__stream_customers: 18_420,
   shopify_raw__stream_inventory_items: 9,
   facebook_marketing_raw__stream_campaigns: 3,
-  facebook_marketing_raw__stream_ads: 6,
-  facebook_marketing_raw__stream_ad_creatives: 5,
-  facebook_marketing_raw__stream_ads_insights: 5 * 395,
+  facebook_marketing_raw__stream_ads: 21,
+  facebook_marketing_raw__stream_ad_creatives: 20,
+  facebook_marketing_raw__stream_ads_insights: 2_095,
   google_ads_raw__stream_campaign: 3 * 395,
   google_ads_raw__stream_ad_group_ad: 4 * 395,
 };

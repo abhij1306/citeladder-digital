@@ -64,6 +64,7 @@ describe.skipIf(adminUrl === undefined)("warehouse refresh", () => {
       tables.campaigns,
       tables.adDaily,
       tables.creatives,
+      tables.creativeAds,
       tables.creativeDaily,
     ];
     return Promise.all(
@@ -75,6 +76,19 @@ describe.skipIf(adminUrl === undefined)("warehouse refresh", () => {
       }),
     );
   }
+
+  it("keeps each ad's own words and format, and the creative it shows now", async () => {
+    const { db } = demo.database;
+    await refreshAds(scope);
+    const [carousel] = await db.select().from(tables.creatives).where(eq(tables.creatives.creativeId, "120000004103"));
+    expect(carousel).toMatchObject({
+      format: "Carousel",
+      title: "Six colours carousel",
+      body: "AC blankets from ₹999. Free delivery across India.",
+    });
+    const [ad] = await db.select().from(tables.creativeAds).where(eq(tables.creativeAds.adId, "120000003101"));
+    expect(ad).toEqual({ platform: "meta", adId: "120000003101", creativeId: "120000004101", changedOn: null });
+  });
 
   it("leaves every stored row untouched when the raw data did not change", async () => {
     await refreshAll();
@@ -277,8 +291,9 @@ describe.skipIf(adminUrl === undefined)("warehouse refresh", () => {
     expect(await rowsRead()).toEqual([0, 0, 0, 0, 0]);
   }, 120_000);
 
-  it("takes a campaign's UTM from the newest version of its ads", async () => {
+  it("takes a campaign's UTM from the newest version of its ads, and dates the swap", async () => {
     const { db } = demo.database;
+    await refreshAds(scope);
     await db.execute(sql`
       insert into ${raw("facebook_marketing_raw__stream_ad_creatives")} (_airbyte_raw_id, _airbyte_extracted_at, _airbyte_data)
       values ('new-creative', now(), ${JSON.stringify({ id: "900001", name: "Swapped", url_tags: "utm_campaign=swapped_tag" })}::jsonb)`);
@@ -292,6 +307,13 @@ describe.skipIf(adminUrl === undefined)("warehouse refresh", () => {
     await refreshAds(scope);
     const [campaign] = await db.select().from(tables.campaigns).where(eq(tables.campaigns.campaignId, campaignId));
     expect(campaign?.utmCampaign).toBe("swapped_tag");
+    const swapped = sql`${tables.creativeAds.creativeId} = '900001'`;
+    const links = await db
+      .select({ today: sql<boolean>`${tables.creativeAds.changedOn} = current_date` })
+      .from(tables.creativeAds)
+      .where(swapped);
+    expect(links.length).toBeGreaterThan(0);
+    expect(links.every(({ today }) => today)).toBe(true);
   });
 
   it("re-matches recent orders and older ones that lost their match, and nothing else", async () => {

@@ -11,6 +11,7 @@ import {
   type SourceHttp,
 } from "./http.ts";
 import { definePull, smaller, type StreamPull } from "./stream.ts";
+import { metaCreativeContentShape } from "../meta-creative.ts";
 
 const PLATFORM = "Meta";
 const MINUTE_MS = 60_000;
@@ -128,7 +129,7 @@ const campaignSchema = z.object({
 const creativeSchema = z.object({
   id,
   name: z.string().nullable().default(null),
-  object_type: z.string().nullable().default(null),
+  ...metaCreativeContentShape,
   url_tags: z.string().nullable().default(null),
   thumbnail_url: z.string().nullable().default(null),
 });
@@ -227,7 +228,8 @@ export function metaStreams(
     client,
     path: edge("ads"),
     query: {
-      fields: "id,campaign_id,adset_id,name,effective_status,creative{id,name,object_type,url_tags,thumbnail_url}",
+      fields:
+        "id,campaign_id,adset_id,name,effective_status,creative{id,name,title,body,object_type,object_story_spec,asset_feed_spec,url_tags,thumbnail_url}",
       effective_status: JSON.stringify(AD_STATUSES),
     },
     row: adSchema,

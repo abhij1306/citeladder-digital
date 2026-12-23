@@ -13,7 +13,10 @@ import {
   GOOGLE_CAMPAIGNS,
   META_CAMPAIGNS,
   META_RETARGETING,
+  META_PAST_ADS,
   META_REACH_NOVEMBER,
+  PAST_ADS_END,
+  type PastAdSpec,
   MONTH_FACTORS,
   NOVEMBER_BUCKETS,
   NOVEMBER_MESSAGING,
@@ -430,8 +433,64 @@ function adDays(campaigns: readonly CampaignSpec[], rng: Rng): AdDay[] {
   });
 }
 
+const DEMO_CARDS = 6;
+
+type PastAd = PastAdSpec & { readonly id: string; readonly creativeId: string };
+
+const PAST_ADS: readonly PastAd[] = META_PAST_ADS.map((ad, index) => ({
+  ...ad,
+  id: `1200000031${String(index + 1).padStart(2, "0")}`,
+  creativeId: `1200000041${String(index + 1).padStart(2, "0")}`,
+}));
+
+function pastAdDays(day: { readonly date: string; readonly campaignId: string; readonly rows: readonly AdDay[] }) {
+  const { date, campaignId, rows } = day;
+  const month = date.slice(0, "2026-01".length);
+  const running = PAST_ADS.filter(
+    (ad) => ad.campaignId === campaignId && ad.months[0] <= month && month <= ad.months[1],
+  );
+  const total = (read: (row: AdDay) => number) => rows.reduce((all, row) => all + read(row), 0);
+  const evenly = (amount: number) =>
+    splitInt(
+      amount,
+      running.map(() => 1),
+    );
+  const spend = evenly(total((row) => row.spendPaise));
+  const impressions = evenly(total((row) => row.impressions));
+  const clicks = evenly(total((row) => row.clicks));
+  const purchases = splitInt(
+    total((row) => row.purchases),
+    running.map((ad) => ad.pull),
+  );
+  const values = splitInt(
+    total((row) => row.valuePaise),
+    purchases,
+  );
+  return running.map((ad, index) => ({
+    adId: ad.id,
+    date,
+    spendPaise: at(spend, index),
+    impressions: at(impressions, index),
+    clicks: at(clicks, index),
+    purchases: at(purchases, index),
+    valuePaise: at(values, index),
+  }));
+}
+
+function withPastAds(rows: readonly AdDay[]): AdDay[] {
+  const campaignOf = new Map(META_CAMPAIGNS.flatMap(({ id, ads }) => ads.map((ad) => [ad.id, id] as const)));
+  const past = new Map<string, { date: string; campaignId: string; rows: AdDay[] }>();
+  for (const row of rows) {
+    if (row.date >= PAST_ADS_END) continue;
+    const campaignId = campaignOf.get(row.adId) ?? "";
+    const key = `${row.date}|${campaignId}`;
+    past.set(key, { date: row.date, campaignId, rows: [...(past.get(key)?.rows ?? []), row] });
+  }
+  return [...[...past.values()].flatMap(pastAdDays), ...rows.filter((row) => row.date >= PAST_ADS_END)];
+}
+
 function meta(rng: Rng): Dataset["meta"] {
-  const rows = adDays(META_CAMPAIGNS, rng);
+  const rows = withPastAds(adDays(META_CAMPAIGNS, rng));
   const novemberRows = rows.filter((row) => row.date.startsWith(at(DEMO_MONTHS, NOVEMBER)));
   const novemberReach = splitInt(
     META_REACH_NOVEMBER,
@@ -490,6 +549,15 @@ function meta(rng: Rng): Dataset["meta"] {
           createdTime: created,
         })),
       ),
+      ...PAST_ADS.map((ad) => ({
+        id: ad.id,
+        adsetId: META_CAMPAIGNS.find((campaign) => campaign.id === ad.campaignId)?.groupId ?? "",
+        campaignId: ad.campaignId,
+        creativeId: ad.creativeId,
+        name: ad.name,
+        status: "PAUSED" as const,
+        createdTime: `${ad.months[0]}-01T10:00:00+05:30`,
+      })),
       {
         ...META_RETARGETING.ad,
         adsetId: retargeting.groupId,
@@ -498,16 +566,21 @@ function meta(rng: Rng): Dataset["meta"] {
         createdTime: created,
       },
     ],
-    creatives: META_CAMPAIGNS.flatMap((campaign) =>
-      campaign.ads.map((ad) => ({
-        id: ad.creativeId,
-        name: ad.name,
-        objectType: ad.objectType,
-        title: ad.name,
+    creatives: [
+      ...META_CAMPAIGNS.flatMap((campaign) => campaign.ads).map((ad) => ({
+        ...ad,
         body: `${ad.name}. Free shipping across India.`,
-        thumbnailUrl: `https://cdn.example.invalid/creatives/${ad.creativeId}.jpg`,
       })),
-    ),
+      ...PAST_ADS,
+    ].map(({ creativeId, name, objectType, body }) => ({
+      id: creativeId,
+      name,
+      objectType,
+      title: name,
+      body,
+      cards: objectType === "SHARE" ? DEMO_CARDS : 0,
+      thumbnailUrl: `https://cdn.example.invalid/creatives/${creativeId}.jpg`,
+    })),
     insights: rows.map((row) => ({
       adId: row.adId,
       date: row.date,
