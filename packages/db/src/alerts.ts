@@ -1,18 +1,24 @@
 import {
   addDays,
   AD_PLATFORMS,
+  ALERT_GOAL_METRICS,
   ALERT_RULES,
   alertMessage,
   alertSettings,
+  canRepeat,
   cappedPerRule,
   clippedText,
   evaluateAlerts,
+  GOAL_METRICS_BY_MODEL,
   LIMITS,
   SALES_CHANNELS,
+  sourcesReach,
   type AlertDraft,
   type AlertFacts,
   type AlertRule,
   type AlertSettings,
+  type GoalFact,
+  type LeadDay,
   type SummaryFacts,
   type TeamMessage,
   type TeamMessageKind,
@@ -21,6 +27,7 @@ import { and, desc, eq, gte, inArray, notExists, sql } from "drizzle-orm";
 import { z } from "zod";
 import { alertRecipients, alertRules, alerts, teamMessages } from "./alert-schema.ts";
 import type { Database } from "./connection.ts";
+import { goalMonth, goalTargets, sourceSpans } from "./goals.ts";
 import { adDataThrough, cleanObject } from "./insights.ts";
 import { actions, connections } from "./schema.ts";
 
@@ -71,6 +78,35 @@ async function ordersSeenOn(db: Database, client: AlertClient): Promise<string |
   return seenSchema.parse(row).seen_on;
 }
 
+async function goalFacts(db: Database, client: AlertClient, today: string): Promise<GoalFact[]> {
+  const month = today.slice(0, 7);
+  const scope = { clientId: client.id, timeZone: client.timeZone };
+  const targets = (await goalTargets(db, { clientId: client.id, from: month, to: month })).get(month);
+  if (targets === undefined) return [];
+  const spans = await sourceSpans(db, scope);
+  const readings = await goalMonth(db, { ...scope, month, today, spans });
+  const inModel = new Set<string>(GOAL_METRICS_BY_MODEL[client.sellsOnline ? "ecommerce" : "lead_gen"]);
+  return ALERT_GOAL_METRICS.filter((metric) => inModel.has(metric)).flatMap((metric) => {
+    const [target, reading] = [targets[metric], readings.get(metric)];
+    if (target === undefined || reading === undefined) return [];
+    const { through } = reading.coverage;
+    return through !== null && sourcesReach(metric, spans, through) ? [{ metric, month, target, ...reading }] : [];
+  });
+}
+
+const leadDaySchema = z.object({ date: z.string(), leads: whole });
+
+async function leadDays(db: Database, client: AlertClient, today: string): Promise<LeadDay[]> {
+  if (client.sellsOnline) return [];
+  const rows = await db.execute(sql`
+    select (created_at at time zone ${client.timeZone})::date::text as date, count(*) as leads
+    from ${cleanObject(client.id, "leads")}
+    where created_at >= ${addDays(today, -LIMITS.alertHistoryDays)}::date::timestamp at time zone ${client.timeZone}
+      and created_at < ${today}::date::timestamp at time zone ${client.timeZone}
+    group by 1 order by 1`);
+  return rows.map((row) => leadDaySchema.parse(row));
+}
+
 async function dailyFacts(db: Database, client: AlertClient, today: string) {
   const from = addDays(today, -LIMITS.alertHistoryDays);
   const platforms = sql.join(
@@ -101,8 +137,9 @@ async function dailyFacts(db: Database, client: AlertClient, today: string) {
 }
 
 export async function alertFacts(db: Database, client: AlertClient, at: AlertMoment): Promise<AlertFacts> {
-  const [daily, lowStock, broken, urgent] = await Promise.all([
+  const [daily, goals, lowStock, broken, urgent] = await Promise.all([
     dailyFacts(db, client, at.today),
+    goalFacts(db, client, at.today),
     db.execute(sql`
       select c.channel, c.product_id, c.title, c.days_cover,
         (l.observed_at at time zone ${client.timeZone})::date::text as observed_on
@@ -146,6 +183,7 @@ export async function alertFacts(db: Database, client: AlertClient, at: AlertMom
   ]);
   return {
     ...daily,
+    goals,
     lowStock: lowStock.map((row) => lowStockSchema.parse(row)),
     brokenConnections: broken,
     highPriorityActions: urgent,
@@ -192,7 +230,7 @@ async function notRaisedYet(
   const repeatFrom = new Date(scope.now.getTime() - LIMITS.alertRepeatDays * 24 * HOUR_MS);
   return drafts.filter((draft) => {
     const raised = last.get(keyOf(draft));
-    return raised === undefined || (draft.rule !== "high_priority_action" && raised <= repeatFrom);
+    return raised === undefined || (canRepeat(draft.rule) && raised <= repeatFrom);
   });
 }
 
@@ -260,8 +298,10 @@ export async function raiseAlerts(db: Database, client: AlertClient, at: AlertMo
 }
 
 export async function summaryFacts(db: Database, client: AlertClient, at: AlertMoment): Promise<SummaryFacts> {
-  const [daily, review, recent] = await Promise.all([
+  const [daily, goals, leads, review, recent] = await Promise.all([
     dailyFacts(db, client, at.today),
+    goalFacts(db, client, at.today),
+    leadDays(db, client, at.today),
     db
       .select({
         toReview: sql<number>`count(*)::int`,
@@ -278,6 +318,8 @@ export async function summaryFacts(db: Database, client: AlertClient, at: AlertM
   ]);
   return {
     ...daily,
+    goals,
+    leads,
     toReview: review[0]?.toReview ?? 0,
     highPriority: review[0]?.highPriority ?? 0,
     alertTitles: recent.map((row) => row.title),

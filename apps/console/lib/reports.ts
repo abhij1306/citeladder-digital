@@ -1,6 +1,7 @@
 import {
   addMonths,
   display,
+  formatGoal,
   formatInrCell,
   formatInrCompact,
   formatLocalDate,
@@ -34,7 +35,7 @@ import {
   type ReportEdit,
 } from "@citeladder/db";
 import { measuredText } from "./actions";
-import { formatGoal, goalCards, monthTitle, type GoalScope, type Verdict } from "./goals";
+import { goalCards, monthTitle, type GoalScope, type Verdict } from "./goals";
 import { CHANNEL_LOOK, formatCount } from "./insights";
 
 type ChannelFacts = Pick<ReportSnapshot, "channels" | "uncredited">;

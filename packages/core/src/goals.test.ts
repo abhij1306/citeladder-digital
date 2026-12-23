@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defaultGoalMonth, goalChangeSchema, goalPace, monthCoverage } from "./goals.ts";
+import { defaultGoalMonth, goalChangeSchema, goalPace, monthCoverage, sourcesReach } from "./goals.ts";
 import { addMonths, monthDays } from "./time.ts";
 
 const HALF = { elapsedDays: 15, totalDays: 30, startsLate: false };
@@ -144,5 +144,21 @@ describe("goal months", () => {
     );
     expect(goalChangeSchema.safeParse({ month: "2026-12", targets: { spend: 0 } }).success).toBe(false);
     expect(goalChangeSchema.safeParse({ month: "2026-12", targets: { clicks: 5 } }).success).toBe(false);
+  });
+});
+
+describe("sourcesReach", () => {
+  const spans = {
+    orders: null,
+    leads: { first: "2026-11-01", last: "2026-12-10" },
+    spend: { first: "2026-11-01", last: "2026-12-12" },
+  };
+
+  it("needs every source of a goal to be current, so a late lead upload is not read as fewer leads", () => {
+    expect(sourcesReach("spend", spans, "2026-12-12")).toBe(true);
+    expect(sourcesReach("leads", spans, "2026-12-11")).toBe(true);
+    expect(sourcesReach("leads", spans, "2026-12-12")).toBe(false);
+    expect(sourcesReach("cost_per_lead", spans, "2026-12-12")).toBe(false);
+    expect(sourcesReach("store_revenue", spans, "2026-12-12")).toBe(false);
   });
 });
