@@ -110,7 +110,7 @@ export default async function CreatorCampaignPage({ params }: Readonly<PageProps
   const [board, { products }, drafts] = await Promise.all([
     creatorBoard(database(), { clientId: client.id, timeZone: client.timezone, today }),
     draftChoices(database(), client.id),
-    listAdDrafts(database(), client.id),
+    listAdDrafts(database(), client.id, "draft"),
   ]);
   const campaign = board.campaigns.find((row) => row.id === campaignId);
   if (campaign === undefined) notFound();
@@ -122,9 +122,7 @@ export default async function CreatorCampaignPage({ params }: Readonly<PageProps
   const free = board.creators
     .filter((row) => !row.archived && !booked.has(row.id))
     .map(({ id, name, handle }) => ({ id, name, handle }));
-  const openDrafts = drafts
-    .filter((draft) => draft.status === "draft")
-    .map((draft) => ({ id: draft.id, title: draftTitle(draft) }));
+  const openDrafts = drafts.map((draft) => ({ id: draft.id, title: draftTitle(draft) }));
   const product = products.find((row) => row.id === campaign.productId);
   const sample = client.id === DEMO_CLIENT_SLUG ? " · Sample data" : "";
   return (

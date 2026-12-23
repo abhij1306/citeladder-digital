@@ -114,7 +114,11 @@ export function createAdDraft(
   });
 }
 
-export async function listAdDrafts(db: Database, clientId: string): Promise<readonly AdDraftSummary[]> {
+export async function listAdDrafts(
+  db: Database,
+  clientId: string,
+  status?: AdDraftStatus,
+): Promise<readonly AdDraftSummary[]> {
   const rows = await db
     .select({
       id: adDrafts.id,
@@ -124,7 +128,7 @@ export async function listAdDrafts(db: Database, clientId: string): Promise<read
       items: sql<number>`(select count(*)::int from ${adDraftItems} where ${adDraftItems.clientId} = ${adDrafts.clientId} and ${adDraftItems.draftId} = ${adDrafts.id})`,
     })
     .from(adDrafts)
-    .where(eq(adDrafts.clientId, clientId))
+    .where(and(eq(adDrafts.clientId, clientId), status === undefined ? undefined : eq(adDrafts.status, status)))
     .orderBy(desc(adDrafts.updatedAt))
     .limit(LIMITS.adDraftRows);
   return rows.map((row) => ({ ...row, brief: adBriefSchema.parse(row.brief), items: Number(row.items) }));

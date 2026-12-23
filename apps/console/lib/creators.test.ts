@@ -21,7 +21,7 @@ const deliverable = {
   postedOn: null,
   assetRef: null,
   feedback: null,
-  liveAds: 0,
+  liveAds: [],
   rights: { kind: "none" },
 } as const;
 const ads = { kind: "paid_ads", starts_on: "2026-11-01", proof: "Contract" } as const;
@@ -165,7 +165,11 @@ describe("deliverables", () => {
       ...board,
       deliverables: board.deliverables
         .filter((row) => row.id === "ending")
-        .map((row) => ({ ...row, liveAds: 2, rights: { ...ads, ends_on: "2026-12-01" } })),
+        .map((row) => ({
+          ...row,
+          liveAds: ["one", "two"].map((itemId) => ({ itemId, draftId: "draft", headline: itemId })),
+          rights: { ...ads, ends_on: "2026-12-01" },
+        })),
     };
     expect(attention(outlived, TODAY).map((item) => item.text)).toEqual([
       "Creator meera: ad rights ended 1 Dec 2026 for the post, but 2 ads were launched with it. Pause them in Meta",

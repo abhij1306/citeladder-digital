@@ -61,6 +61,7 @@ describe.skipIf(adminUrl === undefined)("ad drafts", () => {
 
   it("keeps drafts per client and refuses refs that are not Meta ids", async () => {
     expect((await listAdDrafts(database.db, clientA)).map((row) => row.id)).toEqual([draftId]);
+    expect(await listAdDrafts(database.db, clientA, "launched")).toEqual([]);
     expect(await listAdDrafts(database.db, clientB)).toEqual([]);
     expect(await adDraftById(database.db, { clientId: clientB, draftId })).toBeNull();
     const bad = createAdDraft(database.db, {

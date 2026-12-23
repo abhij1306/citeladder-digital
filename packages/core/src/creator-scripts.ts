@@ -70,7 +70,9 @@ export function scriptText(script: CreatorScript): string {
   ].join("\n\n");
 }
 
-export const creatorScriptPayloadSchema = z.object({ clientId: clientSlugSchema, campaignId: z.uuid() }).strict();
+export const creatorScriptPayloadSchema = z
+  .object({ clientId: clientSlugSchema, campaignId: z.uuid(), requestId: z.uuid() })
+  .strict();
 export type CreatorScriptPayload = z.infer<typeof creatorScriptPayloadSchema>;
 export const creatorScriptResultSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("written") }),

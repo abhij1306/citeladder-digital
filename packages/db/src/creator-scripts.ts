@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import {
   addDays,
   creatorScriptSchema,
@@ -18,6 +19,11 @@ import { cleanObject } from "./insights.ts";
 import { auditLog } from "./schema.ts";
 
 export type ScriptScope = { readonly clientId: string; readonly campaignId: string };
+
+export type ScriptRequest = ScriptScope & { readonly requestId: string };
+
+export type ScriptStart =
+  { readonly kind: "started"; readonly requestId: string } | { readonly kind: "busy" } | { readonly kind: "not_found" };
 
 export type CreatorScriptRow = {
   readonly state: CreatorScriptState;
@@ -46,29 +52,30 @@ export async function creatorScript(db: Database, scope: ScriptScope): Promise<C
 export function startCreatorScript(
   db: Database,
   input: ScriptScope & { readonly actor: { readonly email: string } },
-): Promise<"started" | "busy" | "not_found"> {
+): Promise<ScriptStart> {
   return db.transaction(async (tx) => {
     const [campaign] = await tx
       .select({ id: creatorCampaigns.id })
       .from(creatorCampaigns)
       .where(and(eq(creatorCampaigns.clientId, input.clientId), eq(creatorCampaigns.id, input.campaignId)));
-    if (campaign === undefined) return "not_found";
+    if (campaign === undefined) return { kind: "not_found" };
+    const requestId = randomUUID();
     const rows = await tx
       .insert(creatorScripts)
-      .values({ clientId: input.clientId, campaignId: input.campaignId, state: "writing" })
+      .values({ clientId: input.clientId, campaignId: input.campaignId, requestId, state: "writing" })
       .onConflictDoUpdate({
         target: [creatorScripts.clientId, creatorScripts.campaignId],
-        set: { state: "writing", error: null, updatedAt: sql`now()` },
+        set: { requestId, state: "writing", error: null, updatedAt: sql`now()` },
         setWhere: sql`${creatorScripts.state} <> 'writing' or ${creatorScripts.updatedAt} < now() - make_interval(secs => ${LIMITS.adCopyStaleSeconds})`,
       })
       .returning({ id: creatorScripts.campaignId });
-    if (rows.length === 0) return "busy";
+    if (rows.length === 0) return { kind: "busy" };
     await tx.insert(auditLog).values({
       actor: input.actor.email,
       verb: "creator_script.request",
       target: `creator_campaign:${input.clientId}:${input.campaignId}`,
     });
-    return "started";
+    return { kind: "started", requestId };
   });
 }
 
@@ -110,11 +117,12 @@ export async function creatorScriptFacts(
   };
 }
 
-const beingWritten = (scope: ScriptScope) => and(ownScript(scope), eq(creatorScripts.state, "writing"));
+const beingWritten = (request: ScriptRequest) =>
+  and(ownScript(request), eq(creatorScripts.requestId, request.requestId), eq(creatorScripts.state, "writing"));
 
 export async function saveCreatorScript(
   db: Database,
-  input: ScriptScope & { readonly script: CreatorScript; readonly basis: ScriptFacts },
+  input: ScriptRequest & { readonly script: CreatorScript; readonly basis: ScriptFacts },
 ): Promise<void> {
   await db
     .update(creatorScripts)
@@ -128,7 +136,10 @@ export async function saveCreatorScript(
     .where(beingWritten(input));
 }
 
-export async function failCreatorScript(db: Database, input: ScriptScope & { readonly reason: string }): Promise<void> {
+export async function failCreatorScript(
+  db: Database,
+  input: ScriptRequest & { readonly reason: string },
+): Promise<void> {
   await db
     .update(creatorScripts)
     .set({ state: "failed", error: input.reason, updatedAt: sql`now()` })

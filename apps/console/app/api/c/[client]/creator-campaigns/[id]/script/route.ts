@@ -16,10 +16,11 @@ export async function POST(request: Request, context: RouteContext<"/api/c/[clie
     async ({ db, scope }, campaignId) => {
       const own = { clientId: scope.clientId, campaignId };
       const started = await startCreatorScript(db, { ...own, actor: scope.actor });
-      if (started === "not_found") return problem("not_found");
-      if (started === "busy") return pending();
-      const jobId = `${CREATOR_SCRIPT_JOB}--${scope.clientId}--${campaignId}--${Date.now()}`;
-      const job = { queue: AD_QUEUE, name: CREATOR_SCRIPT_JOB, data: own, jobId } as const;
+      if (started.kind === "not_found") return problem("not_found");
+      if (started.kind === "busy") return pending();
+      const request = { ...own, requestId: started.requestId };
+      const jobId = `${CREATOR_SCRIPT_JOB}--${scope.clientId}--${campaignId}--${started.requestId}`;
+      const job = { queue: AD_QUEUE, name: CREATOR_SCRIPT_JOB, data: request, jobId } as const;
       const answer = await runWaitedJob(process.env, job, COPY_WAIT_MS);
       switch (answer.kind) {
         case "finished": {
@@ -29,10 +30,10 @@ export async function POST(request: Request, context: RouteContext<"/api/c/[clie
         case "pending":
           return pending();
         case "job_failed":
-          await failCreatorScript(db, { ...own, reason: "The script job failed. Try again in a minute." });
+          await failCreatorScript(db, { ...request, reason: "The script job failed. Try again in a minute." });
           return problem("unavailable");
         case "unavailable":
-          await failCreatorScript(db, { ...own, reason: "The job queue did not answer. Try again in a minute." });
+          await failCreatorScript(db, { ...request, reason: "The job queue did not answer. Try again in a minute." });
           return problem("unavailable");
         default: {
           const unreachable: never = answer;

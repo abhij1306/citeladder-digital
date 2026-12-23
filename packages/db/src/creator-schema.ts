@@ -139,6 +139,7 @@ export const creatorScripts = core.table(
   {
     clientId: text("client_id").notNull(),
     campaignId: uuid("campaign_id").notNull(),
+    requestId: uuid("request_id").notNull(),
     state: text("state", { enum: CREATOR_SCRIPT_STATES }).notNull(),
     script: jsonb("script").$type<CreatorScript>(),
     basis: jsonb("basis").$type<ScriptFacts>(),

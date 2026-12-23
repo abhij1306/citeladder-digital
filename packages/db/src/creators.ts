@@ -19,7 +19,7 @@ import { and, asc, desc, eq, inArray, isNull, sql, type SQL } from "drizzle-orm"
 import { z } from "zod";
 import type { Actor } from "./ad-drafts.ts";
 import type { Database } from "./connection.ts";
-import { launchedAds, storedRights } from "./creator-ads.ts";
+import { launchedAds, storedRights, type LiveAd } from "./creator-ads.ts";
 import { creatorBookings, creatorCampaigns, creatorDeliverables, creators } from "./creator-schema.ts";
 import { pgErrorCode, pgErrorConstraint } from "./errors.ts";
 import { cleanObject } from "./insights.ts";
@@ -494,7 +494,7 @@ export type DeliverableRow = {
   readonly assetRef: string | null;
   readonly feedback: string | null;
   readonly rights: UsageRights;
-  readonly liveAds: number;
+  readonly liveAds: readonly LiveAd[];
 };
 
 export type CreatorBoard = {
@@ -574,7 +574,7 @@ export async function creatorBoard(db: Database, scope: SalesScope): Promise<Cre
       assetRef: row.assetRef,
       feedback: row.feedback,
       rights: storedRights(row),
-      liveAds: live.get(row.id) ?? 0,
+      liveAds: live.get(row.id) ?? [],
     })),
     sales,
   };

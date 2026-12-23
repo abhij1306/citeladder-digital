@@ -23,6 +23,7 @@ export type CreateAds = {
   readonly ads: readonly NewAd[];
   readonly idempotencyKey: string;
   readonly onVideo: (video: UploadedVideo) => Promise<void>;
+  readonly refusal: (key: string) => Promise<string | null>;
   readonly onProgress: (progress: Progress) => Promise<void>;
 };
 
@@ -297,6 +298,8 @@ async function placeAllPausedInOrder(ctx: Ctx) {
 
 async function setActive(ctx: Ctx, entry: Placed): Promise<Failed | null> {
   if (entry.active) return null;
+  const note = await ctx.input.refusal(entry.ad.key);
+  if (note !== null) return { kind: "failed", note, left: null };
   const result = await guarded(() =>
     postNode(ctx.cfg, {
       path: `/${entry.ad.adId}`,

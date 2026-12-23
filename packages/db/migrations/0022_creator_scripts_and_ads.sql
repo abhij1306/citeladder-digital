@@ -8,6 +8,7 @@ CREATE TABLE "core"."creator_ad_assets" (
 CREATE TABLE "core"."creator_scripts" (
 	"client_id" text NOT NULL,
 	"campaign_id" uuid NOT NULL,
+	"request_id" uuid NOT NULL,
 	"state" text NOT NULL,
 	"script" jsonb,
 	"basis" jsonb,

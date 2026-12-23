@@ -85,7 +85,7 @@ export type DeliverableView = {
   readonly rights: UsageRights;
   readonly ads: AdRights;
   readonly usable: boolean;
-  readonly liveAds: number;
+  readonly liveAds: DeliverableRow["liveAds"];
 };
 
 export type AttentionItem = { readonly key: string; readonly campaignId: string; readonly text: string };
@@ -291,8 +291,8 @@ function attentionText(
   if (row.status === "submitted") return `${creator}: approve the ${noun(row)}`;
   if (isLate(row, today)) return `${creator}: the ${noun(row)} was due ${formatLocalDate(row.dueOn)}`;
   const ads = adRights(row.rights, today);
-  if (row.liveAds > 0 && ads.kind !== "allowed") {
-    return `${creator}: ${lowerFirst(rightsText(ads))} for the ${noun(row)}, but ${liveAdsText(row.liveAds)} with it. Pause them in Meta`;
+  if (row.liveAds.length > 0 && ads.kind !== "allowed") {
+    return `${creator}: ${lowerFirst(rightsText(ads))} for the ${noun(row)}, but ${liveAdsText(row.liveAds.length)} with it. Pause them in Meta`;
   }
   if (ads.kind === "expired") {
     return `${creator}: ad rights for the ${noun(row)} ended ${formatLocalDate(ads.endedOn)}`;

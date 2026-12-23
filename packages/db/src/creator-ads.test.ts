@@ -147,6 +147,8 @@ describe.skipIf(adminUrl === undefined)("creator content in ads", () => {
 
     expect(await launchedAds(database.db, clientId)).toEqual(new Map());
     await database.db.update(adDraftItems).set({ adStatus: "active" }).where(eq(adDraftItems.id, ITEM));
-    expect(await launchedAds(database.db, clientId)).toEqual(new Map([[deliverableId, 1]]));
+    expect(await launchedAds(database.db, clientId)).toEqual(
+      new Map([[deliverableId, [{ itemId: ITEM, draftId, headline: "Sleep cooler" }]]]),
+    );
   });
 });

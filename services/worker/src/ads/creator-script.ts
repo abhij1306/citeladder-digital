@@ -1,4 +1,4 @@
-import type { AdWriter } from "@citeladder/agent-runtime";
+import { AdWriterError, type AdWriter } from "@citeladder/agent-runtime";
 import { localDate, type CreatorScriptPayload, type CreatorScriptResult, type Logger } from "@citeladder/core";
 import {
   activeClientById,
@@ -26,14 +26,14 @@ export async function runCreatorScript(
   payload: CreatorScriptPayload,
 ): Promise<CreatorScriptResult> {
   const { db } = deps;
-  const client = await activeClientById(db, payload.clientId);
-  if (client === undefined) return failed(db, payload, "The client is no longer active.");
-  const [facts, competitors] = await Promise.all([
-    creatorScriptFacts(db, { ...payload, today: localDate(deps.now(), client.timezone) }),
-    competitorNames(db, payload.clientId),
-  ]);
-  if (facts === null) return failed(db, payload, "The campaign no longer exists.");
   try {
+    const client = await activeClientById(db, payload.clientId);
+    if (client === undefined) return await failed(db, payload, "The client is no longer active.");
+    const [facts, competitors] = await Promise.all([
+      creatorScriptFacts(db, { ...payload, today: localDate(deps.now(), client.timezone) }),
+      competitorNames(db, payload.clientId),
+    ]);
+    if (facts === null) return await failed(db, payload, "The campaign no longer exists.");
     const script = await deps.writer.writeScript({ ...facts, clientId: payload.clientId, competitors });
     await saveCreatorScript(db, { ...payload, script, basis: facts });
     return { kind: "written" };
@@ -43,6 +43,12 @@ export async function runCreatorScript(
       campaign: payload.campaignId,
       error: error instanceof Error ? error.message : String(error),
     });
-    return failed(db, payload, "AI did not return a usable script. Try again.");
+    return failed(
+      db,
+      payload,
+      error instanceof AdWriterError
+        ? "AI did not return a usable script. Try again."
+        : "The script could not be written. Try again in a minute.",
+    );
   }
 }

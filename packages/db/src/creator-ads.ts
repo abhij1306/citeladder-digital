@@ -6,7 +6,7 @@ import {
   type AdRights,
   type UsageRights,
 } from "@citeladder/core";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import type { DraftScope } from "./ad-drafts.ts";
 import type { Database } from "./connection.ts";
 import { creatorAdAssets, creatorBookings, creatorDeliverables, creators } from "./creator-schema.ts";
@@ -130,15 +130,24 @@ export async function creatorVisuals(db: Database, scope: DraftScope): Promise<R
   );
 }
 
-export async function launchedAds(db: Database, clientId: string): Promise<ReadonlyMap<string, number>> {
+export type LiveAd = { readonly itemId: string; readonly draftId: string; readonly headline: string };
+
+export async function launchedAds(db: Database, clientId: string): Promise<ReadonlyMap<string, readonly LiveAd[]>> {
   const rows = await db
-    .select({ deliverableId: creatorAdAssets.deliverableId, ads: sql<number>`count(*)::int` })
+    .select({
+      deliverableId: creatorAdAssets.deliverableId,
+      itemId: adDraftItems.id,
+      draftId: adDraftItems.draftId,
+      headline: adDraftItems.headline,
+    })
     .from(creatorAdAssets)
     .innerJoin(
       adDraftItems,
       and(eq(adDraftItems.clientId, creatorAdAssets.clientId), eq(adDraftItems.assetId, creatorAdAssets.assetId)),
     )
     .where(and(eq(creatorAdAssets.clientId, clientId), eq(adDraftItems.adStatus, "active")))
-    .groupBy(creatorAdAssets.deliverableId);
-  return new Map(rows.map((row) => [row.deliverableId, row.ads]));
+    .orderBy(asc(adDraftItems.createdAt), asc(adDraftItems.id));
+  const live = new Map<string, readonly LiveAd[]>();
+  for (const { deliverableId, ...ad } of rows) live.set(deliverableId, [...(live.get(deliverableId) ?? []), ad]);
+  return live;
 }

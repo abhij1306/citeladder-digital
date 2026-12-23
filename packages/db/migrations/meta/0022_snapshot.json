@@ -1,5 +1,5 @@
 {
-  "id": "9f80034c-6419-46ba-bc2d-5e612cb38222",
+  "id": "e54b2888-237c-47dc-861e-9943cc8beb8d",
   "prevId": "4278239f-f257-4ebe-b72b-924d8fcbb8b4",
   "version": "7",
   "dialect": "postgresql",
@@ -4093,6 +4093,12 @@
         },
         "campaign_id": {
           "name": "campaign_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "request_id": {
+          "name": "request_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": true

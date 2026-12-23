@@ -331,10 +331,24 @@ function Rights({ clientId, row, today }: Readonly<Panel & { today: string }>) {
       <Section title="Usage rights">
         <div className="flex min-w-0 flex-col items-start gap-2">
           <Badge tone={rightsTone(row.ads)}>{rightsText(row.ads)}</Badge>
-          {row.liveAds === 0 ? null : (
-            <Text as="p" className="m-0">
-              {`${liveAdsText(row.liveAds)} with this content. Pause them in Meta before the rights end.`}
-            </Text>
+          {row.liveAds.length === 0 ? null : (
+            <>
+              <Text as="p" className="m-0">
+                {`${liveAdsText(row.liveAds.length)} with this content. Pause them in Meta before the rights end.`}
+              </Text>
+              <ul aria-label="Launched ads with this content" className="m-0 flex list-none flex-col gap-1 p-0">
+                {row.liveAds.map((ad) => (
+                  <li key={ad.itemId}>
+                    <Link
+                      href={`/c/${clientId}/creatives/drafts/${ad.draftId}`}
+                      className="text-accent underline [overflow-wrap:anywhere]"
+                    >
+                      {ad.headline}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </>
           )}
           {terms === null ? null : (
             <Text as="p" tone="secondary" className="m-0 [overflow-wrap:anywhere]">
