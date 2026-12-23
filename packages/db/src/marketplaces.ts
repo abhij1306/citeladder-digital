@@ -161,6 +161,13 @@ export async function channelMix(db: Database, query: InsightQuery): Promise<Cha
   return rows.map((row) => mixSchema.parse(row));
 }
 
+const channelRowSchema = z.object({ channel: z.enum(SALES_CHANNELS) }).transform((row) => row.channel);
+
+export async function salesChannels(db: Database, query: InsightQuery): Promise<SalesChannel[]> {
+  const rows = await db.execute(sql`select channel from ${viewCall(query, "v_home_kpis_by_channel", query.period)}`);
+  return rows.map((row) => channelRowSchema.parse(row));
+}
+
 export async function channelProducts(
   db: Database,
   query: InsightQuery & { readonly channel?: SalesChannel },
@@ -220,17 +227,28 @@ export async function marketplaceDataDays(
   db: Database,
   client: { readonly clientId: string; readonly timeZone: string },
 ): Promise<ChannelDay[]> {
+  const channels = sql.join(
+    MARKETPLACE_CHANNELS.map((channel) => sql`${channel}`),
+    sql`, `,
+  );
   const rows = await db.execute(sql`
-    select channel, max(day)::text as last_on from (
-      select channel, (created_at at time zone ${client.timeZone})::date as day
-      from ${cleanObject(client.clientId, "orders")} where channel <> 'shopify'
-      union all
-      select channel, period_to - 1 from ${cleanObject(client.clientId, "report_imports")}
-      where state = 'imported' and rows_read > 0 and channel <> 'shopify'
-    ) days
-    group by channel`);
-  const parsed = rows.map((row) => channelDaySchema.parse(row));
-  return parsed.toSorted((a, b) => MARKETPLACE_CHANNELS.indexOf(a.channel) - MARKETPLACE_CHANNELS.indexOf(b.channel));
+    select channel, last_on::text as last_on
+    from unnest(array[${channels}]::text[]) with ordinality as c (channel, position)
+    cross join lateral (
+      select greatest(
+        (
+          select (max(o.created_at) at time zone ${client.timeZone})::date
+          from ${cleanObject(client.clientId, "orders")} o where o.channel = c.channel
+        ),
+        (
+          select max(r.period_to) - 1 from ${cleanObject(client.clientId, "report_imports")} r
+          where r.channel = c.channel and r.state = 'imported' and r.rows_read > 0
+        )
+      ) as last_on
+    ) newest
+    where last_on is not null
+    order by position`);
+  return rows.map((row) => channelDaySchema.parse(row));
 }
 
 const periodSchema = z

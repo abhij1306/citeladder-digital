@@ -1,0 +1,2 @@
+CREATE INDEX "contacts_opted_in_consent_at" ON "c_template"."contacts" USING btree ("consent_at") WHERE "email_opt_in" or "wa_opt_in";--> statement-breakpoint
+CREATE INDEX "contacts_last_order_at" ON "c_template"."contacts" USING btree ("last_order_at" DESC NULLS LAST);

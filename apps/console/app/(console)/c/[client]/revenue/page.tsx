@@ -1,5 +1,11 @@
-import { DEMO_CLIENT_SLUG, localDate, type MarketplaceChannel } from "@citeladder/core";
-import { channelMix, marketplaceAds, revenueTruthData, type ChannelMix, type MarketplaceAd } from "@citeladder/db";
+import { DEMO_CLIENT_SLUG, localDate, type MarketplaceChannel, type SalesChannel } from "@citeladder/core";
+import {
+  marketplaceAds,
+  revenueTruthData,
+  type ChannelMix,
+  type InsightQuery,
+  type MarketplaceAd,
+} from "@citeladder/db";
 import {
   Absence,
   Badge,
@@ -32,6 +38,7 @@ import { insightWindow } from "@/lib/insights";
 import { revenueView, type RevenueView } from "@/lib/revenue";
 import { ChannelFilter } from "@/components/channel-filter";
 import { MarketplaceAdsTable } from "@/components/marketplace-ads";
+import { channelScope } from "@/lib/channel-scope";
 import { adRows, adsFor, attributedKpis, channelName, channelParam, isMarketplace } from "@/lib/marketplaces";
 
 export const metadata: Metadata = { title: "Revenue truth" };
@@ -177,6 +184,12 @@ function MarketplaceTruth({
   );
 }
 
+function loadTruth(scope: InsightQuery, channel: SalesChannel) {
+  return isMarketplace(channel)
+    ? marketplaceAds(database(), scope).then((ads) => ({ kind: "marketplace" as const, channel, ads }))
+    : revenueTruthData(database(), scope).then((data) => ({ kind: "shopify" as const, data }));
+}
+
 export default async function RevenueTruthPage({ params, searchParams }: Readonly<PageProps<"/c/[client]/revenue">>) {
   const [{ client: slug }, query] = await Promise.all([params, searchParams]);
   const client = await requireClient(slug);
@@ -187,26 +200,23 @@ export default async function RevenueTruthPage({ params, searchParams }: Readonl
     timeZone: client.timezone,
   });
   const scope = { clientId: client.id, timeZone: client.timezone, period: months.period };
-  const [data, mix, ads] = await Promise.all([
-    revenueTruthData(database(), scope),
-    channelMix(database(), scope),
-    isMarketplace(channel) ? marketplaceAds(database(), scope) : Promise.resolve([]),
-  ]);
+  const [truth, menu] = await Promise.all([loadTruth(scope, channel), channelScope(database(), { ...scope, channel })]);
+  const filled = truth.kind === "marketplace" || truth.data.hasOrders;
   const sample = client.id === DEMO_CLIENT_SLUG ? " · Sample data" : "";
-  const basis = isMarketplace(channel) ? "ad sales attributed by the marketplace" : "7-day click window";
+  const basis = truth.kind === "marketplace" ? "ad sales attributed by the marketplace" : "7-day click window";
   return (
     <PageFrame
       header={
         <PageHeader
           title="Revenue truth"
           crumbs={[{ label: client.name, href: `/c/${client.id}` }, { label: "Insights" }]}
-          meta={data.hasOrders || isMarketplace(channel) ? `${months.label} · ${basis}${sample}` : undefined}
+          meta={filled ? `${months.label} · ${basis}${sample}` : undefined}
           actions={
-            mix.length > 1 ? (
+            menu.channels.length > 1 ? (
               <ChannelFilter
                 path={`/c/${client.id}/revenue`}
                 current={channel}
-                channels={mix.map((row) => row.channel)}
+                channels={menu.channels}
                 period={period}
               />
             ) : undefined
@@ -214,18 +224,15 @@ export default async function RevenueTruthPage({ params, searchParams }: Readonl
         />
       }
     >
-      {isMarketplace(channel) ? (
-        <MarketplaceTruth
-          channel={channel}
-          row={mix.find((row) => row.channel === channel)}
-          ads={ads}
-          window={months.label}
+      {truth.kind === "marketplace" ? (
+        <MarketplaceTruth channel={truth.channel} row={menu.row} ads={truth.ads} window={months.label} />
+      ) : null}
+      {truth.kind === "shopify" && truth.data.hasOrders ? (
+        <RevenueTruth
+          view={revenueView(truth.data, { clientId: client.id, timeZone: client.timezone, window: months })}
         />
       ) : null}
-      {data.hasOrders && !isMarketplace(channel) ? (
-        <RevenueTruth view={revenueView(data, { clientId: client.id, timeZone: client.timezone, window: months })} />
-      ) : null}
-      {data.hasOrders || isMarketplace(channel) ? null : (
+      {filled ? null : (
         <Card>
           <EmptyState
             title="No orders yet"

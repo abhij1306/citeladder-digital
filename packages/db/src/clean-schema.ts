@@ -288,6 +288,8 @@ export function cleanTables(schemaName: string) {
     (t) => [
       check("contacts_contact_key", matches(t.contactKey, CONTACT_KEY_PATTERN)),
       check("contacts_totals", nonNegative(t.ordersCount, t.spentPaise)),
+      index("contacts_opted_in_consent_at").on(t.consentAt).where(sql.raw(`"email_opt_in" or "wa_opt_in"`)),
+      index("contacts_last_order_at").on(t.lastOrderAt.desc().nullsLast()),
     ],
   );
 
