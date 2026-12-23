@@ -1,19 +1,81 @@
 import { LIMITS } from "@citeladder/core";
+import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from "node:crypto";
 import { asc, eq, gt, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "./connection.ts";
-import { auditLog, SECRET_NAME_PATTERN, secrets } from "./schema.ts";
-import type { SecretBox, SecretSealer } from "./sealing.ts";
+import { auditLog, SEALED_PREFIX, SECRET_NAME_PATTERN, secrets } from "./schema.ts";
 import { INSTALL_ACTOR } from "./users.ts";
 
+const CIPHER = "aes-256-gcm";
+const IV_BYTES = 12;
+const TAG_BYTES = 16;
+const KEY_BYTES = 32;
 const DAY_MS = 86_400_000;
 
+export const encryptionKeySchema = z.string().trim().min(16);
 export const secretNameSchema = z.string().max(LIMITS.secretNameChars).regex(SECRET_NAME_PATTERN);
+const secretValueSchema = z
+  .string()
+  .min(1)
+  .refine((value) => Buffer.byteLength(value) <= LIMITS.secretValueBytes, "secret is too long");
 
-export type SecretWrite = { readonly name: string; readonly value: string; readonly actor: string } & (
-  | { readonly overwrite: "any"; readonly box: SecretSealer }
-  | { readonly overwrite: "imported_only"; readonly box: SecretBox }
-);
+export type SecretBox = {
+  readonly seal: (name: string, value: string) => string;
+  readonly open: (name: string, sealed: string) => string;
+};
+
+export class SecretUnreadableError extends Error {
+  readonly secretName: string;
+
+  constructor(name: string) {
+    super(`secret ${name} cannot be decrypted with this key`);
+    this.name = "SecretUnreadableError";
+    this.secretName = name;
+  }
+}
+
+function sealedParts(sealed: string): readonly [string, string, string] | null {
+  if (!sealed.startsWith(SEALED_PREFIX)) return null;
+  const [iv, tag, body, ...rest] = sealed.slice(SEALED_PREFIX.length).split(".");
+  if (iv === undefined || tag === undefined || body === undefined || rest.length > 0) return null;
+  return [iv, tag, body];
+}
+
+export function secretBox(encryptionKey: string): SecretBox {
+  const key = Buffer.from(
+    hkdfSync("sha256", encryptionKeySchema.parse(encryptionKey), "citeladder", "secrets:v1", KEY_BYTES),
+  );
+  return {
+    seal: (name, value) => {
+      const iv = randomBytes(IV_BYTES);
+      const cipher = createCipheriv(CIPHER, key, iv, { authTagLength: TAG_BYTES });
+      cipher.setAAD(Buffer.from(name));
+      const body = Buffer.concat([cipher.update(secretValueSchema.parse(value), "utf8"), cipher.final()]);
+      return SEALED_PREFIX + [iv, cipher.getAuthTag(), body].map((part) => part.toString("base64url")).join(".");
+    },
+    open: (name, sealed) => {
+      const parts = sealedParts(sealed);
+      if (parts === null) throw new SecretUnreadableError(name);
+      const [iv, tag, body] = parts;
+      try {
+        const decipher = createDecipheriv(CIPHER, key, Buffer.from(iv, "base64url"), { authTagLength: TAG_BYTES });
+        decipher.setAAD(Buffer.from(name));
+        decipher.setAuthTag(Buffer.from(tag, "base64url"));
+        return Buffer.concat([decipher.update(Buffer.from(body, "base64url")), decipher.final()]).toString("utf8");
+      } catch {
+        throw new SecretUnreadableError(name);
+      }
+    },
+  };
+}
+
+export type SecretWrite = {
+  readonly box: SecretBox;
+  readonly name: string;
+  readonly value: string;
+  readonly actor: string;
+  readonly overwrite: "any" | "imported_only";
+};
 
 export type SecretOutcome = "created" | "rotated" | "unchanged" | "kept";
 
@@ -110,11 +172,6 @@ export async function loadSecret(
 }
 
 export type SecretAge = { readonly name: string; readonly updatedAt: Date; readonly rotationDue: boolean };
-
-export async function secretStored(db: Pick<Database, "select">, name: string): Promise<boolean> {
-  const rows = await db.select({ name: secrets.name }).from(secrets).where(eq(secrets.name, name));
-  return rows.length > 0;
-}
 
 export async function secretAges(db: Database, now: Date): Promise<SecretAge[]> {
   const rows = await allSecretRows(db);

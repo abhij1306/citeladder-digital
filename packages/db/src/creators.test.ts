@@ -21,7 +21,7 @@ import {
 } from "./creators.ts";
 import { creators } from "./creator-schema.ts";
 import { users } from "./schema.ts";
-import { secretBox } from "./sealing.ts";
+import { secretBox } from "./secrets.ts";
 import { createTestDatabase, pgErrorCode, testDatabaseUrl, type TestDatabase } from "./test-database.ts";
 
 const adminUrl = testDatabaseUrl();

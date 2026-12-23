@@ -24,7 +24,7 @@ import { creatorBookings, creatorCampaigns, creatorDeliverables, creators } from
 import { pgErrorCode, pgErrorConstraint } from "./errors.ts";
 import { cleanObject } from "./insights.ts";
 import { auditLog, clients } from "./schema.ts";
-import type { SecretBox } from "./sealing.ts";
+import type { SecretBox } from "./secrets.ts";
 
 type Tx = Parameters<Parameters<Database["transaction"]>[0]>[0];
 type Scope = { readonly clientId: string; readonly actor: Actor };

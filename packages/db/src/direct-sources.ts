@@ -17,8 +17,7 @@ import { and, asc, eq, isNull, lt, or, sql } from "drizzle-orm";
 import { boundedError } from "./connection-checks.ts";
 import type { Database } from "./connection.ts";
 import { auditLog, clients, connections, directSources, sourceCursors } from "./schema.ts";
-import type { SecretSealer } from "./sealing.ts";
-import { deleteSecret, putSecret } from "./secrets.ts";
+import { deleteSecret, putSecret, type SecretBox } from "./secrets.ts";
 
 export const DIRECT_METHOD = "direct";
 
@@ -141,7 +140,7 @@ export type SaveOutcome = { readonly kind: "saved" } | { readonly kind: "other_a
 export function saveDirectSource(
   db: Database,
   input: {
-    readonly box: SecretSealer;
+    readonly box: SecretBox;
     readonly clientId: string;
     readonly credentials: DirectCredentials;
     readonly actor: string;

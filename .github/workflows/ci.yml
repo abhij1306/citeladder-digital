@@ -145,9 +145,6 @@ jobs:
       - run: pnpm db:seed
       - name: Build and start the Console
         run: |
-          SECRETS_PUBLIC_KEY="$(node packages/db/src/bin/sealing-key.ts)"
-          export SECRETS_PUBLIC_KEY
-          unset APP_ENCRYPTION_KEY
           pnpm --filter @citeladder/console build
           nohup pnpm --filter @citeladder/console start > console.log 2>&1 &
           curl --silent --show-error --fail --output /dev/null --retry 30 --retry-delay 1 --retry-connrefused "$CONSOLE_BASE_URL/ui"

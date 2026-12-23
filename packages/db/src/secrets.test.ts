@@ -2,14 +2,12 @@ import { and, desc, eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { installAdminEmail } from "./install-admin.ts";
 import { auditLog, secrets, users } from "./schema.ts";
-import { publicSealingKey, secretBox, secretSealer, SecretUnreadableError } from "./sealing.ts";
-import { loadSecrets, putSecret, secretAges } from "./secrets.ts";
+import { loadSecrets, putSecret, secretAges, secretBox, SecretUnreadableError } from "./secrets.ts";
 import { createTestDatabase, testDatabaseUrl, type TestDatabase } from "./test-database.ts";
 import { ensureInstallAdmin, INSTALL_ACTOR } from "./users.ts";
 
 const KEY = "test-only-app-encryption-key-0123456789";
 const TOKEN = "EAAB-meta-token-value";
-const SEALED_BEFORE = "v1.FGyq733TrcEv98t_.s0dLUrVSFjedS8vaSGkYwQ.8x7BAD61fz51X0R0SmZSG6j86kZN";
 
 describe("secret box", () => {
   const box = secretBox(KEY);
@@ -33,45 +31,6 @@ describe("secret box", () => {
 
   it("needs a key of at least 16 characters", () => {
     expect(() => secretBox("short")).toThrow();
-  });
-});
-
-describe("sealing with the public key", () => {
-  const box = secretBox(KEY);
-  const publicKey = publicSealingKey(KEY);
-  const sealer = secretSealer(publicKey);
-  const name = "META_ACCESS_TOKEN_DEMO";
-
-  it("seals a value that only the encryption key opens, next to values sealed before", () => {
-    const sealed = sealer.seal(name, TOKEN);
-    expect(sealed.startsWith("v1.")).toBe(true);
-    expect(sealed).not.toContain(TOKEN);
-    expect(sealer.seal(name, TOKEN)).not.toBe(sealed);
-    expect(box.open(name, sealed)).toBe(TOKEN);
-    expect(box.open(name, box.seal(name, TOKEN))).toBe(TOKEN);
-    expect(box.open(name, SEALED_BEFORE)).toBe(TOKEN);
-    expect(() => secretBox(publicKey).open(name, sealed)).toThrow(SecretUnreadableError);
-    expect(Object.keys(sealer)).toEqual(["seal"]);
-  });
-
-  it("refuses another name, another key and a change to any part", () => {
-    const sealed = sealer.seal(name, TOKEN);
-    expect(() => box.open("META_ACCESS_TOKEN_OTHER", sealed)).toThrow(SecretUnreadableError);
-    expect(() => secretBox(`${KEY}-rotated`).open(name, sealed)).toThrow(SecretUnreadableError);
-    const parts = sealed.split(".");
-    const other = sealer.seal(name, TOKEN).split(".");
-    for (const index of [1, 2, 3, 4]) {
-      const mixed = parts.map((part, at) => (at === index ? (other[index] ?? "") : part)).join(".");
-      if (mixed !== sealed) expect(() => box.open(name, mixed)).toThrow(SecretUnreadableError);
-    }
-    expect(() => box.open(name, `${sealed}.extra`)).toThrow(SecretUnreadableError);
-  });
-
-  it("gives the same public key every time, so running it again never strands a saved value", () => {
-    expect(publicSealingKey(` ${KEY} `)).toBe(publicKey);
-    expect(publicSealingKey(`${KEY}-rotated`)).not.toBe(publicKey);
-    expect(() => publicSealingKey("short")).toThrow();
-    expect(() => secretSealer("not-a-public-key")).toThrow();
   });
 });
 

@@ -8,7 +8,7 @@ export const DEMO_META_ENV = {
   META_PAGE_ID_DEMO_HOME_TEXTILES: "400000000001",
 };
 export const E2E_GENERATOR_SECRETS = { MEDIA_GENERATOR_API_KEY: "e2e-api-key", MEDIA_GENERATOR_TOKEN: "e2e-mcp-token" };
-export const E2E_STORE = { APP_ENCRYPTION_KEY: "e2e-only-app-encryption-key" };
+const E2E_STORE = { APP_ENCRYPTION_KEY: "e2e-only-app-encryption-key" };
 
 function start(script: string, env: NodeJS.ProcessEnv): ChildProcess {
   return spawn("node", [script], { env: { ...process.env, ...env }, stdio: "ignore" });

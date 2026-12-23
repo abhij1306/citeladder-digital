@@ -11,8 +11,7 @@ import {
 import { eq } from "drizzle-orm";
 import type { Database } from "./connection.ts";
 import { clients, connections, directSources } from "./schema.ts";
-import type { SecretBox } from "./sealing.ts";
-import { loadSecret } from "./secrets.ts";
+import { loadSecret, type SecretBox } from "./secrets.ts";
 
 type Values = Readonly<Record<string, string | undefined>>;
 export type DirectAccount = {

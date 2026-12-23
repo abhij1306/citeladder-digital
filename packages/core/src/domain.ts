@@ -16,6 +16,13 @@ export function clientEnvName({
 
 export const DEFAULT_CURRENCY = "INR";
 export const DEMO_CLIENT_SLUG = "demo_home_textiles";
+export const DEMO_LEAD_CLIENT_SLUG = "demo_kitchen_studio";
+const DEMO_CLIENTS: ReadonlySet<string> = new Set([DEMO_CLIENT_SLUG, DEMO_LEAD_CLIENT_SLUG]);
+
+export function isDemoClient(clientId: string): boolean {
+  return DEMO_CLIENTS.has(clientId);
+}
+
 export const DEMO_DATA_END = new Date("2026-12-01T00:00:00+05:30");
 
 export const USER_ROLES = ["admin", "marketer"] as const;

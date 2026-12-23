@@ -1,10 +1,9 @@
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { z } from "zod";
-import { publicSealingKey } from "../packages/db/src/sealing.ts";
 
 const root = join(import.meta.dirname, "..");
 const work = mkdtempSync(join(tmpdir(), "clpr25-"));
@@ -113,58 +112,5 @@ describe("ops scripts", () => {
     const result = run("backup/backup.sh", ["--non-interactive", "--dir", join(work, "missing")]);
     expect(result.status).toBe(1);
     expect(result.stderr).toContain("run deploy/install.sh first");
-  });
-});
-
-describe("upgrading an install whose Console held the encryption key", () => {
-  const KEY = "test-only-app-encryption-key-0123456789";
-  const FAKE_DOCKER = `#!/usr/bin/env bash
-printf '%s\\n' "$*" >>"$DOCKER_LOG"
-if [[ "$1" == run ]]; then
-  if [[ "$SEALING_KEY" == fails ]]; then exit 1; fi
-  if [[ "$SEALING_KEY" == garbled ]]; then echo "not a key"; exit 0; fi
-  exec node "$REPO/packages/db/src/bin/sealing-key.ts"
-fi
-`;
-
-  function upgrade(name: string, sealingKey: "works" | "fails" | "garbled") {
-    const dir = installDir(name, { APP_ENCRYPTION_KEY: KEY, APP_VERSION: "before", BASE_DOMAIN: "m.example.com" });
-    const bin = join(work, `${name}-bin`);
-    const log = join(work, `${name}.log`);
-    mkdirSync(bin);
-    writeFileSync(join(dir, "versions.env"), "");
-    writeFileSync(join(bin, "docker"), FAKE_DOCKER, { mode: 0o755 });
-    const result = run("upgrade.sh", ["--non-interactive", "--dir", dir], {
-      DOCKER_LOG: log,
-      PATH: `${bin}:${process.env["PATH"] ?? ""}`,
-      REPO: root,
-      SEALING_KEY: sealingKey,
-    });
-    const calls = readFileSync(log, "utf8").trim().split("\n");
-    return { result, calls, env: readFileSync(join(dir, ".env"), "utf8") };
-  }
-
-  it("writes the public key before the new Console starts and shows the encryption key nowhere", () => {
-    const { result, calls, env } = upgrade("upgrade-ok", "works");
-    expect(result.status, result.stderr).toBe(0);
-    expect(env).toContain(`SECRETS_PUBLIC_KEY='${publicSealingKey(KEY)}'`);
-    expect(env).toContain(`APP_ENCRYPTION_KEY='${KEY}'`);
-    const made = calls.findIndex((call) => call.startsWith("run "));
-    expect(made).toBeGreaterThan(calls.findIndex((call) => call.endsWith(" build")));
-    const started = calls.findIndex((call) => call.includes(" up "));
-    expect(made).toBeLessThan(started);
-    expect(calls[started]).not.toContain("console-before-split");
-    expect(`${result.stdout}${result.stderr}${calls.join("\n")}`).not.toContain(KEY);
-  });
-
-  it.each(["fails", "garbled"] as const)("goes back to the version before when making the key %s", (sealingKey) => {
-    const { result, calls, env } = upgrade(`upgrade-${sealingKey}`, sealingKey);
-    expect(result.status).toBe(1);
-    expect(result.stderr).toContain("rolling back to before");
-    expect(env).toContain("APP_VERSION='before'");
-    expect(env).toContain(`APP_ENCRYPTION_KEY='${KEY}'`);
-    expect(env).not.toContain("SECRETS_PUBLIC_KEY");
-    expect(calls.at(-1)).toContain(" up ");
-    expect(calls.at(-1)).toContain("deploy/console-before-split.yaml");
   });
 });

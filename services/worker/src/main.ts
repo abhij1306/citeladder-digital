@@ -1,6 +1,13 @@
 import { adTaggerFromEnv, createRuntime, mcpServerUrls, runtimeEnvSchema } from "@citeladder/agent-runtime";
-import { catalogFakeScripts, catalogSkillScripts, loadCatalog, loadSkillCatalog, skillRows } from "@citeladder/agents";
-import { createLogger, DEMO_CLIENT_SLUG, inrPerUsdFromEnv, QUEUE_PREFIX } from "@citeladder/core";
+import {
+  catalogFakeScripts,
+  catalogSkillScripts,
+  isDemoRun,
+  loadCatalog,
+  loadSkillCatalog,
+  skillRows,
+} from "@citeladder/agents";
+import { createLogger, DEMO_CLIENT_SLUG, inrPerUsdFromEnv, isDemoClient, QUEUE_PREFIX } from "@citeladder/core";
 import { connect, schema, syncSkills } from "@citeladder/db";
 import { directDepsFromEnv, syncTrackingFromEnv } from "@citeladder/ingest";
 import { and, eq, sql } from "drizzle-orm";
@@ -41,7 +48,7 @@ await syncSkills(connection.db, skillRows(skills));
 const runtime = createRuntime({
   env: process.env,
   logger,
-  fakeScripts: catalogFakeScripts(catalog, isDemo),
+  fakeScripts: catalogFakeScripts(catalog, isDemoRun),
   fakeSkillScripts: catalogSkillScripts(skills, isDemo),
 });
 
@@ -134,7 +141,7 @@ async function syncActiveSchedules(): Promise<void> {
       checks: enabled.filter((check) => check.clientId === client.id && catalog.has(check.checkKey)),
     })),
   );
-  const fixtureOnly = active.filter((client) => client.id !== DEMO_CLIENT_SLUG);
+  const fixtureOnly = active.filter((client) => !isDemoClient(client.id));
   if (config.ingestMode === "fixture" && fixtureOnly.length > 0) {
     logger.warn(NOT_INGESTED, {
       clients: fixtureOnly.map((client) => client.id).join(","),

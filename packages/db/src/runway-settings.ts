@@ -8,11 +8,10 @@ import {
 import { lockMediaGenerator, mediaGeneratorConfig, setMediaGenerator } from "./ad-drafts.ts";
 import type { Database } from "./connection.ts";
 import { auditLog } from "./schema.ts";
-import type { SecretSealer } from "./sealing.ts";
-import { deleteSecret, putSecret, secretStored } from "./secrets.ts";
+import { deleteSecret, loadSecrets, putSecret, type SecretBox } from "./secrets.ts";
 
 export type SaveRunway = {
-  readonly box: SecretSealer;
+  readonly box: SecretBox;
   readonly settings: RunwaySettings;
   readonly actor: string;
 };
@@ -22,8 +21,8 @@ export function saveRunway(db: Database, { box, settings, actor }: SaveRunway): 
     await lockMediaGenerator(tx);
     const before = await mediaGeneratorConfig(tx);
     if (settings.key === "") {
-      const stored = await secretStored(tx, RUNWAY_SECRET);
-      if (before.kind !== "runway" || before.secret_ref !== RUNWAY_SECRET || !stored) return "no_key";
+      const readable = (await loadSecrets(tx, box)).values[RUNWAY_SECRET] !== undefined;
+      if (before.kind !== "runway" || before.secret_ref !== RUNWAY_SECRET || !readable) return "no_key";
     } else {
       await putSecret(tx, { box, name: RUNWAY_SECRET, value: settings.key, actor, overwrite: "any" });
     }

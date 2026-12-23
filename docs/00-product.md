@@ -42,6 +42,7 @@ No client logins. No public access: everything sits behind Cloudflare Access.
 
 - `deploy/install.sh` on a clean Ubuntu 24.04 VM brings the stack up; the Console opens behind Cloudflare Access.
 - The seeded demo client (`demo_home_textiles`, mock data) shows every screen populated, consistent across screens.
+- A second seeded demo client (`demo_kitchen_studio`, invented lead generation business) shows the Leads, Home, Revenue truth and Campaigns screens and the lead truth check with data.
 - All checks run on schedule against the demo data and raise valid Actions; approve → execute (mock Meta) → measure works end to end.
 - Every adapter's read and write paths pass contract tests against the real engine container or its recorded fixtures.
 - CI green; `docs/HANDOVER.md` written.

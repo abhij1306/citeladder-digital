@@ -51,7 +51,6 @@ export CLIENT_SETTINGS_FILE
 compose=(docker compose --project-name "${project:-citeladder}" --env-file "$versions" --env-file "$env_file"
   -f "$root/deploy/compose.apps.yaml")
 if [[ -n "$(env_get "$env_file" AIRBYTE_LINK_ADDRESS)" ]]; then compose+=(-f "$root/deploy/airbyte/postgres-link.yaml"); fi
-if [[ -z "$(env_get "$env_file" SECRETS_PUBLIC_KEY)" ]]; then compose+=(-f "$root/deploy/console-before-split.yaml"); fi
 
 case "$action" in
   up) cd "$root" && exec "${compose[@]}" up --detach --wait --wait-timeout "${wait_timeout:-1800}" --remove-orphans "$@" ;;

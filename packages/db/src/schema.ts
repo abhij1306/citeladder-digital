@@ -80,7 +80,6 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import { literal, maxBytes, oneOf } from "./sql-checks.ts";
-import { SEALED_PREFIX } from "./sealing.ts";
 
 export const core = pgSchema("core");
 
@@ -400,6 +399,7 @@ export const rawReads = core.table(
 );
 
 export const SECRET_NAME_PATTERN = /^[A-Z][A-Z0-9_]*$/;
+export const SEALED_PREFIX = "v1.";
 
 export const secrets = core.table(
   "secrets",

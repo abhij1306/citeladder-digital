@@ -1,4 +1,4 @@
-import { DEMO_CLIENT_SLUG, monthSchema } from "@citeladder/core";
+import { isDemoClient, monthSchema } from "@citeladder/core";
 import { agencyDetails, clientReport } from "@citeladder/db";
 import { problem } from "@/lib/api";
 import { clientRequest } from "@/lib/insight-api";
@@ -23,7 +23,7 @@ export async function GET(request: Request, context: RouteContext<"/api/c/[clien
       agency,
       summary: report.summary,
       takenOn: report.takenOn,
-      sample: client.id === DEMO_CLIENT_SLUG,
+      sample: isDemoClient(client.id),
       view: reportView(month.data, report),
     },
     process.cwd(),
