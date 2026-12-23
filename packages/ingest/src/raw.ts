@@ -94,6 +94,42 @@ export async function replaceRawStream(
   return records.length;
 }
 
+export async function appendRawVersions(
+  tx: Executor,
+  target: { readonly slug: string; readonly name: RawStreamName; readonly extractedAt: Date },
+  records: readonly RawRecord[],
+): Promise<number> {
+  const { slug, name, extractedAt } = target;
+  await createRawTable(tx, slug, name);
+  await tx.execute(sql`
+    create index if not exists ${sql.identifier(`idx_key_${rawTableName(name)}`)}
+    on ${table(slug, name)} ((_airbyte_meta ->> 'key'), _airbyte_extracted_at desc)
+    where _airbyte_meta ? 'key'
+  `);
+  const at = extractedAt.toISOString();
+  const latest = [...new Map(records.map((record) => [record.key, record])).values()];
+  return chunksOf(latest, RAW_BATCH).reduce<Promise<number>>(async (previous, batch) => {
+    const added = await previous;
+    const values = JSON.stringify(
+      batch.map(({ key, data }) => ({ id: rawId(name, `${key}|${at}|${JSON.stringify(data)}`), key, data })),
+    );
+    const inserted = await tx.execute(sql`
+      insert into ${table(slug, name)} (_airbyte_raw_id, _airbyte_extracted_at, _airbyte_loaded_at, _airbyte_data, _airbyte_meta, _airbyte_generation_id)
+      select r.id, ${at}::timestamptz, now(), r.data, jsonb_build_object('key', r.key), 0
+      from jsonb_to_recordset(${values}::jsonb) as r (id text, key text, data jsonb)
+      left join lateral (
+        select t._airbyte_data as data from ${table(slug, name)} t
+        where t._airbyte_meta ? 'key' and t._airbyte_meta ->> 'key' = r.key
+        order by t._airbyte_extracted_at desc
+        limit 1
+      ) last on true
+      where last.data is distinct from r.data
+      returning 1
+    `);
+    return added + inserted.length;
+  }, Promise.resolve(0));
+}
+
 export async function countRaw(db: Executor, slug: string, name: RawStreamName): Promise<number | null> {
   if (!(await rawTableExists(db, slug, name))) return null;
   const [row] = await db.execute(sql`select count(*) as count from ${table(slug, name)}`);

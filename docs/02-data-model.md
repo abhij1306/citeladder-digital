@@ -5,7 +5,7 @@ One Postgres 16 instance. Schemas:
 | Schema | Holds | Written by |
 | --- | --- | --- |
 | `core` | Tool records: clients, users, connections, Actions, runs | console, worker, actions-mcp |
-| `raw_<client>` | Platform data as ingested (Airbyte table shapes) | Airbyte (prod) / fixture loader (dev) |
+| `raw_<client>` | Platform data as ingested (Airbyte table shapes) | Direct pulls or Airbyte (prod) / fixture loader (dev) |
 | `c_<client>` | Clean, typed tables and views the UI and agents read | worker refresh + engine pulls |
 
 `<client>` is the client slug (`[a-z0-9_]{2,32}`). Creating a client creates both schemas, the role `agent_ro_<client>` (USAGE + SELECT on `c_<client>` only) and default schedules.
@@ -34,7 +34,7 @@ Indexes: `actions(client_id, status, created_at desc)`, unique partial `actions(
 | products | product_id | title, handle, mrp_paise, cost_paise (nullable), stock, status, image_url, url | Shopify + cost sheet |
 | product_returns_90d | product_id | units_sold, units_returned, return_rate | view |
 | campaigns | (platform, campaign_id) | name, objective, status, daily_budget_paise, utm_campaign, coupon_code | Ads + engines |
-| ad_daily | (platform, campaign_id, ad_id, date) | spend_paise, impressions, clicks, platform_orders, platform_revenue_paise, impression_share_lost_budget (Google, nullable) | Ads |
+| ad_daily | (platform, campaign_id, ad_id, date) | spend_paise, impressions, clicks, platform_orders, platform_revenue_paise, platform_leads (Meta `lead` action, nullable), impression_share_lost_budget (Google, nullable) | Ads |
 | creatives | (platform, creative_id) | name, format, channel, first_seen, asset_url | Ads + engines |
 | creative_daily | (platform, creative_id, date) | spend_paise, impressions, clicks, ctr | Ads + engines |
 | order_attribution | order_id | channel, platform, campaign_id, method (`coupon`\|`utm`\|`none`), landing_source (`direct`\|`organic`\|`referral`\|`ai_assistant`\|`email`\|`whatsapp`\|`social`) | match job |
@@ -63,6 +63,12 @@ Clean tables are Drizzle definitions in `packages/db/src/clean-schema.ts`, gener
 
 `core.raw_reads` (migration 0014; client_id, stream, read_to_at, read_to_id, rows_read, read_from_start_at) marks how far `refresh` has read each raw stream. Streams are read in groups: records (orders, customers, products, Meta ad days, Google ad days) with the lookups they use (inventory costs; Meta campaigns, ads and creatives; Google campaign days). A group with no new rows is skipped. Otherwise its lookups are read in full, and its records from the mark, or from the start when a lookup changed. Google ad days are always read in full. A mark is saved only after its rows are written. A stream is read from the start when the number of rows up to the mark no longer matches `rows_read` (late, replaced or deleted rows) and once every 24 hours. To force that for a client, for example after a change to how records are mapped, run `delete from core.raw_reads where client_id = '<client>'`; the next refresh reads everything.
 
+### Directly connected accounts (core)
+
+`core.direct_sources` (migration 0016; client_id, source `shopify`|`facebook_marketing`|`google_ads`, connection_id, auth, non-secret settings, credentials_set_at, last test as steps, pull state and note, lease) holds one account per platform and client. Credentials are sealed in `core.secrets` under the client's names (`SHOPIFY_CLIENT_SECRET_`, `SHOPIFY_ADMIN_TOKEN_`, `META_ACCESS_TOKEN_`, `GOOGLE_ADS_SERVICE_ACCOUNT_`, `GOOGLE_ADS_CLIENT_SECRET_`, `GOOGLE_ADS_REFRESH_TOKEN_` + `<SLUG>`). `core.source_cursors` keeps one resumable position per stream.
+
+`test_source` runs the platform's checks (sign-in, permissions, account, currency, time zone) and starts the first load when they pass. `pull_source` reads for up to `LIMITS.directPullSliceMs`, saves each page with its cursor in one transaction, and continues in a follow-up job; a lease keeps two pulls of one account apart. The first load covers `LIMITS.directBackfillDays`, newest ad days first. Later loads read Shopify records changed since the last one (looking back 3 days once a day) and the last 28 ad days again. Rows are appended to the same raw tables Airbyte fills, and an unchanged record is not written again, so `refresh` reads only what is new. A client's store or ad accounts listed in `AIRBYTE_CONNECTIONS` are never pulled directly.
+
 ### Skills, competitor ads and ad drafts (core)
 
 `core.skills` (skill_key, title, description, inputs_schema, enabled, token_budget, version) mirrors the installed skill folders. `core.skill_runs` (id, client_id, skill_key, inputs, started_by, status `queued`|`running`|`ok`|`failed`|`budget_stopped`, started_at, finished_at, tokens_in, tokens_out, cost_usd_micros, report jsonb, report_md, error); `clients.skill_daily_cap_paise` (default ₹1,500). `actions.skill_run_id` (nullable, composite FK with `client_id`) says a skill raised the Action.
@@ -85,11 +91,21 @@ As built (MP-4, Flipkart and report import): `importReport` (`@citeladder/db`, `
 
 As built (MP-2, Amazon ingestion): `ingest_amazon_sp` skips `Pending` orders (no price yet); `Canceled` orders are stored `voided` with `cancelled_at` = last update. Order lines are numbered by `OrderItemId` order, carry the unit price (item price less promotion, divided by quantity) and the `confirmed` product of the ASIN, or the ASIN itself when the ASIN is not confirmed (a `suggested` match is not used until confirmed). Fees: shipment fee components split by type (`tax`/`GST` → tax on fees, `commission` → commission, FBA/shipping/weight/pick → shipping, the rest → fixed), refund adjustments net into `returns_paise` (a net credit is 0), service fees and product-ads deductions are settlement rows (`settlement_ref` = financial event group id); a fee whose order is not in the warehouse becomes a settlement row until its order arrives (same `fee_id`). Listings are written only for confirmed ASINs: stock = FBA fulfillable + merchant quantity (null when neither is reported), status `out_of_stock` at stock 0, `active` when buyable, `suppressed` with error issues, else `inactive`; images counted from the catalog item; a listing without a B2C offer is stored `inactive` at its list price, and Amazon listings not returned by a run are set `inactive`. Fee ids are stable (`amzn:<order>:<item or adjustment>:<ship|refund>:<posted>`, service fees by a content hash, ads by invoice) and rows sharing an id are summed; a fee already linked to a line keeps its link without refetching order items. Only `ShippingAddress.StateOrRegion` is parsed from orders; buyer fields are never read and restricted data tokens are never requested.
 
+### Leads (lead generation clients)
+
+Clean migration 0007. `leads` (record_source `csv`, lead_ref) holds one row per lead in the client's own records: created_at, stage `new`|`contacted`|`qualified`|`opportunity`|`won`|`lost`, `qualified` (qualified now, or before it was lost; a lead moved back to new or contacted is a correction and stops counting), qualified_at and won_at (null when nobody recorded them and no import saw the change), value_paise (customers only), hashed contact_key, and the source fields it arrived with. `lead_attribution` holds the match, `lead_stage_map` the client's own stage words, `lead_imports` one row per upload.
+
+`importLeads` (`@citeladder/db`) reads a CRM export (at most `LIMITS.leadFileBytes`, `leadRows`). Columns are found by common header names; lead ID, created date and stage are required; dates are day first, in the client's time zone. Columns with names, phone numbers and emails are never read, and a lead ID or source that is an email address or a lead ID column of phone numbers is refused. Any bad cell rejects the whole file and stores only the counts. A stage word nobody has mapped returns `unknown_stages`; the marketer chooses a stage for each and the choice is kept. A later upload updates leads by lead ID and never deletes any.
+
+`matchLeads` (after each import and with `match_orders`) matches every lead: campaign ID, then `utm_campaign`, then an exact campaign name that only one campaign has, then the ad platform alone (paid UTM medium or a CRM label such as "Google Ads") as method `source`, else `none` with an origin. A plain "Facebook" label is social, not an ad.
+
+`v_lead_kpis`, `v_lead_channels` and `v_lead_campaigns` count leads by the local day they were created, and their qualified leads, customers and value by where those same leads stand now, so a recent period keeps improving. Costs divide spend by leads matched to a channel, never by all leads. Claimed leads are Meta's `lead` action (website plus on-Facebook leads) and Google's `conversions`, which counts every conversion action the account optimises for. Over-claimed leads are claimed minus recorded leads from paid platforms, floored at 0, an estimate.
+
 ## Ingestion schedules (worker, Asia/Kolkata)
 
 | Job | Schedule | Lookback | Notes |
 | --- | --- | --- | --- |
-| `ingest_shopify` | hourly :05 | 3 days | Prod: trigger Airbyte sync via its API, then refresh. Dev: fixture loader |
+| `ingest_shopify` | hourly :05 | 3 days | Directly connected store: `pull_source`, then refresh. Listed in `AIRBYTE_CONNECTIONS`: Airbyte sync, then refresh |
 | `ingest_ads` | daily 04:00 | Google 30 d, Meta 28 d | Platforms restate conversions |
 | `pull_engines` | hourly :20 | 2 days | Listmonk, Chatwoot, Twenty, n8n, Postiz via adapters |
 | `pull_citeladder` | Mon 05:00 | latest run + 3 weeks | Topic rates from the CiteLadder visibility API (`CITELADDER_API_BASE`, mock in dev) → `visibility_weekly` |

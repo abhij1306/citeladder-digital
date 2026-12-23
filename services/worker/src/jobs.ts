@@ -8,12 +8,14 @@ import {
   localDate,
   skillRunPayloadSchema,
   zonedMidnight,
+  directSourceJobSchema,
   type AgentRunPayload,
   type CheckKey,
+  type DirectSourceJob,
   type Logger,
 } from "@citeladder/core";
 import type { AdTagger } from "@citeladder/agent-runtime";
-import { cleanTablesFor, contactKeyer, type CleanTables, type Database } from "@citeladder/db";
+import { cleanTablesFor, contactKeyer, matchLeads, type CleanTables, type Database } from "@citeladder/db";
 import {
   INGEST_TARGETS,
   type AirbyteSyncs,
@@ -29,6 +31,14 @@ import { measureAction } from "./actions/measure.ts";
 import { actionJobPayloadSchema } from "./actions/store.ts";
 import { sweepActions, type ActionJob } from "./actions/sweep.ts";
 import type { ExecutionTargetSource } from "./actions/targets.ts";
+import {
+  directProbe,
+  pullSource,
+  startDirectPulls,
+  testSource,
+  type DirectSources,
+  type PullSourceJob,
+} from "./direct-sources.ts";
 import { hasAdData } from "./agents/as-of.ts";
 import { checksNeverRun, runAgentCheck, type AgentDeps } from "./agents/run.ts";
 import { runSkillJob } from "./skills/run.ts";
@@ -58,6 +68,8 @@ export const JOB_NAMES = [
   "ingest_shopify",
   "ingest_ads",
   "ingest_wait",
+  "test_source",
+  "pull_source",
   "pull_engines",
   "pull_citeladder",
   "pull_competitor_ads",
@@ -102,6 +114,13 @@ export type FollowUp =
       readonly payload: { readonly clientId: string; readonly checkKey: CheckKey };
     }
   | { readonly name: "ingest_wait"; readonly jobId: string; readonly delayMs: number; readonly payload: SyncWait }
+  | {
+      readonly name: "pull_source";
+      readonly jobId: string;
+      readonly delayMs: number;
+      readonly payload: PullSourceJob;
+    }
+  | { readonly name: "test_source"; readonly jobId: string; readonly payload: DirectSourceJob }
   | ActionJob;
 export type EnqueueFollowUp = (job: FollowUp) => Promise<void>;
 
@@ -117,6 +136,7 @@ export type JobDeps = {
   readonly db: Database;
   readonly ingestor: Ingestor;
   readonly tracking: SyncTracking;
+  readonly direct: DirectSources | null;
   readonly agents: AgentDeps;
   readonly tagger: AdTagger;
   readonly engineFixtures: EngineFixtureSource;
@@ -154,6 +174,8 @@ function syncWaitJobId(wait: SyncWait): string {
 type IngestRun = ClientRun & { readonly target: IngestTarget };
 
 async function ingest(deps: JobDeps, run: IngestRun): Promise<JobCounts> {
+  const direct = await startDirectPulls(deps, run);
+  if (direct !== null) return direct;
   return deps.tracking.kind === "airbyte"
     ? startSyncs(deps, { run, syncs: deps.tracking.syncs })
     : ingestFixture(deps, run);
@@ -312,7 +334,9 @@ async function pullEngines(deps: JobDeps, run: ClientRun): Promise<JobCounts> {
 }
 
 async function matchThenStartChecks(deps: JobDeps, run: ClientRun): Promise<JobCounts> {
-  const matched = await matchOrders(deps.db, cleanTablesFor(run.clientId), {
+  const tables = cleanTablesFor(run.clientId);
+  const leads = await matchLeads(deps.db, run.clientId);
+  const matched = await matchOrders(deps.db, tables, {
     lookbackDays: MATCH_LOOKBACK_DAYS,
     now: deps.now(),
     all: run.rematchAll,
@@ -329,7 +353,7 @@ async function matchThenStartChecks(deps: JobDeps, run: ClientRun): Promise<JobC
       }),
     ),
   );
-  return { ...matched, firstChecks: first.length };
+  return { ...matched, leads, firstChecks: first.length };
 }
 
 async function runCheck(deps: JobDeps, payload: AgentRunPayload): Promise<JobCounts> {
@@ -356,6 +380,10 @@ async function dispatch(deps: JobDeps, run: ClientRun): Promise<JobCounts> {
       return ingest(deps, { ...run, target: TARGET_OF_JOB[run.name] });
     case "ingest_wait":
       return waitForSyncs(deps, run);
+    case "test_source":
+      return testSource(deps, { id: run.id, job: directSourceJobSchema.parse(run.payload) });
+    case "pull_source":
+      return pullSource(deps, run);
     case "pull_engines":
       return pullEngines(deps, run);
     case "pull_citeladder":
@@ -371,7 +399,10 @@ async function dispatch(deps: JobDeps, run: ClientRun): Promise<JobCounts> {
         now: deps.now(),
       });
     case "check_connections":
-      return checkConnections({ db: deps.db, probe: deps.writers.connectionProbe, now: deps.now }, run.clientId);
+      return checkConnections(
+        { db: deps.db, probe: directProbe({ ...deps, probe: deps.writers.connectionProbe }), now: deps.now },
+        run.clientId,
+      );
     case "refresh":
       return refresh(deps, run);
     case "match_orders":

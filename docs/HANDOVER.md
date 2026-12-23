@@ -126,7 +126,7 @@ Visible design or product choices recorded as "proposed, needs owner". Each work
 The full list is in [`known-limits.md`](known-limits.md). The main items:
 
 - Checks and skills have not run against a live model (no public MCP URLs in the build); instructions are untuned. Ad writers pass live.
-- The platform MCP gateway and the Airbyte path have run only against mock or recorded APIs. Connect one test client per platform and approve one Action per channel before real clients.
+- The platform MCP gateway, direct pulls and the Airbyte path have run only against mock or recorded APIs. Connect one test client per platform and approve one Action per channel before real clients.
 - Nothing writes segment AI notes; GA4 has no reader for `ai_referrals_daily` yet.
 - Deferred features: contact search, report export, generator settings screen, job history page, per-skill on/off switch, video ads, editing a launch while in review.
 - Marketplaces (Amazon, Flipkart, quick commerce) shipped as M7; the operator should start the Amazon SP-API and Ads API registrations early.
