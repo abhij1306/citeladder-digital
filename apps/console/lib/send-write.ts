@@ -1,38 +1,17 @@
 import { engineAnswerSchema, type EngineAnswer } from "@citeladder/core";
-import { z } from "zod";
+import { notSentText, requestJson, type SendFailure } from "./send-json";
 
 export type Notice = { readonly tone: "done" | "problem"; readonly text: string };
 
-const problemSchema = z.object({ error: z.object({ fields: z.array(z.string()).default([]) }) });
-
-export type Sent =
-  | { readonly kind: "outcome"; readonly outcome: EngineAnswer }
-  | { readonly kind: "invalid"; readonly fields: readonly string[] }
-  | { readonly kind: "failed" };
+export type Sent = { readonly kind: "outcome"; readonly outcome: EngineAnswer } | SendFailure;
 
 export async function sendWrite(request: {
   readonly url: string;
   readonly method: "POST" | "PATCH";
   readonly body: unknown;
 }): Promise<Sent> {
-  try {
-    const response = await fetch(request.url, {
-      method: request.method,
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(request.body),
-    });
-    const json: unknown = await response.json().catch(() => undefined);
-    if (!response.ok) {
-      const problem = problemSchema.safeParse(json);
-      return problem.success && response.status === 400
-        ? { kind: "invalid", fields: problem.data.error.fields }
-        : { kind: "failed" };
-    }
-    const parsed = engineAnswerSchema.safeParse(json);
-    return parsed.success ? { kind: "outcome", outcome: parsed.data.outcome } : { kind: "failed" };
-  } catch {
-    return { kind: "failed" };
-  }
+  const answer = await requestJson(request, engineAnswerSchema);
+  return answer.kind === "ok" ? { kind: "outcome", outcome: answer.data.outcome } : answer;
 }
 
 function problemText(outcome: Exclude<EngineAnswer, { kind: "applied" | "unchanged" | "queued" }>, engine: string) {
@@ -86,11 +65,26 @@ export function keyForChange(held: HeldKey, change: unknown): HeldKey {
 }
 
 export function awaitsWorker(sent: Sent): boolean {
-  return sent.kind === "failed" || (sent.kind === "outcome" && ["queued", "unavailable"].includes(sent.outcome.kind));
+  switch (sent.kind) {
+    case "failed":
+      return true;
+    case "rejected":
+      return sent.code !== "invalid";
+    case "outcome":
+      return sent.outcome.kind === "queued" || sent.outcome.kind === "unavailable";
+    default: {
+      const unreachable: never = sent;
+      return unreachable;
+    }
+  }
 }
 
 export function queuedText(engine: string): string {
   return `The worker is still applying this in ${engine}. Reload in a minute to see it.`;
 }
 
-export const SEND_FAILED = "The change was not sent. Check your connection and try again.";
+const SEND_FAILED = "The change was not sent. Check your connection and try again.";
+
+export function writeFailureText(failure: SendFailure): string {
+  return notSentText(failure, SEND_FAILED);
+}

@@ -22,6 +22,7 @@ import { ChevronDown } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { draftCreatedSchema, formText } from "@/lib/ad-drafts";
+import { notSentText, postJson } from "@/lib/send-json";
 
 export type NewDraftProps = {
   readonly clientId: string;
@@ -33,6 +34,7 @@ export type NewDraftProps = {
 };
 
 const NONE = "";
+const NOT_SAVED = "The draft was not saved. Check your connection and try again.";
 
 function Pick({
   label,
@@ -95,25 +97,24 @@ function DraftForm({ clientId, campaigns, products, brief, briefActionId }: Read
       return;
     }
     setBusy(true);
-    const response = await fetch(`/api/c/${clientId}/ad-drafts`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
+    const created = await postJson(
+      `/api/c/${clientId}/ad-drafts`,
+      {
         brief: text,
         product_id: product === NONE ? null : product,
         campaign_ref: campaign,
         ad_set_id: adSet,
         placement,
         brief_action_id: briefActionId ?? null,
-      }),
-    }).catch(() => null);
-    const created = draftCreatedSchema.safeParse(await response?.json().catch(() => undefined));
-    if (response?.ok === true && created.success) {
+      },
+      draftCreatedSchema,
+    );
+    if (created.kind === "ok") {
       router.push(`/c/${clientId}/creatives/drafts/${created.data.id}`);
       return;
     }
     setBusy(false);
-    setErrors({ send: "The draft was not saved. Check your connection and try again." });
+    setErrors({ send: notSentText(created, NOT_SAVED) });
   };
   return (
     <form noValidate onSubmit={submit} className="flex flex-col gap-4">

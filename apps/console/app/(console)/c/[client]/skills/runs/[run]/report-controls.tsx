@@ -34,8 +34,8 @@ export function RetryRun({ clientId, skillKey, inputs }: Readonly<RetryProps>) {
     setProblem(undefined);
     const outcome = await startRun(`/api/c/${clientId}/skills/${skillKey}/runs`, inputs);
     setBusy(false);
-    if (outcome !== undefined && "run_id" in outcome) {
-      router.push(reportPath(clientId, outcome.run_id));
+    if (outcome.kind === "ok") {
+      router.push(reportPath(clientId, outcome.data.run_id));
       return;
     }
     setProblem(refusalText(outcome));

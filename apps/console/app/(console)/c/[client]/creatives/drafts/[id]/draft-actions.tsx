@@ -6,26 +6,12 @@ import { useRouter } from "next/navigation";
 import { useState, type ChangeEvent, type FormEvent } from "react";
 import type { z } from "zod";
 import { copyOutcomeSchema, formText, generateOutcomeSchema } from "@/lib/ad-drafts";
-import { failureText, sendJson } from "@/lib/send-json";
+import { failureText, notSentText, postJson, sendJson, type Answer } from "@/lib/send-json";
 
 type Scope = { readonly clientId: string; readonly draftId: string };
 
 const base = (scope: Scope) => `/api/c/${scope.clientId}/ad-drafts/${scope.draftId}`;
 const NOT_SENT = "The request was not sent. Check your connection and try again.";
-
-async function postFor<S extends z.ZodType>(url: string, body: unknown, schema: S): Promise<z.output<S> | null> {
-  try {
-    const response = await fetch(url, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    const parsed = schema.safeParse(await response.json().catch(() => undefined));
-    return response.ok && parsed.success ? parsed.data : null;
-  } catch {
-    return null;
-  }
-}
 
 function Said({ text, alert }: Readonly<{ text: string | null; alert: boolean }>) {
   if (text === null) return null;
@@ -38,6 +24,15 @@ function Said({ text, alert }: Readonly<{ text: string | null; alert: boolean }>
 
 type Message = { readonly text: string; readonly alert: boolean } | null;
 
+function copyMessage(answer: Answer<z.output<typeof copyOutcomeSchema>>): Message {
+  if (answer.kind !== "ok") return { text: notSentText(answer, NOT_SENT), alert: true };
+  const { outcome } = answer.data;
+  if (outcome.kind === "failed") return { text: outcome.reason, alert: true };
+  return outcome.kind === "pending"
+    ? { text: "The copy is still being written. Reload the page in a minute.", alert: false }
+    : null;
+}
+
 export function WriteCopy({ scope, again }: Readonly<{ scope: Scope; again: boolean }>) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -45,13 +40,9 @@ export function WriteCopy({ scope, again }: Readonly<{ scope: Scope; again: bool
   const write = async () => {
     setBusy(true);
     setMessage(null);
-    const answer = await postFor(`${base(scope)}/copy`, {}, copyOutcomeSchema);
+    const answer = await postJson(`${base(scope)}/copy`, {}, copyOutcomeSchema);
     setBusy(false);
-    const outcome = answer?.outcome;
-    if (outcome?.kind === "failed") setMessage({ text: outcome.reason, alert: true });
-    else if (outcome?.kind === "pending")
-      setMessage({ text: "The copy is still being written. Reload the page in a minute.", alert: false });
-    else if (outcome === undefined) setMessage({ text: NOT_SENT, alert: true });
+    setMessage(copyMessage(answer));
     router.refresh();
   };
   const idle = again ? "Write new variants" : "Write copy with AI";
@@ -124,10 +115,10 @@ export function UploadVisual({ scope }: Readonly<{ scope: Scope }>) {
   );
 }
 
-function generateMessage(outcome: z.output<typeof generateOutcomeSchema>["outcome"] | undefined): Message {
-  switch (outcome?.kind) {
-    case undefined:
-      return { text: NOT_SENT, alert: true };
+function generateMessage(answer: Answer<z.output<typeof generateOutcomeSchema>>): Message {
+  if (answer.kind !== "ok") return { text: notSentText(answer, NOT_SENT), alert: true };
+  const { outcome } = answer.data;
+  switch (outcome.kind) {
     case "generated":
       return {
         text:
@@ -160,9 +151,9 @@ export function Generate({ scope, disabled }: Readonly<{ scope: Scope; disabled:
     const note = formText(new FormData(event.currentTarget), "note");
     setBusy(true);
     setMessage(null);
-    const answer = await postFor(`${base(scope)}/generate`, { note }, generateOutcomeSchema);
+    const answer = await postJson(`${base(scope)}/generate`, { note }, generateOutcomeSchema);
     setBusy(false);
-    setMessage(generateMessage(answer?.outcome));
+    setMessage(generateMessage(answer));
     router.refresh();
   };
   return (

@@ -15,17 +15,14 @@ import {
   Text,
 } from "@citeladder/ui";
 import { ChevronDown, ExternalLink, MoreHorizontal } from "lucide-react";
-import { engineAnswerSchema, type EngineAnswer } from "@citeladder/core";
+import type { EngineAnswer } from "@citeladder/core";
 import { useRef, useState, type FormEvent } from "react";
-import { z } from "zod";
 import type { RowMenu } from "@/lib/campaigns";
-import { freshKey, keyForChange, queuedText, type HeldKey } from "@/lib/send-write";
+import { freshKey, keyForChange, queuedText, sendWrite, writeFailureText, type HeldKey } from "@/lib/send-write";
 
 const VERBS = ["schedule", "pause", "test"] as const;
 type Verb = (typeof VERBS)[number];
 type CampaignTarget = { readonly ref: string; readonly name: string };
-
-const problemSchema = z.object({ error: z.object({ fields: z.array(z.string()).default([]) }) });
 
 type Sent =
   | { readonly kind: "done" }
@@ -33,7 +30,6 @@ type Sent =
   | { readonly kind: "notice"; readonly text: string }
   | { readonly kind: "waiting"; readonly text: string };
 
-const FAILED = "The change was not sent. Check your connection and try again.";
 const DONE = "Listmonk has the change. This table shows it after the next engine sync.";
 
 type VerbCopy = { readonly item: string; readonly title: string; readonly submit: string; readonly invalid: string };
@@ -55,24 +51,11 @@ const copy: Record<Verb, VerbCopy> = {
 };
 
 async function sendChange(url: string, body: unknown, verb: Verb): Promise<Sent> {
-  try {
-    const response = await fetch(url, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    const json: unknown = await response.json().catch(() => undefined);
-    if (!response.ok) {
-      const fields = problemSchema.safeParse(json);
-      return fields.success && fields.data.error.fields.length > 0
-        ? { kind: "field", text: copy[verb].invalid }
-        : { kind: "waiting", text: FAILED };
-    }
-    const parsed = engineAnswerSchema.safeParse(json);
-    return parsed.success ? outcomeText(parsed.data.outcome) : { kind: "waiting", text: FAILED };
-  } catch {
-    return { kind: "waiting", text: FAILED };
-  }
+  const sent = await sendWrite({ url, method: "POST", body });
+  if (sent.kind === "outcome") return outcomeText(sent.outcome);
+  return sent.kind === "rejected" && sent.fields.length > 0
+    ? { kind: "field", text: copy[verb].invalid }
+    : { kind: "waiting", text: writeFailureText(sent) };
 }
 
 function outcomeText(outcome: EngineAnswer): Sent {

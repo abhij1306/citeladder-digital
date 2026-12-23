@@ -85,12 +85,12 @@ describe("skill run view", () => {
 
 describe("refusalText", () => {
   it("names the server's reason for not starting a run", () => {
-    expect(refusalText(undefined)).toBe(NOT_SENT);
-    expect(refusalText({ error: { code: "unavailable", fields: [] } })).toBe(
+    expect(refusalText({ kind: "failed" })).toBe(NOT_SENT);
+    expect(refusalText({ kind: "rejected", code: "unavailable", fields: [] })).toBe(
       "The job queue did not answer, so nothing was queued. Try again in a minute.",
     );
-    expect(
-      refusalText({ error: { code: "conflict" }, refused: { reason: "daily_cap", message: "Cap reached." } }),
-    ).toBe("Cap reached.");
+    expect(refusalText({ kind: "rejected", code: "conflict", fields: [], reason: "Cap reached." })).toBe(
+      "Cap reached.",
+    );
   });
 });
