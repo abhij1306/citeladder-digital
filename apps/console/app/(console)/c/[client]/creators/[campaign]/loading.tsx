@@ -6,7 +6,7 @@ export default function CreatorCampaignLoading() {
     <PageFrame busy label="Loading the creator campaign" header={<PageHeader title="Creator campaign" />}>
       <KpiSkeleton />
       <ListCardSkeleton rows={2} />
-      <TableCardSkeleton rows={3} columns={8} />
+      <TableCardSkeleton rows={3} columns={9} />
       <TableCardSkeleton rows={4} columns={5} />
     </PageFrame>
   );

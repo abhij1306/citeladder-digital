@@ -148,6 +148,13 @@
       "when": 1798044913626,
       "tag": "0020_competitor_ad_tagged_at",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1798045817715,
+      "tag": "0021_creator_scripts_and_ads",
+      "breakpoints": true
     }
   ]
 }

@@ -21,6 +21,7 @@ import {
 import { and, asc, count, desc, eq, gte, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "./connection.ts";
+import { creatorAdAssets } from "./creator-schema.ts";
 import { cleanObject } from "./insights.ts";
 import { adAssets, adDraftItems, adDrafts, auditLog, clients, competitors, mediaGenerator } from "./schema.ts";
 
@@ -260,7 +261,12 @@ export type GenerationCap = { readonly config: MediaGeneratorConfig; readonly at
 
 export function insertAdAssets(
   db: Database,
-  input: DraftScope & { readonly actor: Actor; readonly assets: readonly NewAdAsset[]; readonly cap?: GenerationCap },
+  input: DraftScope & {
+    readonly actor: Actor;
+    readonly assets: readonly NewAdAsset[];
+    readonly cap?: GenerationCap;
+    readonly deliverableId?: string;
+  },
 ): Promise<"saved" | "full" | "capped"> {
   if (input.assets.length === 0) return Promise.resolve("saved");
   return db.transaction(async (tx) => {
@@ -300,6 +306,12 @@ export function insertAdAssets(
             }),
       })),
     );
+    const { clientId, deliverableId } = input;
+    if (deliverableId !== undefined) {
+      await tx
+        .insert(creatorAdAssets)
+        .values(input.assets.map((asset) => ({ clientId, assetId: asset.id, deliverableId })));
+    }
     await tx
       .update(adDrafts)
       .set({ updatedAt: sql`now()` })

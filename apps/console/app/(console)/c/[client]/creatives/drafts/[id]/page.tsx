@@ -1,11 +1,13 @@
 import { COPY_FIELD_NAMES, COPY_FIELDS, type CopyVariants } from "@citeladder/core";
 import {
   adDraftById,
+  creatorVisuals,
   draftChoices,
   generationUsage,
   mediaGeneratorConfig,
   type AdAssetRow,
   type AdDraftDetail,
+  type CreatorVisual,
 } from "@citeladder/db";
 import {
   Badge,
@@ -37,6 +39,7 @@ import {
   rsaExport,
 } from "@/lib/ad-drafts";
 import { requireClient } from "@/lib/clients";
+import { rightsText } from "@/lib/creators";
 import { database } from "@/lib/db";
 import { AddAd, AssetDecision, Generate, SendForApproval, WriteCopy, type VisualOption } from "./draft-actions";
 import { UploadCover, UploadVisual } from "./upload-visual";
@@ -111,7 +114,14 @@ function visualLabel(assets: readonly AdAssetRow[], id: string): string {
   return `Visual ${assets.findIndex((asset) => asset.id === id) + 1}`;
 }
 
-function AssetTile({ asset, scope, label }: Readonly<{ asset: AdAssetRow; scope: Scope; label: string }>) {
+type TileProps = {
+  readonly asset: AdAssetRow;
+  readonly scope: Scope;
+  readonly label: string;
+  readonly from: CreatorVisual | undefined;
+};
+
+function AssetTile({ asset, scope, label, from }: Readonly<TileProps>) {
   const src = `/api/c/${scope.clientId}/ad-drafts/${scope.draftId}/assets/${asset.id}`;
   const pending = asset.origin === "generated" && !asset.accepted && !asset.discarded;
   return (
@@ -133,6 +143,11 @@ function AssetTile({ asset, scope, label }: Readonly<{ asset: AdAssetRow; scope:
         <Text variant="label">{label}</Text>
         {asset.origin === "generated" ? <Badge tone="ai">AI-generated</Badge> : <Badge tone="neutral">Uploaded</Badge>}
       </div>
+      {from === undefined ? null : (
+        <Text variant="caption" tone="secondary" className="[overflow-wrap:anywhere]">
+          {`From ${from.creator}. ${rightsText(from.rights)}`}
+        </Text>
+      )}
       {asset.origin === "generated" ? (
         <Text variant="caption" tone="secondary" className="[overflow-wrap:anywhere]" title={asset.prompt ?? undefined}>
           {asset.model}
@@ -170,7 +185,13 @@ function VisualsCard({
   draft,
   scope,
   generator,
-}: Readonly<{ draft: AdDraftDetail; scope: Scope; generator: GeneratorView }>) {
+  creatorContent,
+}: Readonly<{
+  draft: AdDraftDetail;
+  scope: Scope;
+  generator: GeneratorView;
+  creatorContent: ReadonlyMap<string, CreatorVisual>;
+}>) {
   return (
     <Card aria-labelledby="draft-visuals">
       <CardHeader
@@ -186,7 +207,13 @@ function VisualsCard({
         ) : (
           <ul className="m-0 grid list-none grid-cols-2 gap-4 p-0 sm:grid-cols-4 lg:grid-cols-6">
             {draft.assets.map((asset) => (
-              <AssetTile key={asset.id} asset={asset} scope={scope} label={visualLabel(draft.assets, asset.id)} />
+              <AssetTile
+                key={asset.id}
+                asset={asset}
+                scope={scope}
+                label={visualLabel(draft.assets, asset.id)}
+                from={creatorContent.get(asset.id)}
+              />
             ))}
           </ul>
         )}
@@ -282,10 +309,11 @@ export default async function AdDraftPage({ params }: Readonly<PageProps<"/c/[cl
   const db = database();
   const draft = parsed.success ? await adDraftById(db, { clientId: client.id, draftId: parsed.data }) : null;
   if (draft === null) notFound();
-  const [config, usage, choices] = await Promise.all([
+  const [config, usage, choices, creatorContent] = await Promise.all([
     mediaGeneratorConfig(db),
     generationUsage(db, { clientId: client.id, at: new Date() }),
     draftChoices(db, client.id),
+    creatorVisuals(db, { clientId: client.id, draftId: draft.id }),
   ]);
   const scope = { clientId: client.id, draftId: draft.id };
   const product = choices.products.find((row) => row.id === draft.brief.product_id);
@@ -343,7 +371,12 @@ export default async function AdDraftPage({ params }: Readonly<PageProps<"/c/[cl
           <CopyBody draft={draft} />
         </CardBody>
       </Card>
-      <VisualsCard draft={draft} scope={scope} generator={generatorView(config, usage)} />
+      <VisualsCard
+        draft={draft}
+        scope={scope}
+        generator={generatorView(config, usage)}
+        creatorContent={creatorContent}
+      />
       <AdsCard draft={draft} scope={scope} defaultUrl={product?.url ?? ""} />
     </PageFrame>
   );

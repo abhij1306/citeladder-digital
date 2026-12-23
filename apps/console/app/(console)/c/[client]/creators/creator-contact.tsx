@@ -1,7 +1,7 @@
 "use client";
 
 import { creatorContactSchema, type CreatorContact } from "@citeladder/core";
-import { Button, Dialog, DialogContent, DialogTrigger, Field, Text } from "@citeladder/ui";
+import { Absence, Button, Dialog, DialogContent, DialogTrigger, Field, Text } from "@citeladder/ui";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { z } from "zod";
@@ -62,13 +62,13 @@ function SavedContact({ clientId, creator, admin }: Readonly<Omit<Props, "access
             Email
           </Text>
           <Text as="dd" className="m-0 min-w-0 [overflow-wrap:anywhere]">
-            {shown.email ?? "Not set"}
+            {shown.email ?? <Absence reason="not_set" spelled />}
           </Text>
           <Text as="dt" tone="secondary">
             Phone
           </Text>
           <Text as="dd" className="m-0">
-            {shown.phone ?? "Not set"}
+            {shown.phone ?? <Absence reason="not_set" spelled />}
           </Text>
         </dl>
       )}

@@ -3,7 +3,6 @@ import {
   changeableFrom,
   LIMITS,
   UPLOADABLE_STATUSES,
-  usageRightsSchema,
   type BookingTerms,
   type CreatorCampaignKind,
   type CreatorPayment,
@@ -16,10 +15,11 @@ import {
   type NewDeliverable,
   type UsageRights,
 } from "@citeladder/core";
-import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import type { Actor } from "./ad-drafts.ts";
 import type { Database } from "./connection.ts";
+import { launchedAds, storedRights } from "./creator-ads.ts";
 import { creatorBookings, creatorCampaigns, creatorDeliverables, creators } from "./creator-schema.ts";
 import { pgErrorCode } from "./errors.ts";
 import { cleanObject } from "./insights.ts";
@@ -294,6 +294,7 @@ function moveDeliverable(
   input: DeliverableScope,
   move: {
     readonly from: readonly DeliverableStatus[];
+    readonly seen?: SQL;
     readonly values: DeliverableValues;
     readonly verb: string;
     readonly payload: Readonly<Record<string, unknown>>;
@@ -309,6 +310,7 @@ function moveDeliverable(
             eq(creatorDeliverables.clientId, input.clientId),
             eq(creatorDeliverables.id, input.deliverableId),
             inArray(creatorDeliverables.status, [...move.from]),
+            move.seen,
           ),
         )
         .returning({ id: creatorDeliverables.id });
@@ -317,12 +319,19 @@ function moveDeliverable(
   );
 }
 
+function sameContent(seen: Extract<DeliverableChange, { kind: "approve" }>["seen"]): SQL {
+  return sql`${creatorDeliverables.assetRef} is not distinct from ${seen.asset_ref}
+    and ${creatorDeliverables.postUrl} is not distinct from ${seen.post_url}`;
+}
+
 export function changeDeliverable(
   db: Database,
   input: DeliverableScope & { readonly change: DeliverableChange },
 ): Promise<Saved> {
+  const { change } = input;
   return moveDeliverable(db, input, {
-    from: changeableFrom(input.change.kind),
+    from: changeableFrom(change.kind),
+    ...(change.kind === "approve" ? { seen: sameContent(change.seen) } : {}),
     values: changeValues(input.change, input.actor),
     verb: `creator_deliverable.${input.change.kind}`,
     payload: input.change,
@@ -485,6 +494,7 @@ export type DeliverableRow = {
   readonly assetRef: string | null;
   readonly feedback: string | null;
   readonly rights: UsageRights;
+  readonly liveAds: number;
 };
 
 export type CreatorBoard = {
@@ -495,16 +505,8 @@ export type CreatorBoard = {
   readonly sales: BookingSales;
 };
 
-function storedRights(row: typeof creatorDeliverables.$inferSelect): UsageRights {
-  return usageRightsSchema.parse(
-    row.rightsKind === "none"
-      ? { kind: "none" }
-      : { kind: row.rightsKind, starts_on: row.rightsStartsOn, ends_on: row.rightsEndsOn, proof: row.rightsProof },
-  );
-}
-
 export async function creatorBoard(db: Database, scope: SalesScope): Promise<CreatorBoard> {
-  const [people, campaigns, bookings, deliverables, sales] = await Promise.all([
+  const [people, campaigns, bookings, deliverables, sales, live] = await Promise.all([
     db
       .select()
       .from(creators)
@@ -530,6 +532,7 @@ export async function creatorBoard(db: Database, scope: SalesScope): Promise<Cre
       .orderBy(desc(creatorDeliverables.dueOn), asc(creatorDeliverables.id))
       .limit(LIMITS.creatorDeliverableRows),
     creatorSales(db, scope),
+    launchedAds(db, scope.clientId),
   ]);
   return {
     creators: people.map((row) => ({
@@ -571,6 +574,7 @@ export async function creatorBoard(db: Database, scope: SalesScope): Promise<Cre
       assetRef: row.assetRef,
       feedback: row.feedback,
       rights: storedRights(row),
+      liveAds: live.get(row.id) ?? 0,
     })),
     sales,
   };

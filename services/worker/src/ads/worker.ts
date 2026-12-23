@@ -4,8 +4,11 @@ import {
   AD_QUEUE,
   adCopyPayloadSchema,
   adGeneratePayloadSchema,
+  CREATOR_SCRIPT_JOB,
+  creatorScriptPayloadSchema,
   type AdCopyResult,
   type AdGenerateResult,
+  type CreatorScriptResult,
   type Logger,
 } from "@citeladder/core";
 import { assetStoreFromEnv } from "@citeladder/adapters/asset-store";
@@ -13,17 +16,20 @@ import { createAdWriter, type AgentRuntime, type WriterRunRecord } from "@citela
 import { loadSecret, schema, type Database } from "@citeladder/db";
 import { Worker, type ConnectionOptions } from "bullmq";
 import { boxFromEnv } from "../secret-env.ts";
+import { runCreatorScript } from "./creator-script.ts";
 import { runAdCopy, runAdGenerate, type AdJobDeps } from "./jobs.ts";
 
 export function runAdJob(
   deps: AdJobDeps,
   job: { readonly name: string; readonly data: unknown },
-): Promise<AdCopyResult | AdGenerateResult> {
+): Promise<AdCopyResult | AdGenerateResult | CreatorScriptResult> {
   switch (job.name) {
     case AD_COPY_JOB:
       return runAdCopy(deps, adCopyPayloadSchema.parse(job.data));
     case AD_GENERATE_JOB:
       return runAdGenerate(deps, adGeneratePayloadSchema.parse(job.data));
+    case CREATOR_SCRIPT_JOB:
+      return runCreatorScript(deps, creatorScriptPayloadSchema.parse(job.data));
     default:
       throw new Error(`unknown ad job ${job.name}`);
   }

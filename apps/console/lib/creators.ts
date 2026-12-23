@@ -78,11 +78,14 @@ export type DeliverableView = {
   readonly late: boolean;
   readonly status: DeliverableStatus;
   readonly postUrl: string | null;
+  readonly assetRef: string | null;
   readonly posted: string | null;
   readonly feedback: string | null;
   readonly file: { readonly kind: "image" | "video"; readonly src: string } | null;
   readonly rights: UsageRights;
   readonly ads: AdRights;
+  readonly usable: boolean;
+  readonly liveAds: number;
 };
 
 export type AttentionItem = { readonly key: string; readonly campaignId: string; readonly text: string };
@@ -181,7 +184,9 @@ function bookingNotes(board: CreatorBoard, row: BookingRow): readonly string[] {
   ];
 }
 
-export function bookingViews(board: CreatorBoard, campaignId: string, today: string): readonly BookingView[] {
+type CampaignDay = { readonly campaignId: string; readonly today: string };
+
+export function bookingViews(board: CreatorBoard, { campaignId, today }: CampaignDay): readonly BookingView[] {
   const people = new Map(board.creators.map((row) => [row.id, row]));
   return board.bookings
     .filter((row) => row.campaignId === campaignId)
@@ -234,6 +239,7 @@ export function deliverableViews(
       late: isLate(row, scope.today),
       status: row.status,
       postUrl: row.postUrl,
+      assetRef: row.assetRef,
       posted: row.postedOn === null ? null : formatLocalDate(row.postedOn),
       feedback: row.feedback,
       file:
@@ -245,6 +251,11 @@ export function deliverableViews(
             },
       rights: row.rights,
       ads: adRights(row.rights, scope.today),
+      usable:
+        row.assetRef !== null &&
+        (row.status === "approved" || row.status === "posted") &&
+        adRights(row.rights, scope.today).kind === "allowed",
+      liveAds: row.liveAds,
     }));
 }
 
@@ -265,10 +276,24 @@ export function rightsText(ads: AdRights): string {
   }
 }
 
-function attentionText(row: DeliverableRow, creator: string, today: string): string | null {
+export function liveAdsText(count: number): string {
+  return count === 1 ? "1 ad was launched" : `${formatCount(count)} ads were launched`;
+}
+
+function lowerFirst(text: string): string {
+  return `${text.charAt(0).toLowerCase()}${text.slice(1)}`;
+}
+
+function attentionText(
+  row: DeliverableRow,
+  { creator, today }: { readonly creator: string; readonly today: string },
+): string | null {
   if (row.status === "submitted") return `${creator}: approve the ${noun(row)}`;
   if (isLate(row, today)) return `${creator}: the ${noun(row)} was due ${formatLocalDate(row.dueOn)}`;
   const ads = adRights(row.rights, today);
+  if (row.liveAds > 0 && ads.kind !== "allowed") {
+    return `${creator}: ${lowerFirst(rightsText(ads))} for the ${noun(row)}, but ${liveAdsText(row.liveAds)} with it. Pause them in Meta`;
+  }
   if (ads.kind === "expired") {
     return `${creator}: ad rights for the ${noun(row)} ended ${formatLocalDate(ads.endedOn)}`;
   }
@@ -283,12 +308,15 @@ export function attention(board: CreatorBoard, today: string): readonly Attentio
   return board.deliverables.flatMap((row) => {
     const booking = bookings.get(row.bookingId);
     if (booking === undefined) return [];
-    const text = attentionText(row, names.get(booking.creatorId) ?? "Removed creator", today);
+    const text = attentionText(row, { creator: names.get(booking.creatorId) ?? "Removed creator", today });
     return text === null ? [] : [{ key: row.id, campaignId: booking.campaignId, text }];
   });
 }
 
-export function campaignFigures(board: CreatorBoard, today: string, campaignId?: string): readonly Figure[] {
+export function campaignFigures(
+  board: CreatorBoard,
+  { today, campaignId }: { readonly today: string; readonly campaignId?: string },
+): readonly Figure[] {
   const bookings = board.bookings.filter((row) => campaignId === undefined || row.campaignId === campaignId);
   const tally = tallyOf(board, bookings, today);
   const sales = salesView(board, tally);

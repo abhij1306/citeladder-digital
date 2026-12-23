@@ -26,12 +26,14 @@ import {
   Text,
   TextAreaField,
   type BadgeTone,
+  textClass,
 } from "@citeladder/ui";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type ChangeEvent, type ReactNode } from "react";
 import { z } from "zod";
 import { optionalText, SendForm, textValue, type SendFormProps } from "@/components/send-form";
-import { DELIVERABLE_STATUS_VIEW, rightsText, type DeliverableView } from "@/lib/creators";
+import { DELIVERABLE_STATUS_VIEW, liveAdsText, rightsText, type DeliverableView } from "@/lib/creators";
 import { failureText, sendFile } from "@/lib/send-json";
 
 const ACCEPTED_TYPES = "image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm";
@@ -62,6 +64,54 @@ const MESSAGES = {
 
 function rightsTone(ads: AdRights): BadgeTone {
   return ads.kind === "allowed" && ads.expiring ? "warning" : RIGHTS_TONE[ads.kind];
+}
+
+export type DraftChoice = { readonly id: string; readonly title: string };
+
+const draftSchema = z.object({ draft_id: z.uuid() });
+
+function UseInAd({ clientId, row, drafts }: Readonly<Panel & { drafts: readonly DraftChoice[] }>) {
+  const router = useRouter();
+  if (drafts.length === 0) {
+    return (
+      <Section title="Use in an ad">
+        <Text as="p" className="m-0">
+          There is no open ad draft for this client. Start one on Creatives, then come back here.
+        </Text>
+        <Button asChild className="self-start">
+          <Link href={`/c/${clientId}/creatives`}>Open Creatives</Link>
+        </Button>
+      </Section>
+    );
+  }
+  return (
+    <Section title="Use in an ad">
+      <SendForm
+        request={{ url: `/api/c/${clientId}/creator-deliverables/${row.id}/ad`, method: "POST" }}
+        schema={draftSchema}
+        messages={{ draft_id: "Choose an ad draft." }}
+        submitLabel="Add to ad draft"
+        onSaved={(id) => router.push(`/c/${clientId}/creatives/drafts/${id}`)}
+        read={(form) => ({ draft_id: textValue(form, "draft_id") })}
+      >
+        {(errors) => (
+          <SelectField id="ad-draft" name="draft_id" label="Ad draft" defaultValue="" error={errors["draft_id"]}>
+            <option value="" disabled>
+              Choose an ad draft
+            </option>
+            {drafts.map((draft) => (
+              <option key={draft.id} value={draft.id}>
+                {draft.title}
+              </option>
+            ))}
+          </SelectField>
+        )}
+      </SendForm>
+      <Text as="p" variant="caption" tone="secondary" className="m-0">
+        The rights are checked again when the ad is sent for approval and when it launches.
+      </Text>
+    </Section>
+  );
 }
 
 type Panel = { readonly clientId: string; readonly row: DeliverableView };
@@ -185,11 +235,15 @@ function ReviewContent({ clientId, row }: Readonly<Panel>) {
         row={row}
         submitLabel="Approve"
         cancel={<Button onClick={() => setChanging(true)}>Request changes</Button>}
-        read={(form) => ({ kind: "approve", disclosure_checked: form.get("disclosure_checked") === "yes" })}
+        read={(form) => ({
+          kind: "approve",
+          disclosure_checked: form.get("disclosure_checked") === "yes",
+          seen: { asset_ref: row.assetRef, post_url: row.postUrl },
+        })}
       >
         {(errors) => (
           <div className="flex flex-col gap-1">
-            <label className="flex min-w-0 items-start gap-2 text-sm leading-5">
+            <label className={`${textClass("body")} flex min-w-0 items-start gap-2`}>
               <input
                 type="checkbox"
                 name="disclosure_checked"
@@ -276,6 +330,11 @@ function Rights({ clientId, row, today }: Readonly<Panel & { today: string }>) {
       <Section title="Usage rights">
         <div className="flex min-w-0 flex-col items-start gap-2">
           <Badge tone={rightsTone(row.ads)}>{rightsText(row.ads)}</Badge>
+          {row.liveAds === 0 ? null : (
+            <Text as="p" className="m-0">
+              {`${liveAdsText(row.liveAds)} with this content. Pause them in Meta before the rights end.`}
+            </Text>
+          )}
           {terms === null ? null : (
             <Text as="p" tone="secondary" className="m-0 [overflow-wrap:anywhere]">
               {`${RIGHTS_NAMES[terms.kind]}. Proof: ${terms.proof}`}
@@ -372,7 +431,7 @@ function Preview({ row }: Readonly<{ row: DeliverableView }>) {
           href={row.postUrl}
           target="_blank"
           rel="noreferrer"
-          className="self-start text-sm leading-5 font-medium underline underline-offset-2"
+          className={`${textClass("label")} self-start underline underline-offset-2`}
         >
           Open the link
         </a>
@@ -410,8 +469,14 @@ const HEADS = ["Creator", "Due", "Status", "Ad rights"] as const;
 export function Deliverables({
   clientId,
   rows,
+  drafts,
   today,
-}: Readonly<{ clientId: string; rows: readonly DeliverableView[]; today: string }>) {
+}: Readonly<{
+  clientId: string;
+  rows: readonly DeliverableView[];
+  drafts: readonly DraftChoice[];
+  today: string;
+}>) {
   const [openId, setOpenId] = useState<string | null>(null);
   const open = rows.find((row) => row.id === openId);
   return (
@@ -461,10 +526,13 @@ export function Deliverables({
         {open === undefined ? null : (
           <DialogContent side="end" title={`${open.what} from ${open.creator}`}>
             <Preview row={open} />
-            {can(open, "approve") ? <ReviewContent key={open.status} clientId={clientId} row={open} /> : null}
+            {can(open, "approve") ? (
+              <ReviewContent key={`${open.assetRef ?? ""} ${open.postUrl ?? ""}`} clientId={clientId} row={open} />
+            ) : null}
             {can(open, "post") ? <MarkPosted clientId={clientId} row={open} today={today} /> : null}
             {UPLOADABLE_STATUSES.includes(open.status) ? <SubmitContent clientId={clientId} row={open} /> : null}
             <Rights clientId={clientId} row={open} today={today} />
+            {open.usable ? <UseInAd clientId={clientId} row={open} drafts={drafts} /> : null}
           </DialogContent>
         )}
       </Dialog>

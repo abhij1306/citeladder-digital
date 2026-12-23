@@ -21,6 +21,7 @@ const deliverable = {
   postedOn: null,
   assetRef: null,
   feedback: null,
+  liveAds: 0,
   rights: { kind: "none" },
 } as const;
 const ads = { kind: "paid_ads", starts_on: "2026-11-01", proof: "Contract" } as const;
@@ -108,7 +109,7 @@ const board: CreatorBoard = {
 
 describe("sales by creator code", () => {
   it("divides code sales only by the cost of creators whose code has started counting", () => {
-    expect(campaignFigures(board, TODAY).map((figure) => figure.value)).toEqual([
+    expect(campaignFigures(board, { today: TODAY }).map((figure) => figure.value)).toEqual([
       shown("₹1.2L"),
       shown("12"),
       shown("₹30,000"),
@@ -120,7 +121,7 @@ describe("sales by creator code", () => {
     const [diwali, summer] = campaignRows(board, TODAY);
     expect(diwali?.sales.orders).toEqual(shown("12"));
     expect(summer?.sales.orders).toEqual(absent("not_measured"));
-    const [dev] = bookingViews(board, "diwali", TODAY);
+    const [dev] = bookingViews(board, { campaignId: "diwali", today: TODAY });
     expect(dev?.sales.sales).toEqual(absent("not_set"));
     const noShop: CreatorBoard = { ...board, sales: { kind: "no_orders_synced" } };
     expect(campaignRows(noShop, TODAY)[0]?.sales.orders).toEqual(absent("not_connected"));
@@ -136,7 +137,7 @@ describe("sales by creator code", () => {
   });
 
   it("says when the same orders are also counted elsewhere", () => {
-    const [, meera] = bookingViews(board, "diwali", TODAY);
+    const [, meera] = bookingViews(board, { campaignId: "diwali", today: TODAY });
     expect(meera?.notes).toEqual([
       "MEERA10 is also the code of the campaign Diwali WhatsApp. The same orders show in both places, so do not add them together.",
       "2 MEERA10 orders are also matched to another channel in Revenue truth, so do not add them together.",
@@ -155,6 +156,22 @@ describe("deliverables", () => {
       "Creator meera: approve the photo",
       "Creator meera: ad rights for the post end 31 Dec 2026",
     ]);
+  });
+
+  it("offers content for ads only with approval, a file and current rights, and flags ads that outlive them", () => {
+    const [ending, late] = deliverableViews(board, { clientId: "demo", campaignId: "diwali", today: TODAY });
+    expect([ending?.usable, late?.usable]).toEqual([true, false]);
+    const outlived: CreatorBoard = {
+      ...board,
+      deliverables: board.deliverables
+        .filter((row) => row.id === "ending")
+        .map((row) => ({ ...row, liveAds: 2, rights: { ...ads, ends_on: "2026-12-01" } })),
+    };
+    expect(attention(outlived, TODAY).map((item) => item.text)).toEqual([
+      "Creator meera: ad rights ended 1 Dec 2026 for the post, but 2 ads were launched with it. Pause them in Meta",
+    ]);
+    const [view] = deliverableViews(outlived, { clientId: "demo", campaignId: "diwali", today: TODAY });
+    expect(view?.usable).toBe(false);
   });
 
   it("orders them by due date and serves files through the client's own route", () => {

@@ -1,6 +1,13 @@
-import { copyVariantsSchema, LIMITS } from "@citeladder/core";
+import { copyVariantsSchema, LIMITS, scriptText, type ScriptFacts } from "@citeladder/core";
 import { describe, expect, it } from "vitest";
-import { createAdWriter, fakeAdWriterScript, fakeCopy, fakePrompt, type WriterRunRecord } from "./ad-writer.ts";
+import {
+  createAdWriter,
+  fakeAdWriterScript,
+  fakeCopy,
+  fakePrompt,
+  fakeScript,
+  type WriterRunRecord,
+} from "./ad-writer.ts";
 import { createFakeRuntime, type FakeWriterScriptSource } from "./fake.ts";
 import type { RunWriterInput } from "./types.ts";
 
@@ -22,6 +29,40 @@ function writerWith(writerScripts: FakeWriterScriptSource) {
   });
   return { writer, records };
 }
+
+const scriptFacts: ScriptFacts = {
+  kind: "influencer",
+  brief: input.brief,
+  product: input.product,
+  ads: [{ name: "AC blanket, sleep in the cold", format: "Video", click_rate_percent: 1.86 }],
+};
+
+describe("creator script writer", () => {
+  const scriptInput = { ...scriptFacts, clientId: input.clientId, competitors: input.competitors };
+
+  it("sends only the brief, product and past ads, and returns openings and scenes", async () => {
+    const seen: RunWriterInput[] = [];
+    const { writer, records } = writerWith((run) => {
+      seen.push(run);
+      return fakeAdWriterScript(run);
+    });
+    const script = await writer.writeScript(scriptInput);
+    expect(seen[0]?.input).toEqual(scriptFacts);
+    expect(script.hooks).toHaveLength(3);
+    expect(scriptText(script)).toContain("Openings to try\n- Cotton quilts that stay cool on hot nights.");
+    expect(records[0]).toMatchObject({ task: "creator_script", status: "ok" });
+  });
+
+  it("drops an opening that names a competitor and refuses a scene that does", async () => {
+    const script = fakeScript(scriptFacts);
+    const { writer } = writerWith(() => ({ ...script, hooks: [...script.hooks, "Better than Rival Linen Co"] }));
+    expect((await writer.writeScript(scriptInput)).hooks).toEqual(script.hooks);
+    const { writer: naming } = writerWith(() => ({ ...script, idea: "Compare it with Rival Linen Co." }));
+    await expect(naming.writeScript(scriptInput)).rejects.toThrow(/names a competitor/);
+    const { writer: short } = writerWith(() => ({ ...script, hooks: [] }));
+    await expect(short.writeScript(scriptInput)).rejects.toThrow(/script limits/);
+  });
+});
 
 describe("ad writer", () => {
   it("writes copy through the agent runtime and records the run", async () => {
