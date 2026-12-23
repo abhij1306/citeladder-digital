@@ -181,7 +181,7 @@ describe("Home view", () => {
         key: "google:Shopping: knitted bed cover sets",
         channel: "Google Ads",
         name: "Shopping: knitted bed cover sets",
-        revenue: { kind: "shown", text: "₹1.1L" },
+        result: { kind: "shown", text: "₹1.1L" },
       },
     ]);
     expect(view.segments).toEqual([

@@ -3,7 +3,7 @@ import { createActionsServer, loadMeasurementQueryIds } from "@citeladder/action
 import { createFakeRuntime, type FakeSkillScriptSource } from "@citeladder/agent-runtime";
 import { catalogSkillScripts, loadSkillCatalog, MEASUREMENT_QUERIES_DIR, skillRows } from "@citeladder/agents";
 import { createLogger, DEFAULT_INR_PER_USD, skillReportSchema } from "@citeladder/core";
-import { createClient, createUser, requestSkillRun, schema, syncSkills } from "@citeladder/db";
+import { createClient, createUser, requestSkillRun, schema, skillBoard, syncSkills } from "@citeladder/db";
 import { testDatabaseUrl } from "@citeladder/db/testing";
 import { listenMcp } from "@citeladder/mcp-host";
 import { createApp } from "@citeladder/mocks-server";
@@ -134,6 +134,23 @@ describe.skipIf(adminUrl === undefined)("skill runs in the worker", () => {
     await Promise.all(servers.map(close));
     await closeWarehouse();
     await demo.database.close();
+  });
+
+  it("offers and runs only the skills whose check applies to the client's kind of business", async () => {
+    const leadClient = `${demo.database.prefix}_leads`;
+    await createClient(demo.database.db, {
+      client: { slug: leadClient, name: "Lead Client", businessModel: "lead_gen" },
+      actor: "test",
+    });
+    const scope = { timeZone: "Asia/Kolkata", now: new Date(), inrPerUsd: DEFAULT_INR_PER_USD };
+    const board = async (clientId: string) =>
+      (await skillBoard(demo.database.db, { ...scope, clientId })).skills.map((skill) => skill.skillKey).toSorted();
+    expect(await board(leadClient)).toEqual(["keyword_audit", "search_term_waste"]);
+    expect(await board(otherClient)).toHaveLength(7);
+    expect(await request("campaign_post_mortem", leadClient)).toMatchObject({
+      kind: "refused",
+      reason: "not_for_client",
+    });
   });
 
   it("runs Keyword audit on the demo client, stores its report and raises its Action under the skill run", async () => {
