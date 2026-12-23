@@ -162,13 +162,13 @@ export const metaAdsPlatform = definePlatform<MetaAdsConfig>({
 
     register("meta_ads.creative_insights", async (cfg, input) => {
       const split = windowSplitDate(input);
-      const [ads, creatives, rows, first, second] = await Promise.all([
+      const [ads, creatives, first, second] = await Promise.all([
         readEdge(cfg, { edge: "ads", query: [["fields", "id,creative"]], row: adSchema }),
         readEdge(cfg, { edge: "adcreatives", query: [["fields", "id,name,object_type"]], row: creativeSchema }),
-        insights(cfg, { level: "ad", ...whole(input) }),
         insights(cfg, { level: "ad", since: input.start_date, until: dayBefore(split) }),
         insights(cfg, { level: "ad", since: split, until: input.end_date }),
       ]);
+      const rows = [...first, ...second];
       const creativeOf = new Map(ads.map((ad) => [ad.id, ad.creative?.id ?? ""]));
       const group = (list: readonly Insight[]) => byKey(list, (row) => creativeOf.get(row.ad_id ?? "") ?? "");
       const [all, early, late] = [group(rows), group(first), group(second)];
