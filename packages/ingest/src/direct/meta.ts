@@ -189,13 +189,13 @@ async function listPage<T>(input: ListInput<T>, { after, size }: ListState) {
 export async function everyMetaRow<T>(input: ListInput<T>, most: number): Promise<readonly T[]> {
   const rows: T[] = [];
   let state: ListState = firstPage();
-  while (rows.length <= most) {
+  for (;;) {
     const page = await listPage(input, state);
     rows.push(...page.rows);
+    if (rows.length > most) throw new SourceTooLargeError(`Meta returned more than ${most} rows`);
     if (page.done) return rows;
     state = page.state;
   }
-  throw new SourceTooLargeError(`Meta returned more than ${most} rows`);
 }
 
 function latest<T extends { readonly id: string }>(rows: readonly T[]) {

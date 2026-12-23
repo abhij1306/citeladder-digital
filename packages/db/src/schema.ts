@@ -468,7 +468,8 @@ export const leadFormSync = core.table(
       .references(() => clients.id),
     enabledBy: text("enabled_by").notNull(),
     enabledAt: timestamp("enabled_at", { withTimezone: true }).notNull(),
-    readAt: timestamp("read_at", { withTimezone: true }),
+    metaReadAt: timestamp("meta_read_at", { withTimezone: true }),
+    googleReadAt: timestamp("google_read_at", { withTimezone: true }),
     note: text("note"),
   },
   (t) => [

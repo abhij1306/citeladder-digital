@@ -4,7 +4,9 @@ import type { Database } from "./connection.ts";
 import { directAccounts } from "./direct-settings.ts";
 import { auditLog, clients, leadFormSync } from "./schema.ts";
 
-export type LeadFormSync = Pick<typeof leadFormSync.$inferSelect, "enabledAt" | "readAt" | "note">;
+export type LeadFormSync = Pick<typeof leadFormSync.$inferSelect, "enabledAt" | "note"> & {
+  readonly readAt: Readonly<Record<AdPlatform, Date | null>>;
+};
 export type LeadFormSetup = {
   readonly platforms: readonly AdPlatform[];
   readonly sync: LeadFormSync | null;
@@ -12,7 +14,11 @@ export type LeadFormSetup = {
 
 export async function leadFormSyncOf(db: Database, clientId: string): Promise<LeadFormSync | null> {
   const [row] = await db
-    .select({ enabledAt: leadFormSync.enabledAt, readAt: leadFormSync.readAt, note: leadFormSync.note })
+    .select({
+      enabledAt: leadFormSync.enabledAt,
+      readAt: { meta: leadFormSync.metaReadAt, google: leadFormSync.googleReadAt },
+      note: leadFormSync.note,
+    })
     .from(leadFormSync)
     .where(eq(leadFormSync.clientId, clientId));
   return row ?? null;
@@ -27,7 +33,7 @@ export async function leadFormSetup(db: Database, clientId: string): Promise<Lea
   };
 }
 
-export async function setLeadFormSync(
+export function setLeadFormSync(
   db: Database,
   change: { readonly clientId: string; readonly enabled: boolean; readonly actor: string; readonly now: Date },
 ): Promise<boolean> {
@@ -55,13 +61,19 @@ export async function setLeadFormSync(
 
 export async function recordLeadFormRead(
   db: Database,
-  read: { readonly clientId: string; readonly readAt: Date | null; readonly note: string | null },
+  read: {
+    readonly clientId: string;
+    readonly platforms: readonly AdPlatform[];
+    readonly readAt: Date;
+    readonly note: string | null;
+  },
 ): Promise<void> {
   await db
     .update(leadFormSync)
     .set({
       note: read.note === null ? null : clippedText(read.note, LIMITS.errorChars),
-      ...(read.readAt === null ? {} : { readAt: read.readAt }),
+      ...(read.platforms.includes("meta") ? { metaReadAt: read.readAt } : {}),
+      ...(read.platforms.includes("google") ? { googleReadAt: read.readAt } : {}),
     })
     .where(eq(leadFormSync.clientId, read.clientId));
 }

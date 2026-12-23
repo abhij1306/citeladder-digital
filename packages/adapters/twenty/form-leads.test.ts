@@ -6,7 +6,7 @@ import { addFormLeads } from "./form-leads.ts";
 import { FORM_LEAD_FIELDS, LEAD_FIELDS } from "./schemas.ts";
 
 type Row = Readonly<Record<string, unknown>>;
-type Deal = Row & { readonly id: string; readonly adLeadId: string | null; readonly deletedAt: string | null };
+type Deal = Row & { readonly id: string; readonly createdAt: string; readonly adLeadId: string | null; readonly deletedAt: string | null };
 const DUPLICATE = { statusCode: 400, messages: ["A duplicate entry was detected"] };
 const BAD_PHONE = { statusCode: 400, code: "INVALID_PHONE_NUMBER" };
 
@@ -44,14 +44,18 @@ function twentyApi(input: string, init?: RequestInit): Promise<Response> {
     case "GET /rest/opportunities": {
       const deleted = filter.includes("deletedAt");
       const person = filter.includes("pointOfContactId") ? quoted(filter) : null;
+      const from = /createdAt\[gte\]:"([^"]+)"/.exec(filter)?.[1] ?? "";
       const rows = dealRows.filter(
-        (row) => (row.deletedAt !== null) === deleted && (person === null || row["pointOfContactId"] === person),
+        (row) =>
+          (row.deletedAt !== null) === deleted &&
+          row.createdAt >= from &&
+          (person === null || row["pointOfContactId"] === person),
       );
       return answer({ data: { opportunities: rows }, pageInfo });
     }
     case "POST /rest/opportunities": {
       const id = `d${dealRows.length + 1}`;
-      dealRows.push({ id, adLeadId: null, deletedAt: null, ...body });
+      dealRows.push({ id, createdAt: "", adLeadId: null, deletedAt: null, ...body });
       return answer({ data: { createOpportunity: { id } } });
     }
     default:
@@ -112,7 +116,7 @@ describe("form leads in Twenty", () => {
   });
 
   it("does not bring back a lead the team deleted", async () => {
-    dealRows = [{ id: "d1", adLeadId: "meta:1", deletedAt: "2026-12-21T05:00:00Z" }];
+    dealRows = [{ id: "d1", createdAt: "2026-12-20T05:00:00.000Z", adLeadId: "meta:1", deletedAt: "2026-12-21T05:00:00Z" }];
     expect(await add([lead("1", { email: "asha@example.com" })])).toEqual({ added: 0, known: 1, refused: 0 });
     expect(people).toEqual([]);
   });
@@ -120,12 +124,24 @@ describe("form leads in Twenty", () => {
   it("skips a person whose deal another tool already added, and gives an old customer a new deal", async () => {
     const phones = { primaryPhoneNumber: "9810000001", primaryPhoneCallingCode: "+91" };
     people = [{ id: "p1", phones }];
-    dealRows = [{ id: "d1", adLeadId: null, deletedAt: null, pointOfContactId: "p1" }];
+    const deal = { id: "d1", adLeadId: null, deletedAt: null, pointOfContactId: "p1" };
+    dealRows = [{ ...deal, createdAt: "2026-12-20T04:00:00.000Z" }];
     expect(await add([lead("1", { phone: "+919810000001" })])).toMatchObject({ known: 1 });
-    dealRows = [];
+    dealRows = [{ ...deal, createdAt: "2026-12-01T04:00:00.000Z" }];
     expect(await add([lead("1", { phone: "+919810000001" })])).toMatchObject({ added: 1 });
     expect(people).toHaveLength(1);
-    expect(dealRows).toMatchObject([{ pointOfContactId: "p1" }]);
+    expect(dealRows).toMatchObject([{ id: "d1" }, { adLeadId: "meta:1", pointOfContactId: "p1" }]);
+  });
+
+  it("tells apart numbers that differ only in their country, and knows an Indian number saved without one", async () => {
+    people = [
+      { id: "uk", phones: { primaryPhoneNumber: "7911123456", primaryPhoneCallingCode: "+44" } },
+      { id: "sg", phones: { primaryPhoneNumber: "91234567", primaryPhoneCallingCode: "+65" } },
+      { id: "in", phones: { primaryPhoneNumber: "9810000001", primaryPhoneCallingCode: "" } },
+    ];
+    const phones = ["+917911123456", "+6591234567", "+919810000001"];
+    await add(phones.map((phone, at) => lead(`${at}`, { phone })));
+    expect(dealRows.map((row) => row["pointOfContactId"])).toEqual(["p4", "sg", "in"]);
   });
 
   it("keeps a lead whose phone is invalid, and leaves out a person Twenty refuses to add again", async () => {

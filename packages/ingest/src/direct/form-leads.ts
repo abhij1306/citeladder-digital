@@ -6,7 +6,7 @@ import { googleClient } from "./google.ts";
 import { SourceTooLargeError } from "./http.ts";
 import { AD_STATUSES, everyMetaRow, metaClient } from "./meta.ts";
 
-const LEAD_OBJECTIVES: readonly (string | undefined)[] = ["OUTCOME_LEADS", "LEAD_GENERATION"];
+const LEAD_OBJECTIVES = new Set<string | undefined>(["OUTCOME_LEADS", "LEAD_GENERATION"]);
 const TEST_ANSWER = "<test lead:";
 
 const id = z.union([z.string(), z.number()]).transform(String);
@@ -50,7 +50,7 @@ export async function metaFormLeads(
     LIMITS.formLeadAds,
   );
   const leads: FormLead[] = [];
-  for (const ad of ads.filter(({ campaign }) => LEAD_OBJECTIVES.includes(campaign.objective))) {
+  for (const ad of ads.filter(({ campaign }) => LEAD_OBJECTIVES.has(campaign.objective))) {
     const rows = await everyMetaRow(
       {
         client,

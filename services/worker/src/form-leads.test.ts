@@ -26,13 +26,21 @@ describe.skipIf(adminUrl === undefined)("lead forms of a client", () => {
   let refuse: boolean;
   let since: number[];
   let written: FormLead[];
+  let searches: string[];
+  let duringRead: () => Promise<unknown>;
 
   const write: CrmSocialSource["formLeads"] = (leads) => {
     written.push(...leads);
     return Promise.resolve({ added: leads.length, known: 0, refused: 0 });
   };
-  const meta = (input: string): Promise<Response> => {
+  const google = (url: URL, body: string): Promise<Response> => {
+    if (url.hostname === "oauth2.googleapis.com") return Promise.resolve(Response.json({ access_token: "t" }));
+    searches.push(body);
+    return Promise.resolve(Response.json({ results: [] }));
+  };
+  const platforms = async (input: string, init?: RequestInit): Promise<Response> => {
     const url = new URL(input);
+    if (url.hostname.endsWith("googleapis.com")) return google(url, String(init?.body));
     if (refuse) {
       const error = { message: "(#200) Requires leads_retrieval permission", code: 200 };
       return Promise.resolve(new Response(JSON.stringify({ error }), { status: 403 }));
@@ -42,13 +50,14 @@ describe.skipIf(adminUrl === undefined)("lead forms of a client", () => {
         Response.json({ data: [{ id: "11", campaign: { id: "1", objective: "OUTCOME_LEADS" } }] }),
       );
     }
+    await duringRead();
     since.push(JSON.parse(url.searchParams.get("filtering") ?? "[]")[0].value * 1_000);
     const lead = { id: "l1", created_time: "2026-12-20T05:00:00+0000", field_data: [] };
     return Promise.resolve(Response.json({ data: [lead] }));
   };
   const bring = (input: { readonly write: CrmSocialSource["formLeads"]; readonly now?: Date }) => {
     const now = () => input.now ?? NOW;
-    const access = directDepsFromEnv({ NODE_ENV: "test" }, { db: database.db, box, fetch: meta, logger, now });
+    const access = directDepsFromEnv({ NODE_ENV: "test" }, { db: database.db, box, fetch: platforms, logger, now });
     const direct = { access, seededOnly: () => false };
     return bringFormLeads({ db: database.db, direct, logger, now }, { clientId: client, write: input.write });
   };
@@ -69,6 +78,8 @@ describe.skipIf(adminUrl === undefined)("lead forms of a client", () => {
     refuse = false;
     since = [];
     written = [];
+    searches = [];
+    duringRead = () => Promise.resolve();
   });
   afterAll(() => database.close());
 
@@ -92,7 +103,10 @@ describe.skipIf(adminUrl === undefined)("lead forms of a client", () => {
     await saveDirectSource(database.db, { box, clientId: client, credentials, actor: "admin@example.com" });
     await expect(bring({ write })).resolves.toMatchObject({ formLeadsAdded: 1 });
     expect(written).toMatchObject([{ platform: "meta", id: "l1", campaignId: "1" }]);
-    expect((await leadFormSetup(database.db, client)).sync).toMatchObject({ readAt: NOW, note: null });
+    expect((await leadFormSetup(database.db, client)).sync).toMatchObject({
+      readAt: { meta: NOW, google: null },
+      note: null,
+    });
     await bring({ write });
     expect(since).toEqual([NOW.getTime() - LIMITS.formLeadBackfillDays * DAY_MS, NOW.getTime() - DAY_MS]);
   });
@@ -102,16 +116,42 @@ describe.skipIf(adminUrl === undefined)("lead forms of a client", () => {
     const later = new Date(NOW.getTime() + DAY_MS);
     await bring({ write, now: later });
     expect(await leadFormSyncOf(database.db, client)).toMatchObject({
-      readAt: NOW,
+      readAt: { meta: NOW, google: null },
       note: expect.stringContaining("leads_retrieval"),
     });
     refuse = false;
     await expect(bring({ write: () => Promise.reject(new Error("down")), now: later })).resolves.toEqual({
       formLeads: "failed",
     });
-    expect(await leadFormSyncOf(database.db, client)).toMatchObject({ readAt: NOW });
+    expect(await leadFormSyncOf(database.db, client)).toMatchObject({ readAt: { meta: NOW } });
     await bring({ write: null, now: later });
     expect((await leadFormSyncOf(database.db, client))?.note).toContain("Twenty is not set up");
+  });
+
+  it("gives each platform its own place, so one connected later still starts a week before the switch", async () => {
+    const credentials = directCredentialsSchema.parse({
+      source: "google_ads",
+      auth: "oauth",
+      account: "123-456-7890",
+      managerId: "",
+      clientId: "client-id",
+      clientSecret: "client-secret",
+      refreshToken: "refresh-token",
+    });
+    await saveDirectSource(database.db, { box, clientId: client, credentials, actor: "admin@example.com" });
+    refuse = true;
+    const later = new Date(NOW.getTime() + 2 * DAY_MS);
+    await bring({ write, now: later });
+    expect(searches).toEqual([expect.stringContaining("submission_date_time >= '2026-12-14 00:00:00'")]);
+    expect((await leadFormSyncOf(database.db, client))?.readAt).toEqual({ meta: NOW, google: later });
+  });
+
+  it("adds nothing when it is turned off while Meta is still answering", async () => {
+    duringRead = () => turn(client, false);
+    await expect(bring({ write })).resolves.toEqual({});
+    expect(since).toHaveLength(1);
+    expect(written).toEqual([]);
+    await turn(client, true);
   });
 
   it("stops when it is turned off", async () => {

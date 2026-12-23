@@ -1,4 +1,4 @@
-import { describeError, LEAD_FORM_NAMES, LIMITS, type FormLead } from "@citeladder/core";
+import { describeError, fullPhone, LEAD_FORM_NAMES, LIMITS, type FormLead } from "@citeladder/core";
 import { z } from "zod";
 import { EngineHttpError, requestJson } from "../kit/index.ts";
 import { cursorPages, emailValue, ensureFields, PEOPLE_PAGE_SIZE, phoneValue, type TwentyConfig } from "./adapter.ts";
@@ -8,17 +8,24 @@ import {
   formDealsResponseSchema,
   LEAD_FIELDS,
   peopleResponseSchema,
+  type TwentyPerson,
 } from "./schemas.ts";
 
 export type FormLeadCounts = { readonly added: number; readonly known: number; readonly refused: number };
 
 const HOUR_MS = 3_600_000;
 const BAD_REQUEST = 400;
+const SEARCH_DIGITS = 8;
 const createdPersonSchema = z.object({ data: z.object({ createPerson: createdSchema }) });
 const createdDealSchema = z.object({ data: z.object({ createOpportunity: createdSchema }) });
 
 const refOf = (lead: FormLead) => `${lead.platform}:${lead.id}`;
-const nationalDigits = (phone: string) => phone.replaceAll(/\D/g, "").slice(-10);
+const lastDigits = (phone: string) => phone.replaceAll(/\D/g, "").slice(-SEARCH_DIGITS);
+
+function phoneOf(person: TwentyPerson): string | null {
+  const number = person.phones?.primaryPhoneNumber ?? "";
+  return fullPhone(number.startsWith("+") ? number : (phoneValue(person) ?? ""));
+}
 
 async function deals(cfg: TwentyConfig, conditions: readonly string[]) {
   const found: z.output<typeof formDealsResponseSchema>["data"]["opportunities"][number][] = [];
@@ -63,9 +70,8 @@ async function knownPerson(cfg: TwentyConfig, { email, phone }: FormLead["contac
     if (match !== undefined) return match.id;
   }
   if (phone === null) return null;
-  const digits = nationalDigits(phone);
-  const rows = await peopleWith(cfg, `phones.primaryPhoneNumber[like]:"%${digits}"`);
-  return rows.find((row) => nationalDigits(phoneValue(row) ?? "") === digits)?.id ?? null;
+  const rows = await peopleWith(cfg, `phones.primaryPhoneNumber[like]:"%${lastDigits(phone)}"`);
+  return rows.find((row) => phoneOf(row) === phone)?.id ?? null;
 }
 
 async function addPerson(cfg: TwentyConfig, lead: FormLead): Promise<string> {
@@ -119,14 +125,15 @@ async function addLead(cfg: TwentyConfig, lead: FormLead): Promise<"added" | "kn
 }
 
 export async function addFormLeads(cfg: TwentyConfig, leads: readonly FormLead[]): Promise<FormLeadCounts> {
-  const [oldest] = leads.map((lead) => lead.createdAt.toISOString()).toSorted();
+  const inOrder = leads.toSorted((left, right) => left.createdAt.getTime() - right.createdAt.getTime());
+  const [oldest] = inOrder;
   if (oldest === undefined) return { added: 0, known: 0, refused: 0 };
   await ensureFields(cfg, { object: "opportunity", fields: [...LEAD_FIELDS, ...FORM_LEAD_FIELDS] });
-  const since = `createdAt[gte]:"${oldest}"`;
+  const since = `createdAt[gte]:"${oldest.createdAt.toISOString()}"`;
   const [kept, deleted] = await Promise.all([deals(cfg, [since]), deals(cfg, [since, "deletedAt[is]:NOT_NULL"])]);
   const seen = new Set([...kept, ...deleted].map((deal) => deal.adLeadId));
   const counts = { added: 0, known: 0, refused: 0 };
-  for (const lead of leads.toSorted((left, right) => left.createdAt.getTime() - right.createdAt.getTime())) {
+  for (const lead of inOrder) {
     if (seen.has(refOf(lead))) {
       counts.known += 1;
       continue;

@@ -1,5 +1,5 @@
 {
-  "id": "f739b9ee-65ea-4523-b3b4-7a0cd8928c1d",
+  "id": "e9f04942-4547-4a32-903a-060395d21622",
   "prevId": "cfa157cd-2451-4c55-b11d-f14a9491c7be",
   "version": "7",
   "dialect": "postgresql",
@@ -2829,8 +2829,14 @@
           "primaryKey": false,
           "notNull": true
         },
-        "read_at": {
-          "name": "read_at",
+        "meta_read_at": {
+          "name": "meta_read_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "google_read_at": {
+          "name": "google_read_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false

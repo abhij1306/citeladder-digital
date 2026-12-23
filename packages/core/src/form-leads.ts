@@ -20,14 +20,14 @@ export type FormLead = {
   readonly contact: FormContact;
 };
 
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const EMAIL = /^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/;
 const INDIAN_MOBILE = /^0?([6-9]\d{9})$/;
 const MIN_PHONE_DIGITS = 8;
 
 const firstOf = (answers: ReadonlyMap<string, string>, names: readonly string[]) =>
   names.map((name) => answers.get(name)?.trim() ?? "").find((value) => value !== "") ?? "";
 
-function phoneOf(text: string): string | null {
+export function fullPhone(text: string): string | null {
   const digits = text.replaceAll(/\D/g, "");
   const national = INDIAN_MOBILE.exec(digits)?.[1];
   if (national !== undefined && !text.startsWith("+")) return `+91${national}`;
@@ -43,6 +43,6 @@ export function formContact(fields: readonly (readonly [string, string])[]): For
     firstName: first === "" ? given : first,
     lastName: firstOf(answers, ["last_name"]) || family.join(" "),
     email: EMAIL.test(email) ? email : null,
-    phone: phoneOf(firstOf(answers, ["phone_number", "phone", "work_phone_number", "work_phone"])),
+    phone: fullPhone(firstOf(answers, ["phone_number", "phone", "work_phone_number", "work_phone"])),
   };
 }

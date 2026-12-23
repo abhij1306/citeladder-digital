@@ -81,13 +81,16 @@ describe("Meta form leads", () => {
     expect(run.logged.join("\n")).not.toMatch(/example\.com|Asha/);
   });
 
-  it("refuses to read part of a very large account as if it were all of it", async () => {
+  it.each([
+    ["more pages follow", { cursors: { after: "next" }, next: "https://graph.facebook.com/next" }],
+    ["the last page passes the limit", {}],
+  ])("refuses to read part of a very large account as if it were all of it: %s", async (_, paging) => {
     const run = reading(() => ({
       data: Array.from({ length: LIMITS.formLeadAds + 1 }, (_, index) => ({
         id: index,
         campaign: { id: "1", objective: "OUTCOME_LEADS" },
       })),
-      paging: { cursors: { after: "next" }, next: "https://graph.facebook.com/next" },
+      paging,
     }));
     await expect(metaFormLeads(meta, run.input)).rejects.toThrow("more than 500");
   });

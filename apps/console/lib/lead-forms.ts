@@ -1,4 +1,4 @@
-import { formatLocalDateTime, type AdPlatform } from "@citeladder/core";
+import { formatLocalDateTime, LIMITS, type AdPlatform } from "@citeladder/core";
 import type { LeadFormSetup } from "@citeladder/db";
 
 export type LeadFormStatus = { readonly tone: "plain" | "problem"; readonly text: string };
@@ -12,11 +12,15 @@ export function leadFormStatus({ platforms, sync }: LeadFormSetup, timeZone: str
   }
   const accounts = platforms.map((platform) => ACCOUNT_NAMES[platform]).join(" and ");
   if (sync === null) return { tone: "plain", text: `Off. ${accounts} can be read once this is on.` };
-  return {
-    tone: "plain",
-    text:
-      sync.readAt === null
-        ? `On. ${accounts} will be read within the hour, starting with the last 7 days.`
-        : `On. ${accounts} last read ${formatLocalDateTime(sync.readAt, timeZone)}.`,
-  };
+  const waiting = platforms.filter((platform) => sync.readAt[platform] === null);
+  if (waiting.length > 0) {
+    const unread = waiting.map((platform) => ACCOUNT_NAMES[platform]).join(" and ");
+    return {
+      tone: "plain",
+      text: `On. ${unread} will be read within the hour, starting ${LIMITS.formLeadBackfillDays} days before this was turned on.`,
+    };
+  }
+  const reads = platforms.map((platform) => sync.readAt[platform]?.getTime() ?? 0);
+  const last = formatLocalDateTime(new Date(Math.min(...reads)), timeZone);
+  return { tone: "plain", text: `On. ${accounts} last read ${last}.` };
 }
