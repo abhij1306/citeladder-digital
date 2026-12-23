@@ -60,7 +60,7 @@ CiteLadder Digital puts all of it in one Postgres warehouse. AI agents then look
 - **All clients on one screen,** with those that need attention first.
 - **Goals and a growth plan.** Set monthly targets and see whether each one is on track.
 - **PDF reports** with your agency's name and logo, ready to send to the client.
-- **Alerts and a daily summary** in the console, by email or on WhatsApp.
+- **Alerts** in the console, by email or on WhatsApp, and a **daily summary** by email or WhatsApp.
 - **Private by design.** Each client gets its own database schemas and a read-only agent role. Agents see hashed contact keys, never names, emails or phone numbers.
 
 <table>
