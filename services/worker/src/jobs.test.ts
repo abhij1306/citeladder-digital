@@ -210,7 +210,7 @@ describe.skipIf(adminUrl === undefined || redisUrl === undefined)("worker jobs o
           payload: { clientId: demo.clientId },
           retried: false,
         }),
-      ).resolves.toMatchObject({ orders: 3_469 });
+      ).resolves.toMatchObject({ orders: 1, products: 0, contacts: 0, metaAdDays: 0, googleAdDays: 0 });
       expect(await count("select count(*) from c_x.orders")).toBe(orders);
     },
     WAIT_MS,

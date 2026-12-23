@@ -9,13 +9,19 @@ export const RAW_BATCH = 1_000;
 export type RawStreamName = { readonly source: string; readonly stream: string };
 export type RawRecord = { readonly key: string; readonly data: Readonly<Record<string, unknown>> };
 export type RawRow = { readonly id: string; readonly data: unknown };
-export type RawRead = { readonly kind: "missing" } | { readonly kind: "read"; readonly rows: number };
+export type RawMark = { readonly at: string; readonly id: string; readonly rows: number };
+export type RawRead =
+  { readonly kind: "missing" } | { readonly kind: "read"; readonly rows: number; readonly mark: RawMark };
+export type RawChange = "missing" | "none" | "appended" | "rewritten";
+
+export const RAW_START: RawMark = { at: "-infinity", id: "", rows: 0 };
 
 type Executor = Pick<Database, "execute">;
 
 const STREAM_PART = /^[a-z0-9_]{1,40}$/;
 const rawRowSchema = z.object({ id: z.string(), at: z.string(), data: z.unknown() });
 const countSchema = z.object({ count: z.coerce.number().int() });
+const changeSchema = z.object({ known: z.coerce.number().int(), total: z.coerce.number().int() });
 const existsSchema = z.object({ present: z.boolean() });
 const latestSchema = z.object({ latest: z.coerce.date().nullable() });
 
@@ -88,10 +94,10 @@ export async function replaceRawStream(
   return records.length;
 }
 
-export async function countRaw(db: Executor, slug: string, name: RawStreamName): Promise<RawRead> {
-  if (!(await rawTableExists(db, slug, name))) return { kind: "missing" };
+export async function countRaw(db: Executor, slug: string, name: RawStreamName): Promise<number | null> {
+  if (!(await rawTableExists(db, slug, name))) return null;
   const [row] = await db.execute(sql`select count(*) as count from ${table(slug, name)}`);
-  return { kind: "read", rows: countSchema.parse(row).count };
+  return countSchema.parse(row).count;
 }
 
 export async function latestExtraction(db: Executor, slug: string, name: RawStreamName): Promise<Date | null> {
@@ -100,13 +106,31 @@ export async function latestExtraction(db: Executor, slug: string, name: RawStre
   return latestSchema.parse(row).latest;
 }
 
-export async function eachRawBatch(
+function upTo(mark: RawMark) {
+  return sql`(_airbyte_extracted_at, _airbyte_raw_id) <= (${mark.at}::text::timestamptz, ${mark.id}::text)`;
+}
+
+export async function rawChange(
   db: Executor,
   input: { readonly slug: string; readonly name: RawStreamName },
+  mark: RawMark,
+): Promise<RawChange> {
+  if (!(await rawTableExists(db, input.slug, input.name))) return "missing";
+  const [row] = await db.execute(sql`
+    select count(*) filter (where ${upTo(mark)}) as known, count(*) as total from ${table(input.slug, input.name)}
+  `);
+  const { known, total } = changeSchema.parse(row);
+  if (known !== mark.rows) return "rewritten";
+  return total === known ? "none" : "appended";
+}
+
+export async function eachRawBatch(
+  db: Executor,
+  input: { readonly slug: string; readonly name: RawStreamName; readonly from: RawMark },
   visit: (rows: readonly RawRow[]) => Promise<void>,
 ): Promise<RawRead> {
   if (!(await rawTableExists(db, input.slug, input.name))) return { kind: "missing" };
-  const step = async (after: { readonly at: string; readonly id: string }, seen: number): Promise<number> => {
+  const step = async (after: RawMark): Promise<RawMark> => {
     const rows = await db.execute(sql`
       select _airbyte_raw_id as id, _airbyte_extracted_at::text as at, _airbyte_data as data from ${table(input.slug, input.name)}
       where (_airbyte_extracted_at, _airbyte_raw_id) > (${after.at}::text::timestamptz, ${after.id}::text)
@@ -115,9 +139,11 @@ export async function eachRawBatch(
     `);
     const parsed = rows.map((row) => rawRowSchema.parse(row));
     const last = parsed.at(-1);
-    if (last === undefined) return seen;
+    if (last === undefined) return after;
     await visit(parsed);
-    return parsed.length < RAW_BATCH ? seen + parsed.length : step(last, seen + parsed.length);
+    const mark = { at: last.at, id: last.id, rows: after.rows + parsed.length };
+    return parsed.length < RAW_BATCH ? mark : step(mark);
   };
-  return { kind: "read", rows: await step({ at: "-infinity", id: "" }, 0) };
+  const mark = await step(input.from);
+  return { kind: "read", rows: mark.rows - input.from.rows, mark };
 }

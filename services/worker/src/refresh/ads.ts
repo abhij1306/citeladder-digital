@@ -1,7 +1,8 @@
 import { chunksOf, type AdPlatform } from "@citeladder/core";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
-import { eachRawBatch, type RawRead, type RawRow, type RawStreamName } from "@citeladder/ingest";
+import type { RawRead, RawRow, RawStreamName } from "@citeladder/ingest";
+import { refreshStreams, type StreamReader } from "./raw-reads.ts";
 import type { RefreshScope } from "./shopify.ts";
 import { excludedSet, isBoundedId, isoDay, lastByKey, providerId, rowChanges, rupeesToPaise } from "./values.ts";
 
@@ -11,6 +12,10 @@ export const AD_DAY_STREAMS: Readonly<Record<AdPlatform, RawStreamName>> = {
   meta: { source: META, stream: "ads_insights" },
   google: { source: GOOGLE, stream: "ad_group_ad" },
 };
+const META_CAMPAIGNS = { source: META, stream: "campaigns" };
+const META_ADS = { source: META, stream: "ads" };
+const META_CREATIVES = { source: META, stream: "ad_creatives" };
+const GOOGLE_CAMPAIGN_DAYS = { source: GOOGLE, stream: "campaign" };
 const PAISE_PER_RUPEE = 100;
 const MICROS_PER_PAISE = 10_000;
 const PURCHASE_ACTIONS = ["purchase", "omni_purchase", "offsite_conversion.fb_pixel_purchase"] as const;
@@ -135,9 +140,9 @@ function purchases(actions: z.infer<typeof actionList>): number {
   return found?.value ?? 0;
 }
 
-async function collect<T>(scope: RefreshScope, stream: { source: string; stream: string }, schema: z.ZodType<T>) {
+async function collect<T>(read: StreamReader, stream: RawStreamName, schema: z.ZodType<T>) {
   const out: T[] = [];
-  await eachRawBatch(scope.db, { slug: scope.clientId, name: stream }, (rows) => {
+  await read.whole(stream, (rows) => {
     out.push(...parseAll(rows, schema));
     return Promise.resolve();
   });
@@ -242,11 +247,11 @@ async function refreshCreatives(scope: RefreshScope, links: readonly CreativeLin
       )`);
 }
 
-async function refreshMeta(scope: RefreshScope): Promise<RawRead> {
+async function writeMeta(scope: RefreshScope, read: StreamReader): Promise<RawRead> {
   const [campaigns, adVersions, creatives] = await Promise.all([
-    collect(scope, { source: META, stream: "campaigns" }, metaCampaignSchema),
-    collect(scope, { source: META, stream: "ads" }, metaAdSchema),
-    collect(scope, { source: META, stream: "ad_creatives" }, metaCreativeSchema),
+    collect(read, META_CAMPAIGNS, metaCampaignSchema),
+    collect(read, META_ADS, metaAdSchema),
+    collect(read, META_CREATIVES, metaCreativeSchema),
   ]);
   const ads = lastByKey(adVersions, (ad) => ad.id);
   const tagsOf = new Map(creatives.map((creative) => [creative.id, utmCampaignOf(creative.url_tags)]));
@@ -268,7 +273,7 @@ async function refreshMeta(scope: RefreshScope): Promise<RawRead> {
     })),
   );
   const creativeOf = new Map(creatives.map((creative) => [creative.id, creative]));
-  const read = await eachRawBatch(scope.db, { slug: scope.clientId, name: AD_DAY_STREAMS.meta }, (rows) =>
+  const days = await read.fresh(AD_DAY_STREAMS.meta, (rows) =>
     upsertAdDaily(
       scope,
       parseAll(rows, metaInsightSchema).map((row) => ({
@@ -302,11 +307,11 @@ async function refreshMeta(scope: RefreshScope): Promise<RawRead> {
       ];
     }),
   );
-  return read;
+  return days;
 }
 
-async function refreshGoogle(scope: RefreshScope): Promise<RawRead> {
-  const campaignDays = await collect(scope, { source: GOOGLE, stream: "campaign" }, googleCampaignSchema);
+async function writeGoogle(scope: RefreshScope, read: StreamReader): Promise<RawRead> {
+  const campaignDays = await collect(read, GOOGLE_CAMPAIGN_DAYS, googleCampaignSchema);
   const lostShare = new Map(
     campaignDays.map((row) => [
       `${row["campaign.id"]}|${row["segments.date"]}`,
@@ -334,7 +339,7 @@ async function refreshGoogle(scope: RefreshScope): Promise<RawRead> {
   );
   const kindOf = new Map(latest.map((row) => [row["campaign.id"], row["campaign.advertising_channel_type"]]));
   const links = new Map<string, CreativeLink>();
-  const read = await eachRawBatch(scope.db, { slug: scope.clientId, name: AD_DAY_STREAMS.google }, (rows) => {
+  const days = await read.whole(AD_DAY_STREAMS.google, (rows) => {
     const parsed = parseAll(rows, googleAdSchema);
     for (const row of parsed) {
       const adId = row["ad_group_ad.ad.id"];
@@ -365,11 +370,19 @@ async function refreshGoogle(scope: RefreshScope): Promise<RawRead> {
     );
   });
   await refreshCreatives(scope, [...links.values()]);
-  return read;
+  return days;
 }
 
 export async function refreshAds(scope: RefreshScope): Promise<{ readonly meta: RawRead; readonly google: RawRead }> {
-  const meta = await refreshMeta(scope);
-  const google = await refreshGoogle(scope);
+  const meta = await refreshStreams(
+    scope,
+    { records: AD_DAY_STREAMS.meta, lookups: [META_CAMPAIGNS, META_ADS, META_CREATIVES] },
+    (read) => writeMeta(scope, read),
+  );
+  const google = await refreshStreams(
+    scope,
+    { records: AD_DAY_STREAMS.google, lookups: [GOOGLE_CAMPAIGN_DAYS] },
+    (read) => writeGoogle(scope, read),
+  );
   return { meta, google };
 }

@@ -3,7 +3,8 @@ import { contactValue, type CleanTables, type ContactKeyer, type Database } from
 import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { CONSENT_COLUMNS, newestConsentSet } from "../consent.ts";
-import { eachRawBatch, type RawRead, type RawRow } from "@citeladder/ingest";
+import type { RawRead, RawRow } from "@citeladder/ingest";
+import { refreshStreams, type StreamReader } from "./raw-reads.ts";
 import {
   excludedSet,
   inContactKeyOrder,
@@ -24,6 +25,10 @@ export type RefreshScope = {
 };
 
 const SHOPIFY = "shopify";
+const ORDERS = { source: SHOPIFY, stream: "orders" };
+const PRODUCTS = { source: SHOPIFY, stream: "products" };
+const INVENTORY_ITEMS = { source: SHOPIFY, stream: "inventory_items" };
+const CUSTOMERS = { source: SHOPIFY, stream: "customers" };
 const nullableText = z.string().nullable().default(null);
 
 const lineSchema = z.object({
@@ -158,7 +163,7 @@ export function refreshOrders(scope: RefreshScope): Promise<RawRead> {
   const { db, tables } = scope;
   const orderSet = excludedSet(tables.orders, ["orderId", "channel", "regionState"]);
   const lineSet = excludedSet(tables.orderLines, ["orderId", "lineNo"]);
-  return eachRawBatch(db, { slug: scope.clientId, name: { source: SHOPIFY, stream: "orders" } }, async (rows) => {
+  const writeOrders = async (rows: readonly RawRow[]) => {
     const orders = lastByKey(
       parseAll(rows, orderSchema).filter((order) => isBoundedId(order.id)),
       (order) => order.id,
@@ -185,25 +190,21 @@ export function refreshOrders(scope: RefreshScope): Promise<RawRead> {
           });
       }
     });
-  });
+  };
+  return refreshStreams(scope, { records: ORDERS, lookups: [] }, (read) => read.fresh(ORDERS, writeOrders));
 }
 
-async function inventoryCosts(scope: RefreshScope): Promise<ReadonlyMap<string, number | null>> {
+async function inventoryCosts(read: StreamReader): Promise<ReadonlyMap<string, number | null>> {
   const costs = new Map<string, number | null>();
-  await eachRawBatch(
-    scope.db,
-    { slug: scope.clientId, name: { source: SHOPIFY, stream: "inventory_items" } },
-    (rows) => {
-      for (const item of parseAll(rows, inventoryItemSchema)) costs.set(item.id, item.cost);
-      return Promise.resolve();
-    },
-  );
+  await read.whole(INVENTORY_ITEMS, (rows) => {
+    for (const item of parseAll(rows, inventoryItemSchema)) costs.set(item.id, item.cost);
+    return Promise.resolve();
+  });
   return costs;
 }
 
-export async function refreshProducts(scope: RefreshScope): Promise<RawRead> {
+export function refreshProducts(scope: RefreshScope): Promise<RawRead> {
   const { db, tables } = scope;
-  const costs = await inventoryCosts(scope);
   const set = {
     ...excludedSet(tables.products, ["productId", "costPaise", "costSource"]),
     costPaise: sql.raw(
@@ -213,7 +214,7 @@ export async function refreshProducts(scope: RefreshScope): Promise<RawRead> {
       `case when "products"."cost_source" = 'sheet' or excluded."cost_paise" is null then "products"."cost_source" else 'shopify' end`,
     ),
   };
-  return eachRawBatch(db, { slug: scope.clientId, name: { source: SHOPIFY, stream: "products" } }, async (rows) => {
+  const writeProducts = async (rows: readonly RawRow[], costs: ReadonlyMap<string, number | null>) => {
     const products = lastByKey(
       parseAll(rows, productSchema).filter((product) => isBoundedId(product.id)),
       (product) => product.id,
@@ -247,6 +248,10 @@ export async function refreshProducts(scope: RefreshScope): Promise<RawRead> {
         set,
         setWhere: rowChanges(tables.products, set),
       });
+  };
+  return refreshStreams(scope, { records: PRODUCTS, lookups: [INVENTORY_ITEMS] }, async (read) => {
+    const costs = await inventoryCosts(read);
+    return read.fresh(PRODUCTS, (rows) => writeProducts(rows, costs));
   });
 }
 
@@ -267,41 +272,40 @@ export async function refreshContacts(scope: RefreshScope): Promise<RawRead> {
     ...excludedSet(tables.contacts, ["contactKey", "segments", "lastOrderAt", ...CONSENT_COLUMNS]),
     ...newestConsentSet(tables.contacts, SHOPIFY),
   };
-  const count = await eachRawBatch(
-    db,
-    { slug: scope.clientId, name: { source: SHOPIFY, stream: "customers" } },
-    async (rows) => {
-      const contacts = parseAll(rows, customerSchema).flatMap((customer) => {
-        const value = contactValue(customer.email, customer.phone);
-        if (value === null) return [];
-        const email = customer.email_marketing_consent;
-        const sms = customer.sms_marketing_consent;
-        const emailOptIn = email?.state === "subscribed";
-        const waOptIn = sms?.state === "subscribed";
-        const consentAt = latestConsentEvent([email, sms]);
-        return [
-          {
-            contactKey: scope.contactKey(value),
-            emailOptIn,
-            waOptIn,
-            consentAt,
-            consentSource: consentAt === null ? null : SHOPIFY,
-            ordersCount: customer.orders_count,
-            spentPaise: customer.total_spent,
-            city: customer.default_address?.city ?? null,
-          },
-        ];
+  const writeContacts = async (rows: readonly RawRow[]) => {
+    const contacts = parseAll(rows, customerSchema).flatMap((customer) => {
+      const value = contactValue(customer.email, customer.phone);
+      if (value === null) return [];
+      const email = customer.email_marketing_consent;
+      const sms = customer.sms_marketing_consent;
+      const emailOptIn = email?.state === "subscribed";
+      const waOptIn = sms?.state === "subscribed";
+      const consentAt = latestConsentEvent([email, sms]);
+      return [
+        {
+          contactKey: scope.contactKey(value),
+          emailOptIn,
+          waOptIn,
+          consentAt,
+          consentSource: consentAt === null ? null : SHOPIFY,
+          ordersCount: customer.orders_count,
+          spentPaise: customer.total_spent,
+          city: customer.default_address?.city ?? null,
+        },
+      ];
+    });
+    if (contacts.length === 0) return;
+    await db
+      .insert(tables.contacts)
+      .values(inContactKeyOrder(contacts))
+      .onConflictDoUpdate({
+        target: tables.contacts.contactKey,
+        set,
+        setWhere: rowChanges(tables.contacts, set),
       });
-      if (contacts.length === 0) return;
-      await db
-        .insert(tables.contacts)
-        .values(inContactKeyOrder(contacts))
-        .onConflictDoUpdate({
-          target: tables.contacts.contactKey,
-          set,
-          setWhere: rowChanges(tables.contacts, set),
-        });
-    },
+  };
+  const contacts = await refreshStreams(scope, { records: CUSTOMERS, lookups: [] }, (read) =>
+    read.fresh(CUSTOMERS, writeContacts),
   );
   await db.execute(sql`
     with due as (
@@ -318,5 +322,5 @@ export async function refreshContacts(scope: RefreshScope): Promise<RawRead> {
     update ${tables.contacts} c set last_order_at = due.last_order_at
     from due where c.contact_key = due.contact_key
   `);
-  return count;
+  return contacts;
 }

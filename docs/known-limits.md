@@ -21,7 +21,7 @@ What is open as of 2026-12-05, with what would close it. Choices that need the o
 
 ## Data writers
 
-Every hourly Shopify refresh still reads and compares the whole raw history of a client (unchanged rows are not rewritten). Close by storing a per-stream watermark on `(_airbyte_extracted_at, _airbyte_raw_id)`, with an overlap and a full-refresh path. Until then, a record with several raw versions in different batches is written once per batch, so an older value can show for the few seconds before the newest one lands.
+`refresh` reads each raw stream again from the start once a day, and whenever a row lands behind the last one read. Google Ads history is also read again whenever its campaign or ad stream changes, because its creative totals are rebuilt from every ad row. During such a read, a record with several raw versions in different batches is written once per batch, so an older value can show for the few seconds before the newest one lands.
 
 Flow attribution matches by offer code or UTM within 7 days of a send day, not per-recipient send logs (n8n reports step counts only); a changed `offer_code` credits older orders only through a UTM. Rules on CRM-only fields stay engine-owned. `pull_competitor_ads` reads at most 100 competitors per client (page ids first).
 
