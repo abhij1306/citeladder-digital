@@ -4,7 +4,7 @@ import postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { cleanSchemaName } from "./clean.ts";
 import { createClient } from "./clients.ts";
-import { channelMix, salesChannels } from "./marketplaces.ts";
+import { channelMix, marketplaceDataDays, salesChannels } from "./marketplaces.ts";
 import { hasProducts } from "./products.ts";
 import { createTestDatabase, pgErrorCode, testDatabaseUrl, type TestDatabase } from "./test-database.ts";
 
@@ -312,6 +312,29 @@ describe.skipIf(adminUrl === undefined)("marketplace channel tables and views", 
          values ('zepto', 'sales_v1', '2026-11-01', '2026-11-01', 'imported', 1, 0, 'user-1')`,
       ),
     ).toBe(CHECK_VIOLATION);
+  });
+
+  it("takes each marketplace's last data day from its orders or a later imported report, in the client's time zone", async () => {
+    await probe.unsafe(
+      `insert into "c_${b}".orders (order_id, created_at, total_paise, financial_status, channel)
+         values ('s1', '2026-11-30T06:00:00Z', 100, 'paid', 'shopify'),
+           ('a1', '2026-11-10T20:00:00Z', 100, 'paid', 'amazon'), ('a2', '2026-11-02T06:00:00Z', 100, 'paid', 'amazon'),
+           ('b1', '2026-11-10T06:00:00Z', 100, 'paid', 'blinkit'), ('z1', '2026-11-20T06:00:00Z', 100, 'paid', 'zepto');
+       insert into "c_${b}".report_imports (channel, report_type, period_from, period_to, state, rows_read, rows_rejected, uploaded_by)
+         values ('blinkit', 'sales_v1', '2026-11-01', '2026-11-16', 'imported', 3, 0, 'user-1'),
+           ('zepto', 'sales_v1', '2026-11-01', '2026-11-16', 'imported', 3, 0, 'user-1'),
+           ('nykaa', 'sales_v1', '2026-11-01', '2026-11-08', 'imported', 3, 0, 'user-1'),
+           ('myntra', 'sales_v1', '2026-11-01', '2026-11-08', 'imported', 0, 0, 'user-1'),
+           ('flipkart', 'sales_v1', '2026-11-01', '2026-11-08', 'rejected', 3, 3, 'user-1')`,
+    );
+    const days = (timeZone: string) => marketplaceDataDays(database.db, { clientId: b, timeZone });
+    expect(await days(DEFAULT_TIMEZONE)).toEqual([
+      { channel: "amazon", lastOn: "2026-11-11" },
+      { channel: "blinkit", lastOn: "2026-11-15" },
+      { channel: "zepto", lastOn: "2026-11-20" },
+      { channel: "nykaa", lastOn: "2026-11-07" },
+    ]);
+    expect((await days("UTC"))[0]).toEqual({ channel: "amazon", lastOn: "2026-11-10" });
   });
 
   it("lets each client's agent role read its own marketplace data and nothing of another client", async () => {
