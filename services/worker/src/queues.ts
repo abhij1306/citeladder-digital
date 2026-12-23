@@ -1,3 +1,4 @@
+import { LIMITS } from "@citeladder/core";
 import { Queue, Worker, type ConnectionOptions, type JobsOptions } from "bullmq";
 import {
   JOB_NAMES,
@@ -59,7 +60,7 @@ export function jobOptions(settings: QueueSettings): JobsOptions {
     attempts: settings.attempts,
     backoff: { type: "exponential", delay: settings.backoffMs },
     removeOnComplete: { age: 7 * 86_400, count: 1_000 },
-    removeOnFail: { age: 30 * 86_400 },
+    removeOnFail: { age: 30 * 86_400, count: LIMITS.failedJobsKept },
   };
 }
 
@@ -122,7 +123,7 @@ export function createWorkers(
             name: job.name,
             id: job.id ?? job.name,
             payload: job.data,
-            retried: job.attemptsMade > 0,
+            retried: job.attemptsStarted > 1,
           });
         },
         { connection: settings.connection, prefix: settings.prefix, concurrency: CONCURRENCY[queue] },
