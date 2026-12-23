@@ -20,6 +20,7 @@ export * from "./format.ts";
 export * from "./landing-events.ts";
 export * from "./goals.ts";
 export * from "./landing.ts";
+export * from "./form-leads.ts";
 export * from "./leads.ts";
 export * from "./page-audit.ts";
 export * from "./page-tests.ts";

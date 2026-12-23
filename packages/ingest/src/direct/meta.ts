@@ -143,7 +143,7 @@ const adSchema = z.object({
 });
 
 const CAMPAIGN_STATUSES = ["ACTIVE", "PAUSED", "ARCHIVED", "IN_PROCESS", "WITH_ISSUES"];
-const AD_STATUSES = [
+export const AD_STATUSES = [
   ...CAMPAIGN_STATUSES,
   "ADSET_PAUSED",
   "CAMPAIGN_PAUSED",
@@ -184,6 +184,18 @@ async function listPage<T>(input: ListInput<T>, { after, size }: ListState) {
     if (!(error instanceof SourceTooLargeError) || size === 1) throw error;
     return { rows: [], state: { after, size: smaller(size) }, done: false };
   }
+}
+
+export async function everyMetaRow<T>(input: ListInput<T>, most: number): Promise<readonly T[]> {
+  const rows: T[] = [];
+  let state: ListState = firstPage();
+  while (rows.length <= most) {
+    const page = await listPage(input, state);
+    rows.push(...page.rows);
+    if (page.done) return rows;
+    state = page.state;
+  }
+  throw new SourceTooLargeError(`Meta returned more than ${most} rows`);
 }
 
 function latest<T extends { readonly id: string }>(rows: readonly T[]) {

@@ -29,6 +29,8 @@ export const LEAD_FIELDS = [
   { name: "adCampaignId", label: "Ad campaign ID", type: "TEXT" },
 ] as const;
 
+export const FORM_LEAD_FIELDS = [{ name: "adLeadId", label: "Ad lead ID", type: "TEXT" }] as const;
+
 const timestamp = z.iso.datetime({ offset: true });
 
 export const fieldSchema = z.object({
@@ -122,5 +124,10 @@ export type TwentyOpportunity = z.infer<typeof opportunitySchema>;
 
 export const opportunitiesResponseSchema = z.object({
   data: z.object({ opportunities: z.array(opportunitySchema) }),
+  pageInfo: pageInfoSchema,
+});
+
+export const formDealsResponseSchema = z.object({
+  data: z.object({ opportunities: z.array(z.object({ id: z.string(), adLeadId: nullableText })) }),
   pageInfo: pageInfoSchema,
 });

@@ -460,6 +460,23 @@ export const directSources = core.table(
   ],
 );
 
+export const leadFormSync = core.table(
+  "lead_form_sync",
+  {
+    clientId: text("client_id")
+      .primaryKey()
+      .references(() => clients.id),
+    enabledBy: text("enabled_by").notNull(),
+    enabledAt: timestamp("enabled_at", { withTimezone: true }).notNull(),
+    readAt: timestamp("read_at", { withTimezone: true }),
+    note: text("note"),
+  },
+  (t) => [
+    check("lead_form_sync_actor_bytes", maxBytes(t.enabledBy, LIMITS.emailBytes)),
+    check("lead_form_sync_note_bytes", maxBytes(t.note, LIMITS.externalTextBytes)),
+  ],
+);
+
 export const sourceCursors = core.table(
   "source_cursors",
   {

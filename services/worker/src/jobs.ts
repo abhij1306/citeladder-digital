@@ -46,6 +46,7 @@ import { runSkillJob } from "./skills/run.ts";
 import { activeClient, clientTimeZone } from "./clients.ts";
 import { pullCrmLeads, type CrmLeadsResult } from "./crm-leads.ts";
 import { tagCompetitorAd, tagUntaggedCompetitorAdsInTurn } from "./competitors.ts";
+import { bringFormLeads } from "./form-leads.ts";
 import { fixtureCrmSocial, pullCrmSocial, type CrmSocialResult, type CrmSocialSources } from "./crm-social.ts";
 import {
   pullEngineFixtures,
@@ -313,6 +314,7 @@ async function loadEngines(deps: JobDeps, run: ClientRun, tables: CleanTables): 
   const since = engineLookbackStart(deps.now(), timeZone);
   const source = deps.crmSocialSources(client);
   const crmSocial = await pullCrmSocial(deps.db, tables, { source, since, logger: deps.logger });
+  const formLeads = await bringFormLeads(deps, { clientId: run.clientId, write: source.formLeads });
   const crmLeads = await pullCrmLeads(deps.db, {
     clientId: run.clientId,
     source: source.leads,
@@ -320,7 +322,7 @@ async function loadEngines(deps: JobDeps, run: ClientRun, tables: CleanTables): 
     logger: deps.logger,
   });
   const messaging = await pullMessaging(deps.db, tables, { sources: deps.messagingSources(client), since });
-  return [messaging, crmSocial, crmLeadCounts(crmLeads)];
+  return [messaging, crmSocial, { ...formLeads, ...crmLeadCounts(crmLeads) }];
 }
 
 function crmLeadCounts(result: CrmLeadsResult): JobCounts {

@@ -52,6 +52,7 @@ test.describe("Client reports on the demo client", () => {
     await agency.getByRole("button", { name: "Save" }).click();
     await expect(agency.getByLabel("Keep this logo")).toBeChecked();
     await expect(agency.getByText(/^Saved\./)).toBeVisible();
+    await expect(page).toHaveTitle(/\S/);
     await expectNoAxeViolations(page);
 
     await page.goto(`/c/${DEMO}/reports`);
