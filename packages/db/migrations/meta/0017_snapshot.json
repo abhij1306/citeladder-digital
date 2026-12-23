@@ -1,5 +1,5 @@
 {
-  "id": "f387247c-09d3-42f1-adcd-530a5729bea5",
+  "id": "3923225f-b2c9-425c-9ced-105b72f432ed",
   "prevId": "b3aa6281-2ac6-4521-b658-782c405ea24f",
   "version": "7",
   "dialect": "postgresql",
@@ -1797,12 +1797,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "tagged_at": {
-          "name": "tagged_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
         "captured_by": {
           "name": "captured_by",
           "type": "text",
@@ -3113,6 +3107,732 @@
         "users_email_lower": {
           "name": "users_email_lower",
           "value": "\"email\" = lower(\"email\")"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "core.creator_bookings": {
+      "name": "creator_bookings",
+      "schema": "core",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "client_id": {
+          "name": "client_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "campaign_id": {
+          "name": "campaign_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "creator_id": {
+          "name": "creator_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "fee_paise": {
+          "name": "fee_paise",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "product_cost_paise": {
+          "name": "product_cost_paise",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "coupon_code": {
+          "name": "coupon_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "payment": {
+          "name": "payment",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'agreed'"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "creator_bookings_coupon": {
+          "name": "creator_bookings_coupon",
+          "columns": [
+            {
+              "expression": "client_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "coupon_code",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"coupon_code\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "creator_bookings_creator": {
+          "name": "creator_bookings_creator",
+          "columns": [
+            {
+              "expression": "client_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "creator_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "creator_bookings_campaign_fk": {
+          "name": "creator_bookings_campaign_fk",
+          "tableFrom": "creator_bookings",
+          "tableTo": "creator_campaigns",
+          "schemaTo": "core",
+          "columnsFrom": [
+            "client_id",
+            "campaign_id"
+          ],
+          "columnsTo": [
+            "client_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "creator_bookings_creator_fk": {
+          "name": "creator_bookings_creator_fk",
+          "tableFrom": "creator_bookings",
+          "tableTo": "creators",
+          "schemaTo": "core",
+          "columnsFrom": [
+            "client_id",
+            "creator_id"
+          ],
+          "columnsTo": [
+            "client_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "creator_bookings_client_id": {
+          "name": "creator_bookings_client_id",
+          "nullsNotDistinct": false,
+          "columns": [
+            "client_id",
+            "id"
+          ]
+        },
+        "creator_bookings_campaign_creator": {
+          "name": "creator_bookings_campaign_creator",
+          "nullsNotDistinct": false,
+          "columns": [
+            "client_id",
+            "campaign_id",
+            "creator_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "creator_bookings_money": {
+          "name": "creator_bookings_money",
+          "value": "\"fee_paise\" >= 0 and \"product_cost_paise\" >= 0"
+        },
+        "creator_bookings_coupon_code": {
+          "name": "creator_bookings_coupon_code",
+          "value": "\"coupon_code\" ~ '^[A-Z0-9][A-Z0-9_-]{1,31}$'"
+        },
+        "creator_bookings_payment": {
+          "name": "creator_bookings_payment",
+          "value": "\"payment\" in ('agreed', 'invoiced', 'paid')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "core.creator_campaigns": {
+      "name": "creator_campaigns",
+      "schema": "core",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "client_id": {
+          "name": "client_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "brief": {
+          "name": "brief",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "product_id": {
+          "name": "product_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "starts_on": {
+          "name": "starts_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ends_on": {
+          "name": "ends_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "creator_campaigns_client_id_clients_id_fk": {
+          "name": "creator_campaigns_client_id_clients_id_fk",
+          "tableFrom": "creator_campaigns",
+          "tableTo": "clients",
+          "schemaTo": "core",
+          "columnsFrom": [
+            "client_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "creator_campaigns_created_by_users_id_fk": {
+          "name": "creator_campaigns_created_by_users_id_fk",
+          "tableFrom": "creator_campaigns",
+          "tableTo": "users",
+          "schemaTo": "core",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "creator_campaigns_client_id": {
+          "name": "creator_campaigns_client_id",
+          "nullsNotDistinct": false,
+          "columns": [
+            "client_id",
+            "id"
+          ]
+        },
+        "creator_campaigns_client_name": {
+          "name": "creator_campaigns_client_name",
+          "nullsNotDistinct": false,
+          "columns": [
+            "client_id",
+            "name"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "creator_campaigns_name_length": {
+          "name": "creator_campaigns_name_length",
+          "value": "char_length(\"name\") between 1 and 120"
+        },
+        "creator_campaigns_kind": {
+          "name": "creator_campaigns_kind",
+          "value": "\"kind\" in ('influencer', 'ugc')"
+        },
+        "creator_campaigns_brief_length": {
+          "name": "creator_campaigns_brief_length",
+          "value": "char_length(\"brief\") between 1 and 2000"
+        },
+        "creator_campaigns_product_bytes": {
+          "name": "creator_campaigns_product_bytes",
+          "value": "octet_length(\"product_id\") <= 128"
+        },
+        "creator_campaigns_dates": {
+          "name": "creator_campaigns_dates",
+          "value": "\"starts_on\" <= \"ends_on\""
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "core.creator_deliverables": {
+      "name": "creator_deliverables",
+      "schema": "core",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "client_id": {
+          "name": "client_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "booking_id": {
+          "name": "booking_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "due_on": {
+          "name": "due_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'due'"
+        },
+        "post_url": {
+          "name": "post_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "posted_on": {
+          "name": "posted_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "asset_ref": {
+          "name": "asset_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "feedback": {
+          "name": "feedback",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "approved_by": {
+          "name": "approved_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "approved_at": {
+          "name": "approved_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "rights_kind": {
+          "name": "rights_kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'none'"
+        },
+        "rights_starts_on": {
+          "name": "rights_starts_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "rights_ends_on": {
+          "name": "rights_ends_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "rights_proof": {
+          "name": "rights_proof",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "creator_deliverables_booking": {
+          "name": "creator_deliverables_booking",
+          "columns": [
+            {
+              "expression": "client_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "booking_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "creator_deliverables_approved_by_users_id_fk": {
+          "name": "creator_deliverables_approved_by_users_id_fk",
+          "tableFrom": "creator_deliverables",
+          "tableTo": "users",
+          "schemaTo": "core",
+          "columnsFrom": [
+            "approved_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "creator_deliverables_booking_fk": {
+          "name": "creator_deliverables_booking_fk",
+          "tableFrom": "creator_deliverables",
+          "tableTo": "creator_bookings",
+          "schemaTo": "core",
+          "columnsFrom": [
+            "client_id",
+            "booking_id"
+          ],
+          "columnsTo": [
+            "client_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "creator_deliverables_client_id": {
+          "name": "creator_deliverables_client_id",
+          "nullsNotDistinct": false,
+          "columns": [
+            "client_id",
+            "id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "creator_deliverables_kind": {
+          "name": "creator_deliverables_kind",
+          "value": "\"kind\" in ('reel', 'story', 'post', 'long_video', 'short_video', 'photo')"
+        },
+        "creator_deliverables_status": {
+          "name": "creator_deliverables_status",
+          "value": "\"status\" in ('due', 'submitted', 'changes_requested', 'approved', 'posted')"
+        },
+        "creator_deliverables_delivered": {
+          "name": "creator_deliverables_delivered",
+          "value": "\"status\" = 'due' or \"asset_ref\" is not null or \"post_url\" is not null"
+        },
+        "creator_deliverables_approved": {
+          "name": "creator_deliverables_approved",
+          "value": "(\"status\" in ('approved', 'posted')) = (\"approved_by\" is not null) and (\"approved_by\" is null) = (\"approved_at\" is null)"
+        },
+        "creator_deliverables_posted": {
+          "name": "creator_deliverables_posted",
+          "value": "(\"status\" = 'posted') = (\"posted_on\" is not null) and (\"status\" <> 'posted' or \"post_url\" is not null)"
+        },
+        "creator_deliverables_feedback": {
+          "name": "creator_deliverables_feedback",
+          "value": "(\"status\" = 'changes_requested') = (\"feedback\" is not null)"
+        },
+        "creator_deliverables_feedback_length": {
+          "name": "creator_deliverables_feedback_length",
+          "value": "char_length(\"feedback\") between 1 and 1000"
+        },
+        "creator_deliverables_post_url": {
+          "name": "creator_deliverables_post_url",
+          "value": "\"post_url\" ~ '^https?://' and octet_length(\"post_url\") <= 2048"
+        },
+        "creator_deliverables_asset_ref": {
+          "name": "creator_deliverables_asset_ref",
+          "value": "\"asset_ref\" ~ '^[a-z0-9_-]+(?:\\/[a-z0-9_-]+)*\\.(?:png|jpg|webp|gif|mp4|webm)$'"
+        },
+        "creator_deliverables_rights_kind": {
+          "name": "creator_deliverables_rights_kind",
+          "value": "\"rights_kind\" in ('none', 'organic', 'paid_ads')"
+        },
+        "creator_deliverables_rights": {
+          "name": "creator_deliverables_rights",
+          "value": "(\"rights_kind\" = 'none' and \"rights_starts_on\" is null and \"rights_ends_on\" is null and \"rights_proof\" is null) or (\"rights_kind\" <> 'none' and \"rights_starts_on\" is not null and \"rights_proof\" is not null and (\"rights_ends_on\" is null or \"rights_starts_on\" <= \"rights_ends_on\"))"
+        },
+        "creator_deliverables_rights_proof_length": {
+          "name": "creator_deliverables_rights_proof_length",
+          "value": "char_length(\"rights_proof\") between 1 and 300"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "core.creators": {
+      "name": "creators",
+      "schema": "core",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "client_id": {
+          "name": "client_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "platform": {
+          "name": "platform",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "handle": {
+          "name": "handle",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "followers": {
+          "name": "followers",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "niche": {
+          "name": "niche",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "contact_sealed": {
+          "name": "contact_sealed",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "archived_at": {
+          "name": "archived_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "creators_client_handle": {
+          "name": "creators_client_handle",
+          "columns": [
+            {
+              "expression": "client_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "platform",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "lower(\"handle\")",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "creators_client_id_clients_id_fk": {
+          "name": "creators_client_id_clients_id_fk",
+          "tableFrom": "creators",
+          "tableTo": "clients",
+          "schemaTo": "core",
+          "columnsFrom": [
+            "client_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "creators_created_by_users_id_fk": {
+          "name": "creators_created_by_users_id_fk",
+          "tableFrom": "creators",
+          "tableTo": "users",
+          "schemaTo": "core",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "creators_client_id": {
+          "name": "creators_client_id",
+          "nullsNotDistinct": false,
+          "columns": [
+            "client_id",
+            "id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "creators_name_length": {
+          "name": "creators_name_length",
+          "value": "char_length(\"name\") between 1 and 120"
+        },
+        "creators_platform": {
+          "name": "creators_platform",
+          "value": "\"platform\" in ('instagram', 'youtube', 'facebook', 'x', 'linkedin', 'other')"
+        },
+        "creators_handle": {
+          "name": "creators_handle",
+          "value": "\"handle\" ~ '^[A-Za-z0-9._-]{1,64}$'"
+        },
+        "creators_followers": {
+          "name": "creators_followers",
+          "value": "\"followers\" >= 0"
+        },
+        "creators_niche_length": {
+          "name": "creators_niche_length",
+          "value": "char_length(\"niche\") between 1 and 80"
+        },
+        "creators_contact_sealed": {
+          "name": "creators_contact_sealed",
+          "value": "starts_with(\"contact_sealed\", 'v1.')"
+        },
+        "creators_archived_without_contact": {
+          "name": "creators_archived_without_contact",
+          "value": "\"archived_at\" is null or \"contact_sealed\" is null"
         }
       },
       "isRLSEnabled": false
