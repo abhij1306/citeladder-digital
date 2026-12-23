@@ -10,6 +10,7 @@ import { database } from "@/lib/db";
 import { insightWindow } from "@/lib/insights";
 import { single } from "@/lib/search-params";
 import { Funnel } from "./funnel";
+import { SectionNav } from "./section-nav";
 
 export const metadata: Metadata = { title: "Landing pages" };
 
@@ -66,6 +67,7 @@ export default async function ConversionPage({ params, searchParams }: Readonly<
         />
       }
     >
+      <SectionNav clientId={client.id} current="funnel" />
       {filled ? (
         <Funnel
           view={conversionView(data, { goal, periodDays: daysInSpan(window.period) })}

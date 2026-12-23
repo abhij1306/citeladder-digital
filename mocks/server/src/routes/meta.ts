@@ -50,6 +50,9 @@ const insightsQuery = z.object({
   level: z.enum(LEVELS).default("account"),
   time_increment: z.enum(["1", "all_days"]).default("all_days"),
   time_range: jsonText.pipe(z.object({ since: z.iso.date(), until: z.iso.date() })).optional(),
+  filtering: jsonText
+    .pipe(z.array(z.object({ field: z.string(), operator: z.literal("IN"), value: z.array(z.string()) })))
+    .default([]),
   date_preset: z
     .string()
     .regex(/^(last_\d{1,3}d|yesterday|today)$/)
@@ -161,7 +164,8 @@ export function creativeJson(creative: Meta["creatives"][number]): Json {
 
 function adWithCreative(meta: Meta, ad: Meta["ads"][number], account: string): Json {
   const creative = meta.creatives.find((entry) => entry.id === ad.creativeId);
-  const campaign = meta.campaigns.find((entry) => entry.id === ad.campaignId);
+  const tagged = meta.ads.find((entry) => entry.creativeId === ad.creativeId) ?? ad;
+  const campaign = meta.campaigns.find((entry) => entry.id === tagged.campaignId);
   if (creative === undefined) return adJson(ad, account);
   const tags = `utm_source=facebook&utm_medium=paid_social&utm_campaign=${slugOf(campaign?.name ?? "")}`;
   return { ...adJson(ad, account), creative: { ...creativeJson(creative), url_tags: tags } };
@@ -259,13 +263,22 @@ function insightJson(rows: readonly Insight[], range: { readonly since: string; 
   };
 }
 
+function deletedAd(meta: Meta, ad: Meta["ads"][number]): boolean {
+  const campaign = meta.campaigns.find((entry) => entry.id === ad.campaignId);
+  return ad.status === "DELETED" || campaign?.status === "DELETED";
+}
+
 function insights(meta: Meta, query: z.infer<typeof insightsQuery>, now: Date): readonly Json[] {
   const range = window(query, now);
   const ads = new Map(meta.ads.map((ad) => [ad.id, ad]));
+  const withDeleted = query.filtering.some(
+    ({ field, value }) => field === "ad.effective_status" && value.includes("DELETED"),
+  );
   const groups = new Map<string, { readonly fields: Json; readonly date: string; readonly rows: Insight[] }>();
   for (const row of meta.insights) {
     const ad = ads.get(row.adId);
-    if (ad === undefined || row.date < range.since || row.date > range.until) continue;
+    if (ad === undefined || (!withDeleted && deletedAd(meta, ad))) continue;
+    if (row.date < range.since || row.date > range.until) continue;
     const date = query.time_increment === "1" ? row.date : "";
     const key = `${levelKey(query.level, ad)}|${date}`;
     const group = groups.get(key) ?? { fields: levelFields(query.level, ad, meta), date, rows: [] };
@@ -432,8 +445,13 @@ export function metaRoutes(store: MockStore) {
     }
     const account = accountOf(c, data);
     if (account === undefined) return missing(c, c.req.param("node"));
+    if ((c.req.query("effective_status") ?? "").includes("DELETED")) {
+      return c.json(metaError(400, "Cannot retrieve deleted objects from a non-deleted object"), 400);
+    }
     if (c.req.param("edge") === "ads" && (c.req.query("fields") ?? "").includes("creative{")) {
-      const rows = data.meta.ads.map((ad) => adWithCreative(data.meta, ad, account));
+      const rows = data.meta.ads
+        .filter((ad) => !deletedAd(data.meta, ad))
+        .map((ad) => adWithCreative(data.meta, ad, account));
       return c.json(paged(c, rows, ["id", ...splitFields(c.req.query("fields"), [])]));
     }
     if (c.req.param("edge") === "insights") {
@@ -443,7 +461,7 @@ export function metaRoutes(store: MockStore) {
       const keep = [...fields, "date_start", "date_stop"];
       return c.json(paged(c, insights(data.meta, query.data, localDay(store.now(), data.timeZone)), keep));
     }
-    const rows = edgeRows(data.meta, c.req.param("edge"), account);
+    const rows = edgeRows(data.meta, c.req.param("edge"), account)?.filter((row) => row["status"] !== "DELETED");
     if (rows === undefined)
       return c.json(metaError(400, `Tried accessing nonexisting field (${c.req.param("edge")})`), 400);
     return c.json(paged(c, rows, ["id", ...splitFields(c.req.query("fields"), [])]));

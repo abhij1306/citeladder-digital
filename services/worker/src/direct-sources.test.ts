@@ -1,10 +1,19 @@
 import { generateKeyPairSync } from "node:crypto";
-import { createLogger, directCredentialsSchema, type DirectSource } from "@citeladder/core";
+import {
+  clientEnvName,
+  createLogger,
+  directCredentialsSchema,
+  SECRET_PREFIXES,
+  SHOPIFY_WEBHOOK_SECRET_PREFIX,
+  type DirectSource,
+} from "@citeladder/core";
 import {
   cleanObject,
   createClient,
+  deleteSecret,
   directSource,
   loadSecrets,
+  putSecret,
   removeDirectSource,
   saveDirectSource,
   schema,
@@ -246,7 +255,7 @@ describe.skipIf(adminUrl === undefined)("accounts connected in the Console", () 
                 {
                   status: 400,
                   headers: {
-                    "x-business-use-case-usage": JSON.stringify({ 1: [{ estimated_time_to_regain_access: 12 }] }),
+                    "x-business-use-case-usage": JSON.stringify({ 1: [{ estimated_time_to_regain_access: 180 }] }),
                   },
                 },
               );
@@ -258,7 +267,7 @@ describe.skipIf(adminUrl === undefined)("accounts connected in the Console", () 
     await expect(pull(limited, { clientId, source: "facebook_marketing", id: "part-0" })).resolves.toMatchObject({
       next: 1,
     });
-    expect(followed.at(-1)).toMatchObject({ name: "pull_source", delayMs: 12 * 60_000, payload: { part: 1 } });
+    expect(followed.at(-1)).toMatchObject({ name: "pull_source", delayMs: 180 * 60_000, payload: { part: 1 } });
     expect(await directSource(database.db, { clientId, source: "facebook_marketing" })).toMatchObject({
       pullState: "running",
       pullNote: "Meta is limiting requests for this ad account",
@@ -273,6 +282,9 @@ describe.skipIf(adminUrl === undefined)("accounts connected in the Console", () 
       ["campaigns", true],
     ]);
 
+    const hourly = { name: "ingest_ads" as const, id: "hourly", payload: { clientId }, retried: false };
+    await expect(runJob(limited, hourly)).resolves.toEqual({ facebook_marketing: "already loading" });
+
     calls = 100;
     await expect(pull(limited, { clientId, source: "facebook_marketing", id: "part-1" })).resolves.not.toHaveProperty(
       "next",
@@ -285,6 +297,7 @@ describe.skipIf(adminUrl === undefined)("accounts connected in the Console", () 
     const clientId = await newClient("refused");
     await connect(clientId, meta());
     const worker = deps({ inline: false });
+    await test(worker, { clientId, source: "facebook_marketing" });
     const refusing: JobDeps = {
       ...worker,
       direct: worker.direct && {
@@ -304,7 +317,6 @@ describe.skipIf(adminUrl === undefined)("accounts connected in the Console", () 
         },
       },
     };
-    await expect(test(refusing, { clientId, source: "facebook_marketing" })).resolves.toEqual({ test: "failed" });
     await expect(pull(refusing, { clientId, source: "facebook_marketing", id: "refused" })).rejects.toThrow(
       UnrecoverableError,
     );
@@ -325,7 +337,130 @@ describe.skipIf(adminUrl === undefined)("accounts connected in the Console", () 
       timeZone: "Asia/Kolkata",
     };
     expect(await probe(target)).toMatchObject({ kind: "down" });
+    await expect(test(refusing, { clientId, source: "facebook_marketing" })).resolves.toEqual({ test: "failed" });
+    expect(await probe(target)).toMatchObject({ kind: "down" });
   });
+
+  it("never loads with credentials that have not passed the test, even from a queued job", async () => {
+    const clientId = await newClient("untested");
+    await connect(clientId, SHOPIFY);
+    const worker = deps({ inline: false });
+    const queued = () => pull(worker, { clientId, source: "shopify", id: "queued" });
+    const untested = { skipped: "the credentials have not passed the test" };
+    await test(worker, { clientId, source: "shopify" });
+    await connect(clientId, { ...SHOPIFY, clientSecret: "replaced-client-secret" });
+    await expect(queued()).resolves.toEqual(untested);
+    const refusing: JobDeps = {
+      ...worker,
+      direct: worker.direct && {
+        ...worker.direct,
+        access: {
+          ...worker.direct.access,
+          http: {
+            ...worker.direct.access.http,
+            fetch: () => Promise.resolve(new Response("{}", { status: 403 })),
+          },
+        },
+      },
+    };
+    await expect(test(refusing, { clientId, source: "shopify" })).resolves.toEqual({ test: "failed" });
+    await expect(queued()).resolves.toEqual(untested);
+    expect(await countRaw(database.db, clientId, { source: "shopify", stream: "orders" })).toBeNull();
+  });
+
+  it("shows the pages it saved when a later request fails", async () => {
+    const clientId = await newClient("partial");
+    await connect(clientId, SHOPIFY);
+    const worker = deps({ inline: false });
+    await test(worker, { clientId, source: "shopify" });
+    const refreshed: string[] = [];
+    const app = createApp(store);
+    const failing: JobDeps = {
+      ...worker,
+      enqueue: (name) => {
+        refreshed.push(name);
+        return Promise.resolve();
+      },
+      direct: worker.direct && {
+        ...worker.direct,
+        access: {
+          ...worker.direct.access,
+          http: {
+            ...worker.direct.access.http,
+            fetch: async (url, init) =>
+              String(init?.body).includes("query Orders")
+                ? new Response("{}", { status: 403 })
+                : app.request(url, init),
+          },
+        },
+      },
+    };
+    await expect(pull(failing, { clientId, source: "shopify", id: "partial" })).rejects.toThrow(UnrecoverableError);
+    expect(await countRaw(database.db, clientId, { source: "shopify", stream: "products" })).toBeGreaterThan(0);
+    expect(refreshed).toEqual(["refresh"]);
+  });
+
+  it("shows the pages it saved when the account is disconnected during the load", async () => {
+    const clientId = await newClient("unplugged");
+    await connect(clientId, SHOPIFY);
+    const worker = deps({ inline: false });
+    await test(worker, { clientId, source: "shopify" });
+    const refreshed: string[] = [];
+    const app = createApp(store);
+    const unplugged: JobDeps = {
+      ...worker,
+      enqueue: (name) => {
+        refreshed.push(name);
+        return Promise.resolve();
+      },
+      direct: worker.direct && {
+        ...worker.direct,
+        access: {
+          ...worker.direct.access,
+          http: {
+            ...worker.direct.access.http,
+            fetch: async (url, init) => {
+              if (String(init?.body).includes("query Orders")) {
+                await removeDirectSource(database.db, { clientId, source: "shopify", actor: "admin@agency.test" });
+              }
+              return app.request(url, init);
+            },
+          },
+        },
+      },
+    };
+    await expect(pull(unplugged, { clientId, source: "shopify", id: "unplugged" })).resolves.toHaveProperty("skipped");
+    expect(await countRaw(database.db, clientId, { source: "shopify", stream: "products" })).toBeGreaterThan(0);
+    expect(refreshed).toEqual(["refresh"]);
+  });
+
+  it("still loads a Shopify app that was saved under the webhook secret's name", async () => {
+    const clientId = await newClient("earlier");
+    await connect(clientId, SHOPIFY);
+    const actor = "admin@agency.test";
+    const direct = clientEnvName({ prefix: SECRET_PREFIXES.shopifyClientSecret, clientSlug: clientId });
+    const name = clientEnvName({ prefix: SHOPIFY_WEBHOOK_SECRET_PREFIX, clientSlug: clientId });
+    await deleteSecret(database.db, { name: direct, actor });
+    await putSecret(database.db, { box, name, value: SHOPIFY.clientSecret, actor, overwrite: "any" });
+    await expect(test(deps({ inline: false }), { clientId, source: "shopify" })).resolves.toEqual({ test: "passed" });
+  });
+
+  it("keeps the spend and the name of a campaign deleted in Meta", async () => {
+    const clientId = await newClient("deleted");
+    const { meta: before } = store.state().data;
+    const spent = new Set(before.insights.map((row) => row.adId));
+    const gone = before.ads.find((ad) => spent.has(ad.id))?.campaignId ?? "";
+    const campaigns = before.campaigns.map((row) => (row.id === gone ? { ...row, status: "DELETED" as const } : row));
+    store.update((state) => ({ ...state, data: { ...state.data, meta: { ...before, campaigns } } }));
+    await connect(clientId, meta());
+    await test(deps(), { clientId, source: "facebook_marketing" });
+    const [row] = await database.db.execute(
+      sql`select c.name, c.status, sum(d.spend_paise) as spend from ${cleanObject(clientId, "campaigns")} c join ${cleanObject(clientId, "ad_daily")} d using (platform, campaign_id) where campaign_id = ${gone} group by 1, 2`,
+    );
+    expect(row).toMatchObject({ name: before.campaigns.find((entry) => entry.id === gone)?.name });
+    expect(Number(row?.["spend"])).toBeGreaterThan(0);
+    expect(row?.["status"]).toBe("ended");
+  }, 60_000);
 
   it("never loads a source that Airbyte loads", async () => {
     const clientId = await newClient("airbyte");

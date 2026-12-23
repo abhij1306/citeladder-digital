@@ -23,6 +23,7 @@ function origin(server: Server): string {
 
 describe("shopify webhook gate", () => {
   let n8n: Server;
+  let secrets: ReadonlyMap<string, string> = new Map();
   let gate: Server;
   let received: Received[] = [];
 
@@ -41,7 +42,7 @@ describe("shopify webhook gate", () => {
     });
     await new Promise<void>((resolve) => n8n.listen(0, "127.0.0.1", resolve));
     gate = await listenWebhookGate(0, {
-      secret: async (name) => (name === shopifySecretName("demo_home_textiles") ? SECRET : null),
+      secret: async (name) => secrets.get(name) ?? null,
       n8nBaseUrl: origin(n8n),
       fetch,
       logger: createLogger("test", () => undefined),
@@ -50,6 +51,7 @@ describe("shopify webhook gate", () => {
 
   beforeEach(() => {
     received = [];
+    secrets = new Map([[shopifySecretName("demo_home_textiles"), SECRET]]);
   });
 
   afterAll(async () => {
@@ -66,6 +68,22 @@ describe("shopify webhook gate", () => {
       },
       ...(input.method === "GET" ? {} : { body: input.body ?? BODY }),
     });
+
+  it("accepts the secret of the app connected in the Console only when no webhook secret is set", async () => {
+    const connected = "SHOPIFY_DIRECT_CLIENT_SECRET_DEMO_HOME_TEXTILES";
+    secrets = new Map([[connected, SECRET]]);
+    expect((await post({})).status).toBe(200);
+    secrets = new Map([
+      [connected, SECRET],
+      [shopifySecretName("demo_home_textiles"), ""],
+    ]);
+    expect((await post({})).status).toBe(200);
+    secrets = new Map([
+      [connected, SECRET],
+      [shopifySecretName("demo_home_textiles"), "another-secret"],
+    ]);
+    expect((await post({})).status).toBe(401);
+  });
 
   it("forwards a correctly signed webhook to n8n with the raw body and Shopify headers", async () => {
     expect((await post({})).status).toBe(200);
