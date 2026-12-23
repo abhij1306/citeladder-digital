@@ -5,6 +5,9 @@ describe("landing page paths", () => {
   it("drops the query, the fragment and the trailing slash", () => {
     expect(landingPath("/products/kelp/?utm_source=meta#top")).toBe("/products/kelp");
     expect(landingPath("/")).toBe("/");
+    expect(landingPath("//")).toBe("/");
+    expect(landingPath("/promo//")).toBe("/promo");
+    expect(landingPath(landingPath("/promo//?a=1"))).toBe("/promo");
   });
 
   it("keeps the analytics placeholders and folds over-long paths into the rest", () => {

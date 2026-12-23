@@ -1,7 +1,7 @@
 "use client";
 
 import { COPY_FIELD_NAMES, COPY_FIELDS, LIMITS, type CopyField, type CopyVariants } from "@citeladder/core";
-import { Button, Choice, Field, Text } from "@citeladder/ui";
+import { Button, Choice, Field, SelectField, Text } from "@citeladder/ui";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import type { z } from "zod";
@@ -69,13 +69,14 @@ function generateMessage(answer: Answer<z.output<typeof generateOutcomeSchema>>)
         alert: false,
       };
     case "pending":
-      return { text: "The generator is still working. Reload the page in a minute.", alert: false };
+      return null;
     case "off":
       return { text: "No generator is connected for this install.", alert: true };
     case "capped":
+      return { text: outcome.reason, alert: true };
     case "refused":
     case "failed":
-      return { text: outcome.reason, alert: true };
+      return null;
     default: {
       const unreachable: never = outcome;
       return unreachable;
@@ -83,16 +84,28 @@ function generateMessage(answer: Answer<z.output<typeof generateOutcomeSchema>>)
   }
 }
 
-export function Generate({ scope, disabled }: Readonly<{ scope: Scope; disabled: string | null }>) {
+const PICTURES = "Start from a photo of the product to show the real one.";
+const NO_PICTURES = "To start from a real product photo, add one to this draft and accept it first.";
+
+type GenerateProps = {
+  readonly scope: Scope;
+  readonly disabled: string | null;
+  readonly video: string | null;
+  readonly pictures: readonly VisualOption[];
+};
+
+export function Generate({ scope, disabled, video, pictures }: Readonly<GenerateProps>) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<Message>(null);
   const generate = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const note = formText(new FormData(event.currentTarget), "note");
+    const form = new FormData(event.currentTarget);
+    const picture = formText(form, "start_asset_id");
+    const body = { note: formText(form, "note"), start_asset_id: picture === "" ? null : picture };
     setBusy(true);
     setMessage(null);
-    const answer = await postJson(`${base(scope)}/generate`, { note }, generateOutcomeSchema);
+    const answer = await postJson(`${base(scope)}/generate`, body, generateOutcomeSchema);
     setBusy(false);
     setMessage(generateMessage(answer));
     router.refresh();
@@ -109,6 +122,28 @@ export function Generate({ scope, disabled }: Readonly<{ scope: Scope; disabled:
         }
         disabled={disabled !== null}
       />
+      {video === null || pictures.length === 0 ? null : (
+        <SelectField
+          id="generate-start"
+          name="start_asset_id"
+          label="Start from a picture"
+          aria-describedby="generate-start-help"
+          defaultValue=""
+          disabled={disabled !== null}
+        >
+          <option value="">No picture, words only</option>
+          {pictures.map((picture) => (
+            <option key={picture.id} value={picture.id}>
+              {picture.label}
+            </option>
+          ))}
+        </SelectField>
+      )}
+      {video === null ? null : (
+        <Text as="p" id="generate-start-help" variant="caption" tone="secondary" className="m-0">
+          {`${video} ${pictures.length === 0 ? NO_PICTURES : PICTURES}`}
+        </Text>
+      )}
       <div>
         <Button type="submit" disabled={busy || disabled !== null}>
           {busy ? "Generating" : "Generate"}

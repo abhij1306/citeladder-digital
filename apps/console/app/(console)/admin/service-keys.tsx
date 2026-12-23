@@ -1,8 +1,17 @@
-import { DEFAULT_TIMEZONE, SERVICE_KEY_SECRET, SERVICE_KEYS, type ServiceKey } from "@citeladder/core";
+import {
+  DEFAULT_TIMEZONE,
+  formatInr,
+  paiseToRupees,
+  SERVICE_KEY_SECRET,
+  SERVICE_KEYS,
+  type MediaGeneratorConfig,
+  type ServiceKey,
+} from "@citeladder/core";
 import {
   Absence,
   Badge,
   Card,
+  CardBody,
   CardFlush,
   CardHeader,
   Table,
@@ -11,9 +20,10 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  Text,
 } from "@citeladder/ui";
 import { shortDate } from "@/lib/settings";
-import { ServiceKeyDialog, ServiceKeyMenu } from "./admin-actions";
+import { RunwayDialog, RunwayMenu, ServiceKeyDialog, ServiceKeyMenu, type RunwayValues } from "./admin-actions";
 
 const SERVICE: Readonly<Record<ServiceKey, { readonly name: string; readonly use: string; readonly help: string }>> = {
   searchapi: {
@@ -66,6 +76,66 @@ export function ServiceKeys({ setOn }: Readonly<{ setOn: ReadonlyMap<string, Dat
           </TableBody>
         </Table>
       </CardFlush>
+    </Card>
+  );
+}
+
+const START: RunwayValues = {
+  model: "gen4.5",
+  seconds: 5,
+  rupees_per_video: 60,
+  videos_per_month: 20,
+  rupees_per_month: 1_200,
+};
+
+type RunwayConfig = Extract<MediaGeneratorConfig, { kind: "runway" }>;
+
+function valuesOf(config: RunwayConfig): RunwayValues {
+  return {
+    model: config.model,
+    seconds: config.seconds,
+    rupees_per_video: Math.max(1, Math.ceil(paiseToRupees(config.cost_per_generation_paise))),
+    videos_per_month: config.monthly_count_cap,
+    rupees_per_month: Math.floor(paiseToRupees(config.monthly_paise_cap)),
+  };
+}
+
+function statusText(config: MediaGeneratorConfig): string {
+  switch (config.kind) {
+    case "none":
+      return "Off. With your own Runway account, marketers can make short vertical videos on an ad draft, from words or from a product photo. Each video costs money and needs a person to accept it.";
+    case "runway":
+      return `On with ${config.model}: ${config.seconds}-second videos, up to ${config.monthly_count_cap} and ${formatInr(config.monthly_paise_cap)} for each client in a month.`;
+    case "api":
+    case "mcp":
+      return `Another generator (${config.model}) makes visuals on ad drafts now. Setting up Runway replaces it.`;
+    default: {
+      const unreachable: never = config;
+      return unreachable;
+    }
+  }
+}
+
+export function AiVideos({ config }: Readonly<{ config: MediaGeneratorConfig }>) {
+  const runway = config.kind === "runway" ? config : null;
+  return (
+    <Card aria-labelledby="ai-videos-title">
+      <CardHeader
+        titleId="ai-videos-title"
+        title="AI videos"
+        meta="Runway"
+        actions={
+          <span className="flex items-center gap-2">
+            <RunwayDialog stored={runway !== null} values={runway === null ? START : valuesOf(runway)} />
+            {runway === null ? null : <RunwayMenu />}
+          </span>
+        }
+      />
+      <CardBody>
+        <Text as="p" className="m-0 max-w-[720px] [text-wrap:pretty]">
+          {statusText(config)}
+        </Text>
+      </CardBody>
     </Card>
   );
 }

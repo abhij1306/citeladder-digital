@@ -10,11 +10,10 @@ export function isServiceKeySecret(name: string): boolean {
   return Object.values(SERVICE_KEY_SECRET).includes(name);
 }
 
-export const newServiceKeySchema = z.strictObject({
-  key: z
-    .string()
-    .trim()
-    .min(LIMITS.serviceKeyMinChars)
-    .max(LIMITS.secretValueBytes)
-    .regex(/^[\x21-\x7e]+$/),
-});
+export const serviceKeyValue = z
+  .string()
+  .trim()
+  .min(LIMITS.serviceKeyMinChars)
+  .max(LIMITS.secretValueBytes)
+  .regex(/^[\x21-\x7e]+$/);
+export const newServiceKeySchema = z.strictObject({ key: serviceKeyValue });

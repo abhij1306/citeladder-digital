@@ -12,7 +12,7 @@ In memory, one typed dataset (`src/dataset.ts`, zod-parsed; money in paise, date
 | `/citeladder/v1/projects/:id/{visibility,sources,objections}` | CiteLadder | CiteLadder adapter and visibility writer tests, platform MCP gateway test, demo seed |
 | `POST /google-ads/:version/customers/:id/googleAds:{search,searchStream}`, `POST /ga4/:version/properties/:id:runReport` | Google Ads API (GAQL), GA4 Data API | Platform MCP gateway test |
 | `/mcp/{google-ads,meta-ads,ga4,citeladder}` | Platform MCP servers (same tools as `services/platform-mcp`) | `pnpm eval`, agent and skill run tests, demo seed, `pnpm dev` |
-| `/media/v1/images/generations`, `/media/mcp` | Media generator (`api`, `mcp`) | Media generator tests, `e2e/ad-drafts.spec.ts` |
+| `/media/v1/images/generations`, `/media/mcp`, `/media/runway` | Media generator (`api`, `mcp`, `runway`) | Media generator tests, `e2e/ad-drafts.spec.ts` |
 | `POST /google/oauth2/token` | Google OAuth token refresh and service account sign-in | Platform MCP gateway test, direct pull tests |
 | `/flipkart/oauth-service/oauth/token`, `/flipkart/sellers/v3/shipments/filter/` (POST, then GET `nextPageUrl`), `/flipkart/sellers/listings/v3/:skus` | Flipkart Seller API (Flipkart's demo orders and listings from `generateMarketplaceDemo`) | Flipkart Seller adapter tests, connection check test |
 | `POST /shopify/admin/oauth/access_token`, `POST /shopify/admin/api/:version/graphql.json` (by operation name) | Shopify sign-in and GraphQL Admin API | Direct pull tests, `pnpm dev` |

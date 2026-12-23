@@ -68,6 +68,5 @@ export function landingPath(value: string): string {
   const path = (value.split(/[?#]/, 1)[0] ?? "").trim();
   if (path === "") return PAGE_NOT_SET;
   if (utf8.encode(path).byteLength > LIMITS.landingPathBytes) return OTHER_PAGES;
-  const rooted = path.startsWith("/");
-  return rooted && path.length > 1 && path.endsWith("/") ? path.slice(0, -1) : path;
+  return path.startsWith("/") ? path.replace(/(?<!\/)\/+$/, "") || "/" : path;
 }
