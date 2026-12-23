@@ -6,7 +6,7 @@ if (process.env.NODE_ENV === "development" && existsSync(ROOT_ENV)) process.load
 
 const config: NextConfig = {
   transpilePackages: ["@citeladder/ui", "@citeladder/core", "@citeladder/db"],
-  serverExternalPackages: ["bullmq"],
+  serverExternalPackages: ["bullmq", "@react-pdf/renderer"],
   poweredByHeader: false,
   reactStrictMode: true,
 };
