@@ -132,6 +132,20 @@ type TileProps = {
   readonly sent: boolean;
 };
 
+function VideoCover({ asset, scope, label, sent }: Omit<TileProps, "editable" | "from">) {
+  if (sent && asset.hasCover) return null;
+  return (
+    <div className="flex flex-col gap-2">
+      {asset.hasCover ? null : (
+        <Text variant="caption" tone="secondary">
+          Needs a cover image before it can launch
+        </Text>
+      )}
+      <UploadCover scope={scope} assetId={asset.id} label={label} replace={asset.hasCover} />
+    </div>
+  );
+}
+
 function AssetTile({ asset, scope, label, from, editable, sent }: Readonly<TileProps>) {
   const src = `/api/c/${scope.clientId}/ad-drafts/${scope.draftId}/assets/${asset.id}`;
   const pending = asset.origin === "generated" && !asset.accepted && !asset.discarded;
@@ -169,15 +183,8 @@ function AssetTile({ asset, scope, label, from, editable, sent }: Readonly<TileP
           {asset.fileName}
         </Text>
       )}
-      {asset.kind === "video" && editable && !asset.discarded && !(sent && asset.hasCover) ? (
-        <div className="flex flex-col gap-2">
-          {asset.hasCover ? null : (
-            <Text variant="caption" tone="secondary">
-              Needs a cover image before it can launch
-            </Text>
-          )}
-          <UploadCover scope={scope} assetId={asset.id} label={label} replace={asset.hasCover} />
-        </div>
+      {asset.kind === "video" && editable && !asset.discarded ? (
+        <VideoCover asset={asset} scope={scope} label={label} sent={sent} />
       ) : null}
       {pending ? <AssetDecision scope={scope} assetId={asset.id} /> : null}
       {asset.discarded ? (
@@ -289,7 +296,7 @@ function AdsCard({
       <CardHeader
         titleId="draft-ads"
         title={`Ads (${items.length})`}
-        meta="Pre-score is a guide; weak ads are flagged, never blocked"
+        meta="Scores compare with this client's own past ads; 50 is usual. Low scores never block an ad"
       />
       <CardBody className="flex flex-col gap-3">
         {draft.status === "draft" ? (
@@ -318,13 +325,13 @@ function AdsCard({
       </CardBody>
       {items.length === 0 ? null : (
         <CardFlush>
-          <Table minWidth={960} label="Ads in this draft">
+          <Table minWidth={1040} label="Ads in this draft">
             <TableHeader>
               <tr>
                 <TableHead identity>Headline</TableHead>
                 <TableHead>Ad set</TableHead>
                 <TableHead>Visual</TableHead>
-                <TableHead numeric>Pre-score</TableHead>
+                <TableHead>Score</TableHead>
                 <TableHead>Critique</TableHead>
                 <TableHead>Status</TableHead>
               </tr>
@@ -338,23 +345,23 @@ function AdsCard({
                     </span>
                   </TableCell>
                   <TableCell title={`${item.campaign} · ${item.adSet}`}>
-                    <span className="flex max-w-60 min-w-0 flex-col">
+                    <span className="flex max-w-48 min-w-0 flex-col">
                       <span className="truncate">{item.adSet}</span>
                       <Text variant="caption" tone="secondary" className="truncate">
                         {item.campaign}
                       </Text>
                     </span>
                   </TableCell>
-                  <TableCell>{visualLabel(draft.assets, item.assetId)}</TableCell>
-                  <TableCell numeric title={item.basis}>
-                    <span className="flex flex-col items-end">
+                  <TableCell className="whitespace-nowrap">{visualLabel(draft.assets, item.assetId)}</TableCell>
+                  <TableCell className="min-w-52">
+                    <span className="flex flex-col">
                       <span>{item.score}</span>
                       <Text variant="caption" tone="secondary" className="whitespace-normal">
                         {item.basis}
                       </Text>
                     </span>
                   </TableCell>
-                  <TableCell className="min-w-60">{item.critique ?? "No notes"}</TableCell>
+                  <TableCell className="min-w-40">{item.critique ?? "No notes"}</TableCell>
                   <TableCell title={item.metaAdId === null ? undefined : `Meta ad ${item.metaAdId}`}>
                     <span className="flex items-center gap-2">
                       <Badge tone={ITEM_STATE[item.state].tone}>{ITEM_STATE[item.state].word}</Badge>

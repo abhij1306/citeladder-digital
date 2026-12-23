@@ -87,7 +87,7 @@ Order of cards per screen (content in `04`). Under 1280 px every multi-column ro
 | Revenue truth | AI summary; KPI row; claimed vs matched chart (2/3) beside orders with no campaign (1/3); by-channel table |
 | Products | AI summary; KPI row; products by margin table; Upload cost sheet dialog |
 | Creatives | AI summary; briefs from competitor gaps; creative card grid (3/2/1 columns); New ad draft |
-| Ad draft | Brief; copy variants; visuals; ads with pre-score; Send for approval |
+| Ad draft | Brief; copy variants; visuals; ads with their creative score; Send for approval |
 | Skills / report | Skill card grid and run history / reading page with answer, findings, evidence, Actions, caveats |
 | Competitor ads | Weekly brief; filters; ad grid; right-hand detail drawer |
 | Campaigns | Channel tabs with counts; week calendar; campaigns table with row More menu |

@@ -8,7 +8,6 @@ import {
   generateAllowance,
   LIMITS,
   PLACEMENT_NAMES,
-  preScoreBasis,
   rsaCsv,
   withUtm,
   type RsaExport,
@@ -18,6 +17,7 @@ import {
   type MediaGeneratorConfig,
 } from "@citeladder/core";
 import type { AdDraftDetail, AdDraftSummary, DraftCampaign } from "@citeladder/db";
+import { scoreView } from "./creative-scores";
 import { z } from "zod";
 import { formatCount } from "./insights";
 
@@ -156,8 +156,7 @@ export function itemViews(
     headline: item.headline,
     description: item.description,
     url: item.url,
-    score: item.score.kind === "scored" ? String(item.score.score) : "Not enough history",
-    basis: preScoreBasis(item.score),
+    ...scoreView(item.score),
     critique: item.critique,
     state: item.platformAdId === null ? "draft" : item.adStatus,
     metaAdId: item.platformAdId,

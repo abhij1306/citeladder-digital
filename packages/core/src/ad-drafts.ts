@@ -241,59 +241,6 @@ export function withUtm(url: string, utm: string): string {
   return target.toString();
 }
 
-export type PastAd = { readonly campaign: string; readonly matchedReturn: number };
-
-export type PreScore =
-  | { readonly kind: "not_enough_history"; readonly ads: number }
-  | { readonly kind: "scored"; readonly score: number; readonly ads: number; readonly months: number };
-
-export const preScoreSchema: z.ZodType<PreScore> = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("not_enough_history"), ads: z.number().int().min(0) }),
-  z.object({
-    kind: z.literal("scored"),
-    score: z.number().int().min(0).max(100),
-    ads: z.number().int().min(0),
-    months: z.number().int().positive(),
-  }),
-]);
-
-const CAMPAIGN_WEIGHT = 70;
-const COPY_WEIGHT = 15;
-const NEUTRAL_SHARE = 0.5;
-
-function campaignShare(history: readonly PastAd[], campaign: string): number {
-  const own = history.filter((ad) => ad.campaign === campaign);
-  if (own.length === 0) return NEUTRAL_SHARE;
-  const mean = own.reduce((sum, ad) => sum + ad.matchedReturn, 0) / own.length;
-  return history.filter((ad) => ad.matchedReturn <= mean).length / history.length;
-}
-
-export function preScore(input: {
-  readonly history: readonly PastAd[];
-  readonly campaign: string;
-  readonly copy: { readonly primaryText: string; readonly headline: string };
-}): PreScore {
-  const ads = input.history.length;
-  if (ads < LIMITS.adScoreMinHistory) return { kind: "not_enough_history", ads };
-  const hook = copyNote("primary_text", input.copy.primaryText) === null ? COPY_WEIGHT : 0;
-  const headline = copyNote("headline", input.copy.headline) === null ? COPY_WEIGHT : 0;
-  const score = Math.round(campaignShare(input.history, input.campaign) * CAMPAIGN_WEIGHT + hook + headline);
-  return { kind: "scored", score: Math.min(100, Math.max(0, score)), ads, months: LIMITS.adScoreHistoryMonths };
-}
-
-export function preScoreBasis(score: PreScore): string {
-  switch (score.kind) {
-    case "not_enough_history":
-      return `Not enough history: ${score.ads} past ads with matched orders, ${LIMITS.adScoreMinHistory} needed`;
-    case "scored":
-      return `Based on ${score.ads} past ads, last ${score.months} months`;
-    default: {
-      const unreachable: never = score;
-      return unreachable;
-    }
-  }
-}
-
 export type RsaExport =
   { readonly kind: "ok"; readonly csv: string } | { readonly kind: "short"; readonly reason: string };
 
