@@ -1,7 +1,8 @@
 import { COPY_FIELDS, LIMITS } from "@citeladder/core";
 import type { AdAssetRow, DraftCampaign } from "@citeladder/db";
 import { describe, expect, it } from "vitest";
-import { AD_SHEET_COLUMNS, adSetRows, adSheetTemplate, parseAdSheet, sheetVisuals } from "./ad-sheet";
+import { z } from "zod";
+import { AD_SHEET_COLUMNS, adSetRows, adSheetTemplate, parseAdSheet, sheetItemId, sheetVisuals } from "./ad-sheet";
 
 const campaigns: readonly DraftCampaign[] = [
   { ref: "meta:101", name: "Cotton summer", utmCampaign: "cotton" },
@@ -146,5 +147,21 @@ describe("adSetRows", () => {
       { campaign: "meta:101", ad_set: "meta:201", ads: 2, row: 2 },
       { campaign: "meta:101", ad_set: "meta:202", ads: 1, row: 3 },
     ]);
+  });
+});
+
+describe("sheetItemId", () => {
+  const sheet = { importId: "0a5d1b8e-1111-4c55-8f3e-2a8d4f1c7e90", csv: "campaign,ad_set", row: 2 };
+
+  it("gives a repeated upload the same ids, and any other upload, sheet or row a new one", () => {
+    const id = sheetItemId(sheet);
+    expect(z.uuid().safeParse(id).success).toBe(true);
+    expect(sheetItemId({ ...sheet })).toBe(id);
+    const others = [
+      sheetItemId({ ...sheet, row: 3 }),
+      sheetItemId({ ...sheet, csv: "campaign,ad_set,visual" }),
+      sheetItemId({ ...sheet, importId: "0a5d1b8e-2222-4c55-8f3e-2a8d4f1c7e90" }),
+    ];
+    expect(new Set([id, ...others]).size).toBe(4);
   });
 });

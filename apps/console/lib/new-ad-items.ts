@@ -5,6 +5,7 @@ import type { DraftScope } from "./ad-draft-api";
 import { critiqueOf } from "./ad-drafts";
 
 export type AdContent = Readonly<Record<CopyField, string>> & {
+  readonly id?: string;
   readonly assetId: string;
   readonly campaignRef: string;
   readonly adSetRef: string;
@@ -25,7 +26,7 @@ export async function itemMaker({ db, client, draft }: DraftScope): Promise<Item
   const written = (field: CopyField, text: string) =>
     draft.copy?.[field].find((variant) => variant.text === text)?.note ?? null;
   const make = (content: AdContent): NewAdItem | null => {
-    const id = randomUUID();
+    const id = content.id ?? randomUUID();
     const campaign = campaigns.find((row) => row.ref === content.campaignRef);
     const utm = adUtm({
       utmCampaign: campaign?.utmCampaign ?? content.campaignRef.replace(":", "-"),

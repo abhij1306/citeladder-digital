@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { COPY_FIELD_NAMES, COPY_FIELDS, type CopyVariants } from "@citeladder/core";
 import {
   adDraftById,
@@ -123,7 +124,8 @@ function AssetTile({
   scope,
   label,
   editable,
-}: Readonly<{ asset: AdAssetRow; scope: Scope; label: string; editable: boolean }>) {
+  sent,
+}: Readonly<{ asset: AdAssetRow; scope: Scope; label: string; editable: boolean; sent: boolean }>) {
   const src = `/api/c/${scope.clientId}/ad-drafts/${scope.draftId}/assets/${asset.id}`;
   const pending = asset.origin === "generated" && !asset.accepted && !asset.discarded;
   return (
@@ -155,7 +157,7 @@ function AssetTile({
           {asset.fileName}
         </Text>
       )}
-      {asset.kind === "video" && editable && !asset.discarded ? (
+      {asset.kind === "video" && editable && !asset.discarded && !(sent && asset.hasCover) ? (
         <div className="flex flex-col gap-2">
           {asset.hasCover ? null : (
             <Text variant="caption" tone="secondary">
@@ -206,6 +208,7 @@ function VisualsCard({
                 scope={scope}
                 label={visualLabel(draft.assets, asset.id)}
                 editable={draft.status === "draft"}
+                sent={draft.launchActionId !== null}
               />
             ))}
           </ul>
@@ -237,7 +240,7 @@ function AdsCard({
       <CardBody className="flex flex-col gap-3">
         {draft.status === "draft" ? (
           <div className="flex flex-wrap items-start gap-2">
-            <ImportAds scope={scope} held={items.length} canReplace={removable} />
+            <ImportAds scope={scope} importId={randomUUID()} held={items.length} canReplace={removable} />
             {items.length > 0 ? <SendForApproval scope={scope} count={items.length} /> : null}
           </div>
         ) : null}

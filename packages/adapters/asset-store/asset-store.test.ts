@@ -103,6 +103,9 @@ describe("S3 asset store (backup bucket)", () => {
     await store.put(key, PNG);
     expect(await store.get(key)).toEqual(PNG);
     expect(await store.get("competitor-ads/demo/missing.png")).toBeNull();
+    expect(await store.has(key)).toBe(true);
+    expect(await store.has("competitor-ads/demo/missing.png")).toBe(false);
+    expect(calls.map((call) => call.method)).toEqual(["PUT", "GET", "GET", "HEAD", "HEAD"]);
     expect(calls[0]?.url).toBe(`http://s3.test:9000/backups/nightly-assets/${key}`);
     expect(calls[0]?.headers.get("content-type")).toBe("image/png");
     expect(calls[0]?.headers.get("authorization")).toMatch(

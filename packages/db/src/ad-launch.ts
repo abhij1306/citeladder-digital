@@ -32,7 +32,7 @@ function adsWord(count: number): string {
   return count === 1 ? "1 assembled ad" : `${count} assembled ads`;
 }
 
-function launchTitle(count: number, adSets: number): string {
+function launchTitle({ count, adSets }: { readonly count: number; readonly adSets: number }): string {
   if (count === 1) return "Launch 1 ad on Meta";
   return adSets === 1 ? `Launch ${count} ads on Meta` : `Launch ${count} ads in ${adSets} ad sets on Meta`;
 }
@@ -102,7 +102,7 @@ export function submitAdDraft(db: Database, input: DraftScope & { readonly actor
       .values({
         clientId: input.clientId,
         checkKey: await briefCheck(tx, { clientId: input.clientId, briefActionId: draft.briefActionId }),
-        title: launchTitle(items.length, adSets.length),
+        title: launchTitle({ count: items.length, adSets: adSets.length }),
         priority: "medium",
         estImpactPaiseMonth: null,
         impactKind: "revenue",

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import {
   COPY_FIELD_CHARS,
   COPY_FIELD_NAMES,
@@ -15,8 +16,17 @@ export const AD_SHEET_COLUMNS = ["campaign", "ad_set", "visual", ...COPY_FIELDS,
 type Column = (typeof AD_SHEET_COLUMNS)[number];
 
 export const adSheetSchema = z
-  .object({ csv: z.string().min(1).max(LIMITS.adSheetBytes), replace: z.boolean() })
+  .object({ csv: z.string().min(1).max(LIMITS.adSheetBytes), replace: z.boolean(), import_id: z.uuid() })
   .strict();
+
+const UUID_PARTS = /^(.{8})(.{4})(.{3})(.{3})(.{12}).*$/;
+
+export function sheetItemId(input: { readonly importId: string; readonly csv: string; readonly row: number }): string {
+  const digest = createHash("sha256")
+    .update(JSON.stringify([input.importId, input.row, input.csv]))
+    .digest("hex");
+  return digest.replace(UUID_PARTS, "$1-$2-8$3-a$4-$5");
+}
 
 export type SheetProblem = { readonly row: number | null; readonly message: string };
 export type SheetAd = {
@@ -82,7 +92,7 @@ const bad = (message: string): Read<never> => ({ kind: "bad", message });
 const ID = /^(?:meta:)?(\d{1,30})$/;
 const ROUNDED = /^\d(?:\.\d+)?e\+?\d+$/i;
 const WEB_ADDRESS = z.url({ protocol: /^https?$/ }).max(LIMITS.externalTextBytes - LIMITS.adUtmReserveBytes);
-const same = (left: string, right: string) => left.trim().toLowerCase() === right.trim().toLowerCase();
+const plain = (text: string) => text.trim().toLowerCase();
 
 function readAdSet(value: string): Read<string> {
   if (value === "") return bad("ad_set is empty");
@@ -101,7 +111,7 @@ function readCampaign(value: string, campaigns: readonly DraftCampaign[]): Read<
   const id = ID.exec(value)?.[1];
   const byRef = campaigns.find((campaign) => campaign.ref === `meta:${id ?? ""}`);
   if (byRef !== undefined) return ok(byRef.ref);
-  const named = campaigns.filter((campaign) => same(campaign.name, value));
+  const named = campaigns.filter((campaign) => plain(campaign.name) === plain(value));
   if (named.length > 1) return bad(`${named.length} campaigns are named "${value}". Use the campaign's id instead`);
   const [only] = named;
   return only === undefined ? bad(`campaign "${value}" is not one of this client's Meta campaigns`) : ok(only.ref);
@@ -109,8 +119,8 @@ function readCampaign(value: string, campaigns: readonly DraftCampaign[]): Read<
 
 function readVisual(value: string, visuals: readonly SheetVisual[]): Read<string> {
   if (value === "") return bad("visual is empty");
-  const named = visuals.filter((visual) => visual.fileName !== null && same(visual.fileName, value));
-  const found = named.length > 0 ? named : visuals.filter((visual) => same(visual.label, value));
+  const named = visuals.filter((visual) => visual.fileName !== null && plain(visual.fileName) === plain(value));
+  const found = named.length > 0 ? named : visuals.filter((visual) => plain(visual.label) === plain(value));
   if (found.length > 1) return bad(`${found.length} visuals are named "${value}". Use the visual's number instead`);
   const [only] = found;
   if (only === undefined) return bad(`visual "${value}" is not an accepted visual in this draft. Upload it first`);
@@ -274,11 +284,12 @@ export function adSheetTemplate(input: {
 }): string {
   const { draft, campaigns, url } = input;
   const name = campaigns.find((campaign) => campaign.ref === draft.campaignRef)?.name;
-  const unique = name !== undefined && campaigns.filter((campaign) => same(campaign.name, name)).length === 1;
+  const unique =
+    name !== undefined && campaigns.filter((campaign) => plain(campaign.name) === plain(name)).length === 1;
   const visuals = sheetVisuals(draft.assets);
   const copy = COPY_FIELDS.map((field) => draft.copy?.[field][0]?.text ?? "");
   const rows = visuals.map((visual) => {
-    const repeated = visuals.filter((other) => same(other.fileName ?? "", visual.fileName ?? "")).length > 1;
+    const repeated = visuals.filter((other) => plain(other.fileName ?? "") === plain(visual.fileName ?? "")).length > 1;
     const file = visual.fileName === null || repeated ? visual.label : visual.fileName;
     return [unique ? name : draft.campaignRef, draft.adSetRef, file, ...copy, url];
   });

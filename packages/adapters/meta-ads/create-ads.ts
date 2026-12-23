@@ -270,18 +270,11 @@ function overLimit(input: { readonly adSetId: string; readonly held: number; rea
 export type AdSetAsk = AdSetTarget & { readonly ads: number };
 export type AdSetAnswer = AdSetState & { readonly adSetId: string };
 
-export async function checkAdSetsInOrder(
-  cfg: MetaAdsConfig,
-  asks: readonly AdSetAsk[],
-): Promise<readonly AdSetAnswer[]> {
-  const answers: AdSetAnswer[] = [];
-  for (const ask of asks) {
-    const { adSetId } = ask;
-    const state = await adSetState(cfg, ask);
-    const held = state.problem === null ? (await existingInAdSet(cfg, adSetId)).length : 0;
-    answers.push({ adSetId, name: state.name, problem: state.problem ?? overLimit({ adSetId, held, added: ask.ads }) });
-  }
-  return answers;
+export async function checkAdSet(cfg: MetaAdsConfig, ask: AdSetAsk): Promise<AdSetAnswer> {
+  const { adSetId } = ask;
+  const state = await adSetState(cfg, ask);
+  const held = state.problem === null ? (await existingInAdSet(cfg, adSetId)).length : 0;
+  return { adSetId, name: state.name, problem: state.problem ?? overLimit({ adSetId, held, added: ask.ads }) };
 }
 
 type Checked =

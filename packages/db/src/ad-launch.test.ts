@@ -224,7 +224,11 @@ describe.skipIf(adminUrl === undefined)("ad draft launch", () => {
     const cover = { assetId: video, coverRef: `ad-assets/${clientA}/${video}-cover-1.jpg`, actor };
     expect(await setAdAssetCover(database.db, { clientId: clientB, draftId, ...cover })).toBe("not_found");
     expect(await setAdAssetCover(database.db, { ...scope, ...cover })).toBe("saved");
-    expect((await submitAdDraft(database.db, { ...scope, actor })).kind).toBe("submitted");
+    const sent = await submitAdDraft(database.db, { ...scope, actor });
+    expect(await setAdAssetCover(database.db, { ...scope, ...cover })).toBe("not_found");
+    const actionId = sent.kind === "submitted" ? sent.actionId : "";
+    await finishLaunch(database.db, { ...scope, actionId, complete: false });
+    expect((await adDraftById(database.db, scope))?.status).toBe("draft");
     expect(await setAdAssetCover(database.db, { ...scope, ...cover })).toBe("not_found");
   });
 });

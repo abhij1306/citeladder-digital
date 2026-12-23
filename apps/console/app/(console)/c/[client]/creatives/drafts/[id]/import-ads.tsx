@@ -24,12 +24,15 @@ const CHOOSE = "Choose a CSV file.";
 const MAX_KB = LIMITS.adSheetBytes / BYTES_PER_KB;
 const TOO_BIG = `The file is over ${MAX_KB} KB. Split it into two drafts.`;
 const NOT_ADDED = "No ads were added. Fix these rows and upload the sheet again.";
-const FAILED = "The sheet was not sent. Check your connection and try again.";
+const FAILED = "No answer came back. Check your connection and upload the same sheet again: no ad is added twice.";
 const UNREADABLE = "The file could not be read. Choose it again.";
 
 const counted = (count: number, word: string) => [count, count === 1 ? word : word + "s"].join(" ");
 
-async function send(url: string, body: { readonly csv: string; readonly replace: boolean }): Promise<Stage> {
+async function send(
+  url: string,
+  body: { readonly csv: string; readonly replace: boolean; readonly import_id: string },
+): Promise<Stage> {
   const answer = await postJson(url, body, sheetResultSchema);
   if (answer.kind !== "ok") return { kind: "choosing", error: notSentText(answer, FAILED), problems: [] };
   const { result } = answer.data;
@@ -62,13 +65,14 @@ function AddedSummary({ added }: Readonly<{ added: Added }>) {
 
 type FormProps = {
   readonly scope: Scope;
+  readonly importId: string;
   readonly held: number;
   readonly canReplace: boolean;
   readonly busy: boolean;
   readonly setBusy: (busy: boolean) => void;
 };
 
-function SheetForm({ scope, held, canReplace, busy, setBusy }: Readonly<FormProps>) {
+function SheetForm({ scope, importId, held, canReplace, busy, setBusy }: Readonly<FormProps>) {
   const router = useRouter();
   const [stage, setStage] = useState<Stage>({ kind: "choosing", problems: [] });
   const url = `/api/c/${scope.clientId}/ad-drafts/${scope.draftId}/sheet`;
@@ -86,7 +90,7 @@ function SheetForm({ scope, held, canReplace, busy, setBusy }: Readonly<FormProp
     setBusy(true);
     const next = await file
       .text()
-      .then((csv) => send(url, { csv, replace }))
+      .then((csv) => send(url, { csv, replace, import_id: importId }))
       .catch((): Stage => ({ kind: "choosing", error: UNREADABLE, problems: [] }));
     setBusy(false);
     setStage(next);
@@ -155,7 +159,9 @@ function SheetForm({ scope, held, canReplace, busy, setBusy }: Readonly<FormProp
   );
 }
 
-export function ImportAds({ scope, held, canReplace }: Readonly<{ scope: Scope; held: number; canReplace: boolean }>) {
+type ImportProps = Pick<FormProps, "scope" | "importId" | "held" | "canReplace">;
+
+export function ImportAds(props: Readonly<ImportProps>) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   return (
@@ -167,7 +173,7 @@ export function ImportAds({ scope, held, canReplace }: Readonly<{ scope: Scope; 
         title="Import ad sheet"
         description="Every row is checked first, and Meta is asked about each ad set. If any row has a problem, no ads are added."
       >
-        <SheetForm scope={scope} held={held} canReplace={canReplace} busy={busy} setBusy={setBusy} />
+        <SheetForm {...props} busy={busy} setBusy={setBusy} />
       </DialogContent>
     </Dialog>
   );

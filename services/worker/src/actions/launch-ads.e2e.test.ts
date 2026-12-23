@@ -310,7 +310,9 @@ describe.skipIf(adminUrl === undefined)("Launching an approved ad draft on Meta"
     expect(failed.status).toBe("failed");
     const report = failed.events.find((event) => event.type === "execution_failed");
     expect(report?.payload).toMatchObject({
-      note: expect.stringMatching(/^stopped after 24 attempts\..*Went live: none\. Created paused: none\.$/),
+      note: expect.stringMatching(
+        /^stopped after 24 attempts\..*Last confirmed live: none\. Last confirmed paused: none\. .*check Ads Manager\.$/,
+      ),
     });
   });
 

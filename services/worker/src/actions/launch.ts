@@ -8,6 +8,7 @@ import {
   type PlacedAd,
   type Progress,
 } from "@citeladder/adapters/meta-ads";
+import { assetContentType } from "@citeladder/core";
 import {
   finishLaunch,
   launchBatch,
@@ -62,15 +63,15 @@ function bytesOf(assets: AssetStore, ref: string): LoadBytes {
 }
 
 async function mediaOf(assets: AssetStore, item: AssetFields): Promise<AdMedia | null> {
-  const file = await assets.get(item.storageRef);
-  if (file === null) return null;
+  const contentType = assetContentType(item.storageRef);
+  if (contentType === null || !(await assets.has(item.storageRef))) return null;
   if (item.assetKind === "image") return { kind: "image", key: item.assetId, image: bytesOf(assets, item.storageRef) };
-  if (item.coverRef === null || (await assets.get(item.coverRef)) === null) return null;
+  if (item.coverRef === null || !(await assets.has(item.coverRef))) return null;
   return {
     kind: "video",
     key: item.assetId,
     video: bytesOf(assets, item.storageRef),
-    contentType: file.contentType,
+    contentType,
     cover: bytesOf(assets, item.coverRef),
     uploadedId: item.platformVideoId,
   };

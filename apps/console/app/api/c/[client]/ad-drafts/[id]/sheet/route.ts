@@ -11,6 +11,7 @@ import {
   parseAdSheet,
   sheetVisuals,
   type AdSetRows,
+  sheetItemId,
   type SheetAd,
   type SheetProblem,
   type SheetResult,
@@ -40,10 +41,19 @@ type LiveAdSets =
   | { readonly kind: "unconfirmed" }
   | { readonly kind: "problems"; readonly problems: readonly SheetProblem[] };
 
-async function askMeta(scope: DraftScope, adSets: readonly AdSetRows[]): Promise<LiveAdSets> {
+async function askMeta(
+  scope: DraftScope,
+  input: { readonly adSets: readonly AdSetRows[]; readonly replace: boolean },
+): Promise<LiveAdSets> {
+  const { adSets, replace } = input;
+  const waiting = replace ? [] : scope.draft.items.filter((item) => item.platformAdId === null);
   const data: AdSetsPayload = {
     clientId: scope.client.id,
-    ad_sets: adSets.map(({ campaign, ad_set, ads }) => ({ campaign, ad_set, ads })),
+    ad_sets: adSets.map(({ campaign, ad_set, ads }) => ({
+      campaign,
+      ad_set,
+      ads: ads + waiting.filter((item) => item.adSetRef === ad_set).length,
+    })),
   };
   const job = { queue: AD_QUEUE, name: AD_SETS_JOB, data, jobId: `${AD_SETS_JOB}--${randomUUID()}` } as const;
   const answer = await runWaitedJob(process.env, job, AD_SETS_WAIT_MS);
@@ -69,9 +79,11 @@ const NOT_ADDED: Readonly<Record<Exclude<AddItemsOutcome, "added">, string>> = {
 
 const rejected = (problems: readonly SheetProblem[]): SheetResult => ({ kind: "rejected", problems: [...problems] });
 
+type IdentifiedAd = SheetAd & { readonly id: string };
+
 async function addSheet(
   scope: DraftScope,
-  input: { readonly ads: readonly SheetAd[]; readonly replace: boolean; readonly live: LiveAdSets },
+  input: { readonly ads: readonly IdentifiedAd[]; readonly replace: boolean; readonly live: LiveAdSets },
 ): Promise<SheetResult> {
   const { live } = input;
   if (live.kind === "problems") return rejected(live.problems);
@@ -110,7 +122,16 @@ export async function POST(request: Request, context: Route) {
   const { campaigns } = await draftChoices(scope.db, scope.client.id);
   const sheet = parseAdSheet(body.data.csv, { campaigns, visuals: sheetVisuals(scope.draft.assets) });
   if (sheet.kind === "rejected") return NextResponse.json({ result: rejected(sheet.problems) });
-  const live = await askMeta(scope, adSetRows(sheet.ads));
-  const result = await addSheet(scope, { ads: sheet.ads, replace: body.data.replace, live });
+  const { csv, import_id, replace } = body.data;
+  const ads = sheet.ads.map((ad) => ({ ...ad, id: sheetItemId({ importId: import_id, csv, row: ad.row }) }));
+  const adSets = adSetRows(ads);
+  const added = scope.draft.items.filter((item) => ads.some((ad) => ad.id === item.id));
+  if (added.length === ads.length) {
+    const confirmed = added.every((item) => item.adSetName !== null);
+    const result: SheetResult = { kind: "added", ads: ads.length, ad_sets: adSets.length, confirmed };
+    return NextResponse.json({ result });
+  }
+  const live = await askMeta(scope, { adSets, replace });
+  const result = await addSheet(scope, { ads, replace, live });
   return NextResponse.json({ result });
 }

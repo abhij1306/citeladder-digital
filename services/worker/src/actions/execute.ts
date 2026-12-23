@@ -536,7 +536,7 @@ async function placedSoFar(db: Database, input: { readonly ref: ActionRef; reado
   const ids = (status: "active" | "paused") =>
     placed.filter((item) => item.adStatus === status).map((item) => item.platformAdId);
   const listed = (found: readonly (string | null)[]) => (found.length === 0 ? "none" : found.join(", "));
-  return `Went live: ${listed(ids("active"))}. Created paused: ${listed(ids("paused"))}.`;
+  return `Last confirmed live: ${listed(ids("active"))}. Last confirmed paused: ${listed(ids("paused"))}. Meta may hold an ad whose answer was lost, so check Ads Manager.`;
 }
 
 async function waitForMeta(

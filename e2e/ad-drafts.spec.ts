@@ -80,6 +80,7 @@ async function signIn(page: Page) {
 }
 
 async function expectNoAxeViolations(page: Page) {
+  await expect(page).toHaveTitle(/\S/);
   const results = await new AxeBuilder({ page }).analyze();
   expect(results.violations.map((violation) => `${violation.id}: ${violation.help}`)).toEqual([]);
 }
@@ -253,11 +254,22 @@ test.describe("Ad drafts on the demo client", () => {
     await expect(dialog.getByRole("listitem")).toHaveText(["Row 3: ad set 999999999999 does not exist in Meta."]);
     await expect(page.getByRole("heading", { name: "Ads (2)", includeHidden: true })).toBeAttached();
 
-    await upload([
+    const sheet = [
       row,
       row.replace(/^.*meta:120000002001/, "meta:120000001002,meta:120000002002"),
       row.replace("blanket.png", "reel.webm"),
-    ]);
+    ];
+    await page.route(
+      "**/ad-drafts/*/sheet",
+      async (route) => {
+        await route.fetch();
+        await route.abort();
+      },
+      { times: 1 },
+    );
+    await upload(sheet);
+    await expect(dialog.getByText("upload the same sheet again: no ad is added twice")).toBeVisible();
+    await upload(sheet);
     await expect(dialog.getByRole("status")).toContainText("Added 3 ads in 2 ad sets. Meta confirmed every ad set.");
     await dialog.getByRole("button", { name: "Done" }).click();
     await expect(page.getByRole("heading", { name: "Ads (5)" })).toBeVisible();

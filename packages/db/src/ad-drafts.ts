@@ -387,7 +387,7 @@ export function setAdAssetCover(
 ): Promise<"saved" | "not_found"> {
   return db.transaction(async (tx) => {
     const [draft] = await tx
-      .select({ id: adDrafts.id })
+      .select({ launchActionId: adDrafts.launchActionId })
       .from(adDrafts)
       .where(and(ownDraft(input), eq(adDrafts.status, "draft")))
       .for("update");
@@ -401,6 +401,7 @@ export function setAdAssetCover(
           eq(adAssets.draftId, input.draftId),
           eq(adAssets.id, input.assetId),
           eq(adAssets.kind, "video"),
+          draft.launchActionId === null ? undefined : isNull(adAssets.coverRef),
         ),
       )
       .returning({ id: adAssets.id });
@@ -554,6 +555,10 @@ export function removeAdItem(
       .where(and(ownItems(input), eq(adDraftItems.id, input.itemId)))
       .returning({ id: adDraftItems.id });
     if (rows.length === 0) return "not_found";
+    await tx
+      .update(adDrafts)
+      .set({ updatedAt: sql`now()` })
+      .where(ownDraft(input));
     await tx.insert(auditLog).values({
       actor: input.actor.email,
       verb: "ad_draft.remove_ad",
