@@ -74,6 +74,8 @@ Clean tables are Drizzle definitions in `packages/db/src/clean-schema.ts`, gener
 
 `core.plan_items` (migration 0021) holds the growth plan. An item is either an Action (`action_id`; title, status and result are read from the Action) or other work with its own title, status and written outcome; both can name the goal metric they help and carry a due date.
 
+`core.page_tests` (migration 0023) is the landing page test log: hypothesis, change, page, goal event, dates, the lift hoped for, and a decision. Designs: `before_after` (the days before the change against the same number of days after), `two_pages` (two addresses over the same days) and `entered` (visits and conversions copied from another testing tool, named in `result_source`). Results of the first two are read from `landing_page_events_daily` each time and never stored. `packages/core/src/page-tests.ts` turns them into a verdict.
+
 ### Skills, competitor ads and ad drafts (core)
 
 `core.skills` (skill_key, title, description, inputs_schema, enabled, token_budget, version) mirrors the installed skill folders. `core.skill_runs` (id, client_id, skill_key, inputs, started_by, status `queued`|`running`|`ok`|`failed`|`budget_stopped`, started_at, finished_at, tokens_in, tokens_out, cost_usd_micros, report jsonb, report_md, error); `clients.skill_daily_cap_paise` (default ₹1,500). `actions.skill_run_id` (nullable, composite FK with `client_id`) says a skill raised the Action.

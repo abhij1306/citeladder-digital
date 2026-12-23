@@ -19,6 +19,7 @@ import {
   CONFIDENCES,
   CONNECTION_KINDS,
   CONNECTION_STATES,
+  CONVERSION_EVENTS,
   DEFAULT_BUSINESS_MODEL,
   DEFAULT_CURRENCY,
   DEFAULT_SKILL_DAILY_CAP_PAISE,
@@ -31,6 +32,8 @@ import {
   IMPACT_KINDS,
   LIMITS,
   OPEN_ACTION_STATUSES,
+  PAGE_TEST_DECISIONS,
+  PAGE_TEST_DESIGNS,
   PLAN_STATUSES,
   PRIORITIES,
   PULL_STATES,
@@ -833,5 +836,60 @@ export const planItems = core.table(
         `(char_length("why") <= ${LIMITS.planTextChars}) is not false and (char_length("outcome") <= ${LIMITS.planTextChars}) is not false`,
       ),
     ),
+  ],
+);
+
+export const pageTests = core.table(
+  "page_tests",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    clientId: text("client_id")
+      .notNull()
+      .references(() => clients.id),
+    hypothesis: text("hypothesis").notNull(),
+    change: text("change").notNull(),
+    page: text("page").notNull(),
+    variantPage: text("variant_page"),
+    goal: text("goal", { enum: CONVERSION_EVENTS }).notNull(),
+    design: text("design", { enum: PAGE_TEST_DESIGNS }).notNull(),
+    startsOn: date("starts_on", { mode: "string" }).notNull(),
+    endsOn: date("ends_on", { mode: "string" }).notNull(),
+    liftPercent: integer("lift_percent").notNull(),
+    resultSource: text("result_source"),
+    controlSessions: integer("control_sessions"),
+    controlConversions: integer("control_conversions"),
+    variantSessions: integer("variant_sessions"),
+    variantConversions: integer("variant_conversions"),
+    decision: text("decision", { enum: PAGE_TEST_DECISIONS }),
+    decisionNote: text("decision_note"),
+    decidedBy: uuid("decided_by").references(() => users.id),
+    decidedAt: timestamp("decided_at", { withTimezone: true }),
+    cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+    createdBy: uuid("created_by")
+      .notNull()
+      .references(() => users.id),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    unique("page_tests_client_id").on(t.clientId, t.id),
+    index("page_tests_client_starts").on(t.clientId, t.startsOn.desc()),
+    check("page_tests_goal", oneOf(t.goal, CONVERSION_EVENTS)),
+    check("page_tests_design", oneOf(t.design, PAGE_TEST_DESIGNS)),
+    check("page_tests_decision", oneOf(t.decision, PAGE_TEST_DECISIONS)),
+    check("page_tests_dates", sql.raw(`"ends_on" >= "starts_on"`)),
+    check("page_tests_lift", sql.raw(`"lift_percent" between 1 and ${LIMITS.pageTestLiftPercent}`)),
+    check("page_tests_page_bytes", maxBytes(t.page, LIMITS.landingPathBytes)),
+    check(
+      "page_tests_variant_page",
+      sql.raw(`("design" = 'two_pages') = ("variant_page" is not null) and "variant_page" is distinct from "page"`),
+    ),
+    check("page_tests_result_source", sql.raw(`("design" = 'entered') = ("result_source" is not null)`)),
+    check(
+      "page_tests_results",
+      sql.raw(
+        `num_nonnulls("control_sessions", "control_conversions", "variant_sessions", "variant_conversions") = 0 or ("design" = 'entered' and num_nonnulls("control_sessions", "control_conversions", "variant_sessions", "variant_conversions") = 4 and "control_conversions" between 0 and "control_sessions" and "variant_conversions" between 0 and "variant_sessions")`,
+      ),
+    ),
+    check("page_tests_decided", sql.raw(`num_nonnulls("decision", "decided_by", "decided_at") in (0, 3)`)),
   ],
 );
