@@ -45,7 +45,7 @@ Hosts and sizes are in `docs/07-infra-and-install.md`. The apps host needs 8 vCP
    ```
 
    The script is idempotent. It installs Docker when missing, writes `/opt/citeladder-digital/.env` (mode 600) with generated secrets, builds and starts the stack, runs migrations, bootstraps the engines, seals tokens, provisions Uptime Kuma and installs the backup timers. Options: `--engines mail,flows,crm,wa,social,bi`, `--with-airbyte` and `--single-host`.
-3. **Keep a copy of `/opt/citeladder-digital/.env` in your password manager.** It is not part of the nightly backup set. Without `APP_ENCRYPTION_KEY` the sealed tokens cannot be read, and a different `CONTACT_KEY_SECRET` changes every `contact_key`.
+3. **Keep a copy of `/opt/citeladder-digital/.env` in your password manager.** It is not part of the nightly backup set. Without `APP_ENCRYPTION_KEY` the sealed tokens cannot be read, without `CREATOR_CONTACT_KEY` creators' contact details cannot, and a different `CONTACT_KEY_SECRET` changes every `contact_key`.
 4. Upgrades: `git pull && sudo deploy/upgrade.sh`. The script backs up, pulls, builds, migrates and checks health, and rolls back if anything fails.
 
 ## 3. First steps after install

@@ -176,7 +176,7 @@ write_settings() {
   ask BACKUP_S3_REGION "Backup bucket region (empty: us-east-1)" optional
   ask SLACK_WEBHOOK_URL "Slack incoming webhook URL for alerts (empty: no alerts)" secret
 
-  for key in POSTGRES_PASSWORD REDIS_PASSWORD APP_ENCRYPTION_KEY CONTACT_KEY_SECRET MCP_RUN_TOKEN_SECRET N8N_ENCRYPTION_KEY TWENTY_APP_SECRET POSTIZ_JWT_SECRET; do
+  for key in POSTGRES_PASSWORD REDIS_PASSWORD APP_ENCRYPTION_KEY CREATOR_CONTACT_KEY CONTACT_KEY_SECRET MCP_RUN_TOKEN_SECRET N8N_ENCRYPTION_KEY TWENTY_APP_SECRET POSTIZ_JWT_SECRET; do
     keep_secret "$key" "$(random_hex 32)"
   done
   ensure_engine_db_passwords "$env_file"
