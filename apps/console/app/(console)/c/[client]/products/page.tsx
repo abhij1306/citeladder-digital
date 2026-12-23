@@ -22,7 +22,7 @@ import {
 import type { Metadata } from "next";
 import Link from "next/link";
 import { SummaryBanner } from "@/components/summary-banner";
-import { requireClient } from "@/lib/clients";
+import { requireClientWith } from "@/lib/clients";
 import { database } from "@/lib/db";
 import { insightWindow } from "@/lib/insights";
 import { productsView, type ProductRowView, type ProductsView } from "@/lib/products";
@@ -183,7 +183,7 @@ async function loadProducts(scope: InsightQuery, channel: SalesChannel) {
 
 export default async function ProductsPage({ params, searchParams }: Readonly<PageProps<"/c/[client]/products">>) {
   const [{ client: slug }, query] = await Promise.all([params, searchParams]);
-  const client = await requireClient(slug);
+  const client = await requireClientWith(slug, "products");
   const period = single(query["period"]);
   const channel = channelParam(single(query["channel"]));
   const today = localDate(new Date(), client.timezone);

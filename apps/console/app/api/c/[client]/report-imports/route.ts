@@ -1,17 +1,12 @@
 import { LIMITS } from "@citeladder/core";
 import { importReport, reportUploadSchema } from "@citeladder/db";
 import { NextResponse } from "next/server";
-import { problem, readJson } from "@/lib/api";
+import { declaredBytes, problem, readJson } from "@/lib/api";
 import { audit } from "@/lib/audit";
 import { clientRequest } from "@/lib/insight-api";
 import type { ReportResult } from "@/lib/report-upload";
 
 const MAX_BODY_BYTES = LIMITS.reportFileBytes * 2;
-
-function declaredBytes(request: Request): number | null {
-  const length = Number(request.headers.get("content-length") ?? Number.NaN);
-  return Number.isSafeInteger(length) && length >= 0 ? length : null;
-}
 
 export async function POST(request: Request, context: RouteContext<"/api/c/[client]/report-imports">) {
   const scoped = await clientRequest((await context.params).client);

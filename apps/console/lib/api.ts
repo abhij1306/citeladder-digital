@@ -64,3 +64,8 @@ export async function readJson<S extends z.ZodType>(request: Request, schema: S)
   );
   return { kind: "denied", response: problem("invalid", fields) };
 }
+
+export function declaredBytes(request: Request): number | null {
+  const length = Number(request.headers.get("content-length") ?? Number.NaN);
+  return Number.isSafeInteger(length) && length >= 0 ? length : null;
+}
