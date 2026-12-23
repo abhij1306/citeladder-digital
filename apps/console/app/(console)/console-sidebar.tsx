@@ -19,6 +19,7 @@ import {
 import type { LucideIcon } from "lucide-react";
 import {
   Binoculars,
+  Building2,
   Clapperboard,
   House,
   Image,
@@ -218,8 +219,15 @@ export function ConsoleSidebar({ clients, user, mode, theme }: Readonly<ConsoleS
             ))}
           </>
         )}
-        {user.role === "admin" ? (
-          <SidebarGroup>
+        <SidebarGroup>
+          <SidebarItem
+            as={Link}
+            href={period === null ? "/clients" : `/clients?${new URLSearchParams({ period })}`}
+            icon={Building2}
+            label="All clients"
+            current={pathname === "/clients"}
+          />
+          {user.role === "admin" ? (
             <SidebarItem
               as={Link}
               href="/admin"
@@ -227,8 +235,8 @@ export function ConsoleSidebar({ clients, user, mode, theme }: Readonly<ConsoleS
               label="Admin"
               current={pathname.startsWith("/admin")}
             />
-          </SidebarGroup>
-        ) : null}
+          ) : null}
+        </SidebarGroup>
       </SidebarNav>
       <div className="mt-auto">
         <UserMenu user={user} mode={mode} theme={theme} />

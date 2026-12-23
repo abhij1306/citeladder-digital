@@ -1,5 +1,5 @@
 {
-  "id": "3a1c400c-89e8-4c54-ac4b-aba64302baeb",
+  "id": "4278239f-f257-4ebe-b72b-924d8fcbb8b4",
   "prevId": "0f48df9c-8be4-4456-95ae-0d24842b51e6",
   "version": "7",
   "dialect": "postgresql",
@@ -2615,6 +2615,191 @@
       },
       "isRLSEnabled": false
     },
+    "core.plan_items": {
+      "name": "plan_items",
+      "schema": "core",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "client_id": {
+          "name": "client_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "action_id": {
+          "name": "action_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "outcome": {
+          "name": "outcome",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "why": {
+          "name": "why",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "metric": {
+          "name": "metric",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "due_on": {
+          "name": "due_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "plan_items_client_due": {
+          "name": "plan_items_client_due",
+          "columns": [
+            {
+              "expression": "client_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "due_on",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "plan_items_client_id_clients_id_fk": {
+          "name": "plan_items_client_id_clients_id_fk",
+          "tableFrom": "plan_items",
+          "tableTo": "clients",
+          "schemaTo": "core",
+          "columnsFrom": [
+            "client_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "plan_items_created_by_users_id_fk": {
+          "name": "plan_items_created_by_users_id_fk",
+          "tableFrom": "plan_items",
+          "tableTo": "users",
+          "schemaTo": "core",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "plan_items_action_fk": {
+          "name": "plan_items_action_fk",
+          "tableFrom": "plan_items",
+          "tableTo": "actions",
+          "schemaTo": "core",
+          "columnsFrom": [
+            "client_id",
+            "action_id"
+          ],
+          "columnsTo": [
+            "client_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "plan_items_client_action": {
+          "name": "plan_items_client_action",
+          "nullsNotDistinct": false,
+          "columns": [
+            "client_id",
+            "action_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "plan_items_status": {
+          "name": "plan_items_status",
+          "value": "\"status\" in ('planned', 'in_progress', 'done', 'dropped')"
+        },
+        "plan_items_metric": {
+          "name": "plan_items_metric",
+          "value": "\"metric\" in ('store_revenue', 'attributed_revenue', 'spend', 'cost_per_order')"
+        },
+        "plan_items_action_or_work": {
+          "name": "plan_items_action_or_work",
+          "value": "(\"action_id\" is not null and \"title\" is null and \"status\" is null and \"outcome\" is null) or (\"action_id\" is null and \"title\" is not null and \"status\" is not null)"
+        },
+        "plan_items_title_length": {
+          "name": "plan_items_title_length",
+          "value": "char_length(\"title\") between 1 and 140"
+        },
+        "plan_items_text_length": {
+          "name": "plan_items_text_length",
+          "value": "(char_length(\"why\") <= 500) is not false and (char_length(\"outcome\") <= 500) is not false"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "core.raw_reads": {
       "name": "raw_reads",
       "schema": "core",
@@ -3252,100 +3437,6 @@
       },
       "isRLSEnabled": false
     },
-    "core.creator_ad_assets": {
-      "name": "creator_ad_assets",
-      "schema": "core",
-      "columns": {
-        "client_id": {
-          "name": "client_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "asset_id": {
-          "name": "asset_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "deliverable_id": {
-          "name": "deliverable_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "creator_ad_assets_deliverable": {
-          "name": "creator_ad_assets_deliverable",
-          "columns": [
-            {
-              "expression": "client_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "deliverable_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "creator_ad_assets_asset_fk": {
-          "name": "creator_ad_assets_asset_fk",
-          "tableFrom": "creator_ad_assets",
-          "tableTo": "ad_assets",
-          "schemaTo": "core",
-          "columnsFrom": [
-            "client_id",
-            "asset_id"
-          ],
-          "columnsTo": [
-            "client_id",
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "creator_ad_assets_deliverable_fk": {
-          "name": "creator_ad_assets_deliverable_fk",
-          "tableFrom": "creator_ad_assets",
-          "tableTo": "creator_deliverables",
-          "schemaTo": "core",
-          "columnsFrom": [
-            "client_id",
-            "deliverable_id"
-          ],
-          "columnsTo": [
-            "client_id",
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "creator_ad_assets_pk": {
-          "name": "creator_ad_assets_pk",
-          "columns": [
-            "client_id",
-            "asset_id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "core.creator_bookings": {
       "name": "creator_bookings",
       "schema": "core",
@@ -3892,104 +3983,6 @@
         "creator_deliverables_rights_proof_length": {
           "name": "creator_deliverables_rights_proof_length",
           "value": "char_length(\"rights_proof\") between 1 and 300"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "core.creator_scripts": {
-      "name": "creator_scripts",
-      "schema": "core",
-      "columns": {
-        "client_id": {
-          "name": "client_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "campaign_id": {
-          "name": "campaign_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "state": {
-          "name": "state",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "script": {
-          "name": "script",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "basis": {
-          "name": "basis",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "error": {
-          "name": "error",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "creator_scripts_campaign_fk": {
-          "name": "creator_scripts_campaign_fk",
-          "tableFrom": "creator_scripts",
-          "tableTo": "creator_campaigns",
-          "schemaTo": "core",
-          "columnsFrom": [
-            "client_id",
-            "campaign_id"
-          ],
-          "columnsTo": [
-            "client_id",
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "creator_scripts_pk": {
-          "name": "creator_scripts_pk",
-          "columns": [
-            "client_id",
-            "campaign_id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "creator_scripts_state": {
-          "name": "creator_scripts_state",
-          "value": "\"state\" in ('writing', 'ready', 'failed')"
-        },
-        "creator_scripts_ready": {
-          "name": "creator_scripts_ready",
-          "value": "\"state\" <> 'ready' or (\"script\" is not null and \"basis\" is not null)"
-        },
-        "creator_scripts_failed": {
-          "name": "creator_scripts_failed",
-          "value": "(\"state\" = 'failed') = (\"error\" is not null)"
-        },
-        "creator_scripts_error_bytes": {
-          "name": "creator_scripts_error_bytes",
-          "value": "octet_length(\"error\") <= 2048"
         }
       },
       "isRLSEnabled": false

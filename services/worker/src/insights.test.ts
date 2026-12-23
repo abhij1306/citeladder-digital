@@ -1,5 +1,5 @@
 import { formatInrCompact, periodRange, type CheckKey, type Priority } from "@citeladder/core";
-import { adDataThrough, createClient, homeData, revenueTruthData, schema } from "@citeladder/db";
+import { adDataThrough, clientsOverview, createClient, homeData, revenueTruthData, schema } from "@citeladder/db";
 import { testDatabaseUrl } from "@citeladder/db/testing";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -112,6 +112,38 @@ describe.skipIf(adminUrl === undefined)("Home and Revenue truth reads on the dem
     expect(await adDataThrough(db, slug)).toBe("2026-11-27");
     await db.execute(sql`update ${clean}.campaigns set status = 'paused' where platform = 'meta'`);
     expect(await adDataThrough(db, slug)).toBe("2026-11-30");
+  });
+
+  it("puts every client side by side with its own numbers and open problems", async () => {
+    const { db } = demo.database;
+    const quiet = `${demo.database.prefix}_quiet`;
+    await createClient(db, { client: { slug: quiet, name: "Quiet" }, actor: "test" });
+    await db.insert(schema.connections).values({
+      clientId: quiet,
+      kind: "shopify",
+      method: "airbyte",
+      externalRef: "quiet.example",
+      state: "attention",
+    });
+    const scope = { timeZone: TZ, period: NOVEMBER, previous: OCTOBER };
+    const [busy, empty, leads] = await clientsOverview(db, [
+      { ...scope, clientId: demo.clientId, businessModel: "ecommerce" },
+      { ...scope, clientId: quiet, businessModel: "ecommerce" },
+      { ...scope, clientId: quiet, businessModel: "lead_gen" },
+    ]);
+    expect(busy).toMatchObject({
+      clientId: demo.clientId,
+      adsThrough: "2026-11-30",
+      results: { hasOrders: true, kpis: { matchedOrders: 214 } },
+    });
+    expect(busy?.highPriority).toBe(SEEDED.filter((action) => action.priority === "high").length);
+    expect(empty).toMatchObject({
+      results: { hasOrders: false, kpis: { spendPaise: null } },
+      adsThrough: null,
+      highPriority: 0,
+      brokenConnections: 1,
+    });
+    expect(leads?.results).toMatchObject({ model: "lead_gen", hasLeads: false, kpis: { costPerLeadPaise: null } });
   });
 
   it("ranks Actions to review by estimated impact, unknown impact last, and sums only the estimates", async () => {
