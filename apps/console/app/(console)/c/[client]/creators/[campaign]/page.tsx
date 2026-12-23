@@ -1,5 +1,5 @@
 import { DEMO_CLIENT_SLUG, localDate } from "@citeladder/core";
-import { creatorBoard, draftChoices } from "@citeladder/db";
+import { creatorBoard, creatorScript, draftChoices, listAdDrafts } from "@citeladder/db";
 import {
   Card,
   CardBody,
@@ -22,6 +22,7 @@ import {
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { SalesCells, SalesHeads } from "@/components/creator-sales";
+import { draftTitle } from "@/lib/ad-drafts";
 import { requireClient } from "@/lib/clients";
 import {
   bookingViews,
@@ -34,6 +35,7 @@ import {
 import { database } from "@/lib/db";
 import { AddDeliverable, BookCreator, EditBooking } from "./bookings";
 import { Deliverables } from "./deliverables";
+import { ScriptCard } from "./script-card";
 
 export const metadata: Metadata = { title: "Creator campaign" };
 
@@ -105,18 +107,22 @@ export default async function CreatorCampaignPage({ params }: Readonly<PageProps
   const { client: slug, campaign: campaignId } = await params;
   const client = await requireClient(slug);
   const today = localDate(new Date(), client.timezone);
-  const [board, { products }] = await Promise.all([
+  const [board, { products }, drafts] = await Promise.all([
     creatorBoard(database(), { clientId: client.id, timeZone: client.timezone, today }),
     draftChoices(database(), client.id),
+    listAdDrafts(database(), client.id, "draft"),
   ]);
   const campaign = board.campaigns.find((row) => row.id === campaignId);
   if (campaign === undefined) notFound();
-  const bookings = bookingViews(board, campaign.id, today);
+  const scope = { clientId: client.id, campaignId: campaign.id };
+  const script = await creatorScript(database(), scope);
+  const bookings = bookingViews(board, { campaignId: campaign.id, today });
   const deliverables = deliverableViews(board, { clientId: client.id, today, campaignId: campaign.id });
   const booked = new Set(bookings.map((row) => row.creatorId));
   const free = board.creators
     .filter((row) => !row.archived && !booked.has(row.id))
     .map(({ id, name, handle }) => ({ id, name, handle }));
+  const openDrafts = drafts.map((draft) => ({ id: draft.id, title: draftTitle(draft) }));
   const product = products.find((row) => row.id === campaign.productId);
   const sample = client.id === DEMO_CLIENT_SLUG ? " · Sample data" : "";
   return (
@@ -138,7 +144,7 @@ export default async function CreatorCampaignPage({ params }: Readonly<PageProps
       }
     >
       <KpiRow>
-        {campaignFigures(board, today, campaign.id).map((figure) => (
+        {campaignFigures(board, { today, campaignId: campaign.id }).map((figure) => (
           <Stat
             key={figure.label}
             label={figure.label}
@@ -155,6 +161,7 @@ export default async function CreatorCampaignPage({ params }: Readonly<PageProps
           </Text>
         </CardBody>
       </Card>
+      <ScriptCard scope={scope} row={script} timeZone={client.timezone} />
       <Bookings clientId={client.id} rows={bookings} />
       <Card aria-labelledby="campaign-deliverables">
         <CardHeader
@@ -170,7 +177,7 @@ export default async function CreatorCampaignPage({ params }: Readonly<PageProps
                 : "Add what each creator will make and when it is due."}
             </EmptyState>
           ) : (
-            <Deliverables clientId={client.id} rows={deliverables} today={today} />
+            <Deliverables clientId={client.id} rows={deliverables} drafts={openDrafts} today={today} />
           )}
         </CardFlush>
       </Card>

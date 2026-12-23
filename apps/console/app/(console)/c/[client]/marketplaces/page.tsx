@@ -27,7 +27,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { ChannelProductsTable } from "@/components/channel-products";
 import { MarketplaceAdsTable } from "@/components/marketplace-ads";
-import { requireClient } from "@/lib/clients";
+import { requireClientWith } from "@/lib/clients";
 import { database } from "@/lib/db";
 import { PeriodFilter } from "@/components/period-filter";
 import { formatCount, insightWindow } from "@/lib/insights";
@@ -186,7 +186,7 @@ export default async function MarketplacesPage({
   searchParams,
 }: Readonly<PageProps<"/c/[client]/marketplaces">>) {
   const [{ client: slug }, query] = await Promise.all([params, searchParams]);
-  const client = await requireClient(slug);
+  const client = await requireClientWith(slug, "marketplaces");
   const today = localDate(new Date(), client.timezone);
   const months = insightWindow(single(query["period"]), { today, timeZone: client.timezone });
   const scope = { clientId: client.id, timeZone: client.timezone };

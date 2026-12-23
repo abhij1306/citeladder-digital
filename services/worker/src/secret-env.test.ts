@@ -1,8 +1,9 @@
 import { createLogger } from "@citeladder/core";
-import { putSecret, secretBox } from "@citeladder/db";
+import { deleteSecret, INSTALL_ACTOR, putSecret, secretBox, serviceKeyDates } from "@citeladder/db";
 import { createTestDatabase, testDatabaseUrl, type TestDatabase } from "@citeladder/db/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { importLines, withStoredSecrets } from "./secret-env.ts";
+import { writerSourcesFromEnv } from "./writers/sources.ts";
 
 const KEY = "test-only-app-encryption-key-0123456789";
 const logger = createLogger("secret-env-test", () => undefined);
@@ -70,5 +71,65 @@ describe.skipIf(adminUrl === undefined)("stored secrets in the worker environmen
       logger,
     });
     expect(rotated["META_ACCESS_TOKEN_DEMO"]).toBe("env-token");
+  });
+
+  it("sends the key saved last, without a restart, and leaves the Meta feed alone when it cannot be opened", async () => {
+    const { db } = database;
+    const box = secretBox(KEY);
+    const name = "SEARCHAPI_API_KEY";
+    const sent: (string | null)[] = [];
+    const errors: string[] = [];
+    const competitorPulls = (reader = box) =>
+      writerSourcesFromEnv(
+        { META_AD_LIBRARY_TOKEN: "meta", META_GRAPH_BASE_URL: "https://graph.test/v27.0" },
+        {
+          db,
+          box: reader,
+          settings: {
+            fetch: (_url, init) => {
+              sent.push(new Headers(init?.headers).get("authorization"));
+              return Promise.resolve(Response.json({ search_information: { total_results: 0 }, ads: [] }));
+            },
+            logger: createLogger("service-keys-test", (line) => errors.push(line)),
+            now: () => new Date(),
+          },
+          contactKeySecret: "x".repeat(16),
+          fixtureClient: () => false,
+        },
+      ).competitorPulls;
+    const pulls = competitorPulls();
+    const pull = async () => {
+      const provider = (await pulls()).find((source) => source.kind === "provider");
+      const rival = { id: "rival", name: "Rival", fbPageId: "300000000001" };
+      const window = { since: "2026-08-01", now: new Date("2026-11-30T06:00:00Z"), timeZone: "Asia/Kolkata" };
+      return (await provider?.pull(rival, window))?.kind;
+    };
+    const save = (value: string) => putSecret(db, { box, name, value, actor: "admin@example.com", overwrite: "any" });
+    expect(await pull()).toBe("skipped");
+    await save("first-key");
+    await pull();
+    await save("second-key");
+    await pull();
+    expect(sent).toEqual(["Bearer first-key", "Bearer second-key"]);
+    expect((await serviceKeyDates(db)).get(name)).toBeInstanceOf(Date);
+    const started = await withStoredSecrets(db, { env: { APP_ENCRYPTION_KEY: KEY }, logger });
+    expect(started[name]).toBeUndefined();
+
+    const states = (await competitorPulls(secretBox(`${KEY}-rotated`))()).map(({ kind, state }) => [kind, state.kind]);
+    expect(Object.fromEntries(states)).toMatchObject({ meta_api: "enabled", provider: "disabled" });
+    expect(errors.join()).toContain(name);
+    await deleteSecret(db, { name, actor: "admin@example.com" });
+    expect(await pull()).toBe("skipped");
+    expect(sent).toHaveLength(2);
+  });
+
+  it("keeps a key saved in the Console when an upgrade imports another one", async () => {
+    const box = secretBox(KEY);
+    const write = { box, name: "SEARCHAPI_API_KEY" };
+    const { db } = database;
+    await putSecret(db, { ...write, value: "same-key", actor: INSTALL_ACTOR, overwrite: "imported_only" });
+    await putSecret(db, { ...write, value: "same-key", actor: "admin@example.com", overwrite: "any" });
+    const imported = { ...write, value: "other-key", actor: INSTALL_ACTOR, overwrite: "imported_only" as const };
+    expect(await putSecret(db, imported)).toBe("kept");
   });
 });

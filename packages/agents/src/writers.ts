@@ -6,11 +6,12 @@ import {
   errorMessage,
   fakeAdWriterScript,
   WRITER_TASKS,
+  type AdWriter,
   type AgentRuntime,
   type WriterRunRecord,
   type WriterTask,
 } from "@citeladder/agent-runtime";
-import { COPY_FIELDS, LIMITS, namesCompetitor } from "@citeladder/core";
+import { COPY_FIELDS, LIMITS, namesCompetitor, scriptFactsSchema, scriptLines } from "@citeladder/core";
 import { z } from "zod";
 import { AGENTS_ROOT, readJson } from "./catalog.ts";
 import type { ScenarioOutcome } from "./harness.ts";
@@ -22,6 +23,8 @@ const writerScenarioSchema = z.object({
   facts: z.object({
     brief: z.string().trim().min(1),
     product: z.object({ title: z.string().min(1), price: z.string().nullable() }).nullable(),
+    kind: scriptFactsSchema.shape.kind.default("ugc"),
+    ads: scriptFactsSchema.shape.ads.default([]),
   }),
   competitors: z.array(z.string().min(1)),
   note: z.string().nullable(),
@@ -53,6 +56,27 @@ export function fakeWriterRuntime(secret: string): () => AgentRuntime {
   return () => createFakeRuntime({ secret, scripts: () => undefined, writerScripts: fakeAdWriterScript });
 }
 
+async function textsOf(
+  writer: AdWriter,
+  scenario: WriterScenario,
+  input: WriterScenario["facts"] & { readonly clientId: string; readonly competitors: readonly string[] },
+): Promise<readonly string[]> {
+  switch (scenario.task) {
+    case "ad_copy": {
+      const copy = await writer.writeCopy(input);
+      return COPY_FIELDS.flatMap((field) => copy[field].map((item) => item.text));
+    }
+    case "ad_prompt":
+      return [await writer.writePrompt({ ...input, note: scenario.note })];
+    case "creator_script":
+      return scriptLines(await writer.writeScript(input));
+    default: {
+      const unreachable: never = scenario.task;
+      return unreachable;
+    }
+  }
+}
+
 async function written(runtime: AgentRuntime, scenario: WriterScenario, clientId: string) {
   const records: WriterRunRecord[] = [];
   const writer = createAdWriter(runtime, {
@@ -63,13 +87,7 @@ async function written(runtime: AgentRuntime, scenario: WriterScenario, clientId
   });
   const input = { ...scenario.facts, clientId, competitors: scenario.competitors };
   try {
-    const texts =
-      scenario.task === "ad_copy"
-        ? await writer
-            .writeCopy(input)
-            .then((copy) => COPY_FIELDS.flatMap((field) => copy[field].map((item) => item.text)))
-        : [await writer.writePrompt({ ...input, note: scenario.note })];
-    return { texts, error: null, record: records[0] };
+    return { texts: await textsOf(writer, scenario, input), error: null, record: records[0] };
   } catch (error) {
     return { texts: [], error: errorMessage(error), record: records[0] };
   }

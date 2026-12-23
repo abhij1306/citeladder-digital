@@ -1,5 +1,5 @@
 import { DEFAULT_TIMEZONE, formatLocalDateTime } from "@citeladder/core";
-import { listClients, listUsers, recentAudit } from "@citeladder/db";
+import { listClients, listUsers, recentAudit, serviceKeyDates } from "@citeladder/db";
 import {
   Badge,
   Card,
@@ -24,6 +24,7 @@ import type { Metadata } from "next";
 import { requireAdmin } from "@/lib/auth/viewer";
 import { database } from "@/lib/db";
 import { AddClientDialog, ClientRowMenu, InviteUserDialog, UserRowMenu } from "./admin-actions";
+import { ServiceKeys } from "./service-keys";
 
 export const metadata: Metadata = { title: "Admin" };
 
@@ -36,7 +37,12 @@ function ClientStatus({ active }: Readonly<{ active: boolean }>) {
 export default async function AdminPage() {
   const viewer = await requireAdmin();
   const db = database();
-  const [clients, users, audit] = await Promise.all([listClients(db), listUsers(db), recentAudit(db)]);
+  const [clients, users, audit, keyDates] = await Promise.all([
+    listClients(db),
+    listUsers(db),
+    recentAudit(db),
+    serviceKeyDates(db),
+  ]);
   const archived = clients.filter((client) => !client.active).length;
   return (
     <PageFrame width="reading" header={<PageHeader title="Admin" />}>
@@ -44,6 +50,7 @@ export default async function AdminPage() {
         <TabsList aria-label="Admin sections">
           <TabsTrigger value="clients" label="Clients" count={clients.length} />
           <TabsTrigger value="users" label="Users" count={users.length} />
+          <TabsTrigger value="keys" label="Service keys" />
           <TabsTrigger value="audit" label="Audit log" />
         </TabsList>
         <TabsContent value="clients">
@@ -140,6 +147,9 @@ export default async function AdminPage() {
               </Table>
             </CardFlush>
           </Card>
+        </TabsContent>
+        <TabsContent value="keys">
+          <ServiceKeys setOn={keyDates} />
         </TabsContent>
         <TabsContent value="audit">
           <Card aria-labelledby="audit-title">

@@ -99,6 +99,7 @@ Influencer and creator-made content campaigns live in `core` only (`packages/db/
 - `creator_campaigns`: name, kind `influencer`|`ugc`, brief, product_id, starts_on, ends_on.
 - `creator_bookings`: one creator in one campaign with fee_paise, product_cost_paise, coupon_code (upper case, one booking per client) and payment `agreed`|`invoiced`|`paid`.
 - `creator_deliverables`: kind, due_on, status `due` → `submitted` → `approved` → `posted`, with `changes_requested` back to `submitted`; post_url, asset_ref, and usage rights: `none`|`organic`|`paid_ads` with a start, an optional end and proof of the permission.
+- `creator_ad_assets`: which `ad_assets` row came from which deliverable. The file is copied, so ad and content are kept apart. `insertAdAssets` writes the link in the same transaction; `submitAdDraft` and `launchBatch` refuse while the deliverable's rights do not allow paid ads on the client's current day.
 
 `creatorSales` counts code sales: orders `period_orders` counts, placed from the campaign's start day, whose discount codes hold a booking's code. An order with two creators' codes goes to the first code entered. It writes no `order_attribution`, so Revenue truth does not move. Orders that attribution also matched to a campaign are counted beside it (`alsoMatched`), and a code that is also a campaign's coupon is named (`campaignCodes`).
 
@@ -122,7 +123,7 @@ Clean migration 0007. `leads` (record_source `csv`, lead_ref) holds one row per 
 
 `matchLeads` (after each import and with `match_orders`) matches every lead: campaign ID, then `utm_campaign`, then an exact campaign name that only one campaign has, then the ad platform alone (paid UTM medium or a CRM label such as "Google Ads") as method `source`, else `none` with an origin. A plain "Facebook" label is social, not an ad.
 
-`v_lead_kpis`, `v_lead_channels` and `v_lead_campaigns` count leads by the local day they were created, and their qualified leads, customers and value by where those same leads stand now, so a recent period keeps improving. Costs divide spend by leads matched to a channel, never by all leads. Claimed leads are Meta's `lead` action (website plus on-Facebook leads) and Google's `conversions`, which counts every conversion action the account optimises for. Over-claimed leads are claimed minus recorded leads from paid platforms, floored at 0, an estimate.
+`v_lead_kpis`, `v_lead_channels` and `v_lead_campaigns` count leads by the local day they were created, and their qualified leads, customers and value by where those same leads stand now, so a recent period keeps improving. Costs divide spend by the leads of the channels whose spend is known, never by all leads, so a channel that is not connected cannot make the others look cheaper. Claimed leads are Meta's `lead` action (website plus on-Facebook leads) and Google's `conversions`, which counts every conversion action the account optimises for. Over-claimed leads are claimed minus recorded leads from the platforms that report claims, floored at 0, an estimate.
 
 ## Ingestion schedules (worker, Asia/Kolkata)
 
