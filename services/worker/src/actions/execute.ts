@@ -20,6 +20,7 @@ import { amazonId, budgetRefs, metaId, planFor, type Plan } from "./plan.ts";
 import {
   addNote,
   approvedInput,
+  holdingAction,
   latestEvents,
   loadAction,
   transition,
@@ -580,6 +581,11 @@ async function waiting(
 }
 
 export async function executeAction(deps: ActionDeps, ref: ActionRef): Promise<Counts> {
+  const counts = await holdingAction(deps.db, ref, () => executeHeld(deps, ref));
+  return counts === "held" ? { skipped: "another execution is running" } : counts;
+}
+
+async function executeHeld(deps: ActionDeps, ref: ActionRef): Promise<Counts> {
   const action = await loadAction(deps.db, ref);
   if (action === null) return { skipped: "action missing" };
   if (action.status !== "approved" && action.status !== "executing") return { skipped: `action is ${action.status}` };

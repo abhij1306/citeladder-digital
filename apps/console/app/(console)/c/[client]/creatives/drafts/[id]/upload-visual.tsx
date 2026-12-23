@@ -62,17 +62,25 @@ type PickerProps = {
   readonly send: (files: readonly File[]) => Promise<readonly string[]>;
 };
 
+function fileCount(count: number): string {
+  return count === 1 ? "1 file" : `${count} files`;
+}
+
 function FilePicker({ label, text, accept, multiple, send }: Readonly<PickerProps>) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [problems, setProblems] = useState<readonly string[]>([]);
+  const [status, setStatus] = useState("");
   const upload = async (event: ChangeEvent<HTMLInputElement>) => {
     const input = event.currentTarget;
     const files = [...(input.files ?? [])];
     if (files.length === 0) return;
     setBusy(true);
     setProblems([]);
-    setProblems(await send(files));
+    setStatus(`Uploading ${fileCount(files.length)}`);
+    const found = await send(files);
+    setProblems(found);
+    setStatus(`Uploaded ${files.length - found.length} of ${fileCount(files.length)}`);
     setBusy(false);
     input.value = "";
     router.refresh();
@@ -96,11 +104,18 @@ function FilePicker({ label, text, accept, multiple, send }: Readonly<PickerProp
           {busy ? "Uploading" : text}
         </span>
       </label>
-      {problems.map((problem) => (
-        <Text as="p" key={problem} role="alert" className="m-0 text-negative">
-          {problem}
-        </Text>
-      ))}
+      <span role="status" className="sr-only">
+        {status}
+      </span>
+      {problems.length === 0 ? null : (
+        <div role="alert" className="flex flex-col gap-1">
+          {problems.map((problem) => (
+            <Text as="p" key={problem} className="m-0 text-negative">
+              {problem}
+            </Text>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

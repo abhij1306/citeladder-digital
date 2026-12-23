@@ -24,6 +24,7 @@ import { z } from "zod";
 import { runJob } from "../jobs.ts";
 import { createDemoClient, demoDeps, inlineDeps, seedOnce, type DemoClient } from "../test-support.ts";
 import { configured } from "../configured.ts";
+import { holdingAction } from "./store.ts";
 import { NO_TARGETS, type ExecutionTargets } from "./targets.ts";
 
 const adminUrl = testDatabaseUrl();
@@ -250,6 +251,21 @@ describe.skipIf(adminUrl === undefined)("Launching an approved ad draft on Meta"
     expect(note).toContain(`Went live: ${live.map((item) => `${item.id} as ${item.platformAdId ?? ""}`).join(", ")}.`);
     expect(draft?.status).toBe("draft");
     expect(draft?.items.filter((item) => item.adStatus === "paused").map((item) => item.id)).toEqual(itemIds.slice(2));
+  });
+
+  it("leaves a launch alone while another execution of it is still running", async () => {
+    clock = new Date("2026-11-06T07:30:00Z");
+    await mocks.request("/_admin/scenario/demo", { method: "POST" });
+    const { draftId } = await draftWithAds(1);
+    const actionId = await submitAndApprove(draftId);
+    const during = await holdingAction(demo.database.db, { clientId: demo.clientId, actionId }, async () => {
+      await sweep();
+      return (await state(actionId)).status;
+    });
+    expect(during).toBe("approved");
+    expect(await metaWrites()).toEqual([]);
+    await sweep();
+    expect((await state(actionId)).status).toBe("measuring");
   });
 
   it("waits while Meta processes a video, then launches it on a later sweep without uploading it again", async () => {
