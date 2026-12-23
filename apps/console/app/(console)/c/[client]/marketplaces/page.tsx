@@ -1,5 +1,5 @@
 import { DEMO_CLIENT_SLUG, localDate } from "@citeladder/core";
-import { marketplacesData } from "@citeladder/db";
+import { marketplaceDataDays, marketplacesData } from "@citeladder/db";
 import {
   Badge,
   Button,
@@ -189,11 +189,11 @@ export default async function MarketplacesPage({
   const client = await requireClient(slug);
   const today = localDate(new Date(), client.timezone);
   const months = insightWindow(single(query["period"]), { today, timeZone: client.timezone });
-  const data = await marketplacesData(database(), {
-    clientId: client.id,
-    timeZone: client.timezone,
-    period: months.period,
-  });
+  const scope = { clientId: client.id, timeZone: client.timezone };
+  const [data, history] = await Promise.all([
+    marketplacesData(database(), { ...scope, period: months.period }),
+    marketplaceDataDays(database(), scope),
+  ]);
   const cards = channelCards(data.mix, data.imports);
   const products = channelProductRows(data.products);
   const tabs = [
@@ -207,7 +207,7 @@ export default async function MarketplacesPage({
     { key: "imports", label: "Imports", body: <ImportsTab rows={importRows(data.imports)} /> },
   ];
   const sample = client.id === DEMO_CLIENT_SLUG ? " · Sample data" : "";
-  const filled = cards.length > 0 || data.imports.length > 0 || data.listings.length > 0;
+  const filled = history.length > 0 || cards.length > 0 || data.imports.length > 0 || data.listings.length > 0;
   const upload = `/c/${client.id}/marketplaces/upload`;
   return (
     <PageFrame

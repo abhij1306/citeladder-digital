@@ -85,11 +85,10 @@ function clientCount(count: number): string {
   return count === 1 ? "1 client" : `${count.toLocaleString("en-IN")} clients`;
 }
 
-function href(client: string, path: string): string {
-  return path === "" ? `/c/${client}` : `/c/${client}/${path}`;
-}
+type SectionLink = { readonly client: string; readonly path: string; readonly period: string | null };
 
-function withPeriod(link: string, path: string, period: string | null): string {
+function sectionHref({ client, path, period }: SectionLink): string {
+  const link = path === "" ? `/c/${client}` : `/c/${client}/${path}`;
   return period !== null && DATED_PATHS.has(path) ? `${link}?${new URLSearchParams({ period })}` : link;
 }
 
@@ -107,7 +106,7 @@ function ClientSwitcher({ clients, current }: Readonly<{ clients: ConsoleSidebar
         <MenuLabel>Clients</MenuLabel>
         <MenuRadioGroup
           value={current ?? ""}
-          onValueChange={(id) => router.push(withPeriod(href(id, section), section, period))}
+          onValueChange={(id) => router.push(sectionHref({ client: id, path: section, period }))}
         >
           {clients.map((client) => (
             <MenuRadioItem key={client.id} value={client.id}>
@@ -168,14 +167,14 @@ export function ConsoleSidebar({ clients, user, mode, theme }: Readonly<ConsoleS
             <SidebarGroup>
               <SidebarItem
                 as={Link}
-                href={withPeriod(href(current.id, ""), "", period)}
+                href={sectionHref({ client: current.id, path: "", period })}
                 icon={House}
                 label="Home"
                 current={section === ""}
               />
               <SidebarItem
                 as={Link}
-                href={href(current.id, "actions")}
+                href={sectionHref({ client: current.id, path: "actions", period })}
                 icon={Zap}
                 label="Actions"
                 count={current.open}
@@ -189,7 +188,7 @@ export function ConsoleSidebar({ clients, user, mode, theme }: Readonly<ConsoleS
                     <SidebarItem
                       key={item.path}
                       as={Link}
-                      href={withPeriod(href(current.id, item.path), item.path, period)}
+                      href={sectionHref({ client: current.id, path: item.path, period })}
                       icon={item.icon}
                       label={item.label}
                       current={section === item.path}

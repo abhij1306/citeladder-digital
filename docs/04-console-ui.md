@@ -37,7 +37,7 @@
 
 - Left sidebar (232 px, an owner ruling that overrides the 248 px `sidebar-width` token, collapses to icon rail under 1280 px): client switcher (top), Home, Actions (count), **Plan**: Skills; **Insights**: Revenue truth, Products, Marketplaces, Creatives, Competitor ads, AI visibility (deep link to CiteLadder); **Run**: Campaigns, Flows, Contacts and segments; **Settings**: Connections and agents.
 - Top bar 56 px: breadcrumbs, page title (20/28 regular display face), page actions identical on every tab of a page.
-- Dates: Home, Revenue truth, Products, Marketplaces, Campaigns and Flows take `?period=` (`yesterday`, `7d`, `30d`, `this_month` or `YYYY-MM`; default the last full month) from one `PeriodFilter` menu in the page header. Presets end yesterday in the client's timezone and compare with the same number of days before (`this_month` with the same days last month, up to its last day). The sidebar and client switcher carry the choice between these screens. When ad data ends before the period does, the header says how far it reaches.
+- Dates: Home, Revenue truth, Products, Marketplaces, Campaigns and Flows take `?period=` (`yesterday`, `7d`, `30d`, `this_month` or `YYYY-MM`; default the last full month) from one `PeriodFilter` menu in the page header. Presets end yesterday in the client's timezone and compare with the same number of days before (`this_month` with the same days last month, up to its last day). The sidebar and client switcher carry the choice between these screens. When ad data ends before the period does, the header says how far it reaches, by the platform with live campaigns that is furthest behind.
 - Client switcher scopes every page and API call (`/c/[client]/...`). Last client remembered per user.
 
 ## Screens

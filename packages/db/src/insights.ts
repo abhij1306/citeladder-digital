@@ -188,7 +188,16 @@ const adDaySchema = z.object({ through: z.string().nullable() });
 
 export async function adDataThrough(db: Database, clientId: string): Promise<string | null> {
   const rows = await db.execute(sql`
-    select max(date)::text as through from ${cleanObject(clientId, "ad_daily")} where platform in ('meta', 'google')`);
+    select coalesce(min(newest) filter (where live), max(newest))::text as through
+    from (
+      select platform, max(date) as newest,
+        exists (
+          select 1 from ${cleanObject(clientId, "campaigns")} c where c.platform = a.platform and c.status = 'live'
+        ) as live
+      from ${cleanObject(clientId, "ad_daily")} a
+      where platform in ('meta', 'google')
+      group by platform
+    ) platforms`);
   return first(rows, adDaySchema).through;
 }
 
