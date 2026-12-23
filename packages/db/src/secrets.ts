@@ -87,7 +87,22 @@ function sameValue(box: SecretBox, input: { readonly name: string; readonly seal
   }
 }
 
-export function putSecret(db: Database, input: SecretWrite): Promise<SecretOutcome> {
+type Transactional = Pick<Database, "transaction">;
+
+export function deleteSecret(
+  db: Transactional,
+  input: { readonly name: string; readonly actor: string },
+): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    const name = secretNameSchema.parse(input.name);
+    const deleted = await tx.delete(secrets).where(eq(secrets.name, name)).returning({ name: secrets.name });
+    if (deleted.length === 0) return false;
+    await tx.insert(auditLog).values({ actor: input.actor, verb: "secret.deleted", target: `secret:${name}` });
+    return true;
+  });
+}
+
+export function putSecret(db: Transactional, input: SecretWrite): Promise<SecretOutcome> {
   return db.transaction(async (tx) => {
     const name = secretNameSchema.parse(input.name);
     const sealed = input.box.seal(name, input.value);

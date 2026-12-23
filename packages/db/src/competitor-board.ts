@@ -64,9 +64,17 @@ export type CompetitorAdCard = z.output<typeof adSchema>;
 const briefSchema = z.object({ id: z.string(), title: z.string(), finding: z.string() });
 export type CompetitorBriefAction = z.infer<typeof briefSchema>;
 
+export type CompetitorDetails = {
+  readonly id: string;
+  readonly name: string;
+  readonly fbPageId: string | null;
+  readonly igHandle: string | null;
+  readonly website: string | null;
+};
+
 export type CompetitorAdsBoard = {
   readonly asOf: string;
-  readonly competitors: readonly { readonly id: string; readonly name: string }[];
+  readonly competitors: readonly CompetitorDetails[];
   readonly ads: readonly CompetitorAdCard[];
   readonly thresholds: Thresholds;
   readonly briefs: readonly CompetitorBriefAction[];
@@ -100,7 +108,13 @@ export async function competitorAdsBoard(
     db.execute(sql`
       select least(${today}::date, coalesce((select max(date) + 1 from ${cleanObject(clientId, "ad_daily")} where platform in ('meta', 'google')), ${today}::date))::text as as_of`),
     db
-      .select({ id: competitors.id, name: competitors.name })
+      .select({
+        id: competitors.id,
+        name: competitors.name,
+        fbPageId: competitors.fbPageId,
+        igHandle: competitors.igHandle,
+        website: competitors.website,
+      })
       .from(competitors)
       .where(eq(competitors.clientId, clientId))
       .orderBy(competitors.name),
