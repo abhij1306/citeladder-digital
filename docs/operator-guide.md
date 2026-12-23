@@ -142,12 +142,12 @@ Agents read both through the platform MCP gateway (`https://mcp.<domain>/platfor
 
 ### Alerts and the daily summary
 
-Alerts are raised for every client without any setup. Messages go out only to the people listed in `core.alert_recipients`, and only once a channel is set up:
+Alerts are raised for every client without any setup. Messages go out only to the people an admin adds on the client's **Alerts** screen, and only once a channel is set up:
 
 - **Email**: set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD` and `SMTP_FROM` in `/opt/citeladder-digital/.env`, then `sudo deploy/apps.sh up`. Port 465 uses TLS from the start; any other port must offer STARTTLS.
 - **WhatsApp**: use a WhatsApp Business number of your own on the Cloud API, not a client's. Create a template named `team_update` (category Utility) with three body variables, for example `{{1}}`, a new line, `{{2}}`, a new line, `Open: {{3}}`. They are the title, the details and the Console link. When Meta has approved it, set `ALERT_WHATSAPP_PHONE_ID` (and `ALERT_WHATSAPP_TEMPLATE` or `ALERT_WHATSAPP_LANGUAGE` if they are not `team_update` and `en`), seal the token under `WHATSAPP_ALERTS_TOKEN` like the other tokens, and set `META_GRAPH_BASE_URL`. Meta charges for each template message.
 
-Add only team members who agreed to get these messages.
+Then add yourself on the Alerts screen and press **Send test**. The Last message column shows whether it went out, or why not. Add only team members who agreed to get these messages.
 
 ### Agent runtime
 

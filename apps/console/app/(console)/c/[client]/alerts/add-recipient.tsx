@@ -1,0 +1,179 @@
+"use client";
+
+import { ALERT_CHANNELS, newAlertRecipientSchema, type AlertChannel } from "@citeladder/core";
+import { Button, Choice, Dialog, DialogClose, DialogContent, DialogTrigger, Field, Text } from "@citeladder/ui";
+import { useRouter } from "next/navigation";
+import { useState, type FormEvent } from "react";
+import { ALERT_CHANNEL_NAMES } from "@/lib/alert-words";
+import { failureText, sendJson, type SendFailure } from "@/lib/send-json";
+
+const ADDRESS: Readonly<
+  Record<AlertChannel, { readonly label: string; readonly help: string; readonly error: string }>
+> = {
+  email: { label: "Email", help: "A team member's work email", error: "Enter a full email address." },
+  whatsapp: {
+    label: "WhatsApp number",
+    help: "An Indian mobile number, or any number with its country code",
+    error: "Enter a 10-digit Indian mobile number, or a number with its country code.",
+  },
+};
+
+type Errors = Readonly<Partial<Record<"address" | "agreed" | "alerts", string>>>;
+
+function formErrors(channel: AlertChannel, fields: readonly string[]): Errors {
+  return {
+    ...(fields.includes("address") ? { address: ADDRESS[channel].error } : {}),
+    ...(fields.includes("agreed") ? { agreed: "Ask them first, then tick this box." } : {}),
+    ...(fields.includes("alerts") ? { alerts: "Choose at least one." } : {}),
+  };
+}
+
+function refusalOf(failure: SendFailure): Errors | undefined {
+  if (failure.kind !== "rejected" || failure.code !== "conflict") return undefined;
+  return failure.fields.includes("address") ? { address: "This person is already on the list." } : undefined;
+}
+
+function ErrorLine({ id, text }: Readonly<{ id: string; text: string | undefined }>) {
+  return text === undefined ? null : (
+    <Text as="p" id={id} variant="caption" className="m-0 text-negative">
+      {text}
+    </Text>
+  );
+}
+
+function RecipientForm({ clientId, done }: Readonly<{ clientId: string; done: () => void }>) {
+  const router = useRouter();
+  const [channel, setChannel] = useState<AlertChannel>("email");
+  const [errors, setErrors] = useState<Errors>({});
+  const [notice, setNotice] = useState<string | undefined>();
+  const [busy, setBusy] = useState(false);
+
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    const parsed = newAlertRecipientSchema.safeParse({
+      channel,
+      address: data.get("address"),
+      agreed: data.has("agreed"),
+      alerts: data.has("alerts"),
+      dailySummary: data.has("dailySummary"),
+    });
+    setNotice(undefined);
+    if (!parsed.success) {
+      const next = formErrors(
+        channel,
+        parsed.error.issues.map((issue) => String(issue.path[0])),
+      );
+      setErrors(next);
+      form.querySelector<HTMLInputElement>(`[name="${Object.keys(next)[0]}"]`)?.focus();
+      return;
+    }
+    setErrors({});
+    setBusy(true);
+    const sent = await sendJson({ url: `/api/c/${clientId}/alert-recipients`, method: "POST", body: parsed.data });
+    setBusy(false);
+    if (sent.kind === "ok") {
+      done();
+      router.refresh();
+      return;
+    }
+    const refused = refusalOf(sent);
+    if (refused === undefined) setNotice(failureText(sent));
+    else setErrors(refused);
+  };
+
+  const address = ADDRESS[channel];
+  return (
+    <form noValidate onSubmit={submit} className="m-0 flex flex-col gap-4">
+      <fieldset className="m-0 flex min-w-0 flex-col gap-1 border-0 p-0">
+        <Text as="legend" variant="label" className="p-0">
+          Send by
+        </Text>
+        <div className="flex flex-wrap gap-x-4">
+          {ALERT_CHANNELS.map((option) => (
+            <Choice
+              key={option}
+              name="channel"
+              value={option}
+              label={ALERT_CHANNEL_NAMES[option]}
+              checked={channel === option}
+              onChange={() => {
+                setChannel(option);
+                setErrors({});
+              }}
+            />
+          ))}
+        </div>
+      </fieldset>
+      <Field
+        key={channel}
+        id="recipient-address"
+        name="address"
+        type={channel === "email" ? "email" : "tel"}
+        label={address.label}
+        help={address.help}
+        autoComplete="off"
+        error={errors.address}
+      />
+      <fieldset
+        className="m-0 flex min-w-0 flex-col gap-1 border-0 p-0"
+        aria-describedby={errors.alerts === undefined ? undefined : "recipient-messages-error"}
+      >
+        <Text as="legend" variant="label" className="p-0">
+          Messages
+        </Text>
+        <Choice type="checkbox" name="alerts" label="Alerts, as they are raised" defaultChecked />
+        <Choice type="checkbox" name="dailySummary" label="Daily summary, at 09:00" defaultChecked />
+        <ErrorLine id="recipient-messages-error" text={errors.alerts} />
+      </fieldset>
+      {channel === "whatsapp" ? (
+        <div className="flex flex-col gap-1">
+          <Choice
+            type="checkbox"
+            name="agreed"
+            label="They agreed to get these messages on WhatsApp"
+            aria-describedby={errors.agreed === undefined ? undefined : "recipient-agreed-error"}
+          />
+          <ErrorLine id="recipient-agreed-error" text={errors.agreed} />
+        </div>
+      ) : null}
+      {notice === undefined ? null : (
+        <Text as="p" role="alert" className="m-0 text-negative">
+          {notice}
+        </Text>
+      )}
+      <div className="flex justify-end gap-2">
+        <DialogClose asChild>
+          <Button variant="ghost" disabled={busy}>
+            Cancel
+          </Button>
+        </DialogClose>
+        <Button type="submit" variant="primary" disabled={busy}>
+          Add person
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+export function AddRecipient({ clientId, allowed }: Readonly<{ clientId: string; allowed: boolean }>) {
+  const [open, setOpen] = useState(false);
+  if (!allowed) {
+    return (
+      <Button disabled title="Only admins change who gets messages">
+        Add person
+      </Button>
+    );
+  }
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button>Add person</Button>
+      </DialogTrigger>
+      <DialogContent title="Add person" description="Messages go to your team, never to the client's customers.">
+        <RecipientForm clientId={clientId} done={() => setOpen(false)} />
+      </DialogContent>
+    </Dialog>
+  );
+}
