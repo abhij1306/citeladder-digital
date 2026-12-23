@@ -199,6 +199,7 @@ test("every sidebar link opens its built screen and an unknown address is not fo
   expect(sections.map((section) => section.href)).toEqual([
     `/c/${demo.id}`,
     `/c/${demo.id}/actions`,
+    `/c/${demo.id}/alerts`,
     `/c/${demo.id}/goals`,
     `/c/${demo.id}/reports`,
     `/c/${demo.id}/skills`,

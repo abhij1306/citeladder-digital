@@ -7,6 +7,7 @@ const FLOW = encodeURIComponent("abandoned_checkout:checkout_no_order_7d");
 const SCREENS: readonly Screen[] = [
   { name: "home", path: `/c/${DEMO}`, title: "Home" },
   { name: "actions", path: `/c/${DEMO}/actions`, title: "Actions" },
+  { name: "alerts", path: `/c/${DEMO}/alerts`, title: "Alerts" },
   { name: "goals", path: `/c/${DEMO}/goals`, title: "Goals and plan" },
   { name: "reports", path: `/c/${DEMO}/reports`, title: "Reports" },
   { name: "revenue", path: `/c/${DEMO}/revenue`, title: "Revenue truth" },
