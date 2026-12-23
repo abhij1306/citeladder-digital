@@ -18,7 +18,7 @@ import {
 import { and, desc, eq, gte, inArray, lt, ne, notInArray, sql } from "drizzle-orm";
 import { cleanTablesFor } from "./clean.ts";
 import type { Database } from "./connection.ts";
-import { pgErrorCode, pgErrorConstraint } from "./errors.ts";
+import { pgErrorCode, pgErrorConstraint, UNIQUE_VIOLATION } from "./errors.ts";
 import { actions, auditLog, clients, skillRuns, skills, users } from "./schema.ts";
 
 type Tx = Parameters<Parameters<Database["transaction"]>[0]>[0];
@@ -113,7 +113,6 @@ export type SkillRunRequest =
   | { readonly kind: "refused"; readonly reason: SkillRefusal; readonly message: string };
 
 const OPEN_RUN_INDEX = "skill_runs_one_open";
-const UNIQUE_VIOLATION = "23505";
 const ALREADY_RUNNING = "This skill is already queued or running for this client. Wait for that run to finish.";
 
 function refused(reason: SkillRefusal, message: string): SkillRunRequest {

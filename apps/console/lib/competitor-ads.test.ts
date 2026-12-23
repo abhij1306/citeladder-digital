@@ -11,7 +11,7 @@ function board(asOf: string): CompetitorAdsBoard {
   return {
     asOf,
     thresholds: CHECK_DEFAULTS.competitor_ads.thresholds,
-    competitors: data.competitors.map((competitor) => ({ id: competitor.id, name: competitor.name })),
+    competitors: data.competitors,
     briefs: [],
     ads: data.ads.map((ad) => ({
       id: ad.id,

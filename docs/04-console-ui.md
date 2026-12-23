@@ -52,7 +52,7 @@ This table fixes each screen's content (facts, columns, labels); demo numbers ar
 | `/c/[client]/products` | AI summary; KPIs; products by margin after ads with "AI says" badge; cost sheet upload | `v_product_margin` |
 | `/c/[client]/creatives` | AI summary; briefs from competitor gaps (when open); creative cards with 14-day CTR bars, status Fresh/Tiring/Tired, spend, AI note; "Draft a creative brief" | `v_creative_health`, actions |
 | `/c/[client]/creatives/drafts/[id]` | Ad draft: brief, copy variants (write or rewrite), visuals (upload; Generate only when a generator is connected, with the cap), ads (visual, copy, URL with UTM, ad set, placement), pre-score with basis and critique, Send for approval, RSA CSV export | ad_drafts, ad_draft_items, ad_assets, media_generator |
-| `/c/[client]/competitor-ads` | This week's brief (long runners, angles run long by several competitors, new angle or offer, tested hard, open briefs); filters by competitor, status, angle, format; Re-check due (count); ad grid (asset, competitor, days running, angles, status); ad detail drawer (asset, copy, dates, tags, re-check, check history); Add ad | competitor_ads, competitor_ad_checks, actions |
+| `/c/[client]/competitor-ads` | This week's brief (long runners, angles run long by several competitors, new angle or offer, tested hard, open briefs); filters by competitor, status, angle, format; Re-check due (count); ad grid (asset, competitor, days running, angles, status); ad detail drawer (asset, copy, dates, tags, re-check, check history); Competitors (add, edit, links to each brand's live Meta and Google ads); Add ad | competitor_ads, competitor_ad_checks, actions |
 | `/c/[client]/campaigns` | Tabs by channel with counts; week calendar; campaigns table; actions: schedule, pause, send test (adapters); "Open in Listmonk/Postiz" deep links | campaigns, messaging_daily, social_posts |
 | `/c/[client]/flows/[id]` | Steps with counts; results by step; step settings (wait times, offer values editable); on/off; "Open in n8n" | flow_steps_daily + n8n adapter |
 | `/c/[client]/contacts` | KPIs; segments table with AI notes; contacts table (hashed IDs shown as "Customer 10482"; plain details fetched on demand from Twenty for admins only) | contacts, segments |
@@ -78,6 +78,7 @@ Empty, loading and error states for every screen, per the `design-head` skill: s
 | GET `/api/c/:client/revenue|products|creatives|campaigns|contacts` | Screen payloads | marketer |
 | POST `/api/c/:client/competitor-ads` | Add ad (multipart: capture fields + optional asset) → queue `tag_competitor_ad` | marketer |
 | POST `/api/c/:client/competitor-ads/:id/checks` | Re-check `{status: running|stopped}` | marketer |
+| POST `/api/c/:client/competitors`; PATCH `…/competitors/:id` | Add or edit a competitor `{name, facebookPage, instagram, website}`; `facebookPage` takes a page ID or an Ad Library page link | marketer |
 | POST `/api/c/:client/ad-drafts`; `/api/c/:client/ad-drafts/:id/(copy|assets|generate|items|submit)`; GET `…/:id/rsa` | New draft, write copy, upload or generate visuals, assemble ads, send for approval (`launch_ads`), RSA CSV | marketer |
 | POST `/api/c/:client/campaigns/:ref/(schedule|pause|test)` | Adapter writes | marketer |
 | PATCH `/api/c/:client/flows/:ref` | On/off, step params | marketer |
