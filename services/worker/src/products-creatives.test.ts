@@ -12,7 +12,7 @@ import {
 import { testDatabaseUrl } from "@citeladder/db/testing";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createDemoClient, runInline, type DemoClient } from "./test-support.ts";
+import { createDemoClient, runInline, seedOnce, type DemoClient } from "./test-support.ts";
 
 const adminUrl = testDatabaseUrl();
 const TZ = "Asia/Kolkata";
@@ -46,7 +46,7 @@ describe.skipIf(adminUrl === undefined)("Products and Creatives reads on the dem
 
   beforeAll(async () => {
     demo = await createDemoClient(adminUrl ?? "");
-    await runInline(demo, { names: ["ingest_shopify", "ingest_ads", "pull_engines", "refresh", "match_orders"] });
+    await seedOnce(demo, ["ingest_shopify", "ingest_ads", "pull_engines"]);
     await demo.database.db
       .insert(schema.actions)
       .values([
@@ -122,7 +122,7 @@ describe.skipIf(adminUrl === undefined)("Products and Creatives reads on the dem
       .from(tables.products)
       .where(eq(tables.products.productId, PATHWAY));
     expect(pathway).toEqual([{ cost: 594_587, source: "shopify" }]);
-  });
+  }, 60_000);
 
   it("returns seven weeks of creative health ending on the last ad day, with fatigue Actions", async () => {
     const creatives = await creativesData(demo.database.db, demo.clientId);

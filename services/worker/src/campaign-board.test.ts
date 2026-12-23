@@ -2,7 +2,7 @@ import { formatInr, periodRange } from "@citeladder/core";
 import { campaignBoard, createClient, type CampaignSummary } from "@citeladder/db";
 import { testDatabaseUrl } from "@citeladder/db/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createDemoClient, runInline, type DemoClient } from "./test-support.ts";
+import { createDemoClient, seedOnce, type DemoClient } from "./test-support.ts";
 
 const adminUrl = testDatabaseUrl();
 const TZ = "Asia/Kolkata";
@@ -31,7 +31,7 @@ describe.skipIf(adminUrl === undefined)("campaign board on the demo client", () 
 
   beforeAll(async () => {
     demo = await createDemoClient(adminUrl ?? "");
-    await runInline(demo, { names: ["ingest_shopify", "ingest_ads", "pull_engines", "refresh"] });
+    await seedOnce(demo, ["ingest_shopify", "ingest_ads", "pull_engines"]);
   }, 180_000);
 
   afterAll(async () => {
