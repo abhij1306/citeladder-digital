@@ -74,7 +74,15 @@ describe("campaign rows", () => {
 
   it("shows leads, customers and their value for a lead client, and no zeros before any lead arrives", () => {
     const campaigns = [campaign({ platform: "meta", campaignId: "m1" }), campaign({ campaignId: "m1" })];
-    const rows = [{ platform: "meta" as const, campaignId: "m1", leads: 9, customers: 2, revenuePaise: null }];
+    const unvalued = {
+      platform: "meta" as const,
+      campaignId: "m1",
+      leads: 9,
+      customers: 2,
+      valuedCustomers: 0,
+      revenuePaise: null,
+    };
+    const rows = [unvalued];
     const results = (hasLeads: boolean) =>
       campaignViews(campaigns, NO_ENGINES, leadResults({ hasLeads, rows })).map((row) => row.results);
     expect(results(true)).toEqual([
@@ -92,6 +100,12 @@ describe("campaign rows", () => {
     expect(results(false).flat()).toEqual(
       Array.from({ length: 6 }, () => ({ kind: "absent", reason: "not_measured" })),
     );
+    const revenue = (valuedCustomers: number) => {
+      const valued = { ...unvalued, valuedCustomers, revenuePaise: 12_000_000 };
+      return campaignViews(campaigns, NO_ENGINES, leadResults({ hasLeads: true, rows: [valued] }))[0]?.results[2];
+    };
+    expect(revenue(1)).toEqual({ kind: "shown", text: "₹1.2L from 1 of 2" });
+    expect(revenue(2)).toEqual({ kind: "shown", text: "₹1.2L" });
   });
 
   it("offers Listmonk writes and deep links only for engines that are connected", () => {

@@ -190,6 +190,7 @@ const outcomeSchema = z
     campaign_id: z.string(),
     leads: int,
     customers: int,
+    valued_customers: int,
     revenue_paise: nullableInt,
   })
   .transform((row) => ({
@@ -197,18 +198,22 @@ const outcomeSchema = z
     campaignId: row.campaign_id,
     leads: row.leads,
     customers: row.customers,
+    valuedCustomers: row.valued_customers,
     revenuePaise: row.revenue_paise,
   }));
 export type LeadOutcome = z.output<typeof outcomeSchema>;
 export type LeadOutcomes = { readonly hasLeads: boolean; readonly rows: readonly LeadOutcome[] };
 
-export async function leadOutcomes(db: Database, query: InsightQuery): Promise<LeadOutcomes> {
+export async function leadOutcomes(
+  db: Database,
+  query: InsightQuery & { readonly campaignIds: readonly string[] },
+): Promise<LeadOutcomes> {
   const [found, rows] = await Promise.all([
     hasLeads(db, query.clientId),
     db.execute(sql`
-      select platform, campaign_id, leads, customers, revenue_paise
+      select platform, campaign_id, leads, customers, valued_customers, revenue_paise
       from ${viewCall(query, "v_lead_campaigns", query.period)}
-      where leads > 0`),
+      where leads > 0 and campaign_id = any(${sql.param(query.campaignIds)}::text[])`),
   ]);
   return { hasLeads: found, rows: rows.map((row) => outcomeSchema.parse(row)) };
 }

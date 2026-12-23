@@ -17,14 +17,23 @@ import {
 import Link from "next/link";
 import type { HomeView } from "@/lib/home";
 
-const REVIEW_HEADS = ["Priority", "Action", "Check", "Estimated impact a month"];
+const REVIEW_HEADS = [
+  { label: "Priority" },
+  { label: "Action" },
+  { label: "Check", className: "max-md:hidden" },
+  { label: "Estimated impact a month" },
+];
 
-function HiddenHead({ heads }: Readonly<{ heads: readonly string[] }>) {
+function HiddenHead({
+  heads,
+}: Readonly<{ heads: readonly { readonly label: string; readonly className?: string }[] }>) {
   return (
     <TableHeader className="sr-only">
       <TableRow>
         {heads.map((head) => (
-          <TableHead key={head}>{head}</TableHead>
+          <TableHead key={head.label} className={head.className}>
+            {head.label}
+          </TableHead>
         ))}
       </TableRow>
     </TableHeader>
@@ -90,7 +99,7 @@ export function RunningCard({ rows, result, meta }: RunningCardProps) {
       ) : (
         <CardFlush>
           <Table>
-            <HiddenHead heads={["Channel", "Campaign", result]} />
+            <HiddenHead heads={[{ label: "Channel" }, { label: "Campaign" }, { label: result }]} />
             <TableBody>
               {rows.map((row) => (
                 <TableRow key={row.key}>

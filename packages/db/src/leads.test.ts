@@ -251,16 +251,18 @@ describe.skipIf(adminUrl === undefined)("leads", () => {
   });
 
   it("gives Campaigns the outcomes of campaigns with leads, and says when a client has none at all", async () => {
-    const outcomes = await leadOutcomes(database.db, november());
+    const outcomes = await leadOutcomes(database.db, { ...november(), campaignIds: ["m1"] });
     expect(outcomes.rows).toContainEqual({
       platform: "meta",
       campaignId: "m1",
       leads: 1,
       customers: 1,
+      valuedCustomers: 1,
       revenuePaise: 12_000_000,
     });
+    expect((await leadOutcomes(database.db, { ...november(), campaignIds: [] })).rows).toEqual([]);
     const store = { ...november(), clientId: other };
-    expect(await leadOutcomes(database.db, store)).toEqual({ hasLeads: false, rows: [] });
+    expect(await leadOutcomes(database.db, { ...store, campaignIds: ["m1"] })).toEqual({ hasLeads: false, rows: [] });
     expect(await leadTruth(database.db, store)).toMatchObject({
       hasLeads: false,
       kpis: { leads: 0, spendPaise: null },

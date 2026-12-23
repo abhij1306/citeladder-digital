@@ -25,10 +25,11 @@ export default async function CampaignsPage({ params, searchParams }: Readonly<P
   const month = insightWindow(single(query["period"]), scope);
   const links = engineLinks(process.env);
   const figures = { clientId: client.id, timeZone: client.timezone, period: month.period };
-  const [board, outcomes] = await Promise.all([
-    campaignBoard(database(), { ...figures, week: week.range }),
-    client.businessModel === "lead_gen" ? leadOutcomes(database(), figures) : null,
-  ]);
+  const board = await campaignBoard(database(), { ...figures, week: week.range });
+  const outcomes =
+    client.businessModel === "lead_gen"
+      ? await leadOutcomes(database(), { ...figures, campaignIds: board.campaigns.map((row) => row.campaignId) })
+      : null;
   const view = boardView(board, {
     week: week.range,
     timeZone: client.timezone,

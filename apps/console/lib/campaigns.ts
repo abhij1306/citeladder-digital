@@ -156,11 +156,13 @@ export function leadResults(outcomes: LeadOutcomes): Results {
       if (!outcomes.hasLeads) return Array.from({ length: 3 }, () => ({ kind: "absent", reason: "not_measured" }));
       const found = known.get(`${campaign.platform}:${campaign.campaignId}`);
       const customers = found?.customers ?? 0;
+      const valued = found?.valuedCustomers ?? 0;
+      const coverage = valued < customers ? ` from ${formatCount(valued)} of ${formatCount(customers)}` : "";
       return [
         { kind: "shown", text: formatCount(found?.leads ?? 0) },
         { kind: "shown", text: formatCount(customers) },
         display(found?.revenuePaise ?? null, {
-          format: formatInrCell,
+          format: (paise) => `${formatInrCell(paise)}${coverage}`,
           whenNull: customers === 0 ? "not_applicable" : "not_set",
         }),
       ];
