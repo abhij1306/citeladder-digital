@@ -1,6 +1,6 @@
 # 03 — AI layer
 
-Each **check** is one Claude agent with read-only tools and one write path: creating Actions through `actions-mcp`. Nothing touches a client's ad account or customers until a marketer approves.
+Each **check** is one AI agent with read-only tools and one write path: creating Actions through `actions-mcp`. Nothing touches a client's ad account or customers until a marketer approves.
 
 ## AgentRuntime
 
@@ -24,7 +24,7 @@ Implementations:
 
 | Impl | Used in | Notes |
 | --- | --- | --- |
-| `ManagedAgentsRuntime` | production, `@live` tests | Claude Managed Agents. Read the current docs at docs.claude.com before writing it. One agent definition per check (instructions + MCP tools), started per run with `clientId` and context. Model: Claude Sonnet (latest); configurable per check. If the Managed Agents API cannot do something this spec needs, implement `AgentSdkRuntime` with the Claude Agent SDK (TypeScript) behind the same interface, record the decision, and use it. |
+| `ManagedAgentsRuntime` | production, `@live` tests | The model provider's hosted agents API. One agent definition per check (instructions + MCP tools), started per run with `clientId` and context. Model: `AGENT_MODEL`. If the Managed Agents API cannot do something this spec needs, implement `AgentSdkRuntime` behind the same interface, record the decision, and use it. |
 | `FakeRuntime` | CI and default tests | Deterministic: for a check and a fixture scenario, calls the same MCP tools with scripted queries and emits the scripted Actions. Lets every downstream path be tested without a model. |
 
 The worker picks the runtime from `AGENT_RUNTIME=managed|fake` (default `fake` when `ANTHROPIC_API_KEY` is unset; `sdk` is refused because Managed Agents covers the contract, see `docs/decisions.md`). `createRuntime` in `packages/agent-runtime` reads the env; `mcpServerUrls` resolves each server's URL.
@@ -173,19 +173,19 @@ The source is a plug (`CompetitorAdSource`, `@citeladder/adapters/competitor-ads
 | Meta Ad Library API (`ads_archive`) | Commercial ads that reached the EU, political ads anywhere; no spend or impressions; needs an identity-verified Meta app | On when `META_AD_LIBRARY_TOKEN` is set; pulled daily by `pull_competitor_ads` |
 | Licensed provider | Depends on vendor; must state lawful sourcing | Stub, enabled after a trial |
 
-- Claude tags each captured ad (format, angle, offer, product category, hook) in the `tag_competitor_ad` job. A weekly reminder lists ads not re-checked in 7 days; the marketer marks each running or stopped. Days running = last seen active minus start date.
+- The model tags each captured ad (format, angle, offer, product category, hook) in the `tag_competitor_ad` job. A weekly reminder lists ads not re-checked in 7 days; the marketer marks each running or stopped. Days running = last seen active minus start date.
 - Assets are private objects in the backup bucket, reachable only through an authenticated Console route; they are references, never reused in our ads.
 - The `competitor_ads` check (table above) writes a weekly brief and up to 2 `creative_brief` Actions. A brief names the angle and the evidence and writes our own concept from the client's products, offer and customer words; it never copies competitor text, visuals or layout. Thin coverage raises nothing.
 
 ## Ad creation
 
-Marketers build ad drafts on Creatives (or from a `creative_brief` Action): Claude writes the copy, a person supplies the visuals, the tool pre-scores, a marketer approves, and the worker launches on Meta.
+Marketers build ad drafts on Creatives (or from a `creative_brief` Action): the model writes the copy, a person supplies the visuals, the tool pre-scores, a marketer approves, and the worker launches on Meta.
 
 1. **Copy.** `runWriter` (`ad_copy`) writes 3 to 5 variants each of primary text, headline and description in the client's tone; no claims the product page does not support, no competitor names, price and offer only from the feed.
 2. **Visuals.** Uploaded by people. The `MediaGenerator` slot (install-level `none` (default), `mcp` such as Higgsfield, or `api`) can generate candidates when connected.
 3. **Assemble.** Visual + copy variant + URL with UTM tags (so revenue truth can match its orders) + ad set + placement, status paused.
-4. **Pre-score** 0 to 100 from the client's own past ads with matched orders, basis shown ("based on 46 past ads"); under 20 such ads it shows "not enough history". Claude's critique never changes the number. Weak drafts are flagged, never blocked.
+4. **Pre-score** 0 to 100 from the client's own past ads with matched orders, basis shown ("based on 46 past ads"); under 20 such ads it shows "not enough history". The model's critique never changes the number. Weak drafts are flagged, never blocked.
 5. **Approve.** "Send for approval" creates one `launch_ads` Action for the batch (1 to 50 ads).
 6. **Launch and measure.** As in "Ad launches" above; measured on matched orders after 14 days.
 
-Generator rules: only a person starts a generation (never a check or skill); Claude writes the prompt and the worker calls the generator with the sealed credential, so tokens never reach the model; prompts naming real people, competitor brands or copyrighted characters are refused; a per-client monthly cap (count and paise) disables Generate with the reason; generated assets are marked AI-generated, keep prompt and model, and need a person's acceptance before joining a draft. Google Ads launches stay manual: drafts export responsive search ad headlines and descriptions as CSV.
+Generator rules: only a person starts a generation (never a check or skill); the model writes the prompt and the worker calls the generator with the sealed credential, so tokens never reach the model; prompts naming real people, competitor brands or copyrighted characters are refused; a per-client monthly cap (count and paise) disables Generate with the reason; generated assets are marked AI-generated, keep prompt and model, and need a person's acceptance before joining a draft. Google Ads launches stay manual: drafts export responsive search ad headlines and descriptions as CSV.

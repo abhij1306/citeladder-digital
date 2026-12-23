@@ -13,7 +13,7 @@ Related pages:
 
 ## 1. What was built
 
-An internal Console where Cube27 marketers see each client's marketing in one place. Claude agents look for optimisation opportunities across channels and raise Actions, which a marketer approves before anything changes. No client ever logs in, and every site sits behind Cloudflare Access.
+An internal Console where agency marketers see each client's marketing in one place. AI agents look for optimisation opportunities across channels and raise Actions, which a marketer approves before anything changes. No client ever logs in, and every site sits behind Cloudflare Access.
 
 | Part | Where | What it does |
 | --- | --- | --- |
@@ -23,7 +23,7 @@ An internal Console where Cube27 marketers see each client's marketing in one pl
 | Warehouse MCP | `services/warehouse-mcp` | Read-only SQL for agents, one client schema per session (`agent_ro_<client>`) |
 | Platform MCP gateway | `services/platform-mcp` | Read-only Google Ads, Meta Ads, GA4 and CiteLadder tools for agents. The client comes from the run token; accounts and tokens are per client |
 | Data | `packages/db` (Postgres 16, Drizzle) | `core` schema, plus `raw_<client>` and `c_<client>` schemas for each client. Platform and engine tokens are sealed in `core.secrets` (AES-256-GCM; the worker and, for platform read tokens only, the platform MCP gateway) |
-| AI layer | `packages/agents`, `packages/agent-runtime` | 10 checks (the 9 in `03` plus `competitor_ads`) and 6 skills, behind `AgentRuntime` (managed Claude, or FakeRuntime in CI) |
+| AI layer | `packages/agents`, `packages/agent-runtime` | 10 checks (the 9 in `03` plus `competitor_ads`) and 6 skills, behind `AgentRuntime` (managed, or FakeRuntime in CI) |
 | Adapters | `packages/adapters` | Listmonk, Chatwoot, Twenty, n8n, Postiz and Meta Ads (budget, pause, ad launch), Meta Ad Library, the media generator, the asset store. Google Ads, GA4 and CiteLadder are read through MCP |
 | Engines | `deploy/compose.apps.yaml` | Twenty, Listmonk, Chatwoot, Postiz, n8n and Metabase, run unmodified. Airbyte runs on the data host |
 | Mocks (tests and demo only) | `mocks/server`, `mocks/fixtures` | Test server for Meta (Marketing API and Ad Library), Google Ads, GA4, CiteLadder, the platform MCP tools, the media generator and the n8n flow run. The generator builds the demo client `demo_home_textiles`. Production code cannot import it (dev dependency, checked by `scripts/runtime-deps.test.ts`) |
@@ -45,7 +45,7 @@ Hosts and sizes are in `docs/07-infra-and-install.md`. The apps host needs 8 vCP
    ```
 
    The script is idempotent. It installs Docker when missing, writes `/opt/citeladder-digital/.env` (mode 600) with generated secrets, builds and starts the stack, runs migrations, bootstraps the engines, seals tokens, provisions Uptime Kuma and installs the backup timers. Options: `--engines mail,flows,crm,wa,social,bi`, `--with-airbyte` and `--single-host`.
-3. **Keep a copy of `/opt/citeladder-digital/.env` in Cube27's password manager.** It is not part of the nightly backup set. Without `APP_ENCRYPTION_KEY` the sealed tokens cannot be read, and a different `CONTACT_KEY_SECRET` changes every `contact_key`.
+3. **Keep a copy of `/opt/citeladder-digital/.env` in your password manager.** It is not part of the nightly backup set. Without `APP_ENCRYPTION_KEY` the sealed tokens cannot be read, and a different `CONTACT_KEY_SECRET` changes every `contact_key`.
 4. Upgrades: `git pull && sudo deploy/upgrade.sh`. The script backs up, pulls, builds, migrates and checks health, and rolls back if anything fails.
 
 ## 3. First steps after install
@@ -103,7 +103,7 @@ Visible design or product choices recorded as "proposed, needs owner". Each work
 | 9 | Floating sidebar panel (224 px inset in a 232 px column), from `direction.md` | Console shell | Keep |
 | 10 | The Campaigns "Calendar view" button is dropped because the calendar card is always on the page | Campaigns | Keep it dropped |
 | 11 | Home "By channel" AI answers row shows "Named in N% of answers" (mean topic mention rate of the latest CiteLadder week; the demo shows 12 %, the mockup 10 %), "not connected" without a CiteLadder pull. "Share report" copies the page link, which works for signed-in users only | Home | Add a report export |
-| 12 | Agents table adds "Cost, 30 days" and a "Run now" button on each row. Agent cost is shown in USD (the Claude bill is in dollars) | Connections and agents | Keep. Optionally show INR using `INR_PER_USD` |
+| 12 | Agents table adds "Cost, 30 days" and a "Run now" button on each row. Agent cost is shown in USD (the model bill is in dollars) | Connections and agents | Keep. Optionally show INR using `INR_PER_USD` |
 | 13 | No token rotation badge on Connections. The 90-day flag exists in the data layer and `secrets.ts list` | Connections | Add a badge per connection from `rotationDue` |
 | 14 | Actions: the AI finding caption omits the runtime name, because Actions do not store it | Action detail | Accept |
 | 15 | For a marketer-sent `launch_ads` Action, Action detail still shows "Confidence: Medium" and "Why the agent thinks so" | Action detail, `apps/console/lib/actions.ts` | Hide both rows for Actions a person raised |
@@ -128,7 +128,7 @@ The full list is in [`known-limits.md`](known-limits.md). The main items:
 - The platform MCP gateway and the Airbyte path have run only against mock or recorded APIs. Connect one test client per platform and approve one Action per channel before real clients.
 - Nothing writes segment AI notes; GA4 has no reader for `ai_referrals_daily` yet.
 - Deferred features: contact search, report export, generator settings screen, job history page, per-skill on/off switch, video ads, editing a launch while in review.
-- Marketplaces (Amazon, Flipkart, quick commerce) are planned as M7 in `docs/10-plan.md`; Cube27 should start the Amazon SP-API and Ads API registrations early.
+- Marketplaces (Amazon, Flipkart, quick commerce) are planned as M7 in `docs/10-plan.md`; the operator should start the Amazon SP-API and Ads API registrations early.
 
 ## 6. Mocks used during the build, and what to switch to
 
@@ -144,7 +144,7 @@ Tests and the demo use the test mock server (`docs/06-mocks-and-fixtures.md`). S
 | GA4 | `/ga4/...`, `/mcp/ga4` | Gateway settings `GA4_*` |
 | CiteLadder | `/citeladder/...`, `/mcp/citeladder` | Gateway settings `CITELADDER_*` |
 | Media generator | `/media/...` | `media-generator.ts set` with a real endpoint |
-| Claude | FakeRuntime (scripted scenarios) | `ANTHROPIC_API_KEY`, `AGENT_RUNTIME=managed` |
+| AI model | FakeRuntime (scripted scenarios) | `ANTHROPIC_API_KEY`, `AGENT_RUNTIME=managed` |
 | Engines | Real containers in dev and CI; recorded fixtures for contract tests | Already real in production |
 | Demo client `demo_home_textiles` | `pnpm db:seed` (dev and CI only) | Production starts with no clients. Do not seed the demo there |
 

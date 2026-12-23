@@ -23,7 +23,7 @@ export default async function ForbiddenPage() {
             ) : undefined
           }
         >
-          Your email is not an active Console user, or your role cannot open this page. Ask a Cube27 admin to add you or
+          Your email is not an active Console user, or your role cannot open this page. Ask an admin to add you or
           change your role.
         </EmptyState>
       </Card>

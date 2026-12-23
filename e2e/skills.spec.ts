@@ -19,7 +19,7 @@ const SKILL_TITLES = [
 
 async function signIn(page: Page) {
   await page.goto("/");
-  await page.getByRole("button", { name: /Cube27 Admin/ }).click();
+  await page.getByRole("button", { name: /Demo Admin/ }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
 }
 
@@ -140,7 +140,7 @@ test.describe("skills on the demo client", () => {
     await page.goto(skills);
     const history = page.getByRole("region", { name: "Run history table" });
     await expect(history.getByRole("row").filter({ hasText: "Keyword audit" }).first()).toContainText(
-      /Google Ads account: Connected account · Period \(days\): 30 days\s*Cube27 Admin.*Done/,
+      /Google Ads account: Connected account · Period \(days\): 30 days\s*Demo Admin.*Done/,
     );
   });
 

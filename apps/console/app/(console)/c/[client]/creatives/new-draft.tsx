@@ -189,7 +189,7 @@ export function NewDraft(props: Readonly<NewDraftProps>) {
       </DialogTrigger>
       <DialogContent
         title="New ad draft"
-        description="Claude writes the copy from this brief. Ads are created paused and launch only after approval."
+        description="AI writes the copy from this brief. Ads are created paused and launch only after approval."
       >
         <DraftForm {...props} />
       </DialogContent>

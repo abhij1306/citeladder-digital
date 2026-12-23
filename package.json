@@ -1,13 +1,14 @@
 {
   "name": "citeladder-digital",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "packageManager": "pnpm@10.28.0",
   "engines": {
     "node": ">=22.18.0 <23"
   },
   "scripts": {
-    "dev": "turbo run dev",
+    "dev": "turbo run dev --filter=!@citeladder/mocks-server",
     "lint": "eslint . --max-warnings=0",
     "typecheck": "tsc -p tsconfig.json && turbo run typecheck",
     "check:policy": "node scripts/check-policy.mjs",

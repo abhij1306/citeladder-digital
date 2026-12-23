@@ -10,7 +10,7 @@ const PRICE = "feed_audit:fix_price:8000000106";
 
 async function signIn(page: Page) {
   await page.goto("/");
-  await page.getByRole("button", { name: /Cube27 Admin/ }).click();
+  await page.getByRole("button", { name: /Demo Admin/ }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
 }
 
@@ -172,7 +172,7 @@ test("approve, edit amounts, decline with a reason and done move each Action and
   await expect(decision.getByText("Approved", { exact: true })).toBeVisible();
   await expect(decision).toContainText("Approved. Waiting to be applied.");
   const timeline = page.getByRole("region", { name: "Timeline" });
-  await expect(timeline).toContainText(/Approved\s*Keep Meta above ₹20,000\s*Cube27 Admin/);
+  await expect(timeline).toContainText(/Approved\s*Keep Meta above ₹20,000\s*Demo Admin/);
 
   await page.goto(`/c/${id}/actions/${ids["edit"]}`);
   await page.getByRole("button", { name: "Edit amounts" }).click();

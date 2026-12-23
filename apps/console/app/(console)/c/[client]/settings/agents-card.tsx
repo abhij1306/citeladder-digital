@@ -112,11 +112,7 @@ export function AgentsCard({
 
   return (
     <Card aria-labelledby="agents-title">
-      <CardHeader
-        titleId="agents-title"
-        title="Agents"
-        meta="Claude via Managed Agents · read-only data access · every Action needs approval"
-      />
+      <CardHeader titleId="agents-title" title="Agents" meta="Read-only data access · every Action needs approval" />
       <Text as="p" role="status" className={cn("m-0 px-4", notice?.tone === "done" ? "pt-2" : "sr-only")}>
         {notice?.tone === "done" ? notice.text : null}
       </Text>

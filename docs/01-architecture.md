@@ -3,7 +3,7 @@
 ## Shape
 
 ```
-                    Cube27 marketers           Shopify / WhatsApp webhooks
+                    Your marketers             Shopify / WhatsApp webhooks
                            │                              │
                  ┌─────────▼──────────────────────────────▼─────────┐
                  │  Cloudflare Tunnel + Access (login, no open ports)│
@@ -23,7 +23,7 @@
    │ Postgres 16 (warehouse + each engine's DB) · Redis                   │
    └──────────────────────────────────────────────────────────────────────┘
    Data host: Airbyte (production ingestion of Shopify, Google Ads, Meta)
-   External: Claude Managed Agents · Google Ads API / Meta Graph / GA4 Data API / CiteLadder API
+   External: Hosted agent runtime · Google Ads API / Meta Graph / GA4 Data API / CiteLadder API
 ```
 
 ## Repository layout
@@ -41,7 +41,7 @@ packages/
   core/                   Domain types, money/time utils, Action JSON Schema (zod)
   adapters/               One folder per engine/platform; common Adapter interface
   agents/                 Checks, skills and writers: instructions.md, tools.json, defaults, scenarios; eval harness
-  agent-runtime/          AgentRuntime interface: managed (Claude), fake (CI)
+  agent-runtime/          AgentRuntime interface: managed (hosted model), fake (CI)
   ui/                     Shared shadcn components themed with CiteLadder tokens
 mocks/
   server/                 Test-only Hono app (Meta, Google Ads, GA4, CiteLadder, platform MCP tools, media generator)
@@ -53,7 +53,6 @@ deploy/
   install.sh, upgrade.sh, uninstall.sh, apps.sh
   caddy/, cloudflared/, backup/, monitoring/, engines/, n8n/
 docs/
-.claude/                  Subagents, commands, settings
 ```
 
 ## Services and responsibilities

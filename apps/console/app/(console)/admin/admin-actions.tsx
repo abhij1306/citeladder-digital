@@ -81,7 +81,7 @@ export function InviteUserDialog() {
           label: "Work email",
           type: "email",
           help: "The email they sign in with through Cloudflare Access.",
-          invalid: "Enter an email address, such as name@cube27.in.",
+          invalid: "Enter an email address, such as name@example.com.",
           conflict: "This email is already a user.",
         },
         {

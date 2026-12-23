@@ -50,11 +50,11 @@ export function WriteCopy({ scope, again }: Readonly<{ scope: Scope; again: bool
     const outcome = answer?.outcome;
     if (outcome?.kind === "failed") setMessage({ text: outcome.reason, alert: true });
     else if (outcome?.kind === "pending")
-      setMessage({ text: "Claude is still writing. Reload the page in a minute.", alert: false });
+      setMessage({ text: "The copy is still being written. Reload the page in a minute.", alert: false });
     else if (outcome === undefined) setMessage({ text: NOT_SENT, alert: true });
     router.refresh();
   };
-  const idle = again ? "Write new variants" : "Write copy with Claude";
+  const idle = again ? "Write new variants" : "Write copy with AI";
   return (
     <div className="flex flex-col items-start gap-2">
       <Button variant={again ? "secondary" : "primary"} disabled={busy} onClick={write}>
@@ -173,8 +173,7 @@ export function Generate({ scope, disabled }: Readonly<{ scope: Scope; disabled:
         label="Direction for the prompt"
         maxLength={LIMITS.adPromptNoteChars}
         help={
-          disabled ??
-          "Claude writes the prompt from the brief. Prompts naming people, brands or characters are refused."
+          disabled ?? "AI writes the prompt from the brief. Prompts naming people, brands or characters are refused."
         }
         disabled={disabled !== null}
       />

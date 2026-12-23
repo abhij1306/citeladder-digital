@@ -8,7 +8,7 @@ const screen = `/c/${demo}/competitor-ads`;
 
 async function signIn(page: Page) {
   await page.goto("/");
-  await page.getByRole("button", { name: /Cube27 Admin/ }).click();
+  await page.getByRole("button", { name: /Demo Admin/ }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
 }
 

@@ -20,7 +20,7 @@ Both can be one host of 12 vCPU / 48 GB if preferred: `install.sh --single-host`
 Idempotent; safe to re-run. Steps:
 
 1. Check OS (Ubuntu 22.04/24.04), CPU/RAM/disk; install Docker Engine + compose plugin if missing.
-2. Interactive prompts (or flags / `install.env`): base domain, Cloudflare Tunnel token, Cloudflare Access team domain + AUD, admin email, Anthropic API key, SMTP for Listmonk, backup bucket (S3-compatible) credentials. Generate strong secrets for every database and app.
+2. Interactive prompts (or flags / `install.env`): base domain, Cloudflare Tunnel token, Cloudflare Access team domain + AUD, admin email, model provider API key (`ANTHROPIC_API_KEY`), SMTP for Listmonk, backup bucket (S3-compatible) credentials. Generate strong secrets for every database and app.
 3. Write `/opt/citeladder-digital/.env` (mode 600).
 4. `docker compose -f compose.apps.yaml up -d`; wait for health.
 5. Run migrations, create admin user, apply engine bootstrap (Listmonk settings, n8n credentials + templates, Metabase connection to warehouse read role).

@@ -17,8 +17,8 @@ export const seedEnvSchema = z
       .email()
       .max(LIMITS.emailBytes)
       .transform((email) => email.toLowerCase())
-      .default("admin@cube27.local"),
-    SEED_ADMIN_NAME: z.string().trim().min(1).max(LIMITS.clientNameChars).default("Cube27 Admin"),
+      .default("admin@example.com"),
+    SEED_ADMIN_NAME: z.string().trim().min(1).max(LIMITS.clientNameChars).default("Demo Admin"),
   })
   .transform((env): SeedSettings => ({
     admin: { email: env.SEED_ADMIN_EMAIL, name: env.SEED_ADMIN_NAME },

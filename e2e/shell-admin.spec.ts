@@ -9,7 +9,7 @@ const created = { id: `e2e_${suffix}`, name: `E2E Linen ${suffix}` };
 async function signIn(page: Page) {
   await page.goto("/");
   await expect(page).toHaveURL(/\/login$/);
-  await page.getByRole("button", { name: /Cube27 Admin/ }).click();
+  await page.getByRole("button", { name: /Demo Admin/ }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
 }
 
@@ -32,7 +32,7 @@ test.describe("shell, dev sign-in and admin", () => {
     await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
     await expectNoAxeViolations(page);
     await page.screenshot({ path: `${shots}/login-light.png` });
-    await page.getByRole("button", { name: /Cube27 Admin/ }).click();
+    await page.getByRole("button", { name: /Demo Admin/ }).click();
     await expect(page).toHaveURL(new RegExp(`/c/${demo.id}$`));
     await expect(switcher(page, demo.name)).toBeVisible();
     await expect(page.getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "page");
@@ -79,7 +79,7 @@ test.describe("shell, dev sign-in and admin", () => {
         .getByRole("row")
         .filter({ hasText: `client:${created.id}` })
         .filter({ hasText: "client.create" }),
-    ).toContainText("admin@cube27.local");
+    ).toContainText("admin@example.com");
     await page.getByRole("tab", { name: /^Clients/ }).click();
     await expectNoAxeViolations(page);
     await page.screenshot({ path: `${shots}/admin-light.png` });
@@ -126,7 +126,7 @@ test.describe("shell in the dark theme", () => {
     await page.screenshot({ path: `${shots}/shell-dark.png` });
     await page.goto("/admin");
     await page.getByRole("tab", { name: /^Users/ }).click();
-    await expect(page.getByRole("row").filter({ hasText: "admin@cube27.local" })).toContainText("You");
+    await expect(page.getByRole("row").filter({ hasText: "admin@example.com" })).toContainText("You");
     await expectNoAxeViolations(page);
     await page.screenshot({ path: `${shots}/admin-dark.png` });
   });
@@ -134,7 +134,7 @@ test.describe("shell in the dark theme", () => {
 
 test("a theme chosen in the user menu sticks across reloads", async ({ page }) => {
   await signIn(page);
-  await page.getByRole("button", { name: /admin@cube27\.local/ }).click();
+  await page.getByRole("button", { name: /admin@example\.com/ }).click();
   await page.getByRole("menuitemradio", { name: "Dark" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await page.reload();
