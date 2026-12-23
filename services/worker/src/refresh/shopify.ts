@@ -1,4 +1,4 @@
-import { DEFAULT_CURRENCY, LIMITS } from "@citeladder/core";
+import { DEFAULT_CURRENCY, hostOf, LIMITS } from "@citeladder/core";
 import { contactValue, type CleanTables, type ContactKeyer, type Database } from "@citeladder/db";
 import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -104,15 +104,6 @@ export function landingParams(landingSite: string | null): URLSearchParams {
     return new URL(landingSite, "https://shop.invalid").searchParams;
   } catch {
     return new URLSearchParams();
-  }
-}
-
-function hostOf(referrer: string | null): string | null {
-  if (referrer === null || referrer.trim() === "") return null;
-  try {
-    return new URL(referrer.includes("://") ? referrer : `https://${referrer}`).hostname.replace(/^www\./, "");
-  } catch {
-    return null;
   }
 }
 

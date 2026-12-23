@@ -91,7 +91,7 @@ const count = z
 
 const units = count.refine((value) => value > 0, "must be at least 1");
 
-const rupees = z
+export const rupees = z
   .string()
   .transform((value) => value.replaceAll(/[₹\s]/g, ""))
   .refine((value) => RUPEES.test(value), "is not a rupee amount, such as 1499 or 1499.50")
@@ -103,7 +103,7 @@ const fee = z
   .transform((value) => (value.trim() === "" ? "0" : value))
   .pipe(rupees);
 
-const day = z
+export const reportDay = z
   .string()
   .trim()
   .transform((value) => {
@@ -151,7 +151,7 @@ function dailySales(
     reportType: "sales_daily",
     repeats: "keep",
     ...format(
-      { [names.date]: day, [names.sku]: id, [names.city]: optionalId, [names.units]: units, GMV: rupees },
+      { [names.date]: reportDay, [names.sku]: id, [names.city]: optionalId, [names.units]: units, GMV: rupees },
       (row): SaleFields => {
         const date = String(row[names.date]);
         const sku = String(row[names.sku]);
@@ -178,7 +178,7 @@ export const REPORT_FORMATS: readonly ReportFormat[] = [
     repeats: "reject",
     ...format(
       {
-        Date: day,
+        Date: reportDay,
         "Campaign ID": id,
         "Campaign Name": id,
         "Ad Group ID": id,
@@ -216,7 +216,7 @@ export const REPORT_FORMATS: readonly ReportFormat[] = [
     ...format(
       {
         "Order Release ID": id,
-        "Created On": day,
+        "Created On": reportDay,
         "Seller SKU Code": id,
         Quantity: units,
         "Final Amount": rupees,
@@ -245,7 +245,7 @@ export const REPORT_FORMATS: readonly ReportFormat[] = [
     ...format(
       {
         "Order No": id,
-        "Order Date": day,
+        "Order Date": reportDay,
         SKU: id,
         Qty: units,
         "Selling Price": rupees,
@@ -271,7 +271,7 @@ export function reportFormat(channel: string, reportType: string): ReportFormat 
   return REPORT_FORMATS.find((entry) => entry.channel === channel && entry.reportType === reportType) ?? null;
 }
 
-function bounded(reason: string): string {
+export function boundedReason(reason: string): string {
   return reason.length <= LIMITS.reportRejectReasonChars
     ? reason
     : `${reason.slice(0, LIMITS.reportRejectReasonChars - 1)}…`;
@@ -288,7 +288,7 @@ function rejected(
     rowsRejected: scope === "file" ? rowsRead : new Set(rejections.map((entry) => entry.row)).size,
     rejections: rejections
       .slice(0, LIMITS.reportRejectedRows)
-      .map((entry) => ({ row: entry.row, reason: bounded(entry.reason) })),
+      .map((entry) => ({ row: entry.row, reason: boundedReason(entry.reason) })),
   };
 }
 
