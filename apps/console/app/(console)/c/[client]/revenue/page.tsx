@@ -40,12 +40,9 @@ import { ChannelFilter } from "@/components/channel-filter";
 import { MarketplaceAdsTable } from "@/components/marketplace-ads";
 import { channelScope } from "@/lib/channel-scope";
 import { adRows, adsFor, attributedKpis, channelName, channelParam, isMarketplace } from "@/lib/marketplaces";
+import { single } from "@/lib/search-params";
 
 export const metadata: Metadata = { title: "Revenue truth" };
-
-function single(value: string | string[] | undefined): string | undefined {
-  return Array.isArray(value) ? value[0] : value;
-}
 
 function UnmatchedCard({ unmatched }: Readonly<{ unmatched: RevenueView["unmatched"] }>) {
   return (

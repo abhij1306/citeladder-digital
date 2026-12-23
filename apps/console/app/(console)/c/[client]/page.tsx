@@ -34,12 +34,9 @@ import { RunSkillLink } from "@/components/run-skill-link";
 import { ChannelFilter } from "@/components/channel-filter";
 import { channelScope } from "@/lib/channel-scope";
 import { channelKpis, channelParam, isMarketplace } from "@/lib/marketplaces";
+import { single } from "@/lib/search-params";
 
 export const metadata: Metadata = { title: "Home" };
-
-function single(value: string | string[] | undefined): string | undefined {
-  return Array.isArray(value) ? value[0] : value;
-}
 
 const REVIEW_HEADS = ["Priority", "Action", "Check", "Estimated impact a month"];
 const RUNNING_HEADS = ["Channel", "Campaign", "Revenue"];

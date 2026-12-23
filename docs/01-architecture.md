@@ -41,6 +41,8 @@ packages/
   core/                   Domain types, money/time utils, Action JSON Schema (zod)
   adapters/               One folder per engine/platform; common Adapter interface
   agents/                 Checks, skills and writers: instructions.md, tools.json, defaults, scenarios; eval harness
+  ingest/                 Raw tables: fixture loader, Airbyte sync client, batched raw reads
+  mcp-host/               Shared HTTP host, run tokens and result shape for the MCP servers
   agent-runtime/          AgentRuntime interface: managed (hosted model), fake (CI)
   ui/                     Shared shadcn components themed with CiteLadder tokens
 mocks/

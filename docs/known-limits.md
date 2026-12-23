@@ -21,6 +21,8 @@ What is open as of 2026-12-05, with what would close it. Choices that need the o
 
 ## Data writers
 
+Every hourly Shopify refresh still reads and compares the whole raw history of a client (unchanged rows are not rewritten). Close by storing a per-stream watermark on `(_airbyte_extracted_at, _airbyte_raw_id)`, with an overlap and a full-refresh path.
+
 Flow attribution matches by offer code or UTM within 7 days of a send day, not per-recipient send logs (n8n reports step counts only); a changed `offer_code` credits older orders only through a UTM. Rules on CRM-only fields stay engine-owned. `pull_competitor_ads` reads at most 100 competitors per client (page ids first).
 
 - **Segment AI notes:** none. Contacts shows "not measured".
@@ -42,7 +44,6 @@ Flow attribution matches by offer code or UTM within 7 days of a send day, not p
 - Flows: editing the WhatsApp send window (10:00 to 20:00 IST is fixed); the step card lacks template and Meta approval.
 - Campaigns: Postiz schedule and pause from the Campaigns screen; ads calendar items arrive only with Actions.
 - Listmonk and Chatwoot send form for segment-campaign Actions.
-- Marketplaces (Amazon, Flipkart, quick commerce): planned as M7 in `docs/10-plan.md`.
 
 ## Engines and consent
 

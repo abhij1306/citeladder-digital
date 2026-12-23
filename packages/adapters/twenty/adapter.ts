@@ -1,4 +1,4 @@
-import { LIMITS } from "@citeladder/core";
+import { clientEnvName, LIMITS } from "@citeladder/core";
 import { z } from "zod";
 import {
   blankToNull,
@@ -62,7 +62,7 @@ export function twentyHttpFromEnv(
   input: { readonly clientSlug: string; readonly settings: HttpSettings },
 ): EngineHttp | null {
   const baseUrl = blankToNull(env["TWENTY_BASE_URL"]);
-  const key = blankToNull(env[`TWENTY_API_KEY_${input.clientSlug.toUpperCase().replaceAll("-", "_")}`]);
+  const key = blankToNull(env[clientEnvName("TWENTY_API_KEY", input.clientSlug)]);
   if (baseUrl === null || key === null) return null;
   return engineHttp(
     {
