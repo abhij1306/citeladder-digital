@@ -38,6 +38,9 @@ function focusFirst(form: HTMLFormElement, errors: Errors) {
   form.querySelector<HTMLInputElement>(`[name="${Object.keys(errors)[0]}"]`)?.focus();
 }
 
+const invalid = (error: string | undefined, id: string) =>
+  error === undefined ? {} : { "aria-invalid": true, "aria-describedby": id };
+
 function ErrorLine({ id, text }: Readonly<{ id: string; text: string | undefined }>) {
   return text === undefined ? null : (
     <Text as="p" id={id} variant="caption" className="m-0 text-negative">
@@ -57,13 +60,14 @@ function RecipientForm({ clientId, done }: Readonly<{ clientId: string; done: ()
     event.preventDefault();
     const form = event.currentTarget;
     const data = new FormData(form);
-    const parsed = newAlertRecipientSchema.safeParse({
+    const typed = {
       channel,
       address: data.get("address"),
       agreed: data.has("agreed"),
       alerts: data.has("alerts"),
       dailySummary: data.has("dailySummary"),
-    });
+    };
+    const parsed = newAlertRecipientSchema.safeParse(typed);
     setNotice(undefined);
     if (!parsed.success) {
       const next = formErrors(
@@ -76,7 +80,7 @@ function RecipientForm({ clientId, done }: Readonly<{ clientId: string; done: ()
     }
     setErrors({});
     setBusy(true);
-    const sent = await sendJson({ url: `/api/c/${clientId}/alert-recipients`, method: "POST", body: parsed.data });
+    const sent = await sendJson({ url: `/api/c/${clientId}/alert-recipients`, method: "POST", body: typed });
     setBusy(false);
     if (sent.kind === "ok") {
       done();
@@ -126,15 +130,24 @@ function RecipientForm({ clientId, done }: Readonly<{ clientId: string; done: ()
         autoComplete="off"
         error={errors.address}
       />
-      <fieldset
-        className="m-0 flex min-w-0 flex-col gap-1 border-0 p-0"
-        aria-describedby={errors.alerts === undefined ? undefined : "recipient-messages-error"}
-      >
+      <fieldset className="m-0 flex min-w-0 flex-col gap-1 border-0 p-0">
         <Text as="legend" variant="label" className="p-0">
           Messages
         </Text>
-        <Choice type="checkbox" name="alerts" label="Alerts, as they are raised" defaultChecked />
-        <Choice type="checkbox" name="dailySummary" label="Daily summary, at 09:00" defaultChecked />
+        <Choice
+          type="checkbox"
+          name="alerts"
+          label="Alerts, as they are raised"
+          defaultChecked
+          {...invalid(errors.alerts, "recipient-messages-error")}
+        />
+        <Choice
+          type="checkbox"
+          name="dailySummary"
+          label="Daily summary, at 09:00 IST"
+          defaultChecked
+          {...invalid(errors.alerts, "recipient-messages-error")}
+        />
         <ErrorLine id="recipient-messages-error" text={errors.alerts} />
       </fieldset>
       {channel === "whatsapp" ? (
@@ -143,7 +156,7 @@ function RecipientForm({ clientId, done }: Readonly<{ clientId: string; done: ()
             type="checkbox"
             name="agreed"
             label="They agreed to get these messages on WhatsApp"
-            aria-describedby={errors.agreed === undefined ? undefined : "recipient-agreed-error"}
+            {...invalid(errors.agreed, "recipient-agreed-error")}
           />
           <ErrorLine id="recipient-agreed-error" text={errors.agreed} />
         </div>

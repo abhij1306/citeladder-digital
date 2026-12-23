@@ -22,6 +22,7 @@ import {
   Text,
 } from "@citeladder/ui";
 import { useOptimistic } from "react";
+import { z } from "zod";
 import type { RecipientView } from "@/lib/alerts";
 import type { SendFailure } from "@/lib/send-json";
 import { AddRecipient } from "./add-recipient";
@@ -29,6 +30,13 @@ import { ChangeNoticeLine } from "./change-notice";
 import { useAlertChange } from "./use-alert-change";
 
 const ADMINS_ONLY = "Only admins change who gets messages";
+
+const queuedSchema = z.object({ queue: z.literal("queued") });
+
+const testWarning = (answer: unknown) =>
+  queuedSchema.safeParse(answer).success
+    ? undefined
+    : "The test is saved, but sending did not start. It goes out with the next hourly check, 08:50 to 21:50 IST.";
 
 const testRefusal = (failure: SendFailure) =>
   failure.kind === "rejected" && failure.fields.includes("test")
@@ -110,6 +118,7 @@ export function RecipientsCard({ clientId, recipients, admin }: Readonly<Recipie
       method: "POST",
       body: {},
       done: `Test queued for ${row.address}. Reload in a minute to see whether it was sent.`,
+      warning: testWarning,
       refusal: testRefusal,
     });
   const remove = (row: RecipientView) =>
@@ -120,7 +129,7 @@ export function RecipientsCard({ clientId, recipients, admin }: Readonly<Recipie
       <CardHeader
         titleId="recipients-title"
         title="Who gets messages"
-        meta="Alerts as they are raised, the summary at 09:00"
+        meta="Alerts as they are raised, the summary at 09:00 IST"
         actions={<AddRecipient clientId={clientId} allowed={admin} />}
       />
       <ChangeNoticeLine notice={notice} />

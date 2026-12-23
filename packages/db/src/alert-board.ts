@@ -47,7 +47,19 @@ export type AlertBoard = {
 };
 
 export async function alertBoard(db: Database, clientId: string): Promise<AlertBoard> {
-  const [recent, recipients, latest, settings] = await Promise.all([
+  const latest = db
+    .select({
+      kind: teamMessages.kind,
+      state: teamMessages.state,
+      error: teamMessages.error,
+      updatedAt: teamMessages.updatedAt,
+    })
+    .from(teamMessages)
+    .where(and(eq(teamMessages.clientId, clientId), eq(teamMessages.recipientId, alertRecipients.id)))
+    .orderBy(desc(teamMessages.createdAt))
+    .limit(1)
+    .as("latest");
+  const [recent, recipients, settings] = await Promise.all([
     db
       .select({
         id: alerts.id,
@@ -68,26 +80,21 @@ export async function alertBoard(db: Database, clientId: string): Promise<AlertB
         address: alertRecipients.address,
         alerts: alertRecipients.alerts,
         dailySummary: alertRecipients.dailySummary,
+        last: {
+          kind: latest.kind,
+          state: latest.state,
+          error: latest.error,
+          updatedAt: latest.updatedAt,
+        },
       })
       .from(alertRecipients)
+      .leftJoinLateral(latest, sql`true`)
       .where(eq(alertRecipients.clientId, clientId))
       .orderBy(asc(alertRecipients.channel), asc(alertRecipients.address))
       .limit(LIMITS.alertRecipients),
-    db
-      .selectDistinctOn([teamMessages.recipientId], {
-        recipientId: teamMessages.recipientId,
-        kind: teamMessages.kind,
-        state: teamMessages.state,
-        error: teamMessages.error,
-        updatedAt: teamMessages.updatedAt,
-      })
-      .from(teamMessages)
-      .where(eq(teamMessages.clientId, clientId))
-      .orderBy(teamMessages.recipientId, desc(teamMessages.createdAt)),
     clientAlertSettings(db, clientId),
   ]);
-  const last = new Map(latest.map(({ recipientId, ...message }) => [recipientId, message]));
-  return { recent, settings, recipients: recipients.map((row) => ({ ...row, last: last.get(row.id) ?? null })) };
+  return { recent, recipients, settings };
 }
 
 export type AddedRecipient =

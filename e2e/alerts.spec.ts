@@ -44,22 +44,22 @@ test("an admin reads the alerts, changes a rule and lists who is told", async ({
   await page.getByRole("button", { name: "Add person" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("WhatsApp", { exact: true }).check();
-  await dialog.getByLabel("WhatsApp number").fill("98000 00001");
+  await dialog.getByLabel("WhatsApp number").fill("+65 9123 4567");
   await dialog.getByRole("button", { name: "Add person" }).click();
   await expect(dialog.getByText("Ask them first, then tick this box.")).toBeVisible();
   const axe = await new AxeBuilder({ page }).analyze();
   expect(axe.violations.map((violation) => `${violation.id}: ${violation.help}`)).toEqual([]);
   await dialog.getByLabel("They agreed to get these messages on WhatsApp").check();
   await dialog.getByRole("button", { name: "Add person" }).click();
-  const row = people(page).getByRole("row").filter({ hasText: "+919800000001" });
+  const row = people(page).getByRole("row").filter({ hasText: "+6591234567" });
   await expect(row).toContainText("Nothing sent yet");
 
   await row.getByRole("switch", { name: /Daily summary/ }).click();
-  await expect(page.getByText("Saved what +919800000001 gets.")).toBeVisible();
+  await expect(page.getByText("Saved what +6591234567 gets.")).toBeVisible();
   await row.getByRole("switch", { name: /Alerts for/ }).click();
   await expect(row).toContainText("Paused");
   await row.getByRole("button", { name: /Send test/ }).click();
-  await expect(page.getByText(/Test queued for \+919800000001/)).toBeVisible();
+  await expect(page.getByText(/Test queued for \+6591234567/)).toBeVisible();
   await expect(row).toContainText("Waiting");
   await page.screenshot({ path: "test-results/screens/alerts.png", fullPage: true });
 
