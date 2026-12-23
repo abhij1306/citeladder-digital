@@ -26,6 +26,11 @@ describe("ad draft views", () => {
       kind: "on",
       usage: "2 of 3 generations this month · ₹100 of ₹500",
       disabled: null,
+      video: null,
+    });
+    const runway = { ...api, kind: "runway" as const, model: "gen4.5" as const, seconds: 5 };
+    expect(generatorView(runway, { count: 0, paise: 0 })).toMatchObject({
+      video: "Makes one vertical 5-second video for ₹50.",
     });
     expect(generatorView(api, { count: 3, paise: 15_000 })).toMatchObject({
       disabled: "This client reached its monthly generation cap.",

@@ -1,5 +1,5 @@
 import { DEFAULT_TIMEZONE, formatLocalDateTime } from "@citeladder/core";
-import { listClients, listUsers, recentAudit, serviceKeyDates } from "@citeladder/db";
+import { listClients, listUsers, mediaGeneratorConfig, recentAudit, serviceKeyDates } from "@citeladder/db";
 import {
   Badge,
   Card,
@@ -24,7 +24,7 @@ import type { Metadata } from "next";
 import { requireAdmin } from "@/lib/auth/viewer";
 import { database } from "@/lib/db";
 import { AddClientDialog, ClientRowMenu, InviteUserDialog, UserRowMenu } from "./admin-actions";
-import { ServiceKeys } from "./service-keys";
+import { AiVideos, ServiceKeys } from "./service-keys";
 
 export const metadata: Metadata = { title: "Admin" };
 
@@ -37,11 +37,12 @@ function ClientStatus({ active }: Readonly<{ active: boolean }>) {
 export default async function AdminPage() {
   const viewer = await requireAdmin();
   const db = database();
-  const [clients, users, audit, keyDates] = await Promise.all([
+  const [clients, users, audit, keyDates, generator] = await Promise.all([
     listClients(db),
     listUsers(db),
     recentAudit(db),
     serviceKeyDates(db),
+    mediaGeneratorConfig(db),
   ]);
   const archived = clients.filter((client) => !client.active).length;
   return (
@@ -149,7 +150,10 @@ export default async function AdminPage() {
           </Card>
         </TabsContent>
         <TabsContent value="keys">
-          <ServiceKeys setOn={keyDates} />
+          <div className="flex flex-col gap-4">
+            <ServiceKeys setOn={keyDates} />
+            <AiVideos config={generator} />
+          </div>
         </TabsContent>
         <TabsContent value="audit">
           <Card aria-labelledby="audit-title">

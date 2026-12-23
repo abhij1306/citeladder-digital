@@ -6,6 +6,11 @@ import {
   newClientSchema,
   newServiceKeySchema,
   newUserSchema,
+  RUNWAY_MODEL_NAMES,
+  runwaySecondsText,
+  runwaySettingsSchema,
+  type RunwayModel,
+  type RunwaySettings,
   type ServiceKey,
   type UserChange,
   type UserRole,
@@ -142,6 +147,103 @@ export function ServiceKeyMenu({ service, name }: Readonly<{ service: ServiceKey
           body: "New data from this service stops for every client. Data that has already loaded stays.",
           url: `/api/admin/keys/${service}`,
           change: { stored: false },
+        },
+      ]}
+    />
+  );
+}
+
+const RUNWAY_NAMES: Readonly<Record<RunwayModel, string>> = {
+  "gen4.5": "Runway Gen-4.5",
+  "gemini_omni_flash_1.2": "Google Gemini Omni Flash 1.2",
+  "kling3.0_standard": "Kling 3.0 Standard, with sound",
+  seedance2_mini: "Seedance 2 Mini, with sound",
+  seedance2_fast: "Seedance 2 Fast, with sound",
+  "veo3.1_fast": "Google Veo 3.1 Fast, with sound",
+};
+
+export type RunwayValues = Omit<RunwaySettings, "key">;
+
+export function RunwayDialog({ stored, values }: Readonly<{ stored: boolean; values: RunwayValues }>) {
+  return (
+    <FormDialog
+      trigger={stored ? "Change" : "Set up"}
+      quiet
+      title="Set up AI videos with Runway"
+      submit="Save"
+      url="/api/admin/runway"
+      schema={runwaySettingsSchema}
+      fields={[
+        {
+          kind: "text",
+          name: "key",
+          label: "API key",
+          type: "password",
+          help: stored
+            ? "Leave empty to keep the saved key."
+            : "From dev.runwayml.com. Runway charges your account there for each video. Saved encrypted and never shown again.",
+          invalid: `Paste the API key: at least ${LIMITS.serviceKeyMinChars} characters, without spaces.`,
+        },
+        {
+          kind: "select",
+          name: "model",
+          label: "Model",
+          defaultValue: values.model,
+          options: RUNWAY_MODEL_NAMES.map((model) => ({
+            value: model,
+            label: `${RUNWAY_NAMES[model]} (${runwaySecondsText(model)} seconds)`,
+          })),
+          invalid: "Choose a model.",
+        },
+        {
+          kind: "text",
+          name: "seconds",
+          label: "Seconds in each video",
+          inputMode: "numeric",
+          defaultValue: String(values.seconds),
+          invalid: "Enter a length this model makes, shown next to its name.",
+        },
+        {
+          kind: "text",
+          name: "rupees_per_video",
+          label: "Cost of one video (₹)",
+          inputMode: "numeric",
+          defaultValue: String(values.rupees_per_video),
+          help: "Runway bills in US dollars per second. Work this out from its price list, with tax.",
+          invalid: "Enter whole rupees, 1 or more.",
+        },
+        {
+          kind: "text",
+          name: "videos_per_month",
+          label: "Most videos for each client in a month",
+          inputMode: "numeric",
+          defaultValue: String(values.videos_per_month),
+          invalid: `Enter a whole number from 1 to ${LIMITS.videosPerMonthMax}.`,
+        },
+        {
+          kind: "text",
+          name: "rupees_per_month",
+          label: "Most spend for each client in a month (₹)",
+          inputMode: "numeric",
+          defaultValue: String(values.rupees_per_month),
+          invalid: "Enter at least the cost of one video.",
+        },
+      ]}
+    />
+  );
+}
+
+export function RunwayMenu() {
+  return (
+    <RowMenu
+      label="More for AI videos"
+      choices={[
+        {
+          verb: "Turn off",
+          title: "Turn off AI videos?",
+          body: "Nobody can make a new video, and the saved key is removed. Videos already made stay.",
+          url: "/api/admin/runway",
+          change: { on: false },
         },
       ]}
     />

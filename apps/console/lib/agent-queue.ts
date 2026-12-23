@@ -1,5 +1,6 @@
 import {
   type AD_QUEUE,
+  type AD_VISUAL_QUEUE,
   AGENT_QUEUE,
   AGENT_RUN_JOB,
   CHECK_CONNECTIONS_JOB,
@@ -105,7 +106,7 @@ export function queueCreativeBrief(queue: RunQueue, clientId: string): Promise<Q
 }
 
 export type WaitedJob = {
-  readonly queue: typeof AD_QUEUE | typeof ENGINE_WRITE_QUEUE | typeof CONNECTION_QUEUE;
+  readonly queue: typeof AD_QUEUE | typeof AD_VISUAL_QUEUE | typeof ENGINE_WRITE_QUEUE | typeof CONNECTION_QUEUE;
   readonly name: string;
   readonly data: unknown;
   readonly jobId: string;
@@ -114,7 +115,7 @@ export type WaitedAnswer =
   | { readonly kind: "finished"; readonly value: unknown }
   | { readonly kind: "pending" }
   | { readonly kind: "job_failed" }
-  | { readonly kind: "unavailable" };
+  | { readonly kind: "unavailable"; readonly mayBeQueued?: true };
 
 type Waited = { readonly queue: Queue; readonly events: QueueEvents };
 
@@ -134,6 +135,12 @@ function waitedQueue(env: NodeJS.ProcessEnv, name: WaitedJob["queue"]): Waited |
   return waited;
 }
 
+async function afterFailedAdd(queue: Queue, jobId: string): Promise<WaitedAnswer> {
+  const found = await within(queue.getJob(jobId), QUEUE_ANSWER_MS).catch(() => TIMED_OUT);
+  if (found === TIMED_OUT) return { kind: "unavailable", mayBeQueued: true };
+  return found === undefined ? { kind: "unavailable" } : { kind: "pending" };
+}
+
 export async function runWaitedJob(env: NodeJS.ProcessEnv, job: WaitedJob, waitMs: number): Promise<WaitedAnswer> {
   const waited = waitedQueue(env, job.queue);
   if (waited === undefined) return { kind: "unavailable" };
@@ -151,7 +158,7 @@ export async function runWaitedJob(env: NodeJS.ProcessEnv, job: WaitedJob, waitM
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     logger.warn("queued job not finished", { job: job.name, error: message });
-    if (added === undefined) return { kind: "unavailable" };
+    if (added === undefined) return afterFailedAdd(waited.queue, job.jobId);
     return (await added.isFailed().catch(() => false)) ? { kind: "job_failed" } : { kind: "pending" };
   }
 }
