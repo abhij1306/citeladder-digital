@@ -38,9 +38,15 @@ describe.skipIf(adminUrl === undefined)("goals on the demo client", () => {
       attributed_revenue: 47_800_000,
       spend: 12_640_000,
       cost_per_order: Math.round(12_640_000 / 214),
+      leads: 0,
+      qualified_leads: 0,
+      customers: 0,
+      cost_per_lead: null,
+      cost_per_qualified_lead: null,
     });
     expect(await sourceSpans(demo.database.db, query)).toEqual({
       orders: { first: "2025-11-01", last: "2026-11-30" },
+      leads: null,
       spend: { first: "2025-11-01", last: "2026-11-30" },
     });
   });
@@ -67,6 +73,7 @@ describe.skipIf(adminUrl === undefined)("goals on the demo client", () => {
     await seedDemoGoals(db, demo.clientId);
     const spans = {
       orders: { first: "2025-11-01", last: "2026-11-10" },
+      leads: null,
       spend: { first: "2025-11-01", last: "2026-11-30" },
     };
     const query = { clientId: demo.clientId, timeZone: TZ, month: "2026-11", today: "2026-12-04", spans };
@@ -85,6 +92,6 @@ describe.skipIf(adminUrl === undefined)("goals on the demo client", () => {
   it("answers no cost and no spend for a client without data", async () => {
     const query = { clientId: `${demo.database.prefix}_other`, timeZone: TZ, from: "2026-11-01", to: "2026-11-30" };
     expect(await goalReadings(demo.database.db, query)).toMatchObject({ spend: null, cost_per_order: null });
-    expect(await sourceSpans(demo.database.db, query)).toEqual({ orders: null, spend: null });
+    expect(await sourceSpans(demo.database.db, query)).toEqual({ orders: null, leads: null, spend: null });
   });
 });

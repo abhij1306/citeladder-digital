@@ -11,7 +11,7 @@ const adminUrl = testDatabaseUrl();
 const shared = { why: null, metric: null, dueOn: "2026-12-20" } as const;
 
 function work(title: string, change: Partial<Extract<NewPlanItem, { kind: "work" }>> = {}): NewPlanItem {
-  return { kind: "work", title, status: "planned", outcome: null, ...shared, ...change };
+  return { kind: "work", title, status: "planned", outcome: null, doneOn: null, ...shared, ...change };
 }
 
 describe.skipIf(adminUrl === undefined)("the growth plan", () => {
@@ -101,10 +101,14 @@ describe.skipIf(adminUrl === undefined)("the growth plan", () => {
       title: "Late sale",
       status: "done",
       outcome: "Sold out",
+      doneOn: "2026-12-02",
       ...shared,
     };
     expect(await changePlanItem(db, { clientId: other, actor, itemId, change: finished })).toBe("saved");
-    expect((await late())?.source).toEqual({ kind: "work", status: "done", outcome: "Sold out" });
+    expect((await late())?.source).toEqual({ kind: "work", status: "done", outcome: "Sold out", doneOn: "2026-12-02" });
+    const reopened: PlanChange = { ...finished, status: "in_progress" };
+    expect(await changePlanItem(db, { clientId: other, actor, itemId, change: reopened })).toBe("saved");
+    expect((await late())?.source).toMatchObject({ status: "in_progress", doneOn: null });
     expect(await changePlanItem(db, { clientId: other, actor, itemId, change: { kind: "action", ...shared } })).toBe(
       "unknown",
     );
@@ -118,6 +122,7 @@ describe.skipIf(adminUrl === undefined)("the growth plan", () => {
       "client.create",
       "plan.add",
       "plan.add",
+      "plan.change",
       "plan.change",
       "plan.remove",
     ]);

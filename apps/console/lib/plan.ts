@@ -34,6 +34,7 @@ export type PlanDraft = {
   readonly dueOn: string;
   readonly status: PlanStatus;
   readonly outcome: string;
+  readonly doneOn: string;
 };
 
 const openActions: ReadonlySet<ActionStatus> = new Set(OPEN_ACTION_STATUSES);
@@ -57,7 +58,7 @@ function progressOf(item: PlanItem): { readonly open: boolean; readonly status: 
   }
 }
 
-function draftOf(item: PlanItem): PlanDraft {
+function draftOf(item: PlanItem, today: string): PlanDraft {
   const work = item.source.kind === "work" ? item.source : null;
   return {
     kind: item.source.kind,
@@ -67,6 +68,7 @@ function draftOf(item: PlanItem): PlanDraft {
     dueOn: item.dueOn,
     status: work?.status ?? "planned",
     outcome: work?.outcome ?? "",
+    doneOn: work?.doneOn ?? today,
   };
 }
 
@@ -86,7 +88,7 @@ export function planRows(
       overdue: open && item.dueOn < scope.today,
       status,
       result,
-      edit: draftOf(item),
+      edit: draftOf(item, scope.today),
     };
   });
 }
@@ -104,5 +106,6 @@ export function newPlanDraft(month: string, today: string): PlanDraft {
     dueOn: from > soon ? to : soon,
     status: "planned",
     outcome: "",
+    doneOn: today,
   };
 }
