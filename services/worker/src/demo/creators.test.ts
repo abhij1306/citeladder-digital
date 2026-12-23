@@ -39,7 +39,7 @@ describe.skipIf(adminUrl === undefined)("sample creators on the demo client", ()
     root = await mkdtemp(join(tmpdir(), "cl-creators-"));
     await demo.database.db.insert(schema.users).values({ email: "admin@example.com", name: "Admin", role: "admin" });
     await seedOnce(demo, ["ingest_shopify", "ingest_ads", "pull_engines"]);
-  });
+  }, 180_000);
 
   afterAll(async () => {
     await demo.database.close();

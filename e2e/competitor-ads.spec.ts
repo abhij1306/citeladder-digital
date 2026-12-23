@@ -158,7 +158,7 @@ test.describe("Competitor ads in the dark theme", () => {
   });
 });
 
-test("a client with no competitors sees one empty state", async ({ page }) => {
+test("a new client adds its first competitor, opens its live ads and can then add ads", async ({ page }) => {
   await signIn(page);
   const id = `e2e_c${Date.now().toString(36).slice(-6)}`;
   const created = await page.request.post("/api/admin/clients", {
@@ -171,6 +171,50 @@ test("a client with no competitors sees one empty state", async ({ page }) => {
     await expect(page.getByRole("button", { name: "Add ad" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: /Re-check due/ })).toHaveCount(0);
     await expectNoAxeViolations(page);
+
+    await page.getByRole("button", { name: "Add competitor" }).click();
+    const form = page.getByRole("dialog", { name: "Add a competitor" });
+    await form.getByLabel("Ad Library page link or page ID").fill("https://www.facebook.com/rivallinen");
+    await form.getByRole("button", { name: "Save competitor" }).click();
+    await expect(form.getByLabel("Brand name")).toBeFocused();
+    await expect(form).toContainText("Enter the brand name");
+    await expect(form).toContainText("Paste an Ad Library link that contains view_all_page_id");
+    await expectNoAxeViolations(page);
+    await page.screenshot({ path: `${shots}/competitor-form-light.png` });
+
+    await form.getByLabel("Brand name").fill("Rival Linen Co");
+    await form
+      .getByLabel("Ad Library page link or page ID")
+      .fill("https://www.facebook.com/ads/library/?country=IN&view_all_page_id=300000000001");
+    await form.getByLabel("Website").fill("www.rivallinen.example/shop");
+    await form.getByRole("button", { name: "Save competitor" }).click();
+    const list = page.getByRole("dialog", { name: "Competitors" });
+    await expect(list.getByRole("status")).toHaveText("Rival Linen Co is saved.");
+    await expect(list.getByRole("link", { name: "Meta ads for Rival Linen Co" })).toHaveAttribute(
+      "href",
+      /view_all_page_id=300000000001/,
+    );
+    await expect(list.getByRole("link", { name: "Google ads for Rival Linen Co" })).toHaveAttribute(
+      "href",
+      /domain=rivallinen\.example/,
+    );
+    await expectNoAxeViolations(page);
+    await page.screenshot({ path: `${shots}/competitor-list-light.png` });
+
+    await list.getByRole("button", { name: "Add competitor" }).click();
+    await form.getByLabel("Brand name").fill("Rival Linen Co");
+    await form.getByRole("button", { name: "Save competitor" }).click();
+    await expect(form).toContainText("already has a competitor with this name");
+    await form.getByRole("button", { name: "Back" }).click();
+    await list.getByRole("button", { name: "Edit Rival Linen Co" }).click();
+    const edit = page.getByRole("dialog", { name: "Edit Rival Linen Co" });
+    await expect(edit.getByLabel("Ad Library page link or page ID")).toHaveValue("300000000001");
+    await edit.getByLabel("Brand name").fill("Rival Linen");
+    await edit.getByRole("button", { name: "Save competitor" }).click();
+    await expect(list.getByRole("status")).toHaveText("Rival Linen is saved.");
+    await list.getByRole("button", { name: "Done" }).click();
+    await expect(page.getByRole("heading", { name: "No competitor ads yet" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Add ad" })).toBeVisible();
   } finally {
     const archived = await page.request.patch(`/api/admin/clients/${id}`, { data: { active: false } });
     expect(archived.ok()).toBe(true);

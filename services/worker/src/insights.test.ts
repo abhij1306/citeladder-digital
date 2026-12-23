@@ -1,6 +1,7 @@
 import { formatInrCompact, periodRange, type CheckKey, type Priority } from "@citeladder/core";
-import { createClient, homeData, revenueTruthData, schema } from "@citeladder/db";
+import { adDataThrough, createClient, homeData, revenueTruthData, schema } from "@citeladder/db";
 import { testDatabaseUrl } from "@citeladder/db/testing";
+import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createDemoClient, seedOnce, type DemoClient } from "./test-support.ts";
 
@@ -88,6 +89,29 @@ describe.skipIf(adminUrl === undefined)("Home and Revenue truth reads on the dem
       ["Repeat buyers", 1380],
       ["Bought a bed cover set, 6–12 months ago", 640],
     ]);
+  });
+
+  it("says how far ad data reaches, and nothing for a client without any", async () => {
+    const empty = `${demo.database.prefix}_no_ads`;
+    await createClient(demo.database.db, { client: { slug: empty, name: "No ad data" }, actor: "test" });
+    expect(await adDataThrough(demo.database.db, demo.clientId)).toBe("2026-11-30");
+    expect(await adDataThrough(demo.database.db, empty)).toBeNull();
+  });
+
+  it("dates ad data by the live platform that is furthest behind, and leaves out one with nothing live", async () => {
+    const { db, prefix } = demo.database;
+    const slug = `${prefix}_behind`;
+    await createClient(db, { client: { slug, name: "Behind" }, actor: "test" });
+    const clean = sql.identifier(`c_${slug}`);
+    await db.execute(sql`
+      insert into ${clean}.campaigns (platform, campaign_id, name, status)
+      values ('meta', 'm', 'Meta', 'live'), ('google', 'g', 'Google', 'live')`);
+    await db.execute(sql`
+      insert into ${clean}.ad_daily (date, platform, campaign_id, ad_id, spend_paise, impressions, clicks, platform_orders, platform_revenue_paise)
+      values ('2026-11-27', 'meta', 'm', 'm1', 100, 1, 1, 0, 0), ('2026-11-30', 'google', 'g', 'g1', 100, 1, 1, 0, 0)`);
+    expect(await adDataThrough(db, slug)).toBe("2026-11-27");
+    await db.execute(sql`update ${clean}.campaigns set status = 'paused' where platform = 'meta'`);
+    expect(await adDataThrough(db, slug)).toBe("2026-11-30");
   });
 
   it("ranks Actions to review by estimated impact, unknown impact last, and sums only the estimates", async () => {
