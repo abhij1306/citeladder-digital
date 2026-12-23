@@ -21,6 +21,7 @@ import {
   Binoculars,
   Building2,
   Clapperboard,
+  Funnel,
   House,
   Image,
   Megaphone,
@@ -68,6 +69,7 @@ const groups: readonly { readonly label: string; readonly sections: readonly Sec
     sections: [
       { kind: "page", path: "revenue", label: "Revenue truth", icon: Receipt },
       { kind: "page", path: "products", label: "Products", icon: Package },
+      { kind: "page", path: "conversion", label: "Landing pages", icon: Funnel },
       { kind: "page", path: "marketplaces", label: "Marketplaces", icon: Store },
       { kind: "page", path: "creatives", label: "Creatives", icon: Image },
       { kind: "page", path: "competitor-ads", label: "Competitor ads", icon: Binoculars },
@@ -86,7 +88,15 @@ const groups: readonly { readonly label: string; readonly sections: readonly Sec
   { label: "Settings", sections: [{ kind: "page", path: "settings", label: "Connections and agents", icon: Plug }] },
 ];
 
-const DATED_PATHS: ReadonlySet<string> = new Set(["", "revenue", "products", "marketplaces", "campaigns", "flows"]);
+const DATED_PATHS: ReadonlySet<string> = new Set([
+  "",
+  "revenue",
+  "products",
+  "conversion",
+  "marketplaces",
+  "campaigns",
+  "flows",
+]);
 
 const themeLabels: Record<Theme, string> = { system: "Match system", light: "Light", dark: "Dark" };
 const ONE_YEAR_SECONDS = 31_536_000;

@@ -19,7 +19,9 @@
     "./citeladder": "./citeladder/index.ts",
     "./flipkart-seller": "./flipkart-seller/index.ts",
     "./amazon-sp": "./amazon-sp/index.ts",
-    "./amazon-ads": "./amazon-ads/index.ts"
+    "./amazon-ads": "./amazon-ads/index.ts",
+    "./ga4": "./ga4/index.ts",
+    "./google-oauth": "./google-oauth/index.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"

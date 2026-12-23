@@ -37,6 +37,7 @@ const QUEUE_OF: Readonly<Record<JobName, QueueName>> = {
   evaluate_alerts: "connections",
   daily_summary: "connections",
   send_team_messages: "connections",
+  pull_ga4: "ingest",
 };
 
 const CONCURRENCY: Readonly<Record<QueueName, number>> = {

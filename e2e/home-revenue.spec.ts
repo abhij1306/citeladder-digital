@@ -170,6 +170,7 @@ test.describe("Home and Revenue truth in the dark theme", () => {
 });
 
 test("the dates menu changes the period and the choice follows between screens", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.setViewportSize({ width: 1440, height: 900 });
   await signIn(page);
   await page.goto(`${home}&channel=amazon`);
