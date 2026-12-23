@@ -27,6 +27,7 @@ import {
 import { UnrecoverableError } from "bullmq";
 import { z } from "zod";
 import { executeAction } from "./actions/execute.ts";
+import { evaluateClientAlerts, sendDailySummary, sendTeamMessages, type TeamDeps } from "./alerts/jobs.ts";
 import { measureAction } from "./actions/measure.ts";
 import { actionJobPayloadSchema } from "./actions/store.ts";
 import { sweepActions, type ActionJob } from "./actions/sweep.ts";
@@ -86,6 +87,9 @@ export const JOB_NAMES = [
   "execute_action",
   "measure_action",
   "ingest_amazon_sp",
+  "evaluate_alerts",
+  "daily_summary",
+  "send_team_messages",
   "pull_ga4",
 ] as const;
 export type JobName = (typeof JOB_NAMES)[number];
@@ -147,6 +151,7 @@ export type JobDeps = {
   readonly crmSocialSources: CrmSocialSources;
   readonly executionTargets: ExecutionTargetSource;
   readonly writers: WriterSources;
+  readonly team: TeamDeps;
   readonly contactKeySecret: string;
   readonly enqueue: Enqueue;
   readonly followUp: EnqueueFollowUp;
@@ -425,6 +430,12 @@ async function dispatch(deps: JobDeps, run: ClientRun): Promise<JobCounts> {
       return measureAction(deps, actionJobPayloadSchema.parse(run.payload));
     case "ingest_amazon_sp":
       return ingestAmazon(deps, run);
+    case "evaluate_alerts":
+      return evaluateClientAlerts(deps, run.clientId);
+    case "daily_summary":
+      return sendDailySummary(deps, run.clientId);
+    case "send_team_messages":
+      return sendTeamMessages(deps, run.clientId);
     case "pull_ga4":
       return pullLandingPages({ db: deps.db, ga4: deps.writers.ga4, now: deps.now }, run.clientId);
     default: {
