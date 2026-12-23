@@ -55,7 +55,7 @@ Clean tables are Drizzle definitions in `packages/db/src/clean-schema.ts`, gener
 
 ### Raw ingestion
 
-`packages/ingest` writes `raw_<client>.<source>_raw__stream_<stream>` tables with Airbyte's raw columns (record in `_airbyte_data`), through one `Ingestor` (`ingest({ clientId, target: 'shopify' | 'ads' })`) chosen by `INGEST_MODE` (`fixture` | `airbyte`).
+`packages/ingest` writes `raw_<client>.<source>_raw__stream_<stream>` tables with Airbyte's raw columns (record in `_airbyte_data`), chosen by `INGEST_MODE`. With `airbyte`, `ingest_shopify` and `ingest_ads` start the client's Airbyte syncs (`createAirbyteSyncs`), `ingest_wait` polls the started jobs, and `refresh` runs when they succeed. With `fixture` the worker ingests nothing; the demo seed and tests load the raw tables through an `Ingestor` (`ingest({ clientId, target: 'shopify' | 'ads' })`).
 
 ### Worker jobs
 

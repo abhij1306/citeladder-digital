@@ -10,6 +10,12 @@ export const defaultSleep = (ms: number): Promise<void> => new Promise((resolve)
 
 export const DEFAULT_RETRY: RetryPolicy = { attempts: 5, baseDelayMs: 500, sleep: defaultSleep };
 
+export function trimSlashes(url: string): string {
+  let end = url.length;
+  while (end > 0 && url.charAt(end - 1) === "/") end -= 1;
+  return url.slice(0, end);
+}
+
 export class HttpError extends Error {
   readonly status: number;
 

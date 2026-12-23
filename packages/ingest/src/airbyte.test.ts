@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { createAirbyteClient, createAirbyteIngestor, type AirbyteSettings } from "./airbyte.ts";
-import { fetchWithRetry, MAX_RETRY_DELAY_MS } from "./http.ts";
+import { createAirbyteClient, type AirbyteSettings } from "./airbyte.ts";
+import { createAirbyteSyncs } from "./airbyte-sync.ts";
 
 type Call = { readonly method: string; readonly path: string; readonly body: unknown };
 type Reply = { readonly status: number; readonly body?: unknown };
@@ -27,8 +27,6 @@ function fakeAirbyte(script: (call: Call, calls: readonly Call[]) => Reply) {
     clientSecret: "secret",
     fetch: fetcher,
     retry: { attempts: 4, baseDelayMs: 1, sleep: () => Promise.resolve() },
-    pollMs: 0,
-    timeoutMs: 60_000,
     requestTimeoutMs: 5_000,
   };
   return { calls, client: createAirbyteClient(settings) };
@@ -39,23 +37,24 @@ function jobCalls(calls: readonly Call[]): string[] {
 }
 
 describe("Airbyte client", () => {
-  it("triggers a sync and polls until it succeeds", async () => {
+  it("starts a sync and reads its status on one access token", async () => {
     let polls = 0;
     const { calls, client } = fakeAirbyte((call) => {
       if (call.method === "POST") return { status: 200, body: { jobId: 41, status: "pending", jobType: "sync" } };
       polls += 1;
-      return { status: 200, body: { jobId: 41, status: polls < 3 ? "running" : "succeeded" } };
+      return { status: 200, body: { jobId: 41, status: polls < 2 ? "running" : "succeeded" } };
     });
-    const ingestor = createAirbyteIngestor(client, { demo: { shopify: [CONNECTION] } });
-    await expect(ingestor.ingest({ clientId: "demo", target: "shopify" })).resolves.toEqual({
-      kind: "synced",
-      jobIds: ["41"],
-    });
+    const syncs = createAirbyteSyncs(client, { demo: { shopify: [CONNECTION] } });
+    const started = await syncs.start({ clientId: "demo", target: "shopify" });
+    expect(started).toEqual({ kind: "started", runs: [{ connectionId: CONNECTION, jobId: "41" }], notStarted: [] });
+    const runs = started.kind === "started" ? started.runs : [];
+    await expect(syncs.status(runs)).resolves.toMatchObject({ kind: "running" });
+    await expect(syncs.status(runs)).resolves.toMatchObject({ kind: "succeeded" });
     expect(calls.find((call) => call.method === "POST" && call.path === "/jobs")?.body).toEqual({
       connectionId: CONNECTION,
       jobType: "sync",
     });
-    expect(jobCalls(calls)).toEqual(["POST /jobs", "GET /jobs/41", "GET /jobs/41", "GET /jobs/41"]);
+    expect(jobCalls(calls)).toEqual(["POST /jobs", "GET /jobs/41", "GET /jobs/41"]);
     expect(calls.filter((call) => call.path === "/applications/token")).toHaveLength(1);
   });
 
@@ -95,34 +94,6 @@ describe("Airbyte client", () => {
     expect(jobCalls(calls)).toEqual(["GET /jobs/9", "GET /jobs/9", "GET /jobs/9"]);
   });
 
-  it("honours Retry-After up to a minute", async () => {
-    const waits: number[] = [];
-    let attempts = 0;
-    const fetcher = async () => {
-      attempts += 1;
-      const headers = attempts === 1 ? { "retry-after": "3600" } : { "retry-after": "2" };
-      return attempts < 3 ? new Response(null, { status: 429, headers }) : new Response("{}", { status: 200 });
-    };
-    const policy = { attempts: 4, baseDelayMs: 1, sleep: (ms: number) => Promise.resolve(void waits.push(ms)) };
-    const response = await fetchWithRetry(fetcher, { url: `${BASE}/jobs/1`, init: {} }, policy);
-    expect(response.status).toBe(200);
-    expect(waits).toEqual([MAX_RETRY_DELAY_MS, 2_000]);
-  });
-
-  it("fails the ingest when the sync fails, and skips clients without a connection", async () => {
-    const { client } = fakeAirbyte((call) =>
-      call.method === "POST"
-        ? { status: 200, body: { jobId: 5, status: "running" } }
-        : { status: 200, body: { jobId: 5, status: "failed" } },
-    );
-    const ingestor = createAirbyteIngestor(client, { demo: { ads: [CONNECTION] } });
-    await expect(ingestor.ingest({ clientId: "demo", target: "ads" })).rejects.toThrow("Airbyte job 5 ended failed");
-    await expect(ingestor.ingest({ clientId: "demo", target: "shopify" })).resolves.toEqual({
-      kind: "skipped",
-      reason: "no Airbyte connection for shopify",
-    });
-  });
-
   it("gives up on a request that stalls and retries it", async () => {
     let attempts = 0;
     const fetcher = (_url: string, init?: RequestInit): Promise<Response> => {
@@ -141,8 +112,6 @@ describe("Airbyte client", () => {
           ? Promise.resolve(new Response(JSON.stringify({ access_token: "t0k" })))
           : fetcher(url, init),
       retry: { attempts: 3, baseDelayMs: 1, sleep: () => Promise.resolve() },
-      pollMs: 0,
-      timeoutMs: 1_000,
       requestTimeoutMs: 20,
     });
     await expect(client.getJob("4")).resolves.toMatchObject({ status: "running" });

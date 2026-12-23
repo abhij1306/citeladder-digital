@@ -1,7 +1,7 @@
 import { assetExtension, LIMITS, type AssetContentType, type ConnectedGenerator } from "@citeladder/core";
+import { trimSlashes, type Fetch } from "@citeladder/core/http";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { z } from "zod";
-import { trimSlashes, type Fetch } from "../kit/index.ts";
 
 export type Candidate = { readonly body: Uint8Array; readonly contentType: AssetContentType };
 export type GenerateRequest = { readonly prompt: string; readonly count: number };

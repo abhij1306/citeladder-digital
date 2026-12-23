@@ -1,5 +1,5 @@
 import type { ConnectionKind } from "@citeladder/core";
-import { DEFAULT_RETRY, fetchWithRetry } from "@citeladder/ingest";
+import { DEFAULT_RETRY, fetchWithRetry } from "@citeladder/core/http";
 import { DEFAULT_TIMEOUT_MS, EngineHttpError, parseBaseUrl, type HttpSettings } from "../kit/index.ts";
 import { lwaTokenSchema } from "./schemas.ts";
 

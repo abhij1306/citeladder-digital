@@ -2,8 +2,9 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { assetContentType, assetExtension, LIMITS, type AssetContentType } from "@citeladder/core";
+import { trimSlashes, type Fetch } from "@citeladder/core/http";
 import { z } from "zod";
-import { blankToNull, parseBaseUrl, trimSlashes, type Fetch } from "../kit/index.ts";
+import { blankToNull, parseBaseUrl } from "../kit/index.ts";
 import { amzDate, sha256Hex, signS3, type S3Credentials } from "./s3.ts";
 
 export { signS3 } from "./s3.ts";
