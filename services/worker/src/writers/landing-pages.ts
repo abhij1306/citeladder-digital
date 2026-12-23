@@ -21,8 +21,9 @@ async function store(
 ): Promise<LandingPageCounts> {
   const read = await landingPageEvents(input.target, { start_date: input.from, end_date: input.to });
   const table = cleanTablesFor(input.clientId).landingPageEventsDaily;
+  const lock = `landing_pages:${input.clientId}`;
   await db.transaction(async (tx) => {
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`landing_pages:${input.clientId}`}))`);
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${lock}))`);
     await tx.delete(table).where(and(gte(table.date, input.from), lte(table.date, input.to)));
     await inBatches(read.rows, (rows) => tx.insert(table).values(rows).returning({ date: table.date }));
   });

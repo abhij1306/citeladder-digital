@@ -5,7 +5,7 @@ export default function ConversionLoading() {
   return (
     <PageFrame busy label="Loading landing pages" header={<PageHeader title="Landing pages" />}>
       <KpiSkeleton />
-      <TableCardSkeleton rows={5} columns={6} />
+      <TableCardSkeleton rows={5} columns={7} />
       <TableCardSkeleton rows={8} columns={5} />
     </PageFrame>
   );

@@ -1,4 +1,4 @@
-import { STORE_GOAL, type LandingDevice, type LandingEvent } from "@citeladder/core";
+import { LEAD_GOAL, STORE_GOAL, type LandingDevice, type LandingEvent } from "@citeladder/core";
 import type { ConversionData } from "@citeladder/db";
 import { describe, expect, it } from "vitest";
 import { conversionView } from "./conversion";
@@ -48,7 +48,9 @@ describe("conversion view", () => {
     const seen = new Set<LandingEvent>(["session", "view_item", "purchase"]);
     const view = conversionView({ ...data, seen }, input);
     expect(view.steps[2]?.sessions).toEqual({ kind: "absent", reason: "not_measured" });
-    expect(view.steps[4]?.ofPrevious).toEqual({ kind: "absent", reason: "not_applicable" });
+    expect(view.steps[4]?.ofPrevious).toEqual({ kind: "absent", reason: "not_measured" });
+    expect(view.headline).toBeNull();
+    expect(view.steps.some((step) => step.biggestLoss)).toBe(false);
     expect(view.notes[0]).toContain("add_to_cart, begin_checkout");
   });
 
@@ -63,5 +65,19 @@ describe("conversion view", () => {
     const { notes } = conversionView({ ...data, coverage: partial }, input);
     expect(notes[0]).toContain("covers 11 of 30 days");
     expect(notes[1]).toContain("260 visits with a purchase; Shopify has 300 counted orders");
+  });
+
+  it("names the enquiry of a lead generation client with the right article", () => {
+    const leads: ConversionData = {
+      ...data,
+      seen: new Set(["session", "form_start", "generate_lead"]),
+      counts: [
+        ...counts("mobile", { session: 8_000, form_start: 900, generate_lead: 160 }),
+        ...counts("desktop", { session: 2_000, form_start: 300, generate_lead: 100 }),
+      ],
+    };
+    const view = conversionView(leads, { ...input, goal: LEAD_GOAL });
+    expect(view.deviceNote).toContain("end in an enquiry");
+    expect(view.headline).toContain('do not reach "sent an enquiry"');
   });
 });

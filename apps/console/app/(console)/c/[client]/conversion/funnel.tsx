@@ -94,8 +94,8 @@ function FunnelCard({ view, window }: Readonly<{ view: ConversionView; window: s
             </Text>
           ))}
           <Text as="p" variant="caption" tone="secondary" className="m-0">
-            Each step counts visits where it happened at least once, in any order. Mobile and Desktop show the share of
-            that device&apos;s visits.
+            Each step counts visits where it happened at least once, in any order. The first row shows visits; below it,
+            Mobile and Desktop show the share of that device&apos;s visits.
           </Text>
         </div>
       </CardFlush>

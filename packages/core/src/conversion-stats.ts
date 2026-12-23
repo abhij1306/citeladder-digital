@@ -59,8 +59,8 @@ export function compareRates(base: RateSample, other: RateSample): RateCompariso
     baseRate,
     rate,
     difference,
-    low: difference - Math.sqrt((rate - after.low) ** 2 + (before.high - baseRate) ** 2),
-    high: difference + Math.sqrt((after.high - rate) ** 2 + (baseRate - before.low) ** 2),
+    low: difference - Math.hypot(rate - after.low, before.high - baseRate),
+    high: difference + Math.hypot(after.high - rate, baseRate - before.low),
     pValue: twoSidedPValue(difference / error),
   };
 }

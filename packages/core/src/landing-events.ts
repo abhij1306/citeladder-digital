@@ -34,12 +34,14 @@ export type FunnelStep = { readonly event: LandingEvent; readonly label: string 
 export type ConversionGoal = {
   readonly event: ConversionEvent;
   readonly noun: string;
+  readonly outcome: string;
   readonly steps: readonly FunnelStep[];
 };
 
 export const STORE_GOAL: ConversionGoal = {
   event: "purchase",
   noun: "purchase",
+  outcome: "a purchase",
   steps: [
     { event: "session", label: "Visited the site" },
     { event: "view_item", label: "Viewed a product" },
@@ -52,6 +54,7 @@ export const STORE_GOAL: ConversionGoal = {
 export const LEAD_GOAL: ConversionGoal = {
   event: "generate_lead",
   noun: "enquiry",
+  outcome: "an enquiry",
   steps: [
     { event: "session", label: "Visited the site" },
     { event: "form_start", label: "Started a form" },

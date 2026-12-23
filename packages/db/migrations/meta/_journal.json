@@ -120,6 +120,20 @@
       "when": 1798042197121,
       "tag": "0016_direct_sources",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1798043434628,
+      "tag": "0017_creators",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1798044184973,
+      "tag": "0018_client_goals",
+      "breakpoints": true
     }
   ]
 }

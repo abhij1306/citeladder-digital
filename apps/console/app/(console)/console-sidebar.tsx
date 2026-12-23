@@ -29,6 +29,7 @@ import {
   ShieldCheck,
   Store,
   Sparkles,
+  Target,
   Users,
   WandSparkles,
   Workflow,
@@ -54,7 +55,13 @@ type Section =
   | { readonly kind: "external"; readonly href: string; readonly label: string; readonly icon: LucideIcon };
 
 const groups: readonly { readonly label: string; readonly sections: readonly Section[] }[] = [
-  { label: "Plan", sections: [{ kind: "page", path: "skills", label: "Skills", icon: WandSparkles }] },
+  {
+    label: "Plan",
+    sections: [
+      { kind: "page", path: "goals", label: "Goals and plan", icon: Target },
+      { kind: "page", path: "skills", label: "Skills", icon: WandSparkles },
+    ],
+  },
   {
     label: "Insights",
     sections: [

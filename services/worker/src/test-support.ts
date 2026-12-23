@@ -56,6 +56,7 @@ export function demoDeps(demo: DemoClient, agents: AgentDeps = NO_AGENTS): Omit<
       return data === null ? null : airbyteStreams(data, source);
     }),
     tracking: { kind: "fixture" },
+    direct: null,
     agents,
     tagger: rulesTagger,
     engineFixtures: fixtureFor,

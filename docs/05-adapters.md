@@ -24,7 +24,7 @@ Every adapter: typed request/response (zod), retries with backoff on 429/5xx, id
 | `postiz` | One organisation per client | Posts + stats → `social_posts` | `schedulePost`, `pausePost` | Post editor | Fixtures (heavier image) |
 | `metaAds` | Ad account per client | Via ingestion; creative stats → `creative_daily` | `applyBudget(campaign, daily_budget_paise)`, `pauseAd`, `retireCreative`, `syncCustomAudience(segment)`, `createAds(ad set, ads)` | Ads Manager URL | Mock server |
 | `googleAds` | Ad account per client | Via ingestion; impression share, search terms | none (manual) | Google Ads URL | Test server (MCP tools; REST for the gateway test) |
-| `shopify` | Store per client | Via ingestion (Airbyte in prod); webhooks → n8n | none | Admin order/product URL | Demo seed (Airbyte records); n8n flow run |
+| `shopify` | Store per client | Via ingestion (direct pulls or Airbyte); webhooks → n8n | none | Admin order/product URL | Mock server (GraphQL); demo seed; n8n flow run |
 | `ga4` | Property per client | Visits by landing page, device and event → `landing_page_events_daily` | none | — | Test server (REST; MCP tools) |
 | `citeladder` | Project per client | Topic visibility → `visibility_weekly`; objections for `customer_voice_copy` | none | CiteLadder project URL | Mock server |
 | `competitorAds` (`competitor-ads`) | Per client competitor list | Manual capture, Meta Ad Library `ads_archive`, provider stub → `competitor_ads` | none | Ad Library URL | Mock server |
@@ -36,6 +36,8 @@ Every adapter: typed request/response (zod), retries with backoff on 429/5xx, id
 | `whatsappCloud` (no separate adapter) | WABA per client, connected in Chatwoot | Template approval status (not read yet) | none (sends go through the Chatwoot adapter) | — | Chatwoot adapter tests |
 
 `@citeladder/adapters/meta-ads` writes with a state re-check first (`drifted` / `unchanged` / `refused` / `applied`), Ads Manager links in `links.ts`, contract tests against the in-process mock and its `/_admin/log`. `createAds` (`create-ads.ts`): `POST act_<id>/adimages` (`bytes`), `adcreatives` (`object_story_spec.link_data` on the client's page, `META_PAGE_ID_<SLUG>`), `ads` (`status: PAUSED`), read-back, then `status: ACTIVE`; it stops at the first refused ad and reports live and paused ads.
+
+`packages/ingest/src/direct` reads directly connected accounts. Shopify: GraphQL Admin API 2026-10 with the app's client credentials (24-hour token) or an Admin API token; it waits by the reported query cost and asks for smaller pages when a query is too expensive. Meta: Marketing API v27.0 with the token in the `Authorization` header, 14 ad days at a time, halved when Meta says a request is too large; throttle codes pause the pull until the time Meta gives. Google Ads: API v26 `googleAds:search` with a service account or an OAuth refresh token; no developer token (Google retired them on 2026-09-09; access now belongs to the Cloud project). Performance Max campaigns have no ads in Google, so their day totals are stored as one ad whose id is the campaign id. Error texts are stored with the credentials removed.
 
 `@citeladder/adapters/citeladder` reads `GET /v1/projects/<project>/visibility[?week=]` with a bearer token (`CITELADDER_API_BASE`, `CITELADDER_API_TOKEN` sealed in `core.secrets`); a week with no run answers `null`. `citeladderHealth` reads the latest run. Contract test against the in-process mock.
 

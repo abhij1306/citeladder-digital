@@ -30,6 +30,7 @@ Flow attribution matches by offer code or UTM within 7 days of a send day, not p
 - **Price mismatches:** "not measured" until the `audit_feed` job writes `feed_issues` for a real feed.
 - **Conversion funnel:** `pull_ga4` has read only the mock GA4 API. Whether GA4 accepts sessions by landing page, device and event name in one report has to be confirmed on a real property. Steps count visits where the event happened at least once, in any order. GA4 misses visits with ad blockers or without consent, so the screen shows the counted Shopify orders next to the GA4 purchases. Days follow the GA4 property's time zone.
 - **Competitor ads:** API pulls store no asset files (the Ad Library returns snapshot links, not media). Tagging re-runs on ads with empty tags. The screen's as-of date and the worker's as-of date are not aligned. `creatives.first_seen` is not filled.
+- **Direct pulls** (Shopify, Meta, Google Ads) were tested against the mock server only, built from the platforms' documentation. No real store or ad account has been read yet. Compare the first real load of each platform with the platform's own reports. Only INR accounts are accepted. Shopify test orders are skipped.
 - The Airbyte path (`INGEST_MODE=airbyte`) was tested against recorded API shapes only. Watch the first real sync of each client in the worker logs.
 
 ## Console features deferred

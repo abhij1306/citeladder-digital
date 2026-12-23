@@ -75,16 +75,19 @@ function counter(data: ConversionData): Counter {
 type Transition = { readonly from: string; readonly to: string; readonly key: string; readonly kept: number };
 
 function transitions(goal: ConversionGoal, count: Counter): Transition[] {
-  const measured = goal.steps.flatMap((step) => {
-    const sessions = count(step.event);
-    return sessions === null ? [] : [{ ...step, sessions }];
+  return goal.steps.flatMap((step, index) => {
+    const before = goal.steps[index - 1];
+    if (before === undefined || before.event === ALL_SESSIONS) return [];
+    const kept = count(step.event);
+    const reached = count(before.event);
+    if (kept === null || reached === null || reached === 0 || kept > reached) return [];
+    return [{ from: before.label, to: step.label, key: step.event, kept: kept / reached }];
   });
-  return measured.flatMap((step, index) => {
-    const before = measured[index - 1];
-    if (before === undefined || before.event === ALL_SESSIONS || before.sessions === 0) return [];
-    if (step.sessions > before.sessions) return [];
-    return [{ from: before.label, to: step.label, key: step.event, kept: step.sessions / before.sessions }];
-  });
+}
+
+function shareOfPrevious(sessions: number | null, before: number | null): Display {
+  if (sessions === null || before === null) return NOT_MEASURED;
+  return sessions <= before ? rateOf(sessions, before) : NOT_APPLICABLE;
 }
 
 function sampleOf(goal: ConversionGoal, count: Counter, device?: LandingDevice): RateSample | null {
@@ -108,11 +111,11 @@ function deviceNote(goal: ConversionGoal, count: Counter): string | null {
   if (compared === null) return null;
   const rates = `${formatRate(compared.rate)} of mobile visits against ${formatRate(compared.baseRate)} on desktop`;
   if (compared.pValue >= SIGNIFICANCE) {
-    return `${rates} end in a ${goal.noun}. A gap this size can be chance with this many visits.`;
+    return `${rates} end in ${goal.outcome}. A gap this size can be chance with this many visits.`;
   }
   return compared.difference < 0
-    ? `Mobile converts worse than desktop: ${rates} end in a ${goal.noun}. The gap is larger than chance.`
-    : `Mobile converts better than desktop: ${rates} end in a ${goal.noun}. The gap is larger than chance.`;
+    ? `Mobile converts worse than desktop: ${rates} end in ${goal.outcome}. The gap is larger than chance.`
+    : `Mobile converts better than desktop: ${rates} end in ${goal.outcome}. The gap is larger than chance.`;
 }
 
 function notesOf(data: ConversionData, input: { readonly goal: ConversionGoal; readonly periodDays: number }) {
@@ -152,7 +155,6 @@ export function conversionView(
     const sessions = count(step.event);
     const previous = goal.steps[index - 1];
     const before = previous === undefined ? null : count(previous.event);
-    const comparable = before !== null && sessions !== null && sessions <= before;
     const perDevice = (device: LandingDevice) =>
       previous === undefined
         ? countDisplay(count(ALL_SESSIONS, device))
@@ -163,7 +165,7 @@ export function conversionView(
       sessions: countDisplay(sessions),
       share: sessions === null || visits === null || visits === 0 ? 0 : Math.min(1, sessions / visits),
       ofVisits: previous === undefined ? NOT_APPLICABLE : rateOf(sessions, visits),
-      ofPrevious: comparable ? rateOf(sessions, before) : NOT_APPLICABLE,
+      ofPrevious: previous === undefined ? NOT_APPLICABLE : shareOfPrevious(sessions, before),
       mobile: perDevice("mobile"),
       desktop: perDevice("desktop"),
       biggestLoss: worst?.key === step.event,
