@@ -154,4 +154,7 @@ export const LIMITS = {
   amazonAdsReportPolls: 60,
   amazonAdsReportPollMs: 5_000,
   amazonAdsReportBytes: 52_428_800,
+  writeBatchRows: 1_000,
+  errorChars: 500,
+  failedJobsKept: 1_000,
 } as const;
