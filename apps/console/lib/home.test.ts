@@ -58,6 +58,7 @@ const data: HomeData = {
         checkKey: "revenue_truth",
         skillTitle: null,
         fromAdDraft: false,
+        fromPageCheck: false,
         impactPaise: 4_065_000,
       },
       {
@@ -67,6 +68,7 @@ const data: HomeData = {
         checkKey: "paid_vs_ai_answers",
         skillTitle: "Keyword audit",
         fromAdDraft: false,
+        fromPageCheck: false,
         impactPaise: null,
       },
     ],

@@ -1,5 +1,5 @@
 import { DEMO_CLIENT_SLUG } from "@citeladder/core";
-import { pageAuditById, type PageAuditRow, type PageFindingRow } from "@citeladder/db";
+import { pageAuditById, pageFixesFor, type PageAuditRow, type PageFindingRow, type PageFix } from "@citeladder/db";
 import { Badge, Card, CardBody, CardHeader, EmptyState, PageFrame, PageHeader, Text } from "@citeladder/ui";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -9,6 +9,7 @@ import { requireClient } from "@/lib/clients";
 import { database } from "@/lib/db";
 import { AREA_LABELS, byArea, checkedOn, measuredLines, pagePath, partlyRead, SEVERITY_LOOK } from "@/lib/page-audits";
 import { CheckPage } from "../check-page";
+import { SendFix } from "./send-fix";
 
 export const metadata: Metadata = { title: "Page check" };
 
@@ -18,7 +19,9 @@ const STATUS_TEXT: Readonly<Record<PageAuditRow["status"], string>> = {
   failed: "The page was not checked.",
 };
 
-function Finding({ finding }: Readonly<{ finding: PageFindingRow }>) {
+type Fixes = ReadonlyMap<string, PageFix>;
+
+function Finding({ finding, fix }: Readonly<{ finding: PageFindingRow; fix: PageFix | undefined }>) {
   const look = SEVERITY_LOOK[finding.severity];
   return (
     <li className="flex flex-col gap-1 border-t px-4 py-3 first:border-t-0">
@@ -43,6 +46,7 @@ function Finding({ finding }: Readonly<{ finding: PageFindingRow }>) {
           </div>
         ))}
       </dl>
+      <SendFix clientId={finding.clientId} findingId={finding.id} problem={finding.problem} sent={fix} />
     </li>
   );
 }
@@ -71,7 +75,9 @@ function ReportCard({ report }: Readonly<{ report: NonNullable<PageAuditRow["rep
   );
 }
 
-function Findings({ findings, partial }: Readonly<{ findings: readonly PageFindingRow[]; partial: boolean }>) {
+type FindingsProps = Readonly<{ findings: readonly PageFindingRow[]; fixes: Fixes; partial: boolean }>;
+
+function Findings({ findings, fixes, partial }: FindingsProps) {
   if (findings.length === 0 && partial) {
     return (
       <Card>
@@ -95,7 +101,7 @@ function Findings({ findings, partial }: Readonly<{ findings: readonly PageFindi
       <CardHeader titleId={`area-${group.area}`} title={AREA_LABELS[group.area]} />
       <ul className="m-0 list-none p-0">
         {group.findings.map((finding) => (
-          <Finding key={finding.id} finding={finding} />
+          <Finding key={finding.id} finding={finding} fix={fixes.get(finding.key)} />
         ))}
       </ul>
     </Card>
@@ -110,6 +116,11 @@ export default async function PageAuditPage({ params }: Readonly<PageProps<"/c/[
   const stored = await pageAuditById(database(), { clientId: client.id, auditId: auditId.data, now: new Date() });
   if (stored === undefined) notFound();
   const { audit, findings } = stored;
+  const fixes = await pageFixesFor(database(), {
+    clientId: client.id,
+    url: audit.url,
+    keys: findings.map((finding) => finding.key),
+  });
   const checked = `Checked ${checkedOn(audit.createdAt, client.timezone)}`;
   return (
     <PageFrame
@@ -140,7 +151,9 @@ export default async function PageAuditPage({ params }: Readonly<PageProps<"/c/[
           <EmptyState title="The page was not checked">{audit.error}</EmptyState>
         </Card>
       ) : null}
-      {audit.status === "done" ? <Findings findings={findings} partial={partlyRead(audit.report)} /> : null}
+      {audit.status === "done" ? (
+        <Findings findings={findings} fixes={fixes} partial={partlyRead(audit.report)} />
+      ) : null}
       {audit.report === null ? null : <ReportCard report={audit.report} />}
       {audit.status === "running" ? null : (
         <Card aria-labelledby="check-again">

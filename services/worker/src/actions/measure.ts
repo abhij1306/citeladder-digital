@@ -1,12 +1,19 @@
 import {
   actionSchema,
   addDays,
+  compareRates,
+  LANDING_CONVERSION_QUERY,
+  LANDING_CONVERSIONS_QUERY,
+  LANDING_VISITS_QUERY,
   LIMITS,
   localDate,
   zonedMidnight,
   type ActionInput,
+  SIGNIFICANCE,
+  TOO_FEW_VISITS,
   type Measurement,
   type Proposal,
+  type RateSample,
 } from "@citeladder/core";
 import { schema } from "@citeladder/db";
 import { and, eq } from "drizzle-orm";
@@ -14,7 +21,7 @@ import { z } from "zod";
 import { clientTimeZone } from "../clients.ts";
 import type { ActionDeps, Counts } from "./execute.ts";
 import { latestEvents, loadAction, transition, type ActionRef, type StoredAction } from "./store.ts";
-import { measureValue } from "./warehouse.ts";
+import { measureValue, type MeasureQuery } from "./warehouse.ts";
 
 const LOWER_IS_BETTER: ReadonlySet<string> = new Set([
   "campaign_cpa",
@@ -29,6 +36,7 @@ export type Judgement = {
   readonly outcome: "improved" | "no_effect" | "not_measured";
   readonly change: number | null;
   readonly changePct: number | null;
+  readonly cause?: typeof TOO_FEW_VISITS;
 };
 
 export function judge(input: {
@@ -47,6 +55,29 @@ export function judge(input: {
   return better && large
     ? { status: "verified", outcome: "improved", change, changePct }
     : { status: "no_effect", outcome: "no_effect", change, changePct };
+}
+
+const NOT_MEASURED: Judgement = { status: "no_effect", outcome: "not_measured", change: null, changePct: null };
+
+type Samples = { readonly before: RateSample | null; readonly after: RateSample | null };
+
+export function judgeRates({ before, after }: Samples): Judgement {
+  if (before === null || after === null) return NOT_MEASURED;
+  const compared = compareRates(before, after);
+  if (compared === null) return { ...NOT_MEASURED, cause: TOO_FEW_VISITS };
+  const change = compared.difference * 100;
+  const changePct = compared.baseRate === 0 ? null : (compared.difference / compared.baseRate) * 100;
+  return compared.pValue < SIGNIFICANCE && change > 0
+    ? { status: "verified", outcome: "improved", change, changePct }
+    : { status: "no_effect", outcome: "no_effect", change, changePct };
+}
+
+type Reading = Omit<MeasureQuery, "window">;
+
+async function landingSample(deps: ActionDeps, query: Reading, window: MeasureQuery["window"]) {
+  const read = (queryId: string) => measureValue(deps.db, { ...query, queryId, window });
+  const [sessions, conversions] = await Promise.all([read(LANDING_VISITS_QUERY), read(LANDING_CONVERSIONS_QUERY)]);
+  return sessions === null || conversions === null || sessions === 0 ? null : { sessions, conversions };
 }
 
 export type Windows = {
@@ -74,6 +105,14 @@ export async function executedAt(deps: Pick<ActionDeps, "db">, ref: ActionRef): 
   return executed?.at ?? null;
 }
 
+async function judgeLanding(deps: ActionDeps, query: Reading, windows: Windows): Promise<Judgement> {
+  const [before, after] = await Promise.all([
+    landingSample(deps, query, windows.before),
+    landingSample(deps, query, windows.after),
+  ]);
+  return judgeRates({ before, after });
+}
+
 export async function measureAction(deps: ActionDeps, ref: ActionRef): Promise<Counts> {
   const action = await loadAction(deps.db, ref);
   if (action?.status !== "measuring") return { skipped: `action is ${action?.status ?? "missing"}` };
@@ -88,7 +127,10 @@ export async function measureAction(deps: ActionDeps, ref: ActionRef): Promise<C
     measureValue(deps.db, { ...query, window: windows.before }),
     measureValue(deps.db, { ...query, window: windows.after }),
   ]);
-  const judged = judge({ queryId: measurement.query_id, before, after });
+  const judged =
+    measurement.query_id === LANDING_CONVERSION_QUERY
+      ? await judgeLanding(deps, query, windows)
+      : judge({ queryId: measurement.query_id, before, after });
   await transition(deps.db, ref, {
     from: ["measuring"],
     to: judged.status,
@@ -103,6 +145,7 @@ export async function measureAction(deps: ActionDeps, ref: ActionRef): Promise<C
         after: { ...windows.after, value: after },
         change: judged.change,
         change_pct: judged.changePct,
+        ...(judged.cause === undefined ? {} : { cause: judged.cause }),
       },
     },
     at: deps.now(),

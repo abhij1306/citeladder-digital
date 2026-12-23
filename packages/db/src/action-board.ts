@@ -13,6 +13,7 @@ import { and, count, desc, eq, gte, inArray, max, notInArray, sql, type SQL } fr
 import { z } from "zod";
 import { cleanTablesFor } from "./clean.ts";
 import type { Database } from "./connection.ts";
+import { PAGE_FIX_PREFIX } from "./page-fixes.ts";
 import { actionEvents, actions, agentRuns, checks, users } from "./schema.ts";
 
 export const MONEY_QUERIES: readonly string[] = ["channel_revenue", "matched_rev_by_campaign", "product_margin"];
@@ -26,6 +27,7 @@ export type ActionListRow = {
   readonly checkKey: CheckKey;
   readonly skillTitle: string | null;
   readonly fromAdDraft: boolean;
+  readonly fromPageCheck: boolean;
   readonly priority: Priority;
   readonly status: ActionStatus;
   readonly impactPaise: number | null;
@@ -38,6 +40,7 @@ export const skillTitleColumn = sql<string | null>`(${sql.raw(
 )})`;
 
 export const fromAdDraftColumn = sql<boolean>`coalesce((${actions.proposal} ->> 'type') = 'launch_ads', false)`;
+export const fromPageCheckColumn = sql<boolean>`starts_with(${actions.fingerprint}, ${PAGE_FIX_PREFIX})`;
 
 export type ActionBoard = {
   readonly rows: readonly ActionListRow[];
@@ -61,6 +64,7 @@ export async function actionBoard(db: Database, input: { clientId: string; now: 
         checkKey: actions.checkKey,
         skillTitle: skillTitleColumn,
         fromAdDraft: fromAdDraftColumn,
+        fromPageCheck: fromPageCheckColumn,
         priority: actions.priority,
         status: actions.status,
         impactPaise: actions.estImpactPaiseMonth,
@@ -134,6 +138,7 @@ export type ActionDetail = z.output<typeof detailSchema> & {
   readonly checkKey: CheckKey;
   readonly skillTitle: string | null;
   readonly fromAdDraft: boolean;
+  readonly fromPageCheck: boolean;
   readonly title: string;
   readonly priority: Priority;
   readonly status: ActionStatus;
@@ -209,6 +214,7 @@ export async function actionDetail(
     checkKey: row.checkKey,
     skillTitle,
     fromAdDraft: parsed.proposal.type === "launch_ads",
+    fromPageCheck: row.fingerprint.startsWith(PAGE_FIX_PREFIX),
     title: row.title,
     priority: row.priority,
     status: row.status,

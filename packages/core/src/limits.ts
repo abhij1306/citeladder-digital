@@ -233,6 +233,7 @@ export const LIMITS = {
   pageAuditStaleMinutes: 5,
   pageAuditsPerHour: 30,
   clientSites: 10,
+  pageFixMeasureDays: 14,
   pageTestTextChars: 500,
   pageTestToolChars: 80,
   pageTestMinDays: 7,
