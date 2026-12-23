@@ -1,12 +1,12 @@
 import {
   createClient,
   createUser,
-  goalHistory,
+  goalMonth,
   goalReadings,
   goalTargets,
-  newestSourceDays,
   saveGoals,
   schema,
+  sourceSpans,
 } from "@citeladder/db";
 import { testDatabaseUrl } from "@citeladder/db/testing";
 import { eq } from "drizzle-orm";
@@ -39,7 +39,10 @@ describe.skipIf(adminUrl === undefined)("goals on the demo client", () => {
       spend: 12_640_000,
       cost_per_order: Math.round(12_640_000 / 214),
     });
-    expect(await newestSourceDays(demo.database.db, query)).toEqual({ orders: "2026-11-30", ads: "2026-11-30" });
+    expect(await sourceSpans(demo.database.db, query)).toEqual({
+      orders: { first: "2025-11-01", last: "2026-11-30" },
+      ads: { first: "2025-11-01", last: "2026-11-30" },
+    });
   });
 
   it("saves, changes and clears goals for one month of one client, with an audit row", async () => {
@@ -59,20 +62,29 @@ describe.skipIf(adminUrl === undefined)("goals on the demo client", () => {
     expect(audit[0]).toMatchObject({ actor: user.email, target: `client:${demo.clientId}` });
   });
 
-  it("lists earlier months newest first, only where goals were set", async () => {
+  it("reads each metric only up to the last day of its own source", async () => {
     const { db } = demo.database;
     await seedDemoGoals(db, demo.clientId);
-    const history = await goalHistory(db, { clientId: demo.clientId, timeZone: TZ, before: "2026-11" });
-    expect(history.map((row) => row.month)).toEqual(["2026-10", "2026-09", "2026-08"]);
-    expect(history[0]).toMatchObject({
-      targets: { attributed_revenue: 40_000_000 },
-      readings: { attributed_revenue: 40_500_000 },
+    const spans = {
+      orders: { first: "2025-11-01", last: "2026-11-10" },
+      ads: { first: "2025-11-01", last: "2026-11-30" },
+    };
+    const query = { clientId: demo.clientId, timeZone: TZ, month: "2026-11", today: "2026-12-04", spans };
+    const [month, firstDays] = await Promise.all([
+      goalMonth(db, query),
+      goalReadings(db, { ...query, from: "2026-11-01", to: "2026-11-10" }),
+    ]);
+    expect(month.get("spend")).toMatchObject({ actual: 12_640_000, coverage: { elapsedDays: 30 } });
+    expect(month.get("store_revenue")).toMatchObject({
+      actual: firstDays.store_revenue,
+      coverage: { elapsedDays: 10, through: "2026-11-10" },
     });
+    expect(month.get("cost_per_order")?.actual).toBe(firstDays.cost_per_order);
   });
 
   it("answers no cost and no spend for a client without data", async () => {
     const query = { clientId: `${demo.database.prefix}_other`, timeZone: TZ, from: "2026-11-01", to: "2026-11-30" };
     expect(await goalReadings(demo.database.db, query)).toMatchObject({ spend: null, cost_per_order: null });
-    expect(await newestSourceDays(demo.database.db, query)).toEqual({ orders: null, ads: null });
+    expect(await sourceSpans(demo.database.db, query)).toEqual({ orders: null, ads: null });
   });
 });

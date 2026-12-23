@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { BusinessModel } from "./domain.ts";
+import { LIMITS } from "./limits.ts";
 import { paiseSchema } from "./money.ts";
 import { addDays, monthDays, monthSchema } from "./time.ts";
 
@@ -84,6 +85,7 @@ export type GoalVerdict =
 export type GoalPace =
   | { readonly kind: "no_target" }
   | { readonly kind: "no_data" }
+  | { readonly kind: "part_month" }
   | { readonly kind: "too_early"; readonly expected: number | null }
   | {
       readonly kind: "running";
@@ -93,7 +95,11 @@ export type GoalPace =
     }
   | { readonly kind: "closed"; readonly verdict: GoalVerdict };
 
-export type MonthProgress = { readonly elapsedDays: number; readonly totalDays: number };
+export type MonthProgress = {
+  readonly elapsedDays: number;
+  readonly totalDays: number;
+  readonly startsLate: boolean;
+};
 
 function planVerdict(ratio: number): GoalVerdict | null {
   if (ratio > 1 + PACE.planBand) return "over_plan";
@@ -144,6 +150,7 @@ export function goalPace(input: {
   const { target, actual, progress } = input;
   if (target === null) return { kind: "no_target" };
   if (actual === null || progress.elapsedDays <= 0) return { kind: "no_data" };
+  if (progress.startsLate) return { kind: "part_month" };
   const { aim, shape } = GOAL_METRIC_SPECS[input.metric];
   const share = Math.min(1, progress.elapsedDays / progress.totalDays);
   if (share === 1) return { kind: "closed", verdict: closedVerdict(aim, actual / target) };
@@ -153,34 +160,68 @@ export function goalPace(input: {
   return { kind: "running", verdict: runningVerdict(aim, projected / target), expected, projected };
 }
 
-export type SourceDays = Readonly<Record<GoalSource, string | null>>;
+export type SourceSpan = { readonly first: string; readonly last: string } | null;
+export type SourceSpans = Readonly<Record<GoalSource, SourceSpan>>;
 
-export type MonthCoverage = MonthProgress & { readonly through: string | null };
+export type MonthCoverage = MonthProgress & { readonly from: string | null; readonly through: string | null };
 
-function newestDay(sources: SourceDays): string | null {
-  return Object.values(sources).reduce<string | null>(
-    (newest, day) => (day !== null && (newest === null || day > newest) ? day : newest),
-    null,
+function earlier(left: string, right: string): string {
+  return left < right ? left : right;
+}
+
+function later(left: string, right: string): string {
+  return left > right ? left : right;
+}
+
+function newestDay(spans: SourceSpans): string | null {
+  const days = Object.values(spans).flatMap((span) => (span === null ? [] : [span.last]));
+  return days.length === 0 ? null : days.reduce(later, "");
+}
+
+export function sourceStopped(span: SourceSpan, spans: SourceSpans): boolean {
+  const newest = newestDay(spans);
+  return span !== null && newest !== null && span.last < addDays(newest, -LIMITS.connectionFreshDays);
+}
+
+function spanOf(metric: GoalMetric, spans: SourceSpans): SourceSpan {
+  const newest = newestDay(spans);
+  return GOAL_METRIC_SPECS[metric].sources.reduce<SourceSpan>(
+    (whole, source) => {
+      const span = spans[source];
+      if (whole === null || span === null || newest === null) return null;
+      return {
+        first: later(whole.first, span.first),
+        last: earlier(whole.last, sourceStopped(span, spans) ? span.last : newest),
+      };
+    },
+    { first: "", last: newest ?? "" },
   );
 }
 
 export function monthCoverage(input: {
+  readonly metric: GoalMetric;
   readonly month: string;
   readonly today: string;
-  readonly newest: SourceDays;
+  readonly spans: SourceSpans;
 }): MonthCoverage {
   const days = monthDays(input.month);
-  const newest = newestDay(input.newest);
-  const closed = [addDays(input.today, -1), days.to].reduce((first, day) => (day < first ? day : first));
-  if (newest === null || newest < days.from || closed < days.from) {
-    return { elapsedDays: 0, totalDays: days.count, through: null };
+  const span = spanOf(input.metric, input.spans);
+  const through = span === null ? "" : earlier(earlier(addDays(input.today, -1), days.to), span.last);
+  if (span === null || through < days.from || span.first > through) {
+    return { elapsedDays: 0, totalDays: days.count, startsLate: false, from: null, through: null };
   }
-  const through = newest < closed ? newest : closed;
-  return { elapsedDays: Number(through.slice(8)), totalDays: days.count, through };
+  const from = later(days.from, span.first);
+  return {
+    elapsedDays: Number(through.slice(8)),
+    totalDays: days.count,
+    startsLate: from > days.from,
+    from,
+    through,
+  };
 }
 
-export function defaultGoalMonth(today: string, newest: SourceDays): string {
-  const day = newestDay(newest);
+export function defaultGoalMonth(today: string, spans: SourceSpans): string {
+  const day = newestDay(spans);
   const current = today.slice(0, 7);
   return day === null || day.slice(0, 7) >= current ? current : day.slice(0, 7);
 }

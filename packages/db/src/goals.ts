@@ -1,14 +1,14 @@
 import {
   addDays,
-  addMonths,
   GOAL_METRICS,
-  LIMITS,
   localDateSchema,
-  monthDays,
+  monthCoverage,
   type GoalChange,
+  type GoalMetric,
   type GoalReadings,
   type GoalValues,
-  type SourceDays,
+  type MonthCoverage,
+  type SourceSpans,
 } from "@citeladder/core";
 import { and, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -17,7 +17,6 @@ import { cleanObject } from "./insights.ts";
 import { auditLog, goals } from "./schema.ts";
 
 type GoalClient = { readonly clientId: string; readonly timeZone: string };
-export type GoalMonth = { readonly month: string; readonly targets: GoalValues; readonly readings: GoalReadings };
 
 const int = z.coerce.number().int();
 const readingSchema = z
@@ -46,17 +45,22 @@ export async function goalReadings(
   return readingSchema.parse(rows[0]);
 }
 
-const daysSchema = z.object({ orders: localDateSchema.nullable(), ads: localDateSchema.nullable() });
+const spanSchema = z
+  .object({ first: localDateSchema.nullable(), last: localDateSchema.nullable() })
+  .transform(({ first, last }) => (first === null || last === null ? null : { first, last }));
 
-export async function newestSourceDays(db: Database, query: GoalClient): Promise<SourceDays> {
+export async function sourceSpans(db: Database, query: GoalClient): Promise<SourceSpans> {
   const orders = cleanObject(query.clientId, "orders");
   const ads = cleanObject(query.clientId, "ad_daily");
-  const rows = await db.execute(sql`
-    select
-      (select (max(created_at) at time zone ${query.timeZone})::date::text from ${orders} where channel = 'shopify')
-        as orders,
-      (select max(date)::text from ${ads} where platform in ('meta', 'google')) as ads`);
-  return daysSchema.parse(rows[0]);
+  const [orderRows, adRows] = await Promise.all([
+    db.execute(sql`
+      select (min(created_at) at time zone ${query.timeZone})::date::text as first,
+        (max(created_at) at time zone ${query.timeZone})::date::text as last
+      from ${orders} where channel = 'shopify'`),
+    db.execute(sql`
+      select min(date)::text as first, max(date)::text as last from ${ads} where platform in ('meta', 'google')`),
+  ]);
+  return { orders: spanSchema.parse(orderRows[0]), ads: spanSchema.parse(adRows[0]) };
 }
 
 export async function goalTargets(
@@ -77,22 +81,25 @@ export async function goalTargets(
   return months;
 }
 
-export async function goalHistory(
+export type GoalReading = { readonly actual: number | null; readonly coverage: MonthCoverage };
+export type GoalMonth = ReadonlyMap<GoalMetric, GoalReading>;
+
+export async function goalMonth(
   db: Database,
-  query: GoalClient & { readonly before: string },
-): Promise<readonly GoalMonth[]> {
-  const targets = await goalTargets(db, {
-    clientId: query.clientId,
-    from: addMonths(query.before, -LIMITS.goalHistoryMonths),
-    to: addMonths(query.before, -1),
-  });
-  return Promise.all(
-    [...targets]
-      .sort(([left], [right]) => right.localeCompare(left))
-      .map(async ([month, values]) => {
-        const { from, to } = monthDays(month);
-        return { month, targets: values, readings: await goalReadings(db, { ...query, from, to }) };
-      }),
+  query: GoalClient & { readonly month: string; readonly today: string; readonly spans: SourceSpans },
+): Promise<GoalMonth> {
+  const covered = GOAL_METRICS.map((metric) => ({ metric, coverage: monthCoverage({ ...query, metric }) }));
+  const ends = new Set(covered.flatMap(({ coverage }) => coverage.through ?? []));
+  const byEnd = new Map(
+    await Promise.all(
+      [...ends].map(async (to) => [to, await goalReadings(db, { ...query, from: `${query.month}-01`, to })] as const),
+    ),
+  );
+  return new Map(
+    covered.map(({ metric, coverage }) => [
+      metric,
+      { coverage, actual: byEnd.get(coverage.through ?? "")?.[metric] ?? null },
+    ]),
   );
 }
 

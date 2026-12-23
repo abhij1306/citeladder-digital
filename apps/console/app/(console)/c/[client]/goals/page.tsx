@@ -49,7 +49,7 @@ function GoalCard({ goal }: Readonly<{ goal: GoalCardView }>) {
   return (
     <Card aria-labelledby={`goal-card-${goal.metric}`}>
       <div className="flex flex-col gap-3 p-4">
-        <div className="flex min-h-5 min-w-0 items-center gap-1">
+        <div className="flex min-h-5 min-w-0 flex-wrap items-center gap-1">
           <Text as="h2" id={`goal-card-${goal.metric}`} tone="secondary" className="min-w-0 truncate">
             {goal.label}
           </Text>

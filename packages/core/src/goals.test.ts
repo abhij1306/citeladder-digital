@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { defaultGoalMonth, goalChangeSchema, goalPace, monthCoverage } from "./goals.ts";
 import { addMonths, monthDays } from "./time.ts";
 
-const HALF = { elapsedDays: 15, totalDays: 30 };
-const FULL = { elapsedDays: 30, totalDays: 30 };
+const HALF = { elapsedDays: 15, totalDays: 30, startsLate: false };
+const FULL = { elapsedDays: 30, totalDays: 30, startsLate: false };
 
 describe("goalPace", () => {
   it.each([
@@ -51,12 +51,19 @@ describe("goalPace", () => {
     expect(closed("spend", 111)).toEqual({ kind: "closed", verdict: "over_plan" });
   });
 
+  it("gives no verdict when data starts part of the way through the month", () => {
+    const progress = { ...FULL, startsLate: true };
+    expect(goalPace({ metric: "store_revenue", target: 100, actual: 40, progress })).toEqual({ kind: "part_month" });
+  });
+
   it("gives no verdict without a target, without data or in the first two days", () => {
     const base = { metric: "store_revenue", target: 3000, actual: 10, progress: HALF } as const;
     expect(goalPace({ ...base, target: null })).toEqual({ kind: "no_target" });
     expect(goalPace({ ...base, actual: null })).toEqual({ kind: "no_data" });
-    expect(goalPace({ ...base, progress: { elapsedDays: 0, totalDays: 30 } })).toEqual({ kind: "no_data" });
-    expect(goalPace({ ...base, progress: { elapsedDays: 2, totalDays: 30 } })).toEqual({
+    expect(goalPace({ ...base, progress: { elapsedDays: 0, totalDays: 30, startsLate: false } })).toEqual({
+      kind: "no_data",
+    });
+    expect(goalPace({ ...base, progress: { elapsedDays: 2, totalDays: 30, startsLate: false } })).toEqual({
       kind: "too_early",
       expected: 200,
     });
@@ -64,34 +71,59 @@ describe("goalPace", () => {
 });
 
 describe("monthCoverage", () => {
-  const newest = { orders: "2026-12-18", ads: "2026-12-17" };
+  const span = (first: string, last: string) => ({ first, last });
+  const spans = { orders: span("2026-01-01", "2026-12-18"), ads: span("2026-11-12", "2026-12-17") };
+  const cover = (metric: "store_revenue" | "spend" | "cost_per_order", month: string, today: string) =>
+    monthCoverage({ metric, month, today, spans });
+  const none = { elapsedDays: 0, totalDays: 31, startsLate: false, from: null, through: null };
 
   it("counts days up to yesterday or the newest data, whichever is earlier", () => {
-    expect(monthCoverage({ month: "2026-12", today: "2026-12-15", newest })).toEqual({
-      elapsedDays: 14,
-      totalDays: 31,
-      through: "2026-12-14",
-    });
-    expect(monthCoverage({ month: "2026-12", today: "2026-12-23", newest })).toMatchObject({ through: "2026-12-18" });
-    expect(monthCoverage({ month: "2026-11", today: "2026-12-23", newest })).toEqual({
+    expect(cover("store_revenue", "2026-12", "2026-12-15")).toMatchObject({ elapsedDays: 14, through: "2026-12-14" });
+    expect(cover("store_revenue", "2026-12", "2026-12-23")).toMatchObject({ through: "2026-12-18" });
+    expect(cover("store_revenue", "2026-11", "2026-12-23")).toEqual({
       elapsedDays: 30,
       totalDays: 30,
+      startsLate: false,
+      from: "2026-11-01",
       through: "2026-11-30",
     });
   });
 
-  it("covers nothing for a month with no data, on its first day or ahead of today", () => {
-    const none = { elapsedDays: 0, totalDays: 31, through: null };
-    expect(monthCoverage({ month: "2026-12", today: "2026-12-01", newest })).toEqual(none);
-    expect(monthCoverage({ month: "2027-01", today: "2026-12-23", newest })).toEqual(none);
-    expect(monthCoverage({ month: "2026-12", today: "2026-12-23", newest: { orders: null, ads: null } })).toEqual(none);
+  it("stops a metric at the last day of its own source when that source has stopped", () => {
+    const stopped = { ...spans, orders: span("2026-01-01", "2026-12-10") };
+    const read = (metric: "store_revenue" | "spend" | "cost_per_order") =>
+      monthCoverage({ metric, month: "2026-12", today: "2026-12-23", spans: stopped }).through;
+    expect([read("store_revenue"), read("spend"), read("cost_per_order")]).toEqual([
+      "2026-12-10",
+      "2026-12-17",
+      "2026-12-10",
+    ]);
+  });
+
+  it("covers nothing before the first data, on the first day of a month, ahead of today or without a source", () => {
+    expect(cover("spend", "2026-10", "2026-12-23")).toEqual(none);
+    expect(cover("store_revenue", "2026-12", "2026-12-01")).toEqual(none);
+    expect(cover("store_revenue", "2027-01", "2026-12-23")).toEqual(none);
+    expect(
+      monthCoverage({
+        metric: "cost_per_order",
+        month: "2026-12",
+        today: "2026-12-23",
+        spans: { ...spans, ads: null },
+      }),
+    ).toEqual(none);
+  });
+
+  it("marks a month whose data starts late", () => {
+    expect(cover("spend", "2026-11", "2026-12-23")).toMatchObject({ startsLate: true, from: "2026-11-12" });
   });
 });
 
 describe("goal months", () => {
   it("opens the current month, or the newest month with data when a sync has stopped", () => {
-    expect(defaultGoalMonth("2026-12-23", { orders: "2026-12-22", ads: null })).toBe("2026-12");
-    expect(defaultGoalMonth("2026-12-23", { orders: "2026-11-30", ads: "2026-11-29" })).toBe("2026-11");
+    const ending = (day: string) => ({ first: "2026-01-01", last: day });
+    expect(defaultGoalMonth("2026-12-23", { orders: ending("2026-12-22"), ads: null })).toBe("2026-12");
+    expect(defaultGoalMonth("2026-12-23", { orders: ending("2026-11-30"), ads: ending("2026-11-29") })).toBe("2026-11");
     expect(defaultGoalMonth("2026-12-23", { orders: null, ads: null })).toBe("2026-12");
   });
 
