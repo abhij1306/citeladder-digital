@@ -23,6 +23,7 @@ export const {
   marketplaceFees,
   reportImports,
   searchTermDaily,
+  landingPageEventsDaily,
   leads,
   leadAttribution,
   leadStageMap,

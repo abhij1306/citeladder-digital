@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-import { DEFAULT_TIMEOUT_MS, EngineHttpError, type HttpSettings } from "@citeladder/adapters/kit";
 import { serviceAccountGrant, type GoogleServiceLogin } from "@citeladder/core/google-assertion";
+import { DEFAULT_TIMEOUT_MS, EngineHttpError, type HttpSettings } from "../kit/index.ts";
 import { z } from "zod";
 
 export const DEFAULT_GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token";

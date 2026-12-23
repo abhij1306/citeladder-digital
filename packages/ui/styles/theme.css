@@ -340,7 +340,7 @@
       display: none;
     }
 
-    .pop-motion,
+    .pop-motion[data-state],
     .live-mark {
       animation-duration: 1ms;
       animation-iteration-count: 1;

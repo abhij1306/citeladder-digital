@@ -6,6 +6,7 @@ import { airbyteStreams, demoData } from "@citeladder/mocks-server/airbyte";
 import { createFixtureIngestor } from "@citeladder/ingest";
 import { NO_TARGETS } from "./actions/targets.ts";
 import type { AgentDeps } from "./agents/run.ts";
+import { NOT_CONFIGURED } from "./configured.ts";
 import { NO_CRM_SOCIAL } from "./crm-social.ts";
 import { runJob, type JobDeps, type JobName } from "./jobs.ts";
 import { chainedJobId } from "./queues.ts";
@@ -68,6 +69,7 @@ export function demoDeps(demo: DemoClient, agents: AgentDeps = NO_AGENTS): Omit<
       competitorPulls: [],
       saveCompetitorImage: () => Promise.reject(new Error("no image store")),
       amazonSp: () => null,
+      ga4: () => NOT_CONFIGURED,
     },
     contactKeySecret: TEST_CONTACT_SECRET,
     logger: createLogger("worker-test", () => undefined),
