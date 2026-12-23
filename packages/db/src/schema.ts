@@ -517,6 +517,7 @@ export const competitorAds = core.table(
     assetRef: text("asset_ref"),
     landingUrl: text("landing_url"),
     tags: jsonb("tags").$type<CompetitorAdTags>().notNull(),
+    taggedAt: timestamp("tagged_at", { withTimezone: true }),
     capturedBy: text("captured_by").notNull(),
     createdAt: createdAt(),
   },

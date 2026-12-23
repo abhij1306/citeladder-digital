@@ -1,5 +1,5 @@
 {
-  "id": "16d15a84-c7e1-4d95-bbcc-2582a75cf17e",
+  "id": "0f48df9c-8be4-4456-95ae-0d24842b51e6",
   "prevId": "c5f1a043-c8d4-4997-8798-ac2b832c4167",
   "version": "7",
   "dialect": "postgresql",
@@ -1831,6 +1831,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "tagged_at": {
+          "name": "tagged_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "captured_by": {
           "name": "captured_by",
           "type": "text",
@@ -2605,191 +2611,6 @@
         "media_generator_caps": {
           "name": "media_generator_caps",
           "value": "\"monthly_count_cap\" >= 0 and \"monthly_paise_cap\" >= 0 and \"cost_per_generation_paise\" >= 0"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "core.plan_items": {
-      "name": "plan_items",
-      "schema": "core",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "client_id": {
-          "name": "client_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "action_id": {
-          "name": "action_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "title": {
-          "name": "title",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "outcome": {
-          "name": "outcome",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "why": {
-          "name": "why",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "metric": {
-          "name": "metric",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "due_on": {
-          "name": "due_on",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "plan_items_client_due": {
-          "name": "plan_items_client_due",
-          "columns": [
-            {
-              "expression": "client_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "due_on",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "plan_items_client_id_clients_id_fk": {
-          "name": "plan_items_client_id_clients_id_fk",
-          "tableFrom": "plan_items",
-          "tableTo": "clients",
-          "schemaTo": "core",
-          "columnsFrom": [
-            "client_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "plan_items_created_by_users_id_fk": {
-          "name": "plan_items_created_by_users_id_fk",
-          "tableFrom": "plan_items",
-          "tableTo": "users",
-          "schemaTo": "core",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "plan_items_action_fk": {
-          "name": "plan_items_action_fk",
-          "tableFrom": "plan_items",
-          "tableTo": "actions",
-          "schemaTo": "core",
-          "columnsFrom": [
-            "client_id",
-            "action_id"
-          ],
-          "columnsTo": [
-            "client_id",
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "plan_items_client_action": {
-          "name": "plan_items_client_action",
-          "nullsNotDistinct": false,
-          "columns": [
-            "client_id",
-            "action_id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "plan_items_status": {
-          "name": "plan_items_status",
-          "value": "\"status\" in ('planned', 'in_progress', 'done', 'dropped')"
-        },
-        "plan_items_metric": {
-          "name": "plan_items_metric",
-          "value": "\"metric\" in ('store_revenue', 'attributed_revenue', 'spend', 'cost_per_order')"
-        },
-        "plan_items_action_or_work": {
-          "name": "plan_items_action_or_work",
-          "value": "(\"action_id\" is not null and \"title\" is null and \"status\" is null and \"outcome\" is null) or (\"action_id\" is null and \"title\" is not null and \"status\" is not null)"
-        },
-        "plan_items_title_length": {
-          "name": "plan_items_title_length",
-          "value": "char_length(\"title\") between 1 and 140"
-        },
-        "plan_items_text_length": {
-          "name": "plan_items_text_length",
-          "value": "(char_length(\"why\") <= 500) is not false and (char_length(\"outcome\") <= 500) is not false"
         }
       },
       "isRLSEnabled": false

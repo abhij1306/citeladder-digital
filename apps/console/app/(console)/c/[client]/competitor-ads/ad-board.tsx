@@ -83,7 +83,7 @@ function Marks({ ad }: Readonly<{ ad: AdView }>) {
 function Angles({ ad }: Readonly<{ ad: AdView }>) {
   return (
     <Text as="p" variant="caption" tone="secondary" className="m-0 truncate">
-      {ad.tagged ? ad.angles.map((angle) => ANGLE_LABELS[angle]).join(", ") : "Not tagged yet"}
+      {ad.angleText}
     </Text>
   );
 }
@@ -220,9 +220,7 @@ function AdDetail({ ad, clientId }: Readonly<{ ad: AdView; clientId: string }>) 
           <Value value={ad.lastSeen} />
         </Row>
         <Row label="Where">{kindOf(ad)}</Row>
-        <Row label="Angles">
-          {ad.tagged ? ad.angles.map((angle) => ANGLE_LABELS[angle]).join(", ") : "Not tagged yet"}
-        </Row>
+        <Row label="Angles">{ad.angleText}</Row>
         <Row label="Offer">{ad.offer ?? "None stated"}</Row>
         <Row label="Hook">{ad.hook ?? "None stated"}</Row>
       </dl>
