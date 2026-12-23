@@ -330,6 +330,141 @@ export const META_CAMPAIGNS: readonly CampaignSpec[] = [
   },
 ];
 
+export type PastAdSpec = {
+  readonly campaignId: string;
+  readonly name: string;
+  readonly body: string;
+  readonly objectType: AdSpec["objectType"];
+  readonly months: readonly [first: string, last: string];
+  readonly pull: number;
+};
+
+const AC_BLANKETS = "120000001001";
+const GIFTING = "120000001002";
+export const PAST_ADS_END = "2026-09";
+export const META_PAST_ADS: readonly PastAdSpec[] = [
+  {
+    campaignId: AC_BLANKETS,
+    name: "Hot nights reel",
+    body: "Tired of waking up hot? AC blankets that breathe. Flat 20% off this week.",
+    objectType: "VIDEO",
+    months: ["2025-11", "2026-01"],
+    pull: 2.2,
+  },
+  {
+    campaignId: AC_BLANKETS,
+    name: "Cotton close-up",
+    body: "Premium 300 GSM cotton, handmade in Jaipur.",
+    objectType: "PHOTO",
+    months: ["2025-11", "2026-02"],
+    pull: 0.8,
+  },
+  {
+    campaignId: AC_BLANKETS,
+    name: "Six colours carousel",
+    body: "AC blankets from ₹999. Free delivery across India.",
+    objectType: "SHARE",
+    months: ["2025-11", "2026-03"],
+    pull: 1,
+  },
+  {
+    campaignId: AC_BLANKETS,
+    name: "Family unboxing reel",
+    body: "Loved by 12,000 families. Free delivery across India.",
+    objectType: "VIDEO",
+    months: ["2026-02", "2026-04"],
+    pull: 1.8,
+  },
+  {
+    campaignId: AC_BLANKETS,
+    name: "Price card",
+    body: "AC blankets from ₹999. ₹200 off your first order.",
+    objectType: "PHOTO",
+    months: ["2026-03", "2026-05"],
+    pull: 0.7,
+  },
+  {
+    campaignId: AC_BLANKETS,
+    name: "Bedroom makeover reel",
+    body: "No more bulky quilts in May. Flat 15% off.",
+    objectType: "VIDEO",
+    months: ["2026-05", "2026-08"],
+    pull: 2.3,
+  },
+  {
+    campaignId: AC_BLANKETS,
+    name: "Wash care carousel",
+    body: "Pure cotton that stays soft wash after wash.",
+    objectType: "SHARE",
+    months: ["2026-04", "2026-08"],
+    pull: 0.9,
+  },
+  {
+    campaignId: AC_BLANKETS,
+    name: "Room shot",
+    body: "Premium quilts for every bed. Flat 20% off.",
+    objectType: "PHOTO",
+    months: ["2026-06", "2026-08"],
+    pull: 1.1,
+  },
+  {
+    campaignId: GIFTING,
+    name: "Wedding hamper reel",
+    body: "Gift hampers for the newlyweds. Flat 10% off.",
+    objectType: "VIDEO",
+    months: ["2025-11", "2026-02"],
+    pull: 2,
+  },
+  {
+    campaignId: GIFTING,
+    name: "New Year gift card",
+    body: "New Year gifts from ₹799.",
+    objectType: "PHOTO",
+    months: ["2025-11", "2026-01"],
+    pull: 0.9,
+  },
+  {
+    campaignId: GIFTING,
+    name: "Housewarming carousel",
+    body: "A gift for the new home. Free delivery across India.",
+    objectType: "SHARE",
+    months: ["2026-01", "2026-04"],
+    pull: 1,
+  },
+  {
+    campaignId: GIFTING,
+    name: "Newborn gift reel",
+    body: "Soft gift sets for newborns. Flat 15% off.",
+    objectType: "VIDEO",
+    months: ["2026-03", "2026-06"],
+    pull: 2.1,
+  },
+  {
+    campaignId: GIFTING,
+    name: "Gift box static",
+    body: "Premium gift boxes, ready to give.",
+    objectType: "PHOTO",
+    months: ["2026-02", "2026-06"],
+    pull: 0.7,
+  },
+  {
+    campaignId: GIFTING,
+    name: "Rakhi hamper reel",
+    body: "Rakhi gift hampers, packed and delivered. Free delivery across India.",
+    objectType: "VIDEO",
+    months: ["2026-07", "2026-08"],
+    pull: 1.7,
+  },
+  {
+    campaignId: GIFTING,
+    name: "Rakhi price card",
+    body: "Rakhi gifts from ₹499.",
+    objectType: "PHOTO",
+    months: ["2026-07", "2026-08"],
+    pull: 0.8,
+  },
+];
+
 export const META_RETARGETING = {
   campaign: { id: "120000001003", groupId: "120000002003", name: "ZOLA king set, retargeting" },
   dailyBudgetPaise: 20_000,

@@ -223,12 +223,34 @@ export function cleanTables(schemaName: string) {
       channel: text("channel", { enum: CHANNELS }).notNull(),
       firstSeen: day("first_seen"),
       assetUrl: text("asset_url"),
+      title: text("title"),
+      body: text("body"),
     },
     (t) => [
       primaryKey({ name: "creatives_pk", columns: [t.platform, t.creativeId] }),
+      check("creatives_title_bytes", maxBytes(t.title, LIMITS.externalTextBytes)),
+      check("creatives_body_bytes", maxBytes(t.body, LIMITS.externalTextBytes)),
       check("creatives_platform", oneOf(t.platform, PLATFORMS)),
       check("creatives_channel", oneOf(t.channel, CHANNELS)),
       idBound("creatives", t.creativeId),
+    ],
+  );
+
+  const creativeAds = clean.table(
+    "creative_ads",
+    {
+      platform: text("platform", { enum: PLATFORMS }).notNull(),
+      adId: text("ad_id").notNull(),
+      creativeId: text("creative_id").notNull(),
+    },
+    (t) => [
+      primaryKey({ name: "creative_ads_pk", columns: [t.platform, t.adId] }),
+      foreignKey({
+        name: "creative_ads_creative_fk",
+        columns: [t.platform, t.creativeId],
+        foreignColumns: [creatives.platform, creatives.creativeId],
+      }),
+      idBound("creative_ads", t.adId),
     ],
   );
 
@@ -732,6 +754,7 @@ export function cleanTables(schemaName: string) {
     campaigns,
     adDaily,
     creatives,
+    creativeAds,
     creativeDaily,
     orderAttribution,
     contacts,

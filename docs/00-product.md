@@ -24,7 +24,7 @@ No client logins. No public access: everything sits behind Cloudflare Access.
 2. **Warehouse**: one Postgres with per-client schemas, fed by ingestion (Shopify, Google Ads, Meta Ads; Airbyte in production, fixture loaders in dev/test) and by pulls from each engine.
 3. **AI layer** (`docs/03-ai-layer.md`): 10 scheduled checks (the 9 core checks plus `competitor_ads`) and 6 on-demand skills as AI agents that raise Actions through the Actions MCP server; approval, execution and measurement.
 4. **Competitor ads**: a per-client library of competitors' ads (manual capture first, Meta Ad Library for EU-reaching ads, a licensed provider later), long runners flagged, a weekly brief.
-5. **Ad creation**: ad drafts with AI-written copy, uploaded visuals (a generator slot is built but off), pre-score, approval and launch on Meta, measured on matched orders.
+5. **Ad creation**: ad drafts with AI-written copy, uploaded visuals (a generator slot is built but off), a creative score from the client's own results, approval and launch on Meta, measured on matched orders.
 6. **Adapters** to the engines so daily work happens in the Console (`docs/05-adapters.md`): Listmonk, Chatwoot, Twenty, n8n, Postiz, Meta Ads (budget, pause, retire, ad launch), plus read-only Google Ads, GA4 and CiteLadder.
 7. **Deep links** for heavy editors (email design, flow canvas, chat inbox, post editor), with no second login.
 8. **Test mocks** for external platforms so tests, eval, e2e and the demo client run with no real accounts (`docs/06-mocks-and-fixtures.md`); production never uses them.

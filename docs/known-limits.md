@@ -65,3 +65,4 @@ Flow attribution matches by offer code or UTM within 7 days of a send day, not p
 - E2E seeding runs in Playwright `globalSetup` (`e2e/seed-demo.ts`). New specs must not reseed.
 - `pnpm db:seed --scale` (1M orders) was deferred.
 - The install gate (T051) and the nightly workflow ran `install.sh` in a fresh Ubuntu container, not on a real VM. Run `install.sh` on the production host and keep its output.
+- Creative scores: Meta ads only; results are the ones Meta reports, because orders matched in Shopify are known per campaign and not per ad; angles and offers are read from English ad text by fixed rules, so other languages and words inside images or videos are missed; ads that mix several texts (dynamic creative) take part only through their format; ads are compared as they ran, not in a controlled test, so a score shows what went together with results.

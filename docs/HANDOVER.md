@@ -109,7 +109,7 @@ Visible design or product choices recorded as "proposed, needs owner". Each work
 | 14 | Actions: the AI finding caption omits the runtime name, because Actions do not store it | Action detail | Accept |
 | 15 | For a marketer-sent `launch_ads` Action, Action detail still shows "Confidence: Medium" and "Why the agent thinks so" | Action detail, `apps/console/lib/actions.ts` | Hide both rows for Actions a person raised |
 | 16 | The competitor ad drawer is a full-height right panel | Competitor ads | Keep |
-| 17 | Ad draft screens have no mockup: the layout follows `direction.md`. The pre-score uses only campaign matched return plus copy length (format, angle, offer and margin wait for tagged history) | `/c/<client>/creatives/drafts/<id>` | Owner review of the screens; extend `preScore` when ad history is tagged |
+| 17 | Ad draft screens have no mockup: the layout follows `direction.md`. The creative score compares format, angle and offer on orders or leads as Meta reports them, not on margin | `/c/<client>/creatives/drafts/<id>` | Owner review of the screens; extend `preScore` when ad history is tagged |
 | 18 | Skills report PDF export uses the browser's print, not a generated file. Skills sits in the sidebar after Creatives and before Competitor ads | Skills | Keep |
 | 19 | The Flow step card lacks the mockup's Template, Meta approval and message text (template approval is not read into the warehouse) | `/c/<client>/flows/<id>` | Read WhatsApp template status into the warehouse and show it |
 | 20 | Creatives cards without an AI note leave about a third of the card empty | Creatives | Collapse the note area when empty |

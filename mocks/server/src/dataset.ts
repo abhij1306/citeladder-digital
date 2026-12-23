@@ -193,6 +193,7 @@ const metaSchema = z.object({
       objectType: z.enum(["PHOTO", "VIDEO", "SHARE", "STATUS"]),
       title: z.string(),
       body: z.string(),
+      cards: z.number().int().min(0),
       thumbnailUrl: z.url(),
     }),
   ),

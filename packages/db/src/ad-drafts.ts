@@ -1,5 +1,4 @@
 import {
-  addDays,
   adBriefSchema,
   generateAllowance,
   copyVariantsSchema,
@@ -15,7 +14,6 @@ import {
   type CopyVariants,
   type GenerationUsage,
   type MediaGeneratorConfig,
-  type PastAd,
   type PreScore,
 } from "@citeladder/core";
 import { and, asc, count, desc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
@@ -510,7 +508,7 @@ async function insertItems(tx: Tx, input: AddItems): Promise<void> {
       ...item,
       clientId: input.clientId,
       draftId: input.draftId,
-      score: score.kind === "scored" ? score.score : null,
+      score: score.kind === "graded" ? score.score : null,
       scoreBasis: score,
       createdAt: sql`now() + ${index} * interval '1 microsecond'`,
     })),
@@ -637,46 +635,6 @@ export async function generationUsage(
       ),
     );
   return { count: row?.n ?? 0, paise: Number(row?.paise ?? 0) };
-}
-
-const pastAdSchema = z.object({ campaign: z.string(), matched_return: z.coerce.number() });
-
-export async function adHistory(
-  db: Database,
-  input: { readonly clientId: string; readonly timeZone: string; readonly at: Date },
-): Promise<readonly PastAd[]> {
-  const to = addDays(localDate(input.at, input.timeZone), 1);
-  const from = sql`(${to}::date - make_interval(months => ${LIMITS.adScoreHistoryMonths}))::date`;
-  const adDaily = cleanObject(input.clientId, "ad_daily");
-  const attribution = cleanObject(input.clientId, "order_attribution");
-  const orders = cleanObject(input.clientId, "period_orders");
-  const rows = await db.execute(sql`
-    with spend as (
-      select platform, campaign_id, ad_id, sum(spend_paise) as spend
-      from ${adDaily} where date >= ${from} and date < ${to}::date
-      group by platform, campaign_id, ad_id having sum(spend_paise) > 0
-    ),
-    campaign_spend as (
-      select platform, campaign_id, sum(spend) as spend from spend group by platform, campaign_id
-    ),
-    matched as (
-      select a.platform, a.campaign_id, sum(o.total_paise) as revenue
-      from ${orders}(${from}, ${to}::date, ${input.timeZone}) o
-      join ${attribution} a on a.order_id = o.order_id
-      where a.method in ('coupon', 'utm') and a.campaign_id is not null
-      group by a.platform, a.campaign_id
-    )
-    select s.platform || ':' || s.campaign_id as campaign, m.revenue::float8 / c.spend::float8 as matched_return
-    from spend s
-    join campaign_spend c on c.platform = s.platform and c.campaign_id = s.campaign_id
-    join matched m on m.platform = s.platform and m.campaign_id = s.campaign_id
-    where m.revenue > 0
-    limit ${LIMITS.adScoreHistoryRows}
-  `);
-  return rows.map((row) => {
-    const parsed = pastAdSchema.parse(row);
-    return { campaign: parsed.campaign, matchedReturn: parsed.matched_return };
-  });
 }
 
 export type DraftCampaign = { readonly ref: string; readonly name: string; readonly utmCampaign: string | null };

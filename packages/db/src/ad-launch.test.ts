@@ -142,7 +142,20 @@ describe.skipIf(adminUrl === undefined)("ad draft launch", () => {
     expect(await add(many(1, "meta:1"))).toBe("ad_set_full");
     expect(await add([...many(LIMITS.metaAdsPerAdSet, "meta:2"), adOf("meta:3")])).toBe("full");
 
-    const sheet = [adOf("meta:1"), adOf("meta:2", "meta:120000001002"), adOf("meta:1"), adOf("meta:3")];
+    const scored: NewAdItem = {
+      ...adOf("meta:1"),
+      score: {
+        kind: "graded",
+        score: 62,
+        low: 51,
+        high: 72,
+        strength: "early",
+        result: "orders",
+        months: 12,
+        parts: [{ trait: { kind: "format", value: "image" }, score: 62, ads: 4, results: 80 }],
+      },
+    };
+    const sheet = [scored, adOf("meta:2", "meta:120000001002"), adOf("meta:1"), adOf("meta:3")];
     expect(await add(sheet, true)).toBe("added");
     const extra = sheet[3]?.id ?? "";
     expect(await removeAdItem(database.db, { ...scope, clientId: clientB, itemId: extra, actor })).toBe("not_found");
@@ -158,7 +171,21 @@ describe.skipIf(adminUrl === undefined)("ad draft launch", () => {
       title: "Launch 3 ads in 2 ad sets on Meta",
       finding: "3 assembled ads from an ad draft go into 2 ad sets: created paused, read back, then activated.",
       measurement: { params: { campaigns: ["meta:120000001001", "meta:120000001002"] } },
+      evidence: [
+        {
+          result: {
+            creative_scores: [
+              { ad: "Sleep cooler", score: 62, likely: "51 to 72", strength: "early sign" },
+              { ad: "Sleep cooler", score: null, likely: null, strength: "too little data" },
+              { ad: "Sleep cooler", score: null, likely: null, strength: "too little data" },
+            ],
+          },
+        },
+      ],
     });
+    expect(detail?.reasoning).toContain(
+      "Creative scores run from 62 to 62, where 50 is this client's usual. 2 had too little data to score.",
+    );
     expect(detail?.proposal).toMatchObject({
       ad_sets: [
         {

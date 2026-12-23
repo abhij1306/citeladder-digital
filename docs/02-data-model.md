@@ -35,7 +35,8 @@ Indexes: `actions(client_id, status, created_at desc)`, unique partial `actions(
 | product_returns_90d | product_id | units_sold, units_returned, return_rate | view |
 | campaigns | (platform, campaign_id) | name, objective, status, daily_budget_paise, utm_campaign, coupon_code | Ads + engines |
 | ad_daily | (platform, campaign_id, ad_id, date) | spend_paise, impressions, clicks, platform_orders, platform_revenue_paise, platform_leads (Meta `lead` action, nullable), impression_share_lost_budget (Google, nullable) | Ads |
-| creatives | (platform, creative_id) | name, format, channel, first_seen, asset_url | Ads + engines |
+| creatives | (platform, creative_id) | name, format, channel, first_seen, asset_url, title, body (null when a dynamic ad mixes several texts) | Ads + engines |
+| creative_ads | (platform, ad_id) | creative_id the ad shows now | Ads |
 | creative_daily | (platform, creative_id, date) | spend_paise, impressions, clicks, ctr | Ads + engines |
 | order_attribution | order_id | channel, platform, campaign_id, method (`coupon`\|`utm`\|`none`), landing_source (`direct`\|`organic`\|`referral`\|`ai_assistant`\|`email`\|`whatsapp`\|`social`) | match job |
 | contacts | contact_key (hash) | email_opt_in, wa_opt_in, consent_at, consent_source, orders_count, spent_paise, last_order_at, city, segments[] | Twenty sync + Shopify |

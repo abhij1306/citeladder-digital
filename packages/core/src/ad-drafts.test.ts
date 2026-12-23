@@ -7,12 +7,9 @@ import {
   generateAllowance,
   mediaGeneratorSchema,
   namesCompetitor,
-  preScore,
-  preScoreBasis,
   rsaCsv,
   withUtm,
   type MediaGeneratorConfig,
-  type PastAd,
 } from "./ad-drafts.ts";
 
 const api: MediaGeneratorConfig = {
@@ -24,13 +21,6 @@ const api: MediaGeneratorConfig = {
   monthly_paise_cap: 50_000,
   cost_per_generation_paise: 10_000,
 };
-
-function history(count: number, campaign = "meta:1"): PastAd[] {
-  return Array.from({ length: count }, (_, index) => ({
-    campaign: index % 2 === 0 ? campaign : "meta:2",
-    matchedReturn: index % 2 === 0 ? 4 : 1,
-  }));
-}
 
 describe("generateAllowance", () => {
   it("is off for kind none", () => {
@@ -122,26 +112,6 @@ describe("utm", () => {
     expect(withUtm("https://shop.example.com/p?utm_source=old&size=king", utm)).toBe(
       "https://shop.example.com/p?size=king&utm_source=facebook&utm_medium=paid_social&utm_campaign=zola-king&utm_content=ad-1",
     );
-  });
-});
-
-describe("preScore", () => {
-  const copy = { primaryText: "Soft cotton quilts", headline: "Sleep cooler" };
-
-  it("shows not enough history under 20 matched past ads", () => {
-    const score = preScore({ history: history(19), campaign: "meta:1", copy });
-    expect(score).toEqual({ kind: "not_enough_history", ads: 19 });
-    expect(preScoreBasis(score)).toBe("Not enough history: 19 past ads with matched orders, 20 needed");
-  });
-
-  it("scores from the target campaign's matched return and the copy", () => {
-    const strong = preScore({ history: history(20), campaign: "meta:1", copy });
-    expect(strong).toEqual({ kind: "scored", score: 100, ads: 20, months: 12 });
-    expect(preScoreBasis(strong)).toBe("Based on 20 past ads, last 12 months");
-    expect(preScore({ history: history(20), campaign: "meta:2", copy })).toMatchObject({ score: 65 });
-    expect(
-      preScore({ history: history(20), campaign: "meta:9", copy: { ...copy, headline: "h".repeat(41) } }),
-    ).toMatchObject({ score: 50 });
   });
 });
 

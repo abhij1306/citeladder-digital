@@ -1,10 +1,26 @@
-import { chunksOf, type AdPlatform } from "@citeladder/core";
+import { chunksOf, LIMITS, type AdPlatform } from "@citeladder/core";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
-import type { RawRead, RawRow, RawStreamName } from "@citeladder/ingest";
+import {
+  metaCreativeContent,
+  metaCreativeContentShape,
+  type CreativeContent,
+  type RawRead,
+  type RawRow,
+  type RawStreamName,
+} from "@citeladder/ingest";
 import { refreshStreams, type StreamReader } from "./raw-reads.ts";
 import type { RefreshScope } from "./shopify.ts";
-import { excludedSet, isBoundedId, isoDay, lastByKey, providerId, rowChanges, rupeesToPaise } from "./values.ts";
+import {
+  excludedSet,
+  isBoundedId,
+  isoDay,
+  lastByKey,
+  providerId,
+  rowChanges,
+  rupeesToPaise,
+  clippedBytes,
+} from "./values.ts";
 
 const META = "facebook_marketing";
 const GOOGLE = "google_ads";
@@ -51,7 +67,7 @@ const metaAdSchema = z.object({
 const metaCreativeSchema = z.object({
   id: providerId,
   name: z.string().nullable().default(null),
-  object_type: z.string().nullable().default(null),
+  ...metaCreativeContentShape,
   url_tags: z.string().nullable().default(null),
 });
 const metaInsightSchema = z.object({
@@ -88,22 +104,22 @@ const googleAdSchema = z.object({
   "metrics.conversions_value": metric,
 });
 
-const FORMAT_WORDS = new Map<string, string>([
+const GOOGLE_FORMATS = new Map<string, string>([
   ["VIDEO", "Video"],
-  ["PHOTO", "Image"],
-  ["SHARE", "Carousel"],
   ["SHOPPING", "Shopping"],
   ["SEARCH", "Search"],
   ["DISPLAY", "Display"],
   ["PERFORMANCE_MAX", "Performance Max"],
 ]);
 
+const UNKNOWN_CONTENT: CreativeContent = { format: "Ad", title: null, body: null };
+
 type CreativeLink = {
   readonly platform: AdPlatform;
   readonly adId: string;
   readonly creativeId: string;
   readonly name: string;
-  readonly kind: string | null;
+  readonly content: CreativeContent;
 };
 
 type CampaignRow = {
@@ -125,9 +141,9 @@ function utmCampaignOf(tags: string | null): string | null {
   return value === null || value.includes("{") ? null : value;
 }
 
-function formatWord(kind: string | null): string {
-  if (kind === null) return "Ad";
-  return FORMAT_WORDS.get(kind.toUpperCase()) ?? kind.toLowerCase();
+function googleContent(channel: string | null): CreativeContent {
+  const format = channel === null ? "Ad" : (GOOGLE_FORMATS.get(channel.toUpperCase()) ?? channel.toLowerCase());
+  return { format, title: null, body: null };
 }
 
 function statusWord(status: string): string {
@@ -194,12 +210,14 @@ function nameOr(name: string | null | undefined, id: string): string {
 async function refreshCreatives(scope: RefreshScope, links: readonly CreativeLink[]): Promise<void> {
   const valid = links.filter((link) => isBoundedId(link.adId) && isBoundedId(link.creativeId));
   if (valid.length === 0) return;
-  const { creatives, creativeDaily, adDaily } = scope.tables;
+  const { creatives, creativeAds, creativeDaily, adDaily } = scope.tables;
   const rows = lastByKey(valid, (link) => `${link.platform}|${link.creativeId}`).map((link) => ({
     platform: link.platform,
     creativeId: link.creativeId,
     name: link.name,
-    format: formatWord(link.kind),
+    format: link.content.format,
+    title: clippedBytes(link.content.title, LIMITS.externalTextBytes),
+    body: clippedBytes(link.content.body, LIMITS.externalTextBytes),
     channel: link.platform === "meta" ? ("meta_ads" as const) : ("google_ads" as const),
   }));
   const set = excludedSet(creatives, ["platform", "creativeId", "firstSeen", "assetUrl"]);
@@ -215,12 +233,22 @@ async function refreshCreatives(scope: RefreshScope, links: readonly CreativeLin
         }),
     ),
   );
+  const ads = lastByKey(valid, (link) => `${link.platform}|${link.adId}`);
+  const shown = excludedSet(creativeAds, ["platform", "adId"]);
+  await Promise.all(
+    chunksOf(ads).map((chunk) =>
+      scope.db
+        .insert(creativeAds)
+        .values(chunk.map(({ platform, adId, creativeId }) => ({ platform, adId, creativeId })))
+        .onConflictDoUpdate({
+          target: [creativeAds.platform, creativeAds.adId],
+          set: shown,
+          setWhere: rowChanges(creativeAds, shown),
+        }),
+    ),
+  );
   const pairs = JSON.stringify(
-    lastByKey(valid, (link) => `${link.platform}|${link.adId}`).map((link) => ({
-      platform: link.platform,
-      ad_id: link.adId,
-      creative_id: link.creativeId,
-    })),
+    ads.map((link) => ({ platform: link.platform, ad_id: link.adId, creative_id: link.creativeId })),
   );
   await scope.db.execute(sql`
     with m as (
@@ -304,7 +332,7 @@ async function writeMeta(scope: RefreshScope, read: StreamReader): Promise<RawRe
           adId: ad.id,
           creativeId: ad.creative.id,
           name: nameOr(creative?.name, ad.creative.id),
-          kind: creative?.object_type ?? null,
+          content: creative === undefined ? UNKNOWN_CONTENT : metaCreativeContent(creative),
         },
       ];
     }),
@@ -351,7 +379,7 @@ async function writeGoogle(scope: RefreshScope, read: StreamReader): Promise<Raw
         adId,
         creativeId: adId,
         name,
-        kind: kindOf.get(row["campaign.id"]) ?? null,
+        content: googleContent(kindOf.get(row["campaign.id"]) ?? null),
       });
     }
     return upsertAdDaily(

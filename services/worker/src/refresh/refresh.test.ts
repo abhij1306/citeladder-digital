@@ -64,6 +64,7 @@ describe.skipIf(adminUrl === undefined)("warehouse refresh", () => {
       tables.campaigns,
       tables.adDaily,
       tables.creatives,
+      tables.creativeAds,
       tables.creativeDaily,
     ];
     return Promise.all(
@@ -75,6 +76,19 @@ describe.skipIf(adminUrl === undefined)("warehouse refresh", () => {
       }),
     );
   }
+
+  it("keeps each ad's own words and format, and the creative it shows now", async () => {
+    const { db } = demo.database;
+    await refreshAds(scope);
+    const [carousel] = await db.select().from(tables.creatives).where(eq(tables.creatives.creativeId, "120000004103"));
+    expect(carousel).toMatchObject({
+      format: "Carousel",
+      title: "Six colours carousel",
+      body: "AC blankets from ₹999. Free delivery across India.",
+    });
+    const [ad] = await db.select().from(tables.creativeAds).where(eq(tables.creativeAds.adId, "120000003101"));
+    expect(ad).toEqual({ platform: "meta", adId: "120000003101", creativeId: "120000004101" });
+  });
 
   it("leaves every stored row untouched when the raw data did not change", async () => {
     await refreshAll();

@@ -19,6 +19,7 @@ export * from "./plan.ts";
 export * from "./contact-board.ts";
 export * from "./flow-board.ts";
 export * from "./products.ts";
+export * from "./creative-history.ts";
 export * from "./creatives.ts";
 export * from "./creators.ts";
 export * as creatorSchema from "./creator-schema.ts";
