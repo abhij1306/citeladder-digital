@@ -32,6 +32,8 @@ jobs:
         run: bash deploy/test/build-images.sh --non-interactive
       - name: Install, re-install, upgrade and purge with every engine
         run: bash deploy/test/install-in-container.sh --non-interactive --keep
+      - name: Start the Postiz database command without a network
+        run: bash deploy/test/postiz-offline.sh --non-interactive
       - name: Show services and logs on failure
         if: failure()
         run: |

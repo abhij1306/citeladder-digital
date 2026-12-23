@@ -598,6 +598,7 @@ services:
       IS_GENERAL: "true"
       DISABLE_REGISTRATION: "false"
       RUN_CRON: "true"
+      NPM_CONFIG_DLX_CACHE_MAX_AGE: "52560000"
       STORAGE_PROVIDER: local
       UPLOAD_DIRECTORY: /uploads
       NEXT_PUBLIC_UPLOAD_DIRECTORY: /uploads
