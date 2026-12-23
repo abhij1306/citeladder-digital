@@ -5,7 +5,7 @@ One Postgres 16 instance. Schemas:
 | Schema | Holds | Written by |
 | --- | --- | --- |
 | `core` | Tool records: clients, users, connections, Actions, runs | console, worker, actions-mcp |
-| `raw_<client>` | Platform data as ingested (Airbyte table shapes) | Airbyte (prod) / fixture loader (dev) |
+| `raw_<client>` | Platform data as ingested (Airbyte table shapes) | Direct pulls or Airbyte (prod) / fixture loader (dev) |
 | `c_<client>` | Clean, typed tables and views the UI and agents read | worker refresh + engine pulls |
 
 `<client>` is the client slug (`[a-z0-9_]{2,32}`). Creating a client creates both schemas, the role `agent_ro_<client>` (USAGE + SELECT on `c_<client>` only) and default schedules.
@@ -63,6 +63,12 @@ Clean tables are Drizzle definitions in `packages/db/src/clean-schema.ts`, gener
 
 `core.raw_reads` (migration 0014; client_id, stream, read_to_at, read_to_id, rows_read, read_from_start_at) marks how far `refresh` has read each raw stream. Streams are read in groups: records (orders, customers, products, Meta ad days, Google ad days) with the lookups they use (inventory costs; Meta campaigns, ads and creatives; Google campaign days). A group with no new rows is skipped. Otherwise its lookups are read in full, and its records from the mark, or from the start when a lookup changed. Google ad days are always read in full. A mark is saved only after its rows are written. A stream is read from the start when the number of rows up to the mark no longer matches `rows_read` (late, replaced or deleted rows) and once every 24 hours. To force that for a client, for example after a change to how records are mapped, run `delete from core.raw_reads where client_id = '<client>'`; the next refresh reads everything.
 
+### Directly connected accounts (core)
+
+`core.direct_sources` (migration 0016; client_id, source `shopify`|`facebook_marketing`|`google_ads`, connection_id, auth, non-secret settings, credentials_set_at, last test as steps, pull state and note, lease) holds one account per platform and client. Credentials are sealed in `core.secrets` under the client's names (`SHOPIFY_CLIENT_SECRET_`, `SHOPIFY_ADMIN_TOKEN_`, `META_ACCESS_TOKEN_`, `GOOGLE_ADS_SERVICE_ACCOUNT_`, `GOOGLE_ADS_CLIENT_SECRET_`, `GOOGLE_ADS_REFRESH_TOKEN_` + `<SLUG>`). `core.source_cursors` keeps one resumable position per stream.
+
+`test_source` runs the platform's checks (sign-in, permissions, account, currency, time zone) and starts the first load when they pass. `pull_source` reads for up to `LIMITS.directPullSliceMs`, saves each page with its cursor in one transaction, and continues in a follow-up job; a lease keeps two pulls of one account apart. The first load covers `LIMITS.directBackfillDays`, newest ad days first. Later loads read Shopify records changed since the last one (looking back 3 days once a day) and the last 28 ad days again. Rows are appended to the same raw tables Airbyte fills, and an unchanged record is not written again, so `refresh` reads only what is new. A client's store or ad accounts listed in `AIRBYTE_CONNECTIONS` are never pulled directly.
+
 ### Skills, competitor ads and ad drafts (core)
 
 `core.skills` (skill_key, title, description, inputs_schema, enabled, token_budget, version) mirrors the installed skill folders. `core.skill_runs` (id, client_id, skill_key, inputs, started_by, status `queued`|`running`|`ok`|`failed`|`budget_stopped`, started_at, finished_at, tokens_in, tokens_out, cost_usd_micros, report jsonb, report_md, error); `clients.skill_daily_cap_paise` (default ₹1,500). `actions.skill_run_id` (nullable, composite FK with `client_id`) says a skill raised the Action.
@@ -101,7 +107,7 @@ Clean migration 0007. `leads` (record_source `csv`, lead_ref) holds one row per 
 
 | Job | Schedule | Lookback | Notes |
 | --- | --- | --- | --- |
-| `ingest_shopify` | hourly :05 | 3 days | Prod: trigger Airbyte sync via its API, then refresh. Dev: fixture loader |
+| `ingest_shopify` | hourly :05 | 3 days | Directly connected store: `pull_source`, then refresh. Listed in `AIRBYTE_CONNECTIONS`: Airbyte sync, then refresh |
 | `ingest_ads` | daily 04:00 | Google 30 d, Meta 28 d | Platforms restate conversions |
 | `pull_engines` | hourly :20 | 2 days | Listmonk, Chatwoot, Twenty, n8n, Postiz via adapters |
 | `pull_citeladder` | Mon 05:00 | latest run + 3 weeks | Topic rates from the CiteLadder visibility API (`CITELADDER_API_BASE`, mock in dev) → `visibility_weekly` |

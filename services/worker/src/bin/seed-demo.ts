@@ -155,6 +155,7 @@ function seedDeps(agents: AgentDeps, options: SeedOptions & { readonly writers: 
     db,
     ingestor: createFixtureIngestor(db, streamsFor),
     tracking: { kind: "fixture" },
+    direct: null,
     agents,
     tagger: rulesTagger,
     engineFixtures: fixtureFor,

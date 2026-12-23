@@ -14,6 +14,7 @@ export type SyncStatus =
   | { readonly kind: "failed"; readonly runs: readonly SyncRunStatus[]; readonly failed: readonly SyncRunStatus[] };
 
 export type AirbyteSyncs = {
+  readonly loads: (request: IngestRequest) => boolean;
   readonly start: (request: IngestRequest) => Promise<SyncStart>;
   readonly status: (runs: readonly SyncRun[]) => Promise<SyncStatus>;
 };
@@ -29,6 +30,7 @@ export function summarizeSyncs(runs: readonly SyncRunStatus[]): SyncStatus {
 
 export function createAirbyteSyncs(client: AirbyteClient, connections: AirbyteConnections): AirbyteSyncs {
   return {
+    loads: ({ clientId, target }) => (connections[clientId]?.[target] ?? []).length > 0,
     start: async ({ clientId, target }) => {
       const ids = connections[clientId]?.[target] ?? [];
       if (ids.length === 0) return { kind: "skipped", reason: `no Airbyte connection for ${target}` };
