@@ -96,10 +96,13 @@ export type ManualCapture = z.infer<typeof manualCaptureSchema>;
 export type PulledCompetitorAd = {
   readonly externalRef: string;
   readonly platform: CompetitorAdPlatform;
+  readonly format: CompetitorAdFormat | null;
   readonly startDate: string | null;
   readonly lastSeenActive: string | null;
   readonly status: Exclude<CompetitorAdStatus, "unknown">;
   readonly copyText: string | null;
+  readonly landingUrl: string | null;
+  readonly imageUrl: string | null;
 };
 
 const FACEBOOK_HOST = /(?:^|\.)(?:facebook|fb)\.com$/;
@@ -116,6 +119,13 @@ export function facebookPageIdFrom(text: string): string | null {
   if (url === null || !FACEBOOK_HOST.test(url.hostname)) return null;
   const id =
     url.searchParams.get("view_all_page_id") ?? (url.pathname === "/profile.php" ? url.searchParams.get("id") : null);
+  return id !== null && FB_PAGE_ID_PATTERN.test(id) ? id : null;
+}
+
+export function adLibraryIdFrom(adUrl: string): string | null {
+  const url = urlFrom(adUrl);
+  if (url === null || !FACEBOOK_HOST.test(url.hostname) || !url.pathname.startsWith("/ads/library")) return null;
+  const id = url.searchParams.get("id");
   return id !== null && FB_PAGE_ID_PATTERN.test(id) ? id : null;
 }
 

@@ -133,7 +133,7 @@ export type StoredSecrets = {
 
 type SecretRow = { readonly name: string; readonly sealed: string; readonly updatedAt: Date };
 
-async function allSecretRows(db: Database): Promise<SecretRow[]> {
+async function allSecretRows(db: Pick<Database, "select">): Promise<SecretRow[]> {
   const page = async (after: string | null, rows: readonly SecretRow[]): Promise<SecretRow[]> => {
     const batch = await db
       .select({ name: secrets.name, sealed: secrets.sealed, updatedAt: secrets.updatedAt })
@@ -148,7 +148,7 @@ async function allSecretRows(db: Database): Promise<SecretRow[]> {
   return page(null, []);
 }
 
-export async function loadSecrets(db: Database, box: SecretBox): Promise<StoredSecrets> {
+export async function loadSecrets(db: Pick<Database, "select">, box: SecretBox): Promise<StoredSecrets> {
   const rows = await allSecretRows(db);
   const values: Record<string, string> = {};
   const unreadable: string[] = [];

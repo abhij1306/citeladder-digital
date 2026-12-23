@@ -1,5 +1,8 @@
 import {
+  COMPETITOR_AD_PLATFORMS,
+  LIMITS,
   manualCaptureSchema,
+  type CompetitorAdPlatform,
   type CompetitorAdSourceKind,
   type ManualCapture,
   type PulledCompetitorAd,
@@ -12,7 +15,12 @@ export type CompetitorRef = { readonly id: string; readonly name: string; readon
 export type PullWindow = { readonly since: string; readonly now: Date; readonly timeZone: string };
 
 export type PullResult =
-  | { readonly kind: "pulled"; readonly ads: readonly PulledCompetitorAd[]; readonly copyDropped: number }
+  | {
+      readonly kind: "pulled";
+      readonly ads: readonly PulledCompetitorAd[];
+      readonly copyDropped: number;
+      readonly coverage: "every_active_ad" | "partial";
+    }
   | { readonly kind: "skipped"; readonly reason: string };
 
 export type ManualParse =
@@ -47,9 +55,17 @@ export function disabledSource(kind: PullSource["kind"], reason: string): PullSo
   };
 }
 
-export const LICENSED_PROVIDER_OFF =
-  "No licensed ad-intelligence provider is connected; the provider stays a stub until one is chosen after a trial";
+export const NO_PAGE_ID = "Competitor has no Facebook page id";
 
-export function licensedProviderSource(): PullSource {
-  return disabledSource("provider", LICENSED_PROVIDER_OFF);
+export function adPlatformFrom(platforms: readonly string[]): CompetitorAdPlatform {
+  const first = platforms[0]?.toLowerCase();
+  return COMPETITOR_AD_PLATFORMS.find((platform) => platform === first) ?? "other";
+}
+
+export function laterDay(left: string, right: string): string {
+  return left < right ? right : left;
+}
+
+export function storableCopy(text: string | null): string | null {
+  return text !== null && Buffer.byteLength(text) <= LIMITS.competitorAdCopyBytes ? text : null;
 }

@@ -165,15 +165,16 @@ A skill is a named analysis a marketer runs now on one client (before a client c
 
 ## Competitor ads
 
-The source is a plug (`CompetitorAdSource`, `@citeladder/adapters/competitor-ads`) because no single source covers Indian commercial ads. The tool never scrapes the Meta Ad Library website or other platforms' sites.
+The source is a plug (`CompetitorAdSource`, `@citeladder/adapters/competitor-ads`) because no single source covers Indian commercial ads. The tool never scrapes the Meta Ad Library website or other platforms' sites itself. SearchApi does collect from Meta's public site, and Meta's terms restrict automated collection without its permission, so turning it on is each install's own decision.
 
 | Source | Covers | Status |
 | --- | --- | --- |
 | Manual capture (default) | Any ad a marketer sees (Ad Library site, Google Ads Transparency Center, Instagram, YouTube): URL, asset upload, start date, copy | On |
 | Meta Ad Library API (`ads_archive`) | Commercial ads that reached the EU, the UK or Brazil, political ads anywhere; no spend or impressions; needs an identity-verified Meta app | On when `META_AD_LIBRARY_TOKEN` is set; pulled daily by `pull_competitor_ads` |
-| Licensed provider | Depends on vendor; must state lawful sourcing | Stub, enabled after a trial |
+| SearchApi (`meta_ad_library`, paid) | Active commercial ads shown in one country (`SEARCHAPI_COUNTRY`, default `IN`), including ads that run only in India; copy, format, landing page, one image, start date; no spend | Off until `SEARCHAPI_API_KEY` is set; then pulled daily in place of the Meta feed. Up to `LIMITS.competitorProviderPages` (3) requests per competitor per day |
 
 - Marketers add each client's competitors on the Competitor ads screen. A competitor with a Facebook page ID opens that page in the Ad Library and can be pulled by API; without one the link searches the brand name.
+- When a pull lists every active ad of a page, the page's earlier pulled ads that are missing from it are marked stopped; a pull that hits the page limit stops nothing. An ad already added by hand is re-checked, not repeated. Each new ad's image is stored once, only from Meta's image host.
 - The model tags each captured ad (format, angle, offer, product category, hook) in the `tag_competitor_ad` job. A weekly reminder lists ads not re-checked in 7 days; the marketer marks each running or stopped. Days running = last seen active minus start date.
 - Assets are private objects in the backup bucket, reachable only through an authenticated Console route; they are references, never reused in our ads.
 - The `competitor_ads` check (table above) writes a weekly brief and up to 2 `creative_brief` Actions. A brief names the angle and the evidence and writes our own concept from the client's products, offer and customer words; it never copies competitor text, visuals or layout. Thin coverage raises nothing.

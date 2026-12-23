@@ -100,6 +100,8 @@ describe.skipIf(adminUrl === undefined || redisUrl === undefined)("worker jobs o
   });
 
   it("schedules each client's jobs and enabled checks in IST and removes schedules of archived clients", async () => {
+    const moved = `pull_competitor_ads--${demo.clientId}`;
+    await queues.ingest.upsertJobScheduler(moved, { pattern: "30 3 * * *" }, { name: "pull_competitor_ads" });
     const synced = await syncSchedules(queues, [
       {
         id: demo.clientId,
@@ -129,7 +131,7 @@ describe.skipIf(adminUrl === undefined || redisUrl === undefined)("worker jobs o
     expect(scheduled?.template?.data).toEqual({ clientId: demo.clientId, checkKey: "revenue_truth" });
     await syncSchedules(queues, []);
     const left = await Promise.all(Object.values(queues).map((queue) => queue.getJobSchedulersCount()));
-    expect(left).toEqual([0, 0, 0, 0, 0]);
+    expect(left).toEqual([0, 0, 0, 0, 0, 0]);
   });
 
   it(

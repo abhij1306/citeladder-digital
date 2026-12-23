@@ -75,6 +75,13 @@ const managerId = z
   .refine((digits) => digits === "" || GOOGLE_CUSTOMER.test(digits))
   .transform((digits) => (digits === "" ? null : digits));
 
+const pageId = z
+  .string()
+  .trim()
+  .default("")
+  .refine((digits) => digits === "" || META_ACCOUNT.test(digits))
+  .transform((digits) => (digits === "" ? null : digits));
+
 export const serviceAccountKeySchema = z.object({
   type: z.literal("service_account"),
   client_email: z.email(),
@@ -114,6 +121,7 @@ export const directCredentialsSchema = z.union([
     auth: z.literal("token"),
     account: account("facebook_marketing"),
     token: secret,
+    pageId,
   }),
   z.strictObject({
     source: z.literal("google_ads"),
@@ -134,9 +142,12 @@ export const directCredentialsSchema = z.union([
 ]);
 export type DirectCredentials = z.output<typeof directCredentialsSchema>;
 
+export const DEFAULT_META_GRAPH_BASE = "https://graph.facebook.com/v27.0";
+
 export const directSettingsSchema = z.object({
   clientId: z.string().nullable().default(null),
   managerId: z.string().nullable().default(null),
+  pageId: z.string().nullable().default(null),
 });
 export type DirectSettings = z.infer<typeof directSettingsSchema>;
 
