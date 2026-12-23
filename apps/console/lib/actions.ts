@@ -474,8 +474,13 @@ function platformTables(result: Readonly<Record<string, unknown>>, meta: { key: 
     const rows = rowsSchema.safeParse(value);
     return rows.success ? [{ name, rows: rows.data.map(scalars) }] : [];
   });
-  const tables = lists.map((list) => tableOf(list.rows, { ...meta, key: `${meta.key}-${list.name}` }));
-  return Object.keys(summary).length > 0 || tables.length === 0 ? [tableOf([summary], meta), ...tables] : tables;
+  const summarized = Object.keys(summary).length > 0 || lists.length === 0;
+  const alone = !summarized && lists.length === 1;
+  const tables = lists.map(({ name, rows }) => {
+    const source = alone ? meta.source : `${meta.source}, ${humanize(name).toLowerCase()}`;
+    return tableOf(rows, { source, key: `${meta.key}-${name}` });
+  });
+  return summarized ? [tableOf([summary], meta), ...tables] : tables;
 }
 
 const EVIDENCE_FLOORS = { identity: 160, text: 128, numeric: 88 } as const;

@@ -1,4 +1,4 @@
-import { LIMITS, type AdAssetKind, type CheckKey, type Proposal } from "@citeladder/core";
+import { LIMITS, preScoreSchema, type AdAssetKind, type CheckKey, type Proposal } from "@citeladder/core";
 import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { Database } from "./connection.ts";
 import type { Actor, DraftScope } from "./ad-drafts.ts";
@@ -67,6 +67,52 @@ function whereTo(adSets: readonly AdSetLaunch[]): string {
   return only === undefined || adSets.length > 1 ? `into ${adSets.length} ad sets` : `into ad set ${only.ad_set}`;
 }
 
+type ScoreRow = {
+  readonly ad: string;
+  readonly ad_set: string;
+  readonly score: number | null;
+  readonly likely: string | null;
+  readonly strength: "solid" | "early sign" | "too little data" | "older score";
+};
+
+type ScoredItem = {
+  readonly headline: string;
+  readonly visual: number;
+  readonly adSetRef: string;
+  readonly adSetName: string | null;
+  readonly scoreBasis: unknown;
+};
+
+function scoreRow(item: ScoredItem): ScoreRow {
+  const basis = preScoreSchema.parse(item.scoreBasis);
+  const named = { ad: `${item.headline}, Visual ${item.visual}`, ad_set: item.adSetName ?? item.adSetRef };
+  switch (basis.kind) {
+    case "graded":
+      return {
+        ...named,
+        score: basis.score,
+        likely: `${basis.low} to ${basis.high}`,
+        strength: basis.strength === "early" ? "early sign" : basis.strength,
+      };
+    case "not_enough_history":
+      return { ...named, score: null, likely: null, strength: "too little data" };
+    case "older_method":
+      return { ...named, score: null, likely: null, strength: "older score" };
+    default: {
+      const unreachable: never = basis;
+      return unreachable;
+    }
+  }
+}
+
+function scoresLine(rows: readonly ScoreRow[]): string {
+  const scores = rows.flatMap(({ score }) => (score === null ? [] : [score]));
+  if (scores.length === 0) return "No ad has a creative score.";
+  const thin = rows.length - scores.length;
+  const unscored = thin === 0 ? "" : ` ${thin} of ${rows.length} ads have no score.`;
+  return `Creative scores run from ${Math.min(...scores)} to ${Math.max(...scores)}, where 50 is this client's usual.${unscored}`;
+}
+
 export function submitAdDraft(db: Database, input: DraftScope & { readonly actor: Actor }): Promise<SubmitResult> {
   return db.transaction(async (tx) => {
     const [draft] = await tx
@@ -82,6 +128,10 @@ export function submitAdDraft(db: Database, input: DraftScope & { readonly actor
         campaignRef: adDraftItems.campaignRef,
         adSetRef: adDraftItems.adSetRef,
         adSetName: adDraftItems.adSetName,
+        headline: adDraftItems.headline,
+        scoreBasis: adDraftItems.scoreBasis,
+        visual: sql<number>`(select count(*)::int from ${adAssets} earlier where earlier.client_id = ${adAssets.clientId}
+          and earlier.draft_id = ${adAssets.draftId} and (earlier.created_at, earlier.id) <= (${adAssets.createdAt}, ${adAssets.id}))`,
         launchable: sql<boolean>`(${adAssets.kind} = 'image' or ${adAssets.coverRef} is not null) and ${adAssets.acceptedAt} is not null and ${adAssets.discardedAt} is null`,
       })
       .from(adDraftItems)
@@ -105,6 +155,7 @@ export function submitAdDraft(db: Database, input: DraftScope & { readonly actor
       draft_id: draft.id,
       ad_sets: adSets,
     };
+    const scores = items.map(scoreRow);
     const [row] = await tx
       .insert(actions)
       .values({
@@ -120,11 +171,18 @@ export function submitAdDraft(db: Database, input: DraftScope & { readonly actor
           {
             source: "meta_ads",
             call: "ad_draft",
-            result: { draft_id: draft.id, ads: items.length, ad_sets: adSets.length, campaigns: campaigns.length },
+            result: {
+              draft_id: draft.id,
+              ads: items.length,
+              ad_sets: adSets.length,
+              campaigns: campaigns.length,
+              creative_scores: scores,
+            },
           },
         ],
         reasoning: [
           "A marketer assembled these ads in the Console and sent them for approval.",
+          scoresLine(scores),
           "The launch stops at the first ad Meta refuses and reports which ads went live.",
         ],
         proposal,

@@ -1,9 +1,11 @@
 import { DEMO_CLIENT_SLUG } from "@citeladder/core";
 import {
   competitorBriefs,
+  creativeHistory,
   creativesData,
   draftChoices,
   listAdDrafts,
+  resultKindOf,
   type AdDraftSummary,
   type CompetitorBriefAction,
 } from "@citeladder/db";
@@ -32,11 +34,13 @@ import Link from "next/link";
 import { SummaryBanner } from "@/components/summary-banner";
 import { DRAFT_STATUS_WORDS, draftTitle } from "@/lib/ad-drafts";
 import { requireClient } from "@/lib/clients";
+import { worksView } from "@/lib/creative-scores";
 import { creativesView, type CreativeCard } from "@/lib/creatives";
 import { database } from "@/lib/db";
 import { DraftBrief } from "./draft-brief";
 import { RunSkillLink } from "@/components/run-skill-link";
 import { NewDraft } from "./new-draft";
+import { WhatWorks } from "./what-works";
 
 export const metadata: Metadata = { title: "Creatives" };
 
@@ -178,12 +182,15 @@ function CompetitorBriefs({
 export default async function CreativesPage({ params }: Readonly<PageProps<"/c/[client]/creatives">>) {
   const client = await requireClient((await params).client);
   const db = database();
-  const [data, briefs, drafts, choices] = await Promise.all([
+  const result = resultKindOf(client.businessModel);
+  const [data, briefs, drafts, choices, history] = await Promise.all([
     creativesData(db, client.id),
     competitorBriefs(db, client.id),
     listAdDrafts(db, client.id),
     draftChoices(db, client.id),
+    creativeHistory(db, { clientId: client.id, timeZone: client.timezone, at: new Date(), result }),
   ]);
+  const works = worksView(history, result);
   const newDraft =
     choices.campaigns.length === 0 ? null : (
       <NewDraft clientId={client.id} campaigns={choices.campaigns} products={choices.products} />
@@ -214,6 +221,7 @@ export default async function CreativesPage({ params }: Readonly<PageProps<"/c/[
       {filled ? (
         <>
           {view.summary === null ? null : <SummaryBanner summary={view.summary} />}
+          {works === null ? null : <WhatWorks view={works} />}
           <div className="grid min-w-0 grid-cols-1 gap-4 min-[900px]:grid-cols-2 xl:grid-cols-3">
             {view.cards.map((card) => (
               <CreativeTile key={card.key} card={card} />
@@ -236,6 +244,7 @@ export default async function CreativesPage({ params }: Readonly<PageProps<"/c/[
               Ads sync brings ad results.
             </EmptyState>
           </Card>
+          {works === null ? null : <WhatWorks view={works} />}
           {draftsCard}
         </>
       )}

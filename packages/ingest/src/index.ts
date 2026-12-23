@@ -10,3 +10,4 @@ export * from "./direct/access.ts";
 export * from "./direct/check.ts";
 export * from "./direct/pull.ts";
 export { SourceAccessError } from "./direct/http.ts";
+export { metaCreativeContent, metaCreativeContentShape, type CreativeContent } from "./meta-creative.ts";

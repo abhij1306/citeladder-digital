@@ -144,13 +144,20 @@ export function adJson(ad: Meta["ads"][number], account: string): Json {
   };
 }
 
+function storySpec({ objectType, title, body, cards }: Meta["creatives"][number]): Json {
+  if (objectType === "VIDEO") return { video_data: { title, message: body } };
+  const attachments = Array.from({ length: cards }, (_, index) => ({ name: `${title} ${index + 1}` }));
+  return { link_data: { name: title, message: body, ...(cards === 0 ? {} : { child_attachments: attachments }) } };
+}
+
 export function creativeJson(creative: Meta["creatives"][number]): Json {
   return {
     id: creative.id,
     name: creative.name,
     object_type: creative.objectType,
     title: creative.title,
-    body: creative.body,
+    ...(creative.objectType === "VIDEO" ? {} : { body: creative.body }),
+    object_story_spec: storySpec(creative),
     thumbnail_url: creative.thumbnailUrl,
   };
 }

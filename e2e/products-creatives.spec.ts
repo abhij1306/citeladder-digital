@@ -140,6 +140,11 @@ test.describe("Products and Creatives on the demo client", () => {
     await expect(
       card(page, "AC blanket, sleep in the cold").getByRole("link", { name: /Brief new AC blanket/ }),
     ).toBeVisible();
+    const works = page.getByRole("region", { name: "Scores by format, angle and offer" });
+    await expect(works.getByRole("row").filter({ hasText: "VideoFormat" })).toContainText("Does better");
+    await expect(works.getByRole("row").filter({ hasText: "GiftingAngle" })).toContainText("Too little data");
+    await page.getByText("How scores work").click();
+    await expect(page.getByText("50 is this client's usual.")).toBeVisible();
     await expect(card(page, "Bed cover flat lay, 6 colours")).toContainText(/Fresh[\s\S]*1\.4% → 1\.7%/);
     await expectNoAxeViolations(page);
     await page.screenshot({ path: `${shots}/creatives-light.png`, fullPage: true });

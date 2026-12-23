@@ -7,6 +7,7 @@ export const {
   campaigns,
   adDaily,
   creatives,
+  creativeAds,
   creativeDaily,
   orderAttribution,
   contacts,
