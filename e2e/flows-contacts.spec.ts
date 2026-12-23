@@ -7,7 +7,7 @@ const flow = `/c/${demo}/flows/${encodeURIComponent("abandoned_checkout:checkout
 
 async function signIn(page: Page) {
   await page.goto("/");
-  await page.getByRole("button", { name: /Cube27 Admin/ }).click();
+  await page.getByRole("button", { name: /Demo Admin/ }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
 }
 
@@ -164,7 +164,7 @@ test.describe("contacts and segments on the demo client", () => {
         .filter({ hasText: `segment:${demo}:Pune buyers` })
         .filter({ hasText: "segment.create" })
         .first(),
-    ).toContainText("admin@cube27.local");
+    ).toContainText("admin@example.com");
   });
 
   test("renders in dark mode and at phone width without sideways scroll", async ({ page }) => {

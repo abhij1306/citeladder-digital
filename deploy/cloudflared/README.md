@@ -19,7 +19,7 @@ every public hostname to Caddy, which routes by subdomain (`deploy/caddy/Caddyfi
 | `social.<domain>` | Postiz |
 | `flows.<domain>` | n8n |
 | `bi.<domain>` | Metabase |
-| `mcp.<domain>` | actions-mcp (`/actions/mcp`) and warehouse-mcp (`/warehouse/mcp`) for Claude Managed Agents |
+| `mcp.<domain>` | actions-mcp (`/actions/mcp`) and warehouse-mcp (`/warehouse/mcp`) for the hosted agents |
 | `status.<domain>` | Uptime Kuma (admin: ENGINE_ADMIN_USER; monitors from `deploy/monitoring/provision.sh`) |
 
 Only the sites of the engines you installed (`--engines`) need a hostname. `*.crm.<domain>` is
@@ -29,8 +29,8 @@ covers it (Advanced Certificate Manager), because Universal SSL covers one level
 ## Access policies
 
 Create one self-hosted Access application per hostname above (or one application listing all of
-them) with an **Allow** policy for Cube27 staff: the Google Workspace identity provider limited to
-the Cube27 domain, or email one-time PIN limited to `@cube27` addresses. Session duration 24h.
+them) with an **Allow** policy for your staff: the Google Workspace identity provider limited to
+your domain, or email one-time PIN limited to your team's addresses. Session duration 24h.
 
 Copy the Console application's **AUD tag** into `CF_ACCESS_AUD` and the team domain
 (`<team>.cloudflareaccess.com`) into `CF_ACCESS_TEAM_DOMAIN`; the Console validates the Access JWT
@@ -43,7 +43,7 @@ Access application with the path set, so the specific path wins over the hostnam
 | --- | --- | --- |
 | `flows.<domain>` | `/webhook/*` | Shopify and WhatsApp delivery webhooks into n8n flows |
 | `wa.<domain>` | `/webhooks/whatsapp/*` | Meta WhatsApp Cloud API webhooks into Chatwoot |
-| `mcp.<domain>` | `/actions/mcp`, `/warehouse/mcp` | Claude Managed Agents call the MCP servers from Anthropic's network |
+| `mcp.<domain>` | `/actions/mcp`, `/warehouse/mcp` | Hosted agents call the MCP servers from the model provider's network |
 
 Every other path on every hostname stays behind the Allow policy. Webhook senders are verified before
 anything acts on them: Caddy sends `flows.<domain>/webhook/*` to the worker's gate, which checks the

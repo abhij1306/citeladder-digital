@@ -1,6 +1,6 @@
 # Operator guide
 
-A runbook for the Cube27 admin who runs CiteLadder Digital in production. Install and first steps are in [`HANDOVER.md`](HANDOVER.md). Limits are in [`known-limits.md`](known-limits.md).
+A runbook for the admin who runs CiteLadder Digital in production. Install and first steps are in [`HANDOVER.md`](HANDOVER.md). Limits are in [`known-limits.md`](known-limits.md).
 
 Conventions:
 
@@ -127,7 +127,7 @@ Agents read both through the platform MCP gateway (`https://mcp.<domain>/platfor
 - Listmonk sends through the SMTP server from install (`SMTP_*`). To change it, edit `.env` and re-run `sudo deploy/install.sh`. Add the connection with the client's list id.
 - Postiz: in `https://social.<domain>`, open the client's organisation and connect Instagram and Pinterest there (OAuth in the Postiz UI). Add the connection with the organisation id.
 
-### Claude (agent runtime)
+### Agent runtime
 
 Set `ANTHROPIC_API_KEY` in `.env` and run `sudo deploy/install.sh` (it switches `AGENT_RUNTIME` to `managed` and sets the public MCP URLs when a tunnel exists). Optional: `AGENT_MODEL`, `AGENT_MAX_RUN_SECONDS`, `AGENT_USD_PER_MILLION_TOKENS_CAP`, `INR_PER_USD`. Then run the live eval once from a checkout with the same key: `AGENT_RUNTIME=managed pnpm --filter @citeladder/agents eval -- --live`. It needs public URLs for the MCP servers and the mock server (`docs/03-ai-layer.md`, "Check files and scenarios (as built)"). Record the result in `docs/eval-report.md`.
 

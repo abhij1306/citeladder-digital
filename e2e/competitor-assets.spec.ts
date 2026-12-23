@@ -6,7 +6,7 @@ const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47];
 
 async function signIn(page: Page) {
   await page.goto("/");
-  await page.getByRole("button", { name: /Cube27 Admin/ }).click();
+  await page.getByRole("button", { name: /Demo Admin/ }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
 }
 

@@ -10,8 +10,8 @@
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
     "db:generate": "drizzle-kit generate && drizzle-kit generate --config drizzle.clean.config.ts",
-    "db:migrate": "node src/bin/migrate.ts",
-    "db:seed": "node src/bin/seed.ts"
+    "db:migrate": "node --env-file-if-exists=../../.env src/bin/migrate.ts",
+    "db:seed": "node --env-file-if-exists=../../.env src/bin/seed.ts"
   },
   "dependencies": {
     "@citeladder/core": "workspace:*",

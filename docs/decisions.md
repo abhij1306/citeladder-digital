@@ -14,7 +14,7 @@ Current decisions only, one line each. Detailed rules live in the numbered docs,
 | 2026-12-04 | `pnpm gate <id>` runs the plan's Gate cell when it is one backticked command; prose gates need a command in `scripts/gates.json` | Gates stay in one table | — |
 | 2026-12-04 | Jobs and schedules in `services/worker` (BullMQ); n8n only for customer flows; schedules run in `Asia/Kolkata` for every client | Testable TypeScript; client zones are for display and periods | Move schedules to n8n; pass client zones |
 | 2026-12-04 | One UI: daily work in the Console; engine UIs only by deep link (no iframes); Metabase internal only; no self-hosted PostHog | Single place to work | — |
-| 2026-12-04 | Client is the data fiduciary, Cube27 the processor; agents see only hashed `contact_key` | `docs/08-security.md` | — |
+| 2026-12-04 | Client is the data fiduciary, the agency the processor; agents see only hashed `contact_key` | `docs/08-security.md` | — |
 | 2026-12-04 | Postgres 16 + Drizzle (`postgres.js`); core migrations in `packages/db/migrations`; clean tables defined once (`cleanTables`) and applied per client from the `c_template` DDL | One schema source | — |
 | 2026-12-04 | Creating a client creates `raw_<client>`, `c_<client>`, role `agent_ro_<client>` and default checks; archiving sets inactive and disables checks, deleting nothing | Isolation; reversible archive | Manual offboarding |
 | 2026-12-04 | Views are SQL files in `packages/db/views/`, recreated on every apply; counted orders exclude cancelled, refunded and voided; period views take client-local dates with an exclusive end | One rule for every screen | — |
@@ -24,7 +24,7 @@ Current decisions only, one line each. Detailed rules live in the numbered docs,
 | 2026-12-04 | Action `proposal` is a zod discriminated union with per-type executors; evidence a union on `source`; references use `platform:id` | Exhaustive validation | — |
 | 2026-12-04 | Agents reach MCP servers with a per-run HMAC token (`MCP_RUN_TOKEN_SECRET`); the client comes only from the token | Isolation without per-agent credentials | — |
 | 2026-12-04 | warehouse-mcp runs each query read-only as `agent_ro_<client>` with a 30 s timeout and a 5,000-row cap; `set_config` revoked from `PUBLIC` | Agents cannot leave their schema | — |
-| 2026-12-04 | Production runtime is Claude Managed Agents (`ManagedAgentsRuntime`); `AgentSdkRuntime` not built (`AGENT_RUNTIME=sdk` refused); FakeRuntime in CI; list-cost cap per session | Managed Agents covers the contract | Build `AgentSdkRuntime` |
+| 2026-12-04 | Production runtime is the model provider's hosted agents API (`ManagedAgentsRuntime`); `AgentSdkRuntime` not built (`AGENT_RUNTIME=sdk` refused); FakeRuntime in CI; list-cost cap per session | Managed Agents covers the contract | Build `AgentSdkRuntime` |
 | 2026-12-04 | Fake eval also checks that evidence matches real tool results and measurement queries run; the eval report is assembled by hand from stdout | Keeps scripted scenarios honest | — |
 | 2026-12-04 | Adapter writes re-read state first and return `applied`, `unchanged`, `drifted` or `refused`; idempotency keys `action:<id>:<step>`; nothing is undone without a new approved Action | Approval means the state the marketer saw | — |
 | 2026-12-04 | Consent: newest wins across writers; WhatsApp and email sends need stored consent; messaging Actions execute only within 90 minutes of `send_at` | Consent at delivery time | — |

@@ -161,9 +161,9 @@ write_settings() {
   [[ "$(env_get "$env_file" ADMIN_EMAIL)" =~ ^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$ ]] ||
     die "invalid admin email: $(env_get "$env_file" ADMIN_EMAIL)"
   ask CLOUDFLARE_TUNNEL_TOKEN "Cloudflare Tunnel token (empty: no tunnel)" secret
-  ask CF_ACCESS_TEAM_DOMAIN "Cloudflare Access team domain, e.g. cube27.cloudflareaccess.com" optional
+  ask CF_ACCESS_TEAM_DOMAIN "Cloudflare Access team domain, e.g. your-team.cloudflareaccess.com" optional
   ask CF_ACCESS_AUD "Cloudflare Access application AUD tag" optional
-  ask ANTHROPIC_API_KEY "Anthropic API key (empty: fake agent runtime)" secret
+  ask ANTHROPIC_API_KEY "Model provider API key, ANTHROPIC_API_KEY (empty: fake agent runtime)" secret
   ask SMTP_HOST "SMTP host for Listmonk" optional
   ask SMTP_PORT "SMTP port" optional
   ask SMTP_USERNAME "SMTP user name" optional

@@ -1,6 +1,6 @@
 # 08 — Security, privacy and consent
 
-Cube27 processes client customers' data on the client's behalf: the client is the data fiduciary, Cube27 the processor under India's DPDP Act 2023. The DPDP Rules were notified on 14 November 2025 with phased compliance; notice, consent and security duties apply from 13 May 2027. Build to them now.
+The agency running this tool processes client customers' data on the client's behalf: the client is the data fiduciary, the agency the processor under India's DPDP Act 2023. The DPDP Rules were notified on 14 November 2025 with phased compliance; notice, consent and security duties apply from 13 May 2027. Build to them now.
 
 ## Requirements
 

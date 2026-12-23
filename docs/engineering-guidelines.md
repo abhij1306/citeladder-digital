@@ -1,6 +1,6 @@
 # Engineering guidelines
 
-Read before changing code. Each rule is a failure mode that has repeated in Cube27's other products; the check says how a builder or the reviewer catches it. When a failure repeats in this repo, sharpen the entry here in the same PR. Do not write history into briefs.
+Read before changing code. Each rule is a failure mode that has repeated in earlier products; the check says how a builder or the reviewer catches it. When a failure repeats in this repo, sharpen the entry here in the same PR. Do not write history into briefs.
 
 ## Code taste (enforced)
 
