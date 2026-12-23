@@ -30,6 +30,7 @@ import { NO_CRM_SOCIAL } from "../crm-social.ts";
 import { seedDemoCompetitors } from "../demo/competitors.ts";
 import { seedDemoCreators } from "../demo/creators.ts";
 import { seedDemoGoals } from "../demo/goals.ts";
+import { seedDemoPlan } from "../demo/plan.ts";
 import { seedDemoMarketplaces } from "../demo/marketplaces.ts";
 import { MISSING_CLIENT, runJob, type JobDeps, type JobName, type WriterSources } from "../jobs.ts";
 import { NO_PROBE } from "../writers/connections.ts";
@@ -256,9 +257,11 @@ async function seedDemo(deps: JobDeps) {
   const competitors = await seedDemoCompetitors(stores, { clientId: DEMO_CLIENT_SLUG, data: demoCompetitorData() });
   const creators = await seedDemoCreators(stores, { clientId: DEMO_CLIENT_SLUG, now: deps.now() });
   const goals = await seedDemoGoals(db, DEMO_CLIENT_SLUG);
+  const plan = await seedDemoPlan(db, DEMO_CLIENT_SLUG);
   logger.info("demo client data and agent runs loaded", {
     clientId: DEMO_CLIENT_SLUG,
     goals,
+    plan,
     ...competitors,
     ...creators,
     marketplaceOrders: marketplaces.orders,

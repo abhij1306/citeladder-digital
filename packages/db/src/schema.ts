@@ -31,6 +31,7 @@ import {
   IMPACT_KINDS,
   LIMITS,
   OPEN_ACTION_STATUSES,
+  PLAN_STATUSES,
   PRIORITIES,
   PULL_STATES,
   OPEN_SKILL_RUN_STATUSES,
@@ -769,5 +770,51 @@ export const goals = core.table(
     check("goals_metric", oneOf(t.metric, GOAL_METRICS)),
     check("goals_value_positive", sql.raw(`"value" > 0`)),
     check("goals_month_first_day", sql.raw(`extract(day from "month") = 1`)),
+  ],
+);
+
+export const planItems = core.table(
+  "plan_items",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    clientId: text("client_id")
+      .notNull()
+      .references(() => clients.id),
+    actionId: uuid("action_id"),
+    title: text("title"),
+    status: text("status", { enum: PLAN_STATUSES }),
+    outcome: text("outcome"),
+    why: text("why"),
+    metric: text("metric", { enum: GOAL_METRICS }),
+    dueOn: date("due_on").notNull(),
+    createdBy: uuid("created_by")
+      .notNull()
+      .references(() => users.id),
+    createdAt: createdAt(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    foreignKey({
+      name: "plan_items_action_fk",
+      columns: [t.clientId, t.actionId],
+      foreignColumns: [actions.clientId, actions.id],
+    }),
+    unique("plan_items_client_action").on(t.clientId, t.actionId),
+    index("plan_items_client_due").on(t.clientId, t.dueOn),
+    check("plan_items_status", oneOf(t.status, PLAN_STATUSES)),
+    check("plan_items_metric", oneOf(t.metric, GOAL_METRICS)),
+    check(
+      "plan_items_action_or_work",
+      sql.raw(
+        `("action_id" is not null and "title" is null and "status" is null and "outcome" is null) or ("action_id" is null and "title" is not null and "status" is not null)`,
+      ),
+    ),
+    check("plan_items_title_length", sql.raw(`char_length("title") between 1 and ${LIMITS.actionTitleChars}`)),
+    check(
+      "plan_items_text_length",
+      sql.raw(
+        `(char_length("why") <= ${LIMITS.planTextChars}) is not false and (char_length("outcome") <= ${LIMITS.planTextChars}) is not false`,
+      ),
+    ),
   ],
 );
