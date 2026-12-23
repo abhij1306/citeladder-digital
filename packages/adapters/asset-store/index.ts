@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { assetContentType, assetExtension, LIMITS, type AssetContentType } from "@citeladder/core";
@@ -15,6 +15,7 @@ export type AssetStore = {
   readonly kind: "s3" | "local";
   readonly put: (key: string, asset: StoredAsset) => Promise<void>;
   readonly get: (key: string) => Promise<StoredAsset | null>;
+  readonly has: (key: string) => Promise<boolean>;
 };
 
 export class AssetKeyError extends Error {
@@ -100,6 +101,15 @@ export function localAssetStore(root: string): AssetStore {
         throw error;
       }
     },
+    has: async (key) => {
+      checked(key);
+      try {
+        return (await stat(join(root, key))).isFile();
+      } catch (error) {
+        if (isMissingFile(error)) return false;
+        throw error;
+      }
+    },
   };
 }
 
@@ -114,7 +124,7 @@ export type S3StoreConfig = {
 };
 
 export function s3AssetStore(cfg: S3StoreConfig): AssetStore {
-  const send = (method: "GET" | "PUT", key: string, body?: Uint8Array) => {
+  const send = (method: "GET" | "HEAD" | "PUT", key: string, body?: Uint8Array) => {
     const url = new URL(`${trimSlashes(cfg.endpoint)}/${cfg.bucket}/${cfg.prefix}/${key}`);
     const headers: Record<string, string> = {
       "x-amz-content-sha256": sha256Hex(body ?? ""),
@@ -141,6 +151,13 @@ export function s3AssetStore(cfg: S3StoreConfig): AssetStore {
       if (response.status === 404) return null;
       if (!response.ok) throw new Error(`asset store GET answered ${response.status}`);
       return { body: new Uint8Array(await response.arrayBuffer()), contentType };
+    },
+    has: async (key) => {
+      checked(key);
+      const response = await send("HEAD", key);
+      if (response.status === 404) return false;
+      if (!response.ok) throw new Error(`asset store HEAD answered ${response.status}`);
+      return true;
     },
   };
 }

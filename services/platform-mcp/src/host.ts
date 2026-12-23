@@ -12,7 +12,7 @@ import {
 } from "@citeladder/core";
 import { toolError, toolResult, type RunContext } from "@citeladder/mcp-host";
 import type { CallToolResult, McpServer } from "@modelcontextprotocol/server";
-import type { GoogleTokens } from "./google-oauth.ts";
+import type { GoogleTokens } from "@citeladder/adapters/google-oauth";
 import type { Settings, SettingsSource } from "./settings.ts";
 
 export type Access<T> =

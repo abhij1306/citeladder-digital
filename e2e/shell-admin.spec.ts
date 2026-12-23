@@ -162,6 +162,7 @@ test("every sidebar link opens its built screen and an unknown address is not fo
     `/c/${demo.id}/skills`,
     `/c/${demo.id}/revenue`,
     `/c/${demo.id}/products`,
+    `/c/${demo.id}/conversion`,
     `/c/${demo.id}/marketplaces`,
     `/c/${demo.id}/creatives`,
     `/c/${demo.id}/competitor-ads`,
@@ -170,6 +171,7 @@ test("every sidebar link opens its built screen and an unknown address is not fo
     `/c/${demo.id}/contacts`,
     `/c/${demo.id}/creators`,
     `/c/${demo.id}/settings`,
+    "/clients",
     "/admin",
   ]);
   for (const section of sections) {

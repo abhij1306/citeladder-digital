@@ -17,8 +17,10 @@ const SCREENS: readonly Screen[] = [
   { name: "flows", path: `/c/${DEMO}/flows`, title: "Flows" },
   { name: "flow", path: `/c/${DEMO}/flows/${FLOW}`, title: "Abandoned checkout" },
   { name: "contacts", path: `/c/${DEMO}/contacts`, title: "Contacts and segments" },
+  { name: "conversion", path: `/c/${DEMO}/conversion?period=2026-11`, title: "Landing pages" },
   { name: "creators", path: `/c/${DEMO}/creators`, title: "Creators" },
   { name: "settings", path: `/c/${DEMO}/settings`, title: "Connections and agents" },
+  { name: "clients", path: "/clients", title: "All clients" },
   { name: "admin", path: "/admin", title: "Admin" },
 ];
 

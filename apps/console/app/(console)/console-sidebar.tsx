@@ -20,7 +20,9 @@ import {
 import type { LucideIcon } from "lucide-react";
 import {
   Binoculars,
+  Building2,
   Clapperboard,
+  Funnel,
   House,
   Image,
   Megaphone,
@@ -75,6 +77,7 @@ const groups: readonly { readonly label: string; readonly sections: readonly Sec
     sections: [
       { kind: "page", path: "revenue", label: "Revenue truth", icon: Receipt },
       { kind: "page", path: "products", label: "Products", icon: Package },
+      { kind: "page", path: "conversion", label: "Landing pages", icon: Funnel },
       { kind: "page", path: "marketplaces", label: "Marketplaces", icon: Store },
       { kind: "page", path: "leads", label: "Leads", icon: UserPlus },
       { kind: "page", path: "creatives", label: "Creatives", icon: Image },
@@ -98,6 +101,7 @@ const DATED_PATHS: ReadonlySet<string> = new Set([
   "",
   "revenue",
   "products",
+  "conversion",
   "marketplaces",
   "leads",
   "campaigns",
@@ -241,8 +245,15 @@ export function ConsoleSidebar({ clients, user, mode, theme }: Readonly<ConsoleS
             ))}
           </>
         )}
-        {user.role === "admin" ? (
-          <SidebarGroup>
+        <SidebarGroup>
+          <SidebarItem
+            as={Link}
+            href={period === null ? "/clients" : `/clients?${new URLSearchParams({ period })}`}
+            icon={Building2}
+            label="All clients"
+            current={pathname === "/clients"}
+          />
+          {user.role === "admin" ? (
             <SidebarItem
               as={Link}
               href="/admin"
@@ -250,8 +261,8 @@ export function ConsoleSidebar({ clients, user, mode, theme }: Readonly<ConsoleS
               label="Admin"
               current={pathname.startsWith("/admin")}
             />
-          </SidebarGroup>
-        ) : null}
+          ) : null}
+        </SidebarGroup>
       </SidebarNav>
       <div className="mt-auto">
         <UserMenu user={user} mode={mode} theme={theme} />

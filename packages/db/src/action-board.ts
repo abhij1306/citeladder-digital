@@ -156,8 +156,9 @@ function campaignRefs(proposal: z.output<typeof proposalSchema>): string[] {
     case "bid_change":
       return [proposal.target];
     case "add_negative":
-    case "launch_ads":
       return [proposal.campaign];
+    case "launch_ads":
+      return [...new Set(proposal.ad_sets.map((adSet) => adSet.campaign))];
     default:
       return [];
   }
