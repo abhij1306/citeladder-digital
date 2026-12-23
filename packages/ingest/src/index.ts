@@ -6,3 +6,7 @@ export * from "./env.ts";
 export * from "./fixture.ts";
 export * from "./ingestor.ts";
 export * from "./raw.ts";
+export * from "./direct/access.ts";
+export * from "./direct/check.ts";
+export * from "./direct/pull.ts";
+export { SourceAccessError } from "./direct/http.ts";

@@ -29,6 +29,7 @@ Flow attribution matches by offer code or UTM within 7 days of a send day, not p
 - **Connection checks** for GA4 and WhatsApp use warehouse freshness; nothing writes `ai_referrals_daily` yet, so a GA4 connection shows Needs attention until a GA4 reader exists. Shopify and Google Ads also use freshness, so a store with no orders for 3 days shows Needs attention.
 - **Price mismatches:** "not measured" until the `audit_feed` job writes `feed_issues` for a real feed.
 - **Competitor ads:** API pulls store no asset files (the Ad Library returns snapshot links, not media). Tagging re-runs on ads with empty tags. The screen's as-of date and the worker's as-of date are not aligned. `creatives.first_seen` is not filled.
+- **Direct pulls** (Shopify, Meta, Google Ads) were tested against the mock server only, built from the platforms' documentation. No real store or ad account has been read yet. Compare the first real load of each platform with the platform's own reports. Only INR accounts are accepted. Shopify test orders are skipped.
 - The Airbyte path (`INGEST_MODE=airbyte`) was tested against recorded API shapes only. Watch the first real sync of each client in the worker logs.
 
 ## Console features deferred

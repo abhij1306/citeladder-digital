@@ -28,6 +28,7 @@ import { executionTargetsFromEnv, NO_TARGETS, type ExecutionTargetSource } from 
 import type { AgentDeps } from "../agents/run.ts";
 import { NO_CRM_SOCIAL } from "../crm-social.ts";
 import { seedDemoCompetitors } from "../demo/competitors.ts";
+import { seedDemoCreators } from "../demo/creators.ts";
 import { seedDemoMarketplaces } from "../demo/marketplaces.ts";
 import { MISSING_CLIENT, runJob, type JobDeps, type JobName, type WriterSources } from "../jobs.ts";
 import { NO_PROBE } from "../writers/connections.ts";
@@ -155,6 +156,7 @@ function seedDeps(agents: AgentDeps, options: SeedOptions & { readonly writers: 
     db,
     ingestor: createFixtureIngestor(db, streamsFor),
     tracking: { kind: "fixture" },
+    direct: null,
     agents,
     tagger: rulesTagger,
     engineFixtures: fixtureFor,
@@ -249,13 +251,13 @@ async function seedDemo(deps: JobDeps) {
     data: generateMarketplaceDemo(),
   });
   await runSeedJobs(deps, CHECK_JOBS);
-  const competitors = await seedDemoCompetitors(
-    { db, assets: assetStoreFromEnv(process.env, fetch) },
-    { clientId: DEMO_CLIENT_SLUG, data: demoCompetitorData() },
-  );
+  const stores = { db, assets: assetStoreFromEnv(process.env, fetch) };
+  const competitors = await seedDemoCompetitors(stores, { clientId: DEMO_CLIENT_SLUG, data: demoCompetitorData() });
+  const creators = await seedDemoCreators(stores, { clientId: DEMO_CLIENT_SLUG, now: deps.now() });
   logger.info("demo client data and agent runs loaded", {
     clientId: DEMO_CLIENT_SLUG,
     ...competitors,
+    ...creators,
     marketplaceOrders: marketplaces.orders,
   });
 }

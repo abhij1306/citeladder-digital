@@ -31,14 +31,18 @@ export class AssetTooLargeError extends Error {
   }
 }
 
+function assetKey(folder: string, input: { readonly id: string; readonly contentType: AssetContentType }): string {
+  const key = `${folder}/${input.id}.${assetExtension(input.contentType) ?? ""}`;
+  if (assetContentType(key) !== input.contentType) throw new AssetKeyError(key);
+  return key;
+}
+
 export function competitorAssetKey(input: {
   readonly clientId: string;
   readonly adId: string;
   readonly contentType: AssetContentType;
 }): string {
-  const key = `competitor-ads/${input.clientId}/${input.adId}.${assetExtension(input.contentType) ?? ""}`;
-  if (assetContentType(key) !== input.contentType) throw new AssetKeyError(key);
-  return key;
+  return assetKey(`competitor-ads/${input.clientId}`, { id: input.adId, contentType: input.contentType });
 }
 
 export function adAssetKey(input: {
@@ -46,9 +50,15 @@ export function adAssetKey(input: {
   readonly assetId: string;
   readonly contentType: AssetContentType;
 }): string {
-  const key = `ad-assets/${input.clientId}/${input.assetId}.${assetExtension(input.contentType) ?? ""}`;
-  if (assetContentType(key) !== input.contentType) throw new AssetKeyError(key);
-  return key;
+  return assetKey(`ad-assets/${input.clientId}`, { id: input.assetId, contentType: input.contentType });
+}
+
+export function creatorAssetKey(input: {
+  readonly clientId: string;
+  readonly fileId: string;
+  readonly contentType: AssetContentType;
+}): string {
+  return assetKey(`creator-content/${input.clientId}`, { id: input.fileId, contentType: input.contentType });
 }
 
 function checked(key: string, asset?: StoredAsset): AssetContentType {
