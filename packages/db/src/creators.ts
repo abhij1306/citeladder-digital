@@ -30,16 +30,37 @@ type Tx = Parameters<Parameters<Database["transaction"]>[0]>[0];
 type Scope = { readonly clientId: string; readonly actor: Actor };
 
 export type Saved =
-  { readonly kind: "saved"; readonly id: string } | { readonly kind: "not_found" } | { readonly kind: "duplicate" };
+  | { readonly kind: "saved"; readonly id: string }
+  | { readonly kind: "not_found" }
+  | { readonly kind: "duplicate" }
+  | { readonly kind: "full"; readonly limit: number };
 
 const UNIQUE_VIOLATION = "23505";
 const FOREIGN_KEY_VIOLATION = "23503";
+
+class FullListError extends Error {
+  readonly limit: number;
+
+  constructor(limit: number) {
+    super(`the list already holds ${limit} rows`);
+    this.name = "FullListError";
+    this.limit = limit;
+  }
+}
+
+type ClientList = typeof creators | typeof creatorCampaigns | typeof creatorBookings | typeof creatorDeliverables;
+
+async function keepWhole(tx: Tx, list: ClientList, at: { readonly clientId: string; readonly limit: number }) {
+  const rows = await tx.$count(list, eq(list.clientId, at.clientId));
+  if (rows >= at.limit) throw new FullListError(at.limit);
+}
 
 async function saving(write: Promise<string | null>): Promise<Saved> {
   try {
     const id = await write;
     return id === null ? { kind: "not_found" } : { kind: "saved", id };
   } catch (error) {
+    if (error instanceof FullListError) return { kind: "full", limit: error.limit };
     const code = pgErrorCode(error);
     if (code === UNIQUE_VIOLATION) return { kind: "duplicate" };
     if (code === FOREIGN_KEY_VIOLATION) return { kind: "not_found" };
@@ -62,6 +83,7 @@ async function record(tx: Tx, scope: Scope, entry: AuditRow): Promise<string> {
 export function createCreator(db: Database, input: Scope & { readonly creator: NewCreator }): Promise<Saved> {
   return saving(
     db.transaction(async (tx) => {
+      await keepWhole(tx, creators, { clientId: input.clientId, limit: LIMITS.creatorRows });
       const [row] = await tx
         .insert(creators)
         .values({ ...input.creator, clientId: input.clientId, createdBy: input.actor.id })
@@ -133,6 +155,7 @@ export function createCreatorCampaign(
   const { campaign } = input;
   return saving(
     db.transaction(async (tx) => {
+      await keepWhole(tx, creatorCampaigns, { clientId: input.clientId, limit: LIMITS.creatorRows });
       const [row] = await tx
         .insert(creatorCampaigns)
         .values({
@@ -166,6 +189,7 @@ export function bookCreator(
 ): Promise<Saved> {
   return saving(
     db.transaction(async (tx) => {
+      await keepWhole(tx, creatorBookings, { clientId: input.clientId, limit: LIMITS.creatorDeliverableRows });
       const [active] = await tx
         .select({ id: creators.id })
         .from(creators)
@@ -214,6 +238,7 @@ export function addDeliverable(
 ): Promise<Saved> {
   return saving(
     db.transaction(async (tx) => {
+      await keepWhole(tx, creatorDeliverables, { clientId: input.clientId, limit: LIMITS.creatorDeliverableRows });
       const [row] = await tx
         .insert(creatorDeliverables)
         .values({

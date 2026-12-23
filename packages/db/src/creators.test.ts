@@ -1,4 +1,5 @@
-import type { BookingTerms, DeliverableChange } from "@citeladder/core";
+import { LIMITS, type BookingTerms, type DeliverableChange } from "@citeladder/core";
+import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Actor } from "./ad-drafts.ts";
 import { createClient } from "./clients.ts";
@@ -17,6 +18,7 @@ import {
   submitDeliverableFile,
   type Saved,
 } from "./creators.ts";
+import { creators } from "./creator-schema.ts";
 import { users } from "./schema.ts";
 import { secretBox } from "./secrets.ts";
 import { createTestDatabase, pgErrorCode, testDatabaseUrl, type TestDatabase } from "./test-database.ts";
@@ -89,6 +91,21 @@ describe.skipIf(adminUrl === undefined)("creator campaigns", () => {
     });
     expect(again).toEqual({ kind: "duplicate" });
     expect(await creator(clientB, "Handle.One")).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it("refuses a creator past the list limit, so lists and totals are never cut short", async () => {
+    const clientId = `${database.prefix}_b`;
+    const held = await database.db.$count(creators, eq(creators.clientId, clientId));
+    await database.db.execute(sql`
+      insert into core.creators (client_id, name, platform, handle, created_by)
+      select ${clientId}, 'Bulk', 'youtube', 'bulk' || n, ${actor.id}::uuid
+      from generate_series(1, ${LIMITS.creatorRows - held}::int) n`);
+    const refused = await createCreator(database.db, {
+      ...by(clientId),
+      creator: { name: "One more", platform: "x", handle: "one.more", followers: null, niche: null },
+    });
+    expect(refused).toEqual({ kind: "full", limit: LIMITS.creatorRows });
+    await database.db.delete(creators).where(eq(creators.name, "Bulk"));
   });
 
   it("stores contact details sealed, audits each view and erases them when the creator is archived", async () => {
