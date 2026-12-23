@@ -1,5 +1,5 @@
 import { NO_WAIT } from "@citeladder/adapters/kit/testing";
-import { clientSecretName, createLogger, directCredentialsSchema } from "@citeladder/core";
+import { clientEnvName, createLogger, directCredentialsSchema } from "@citeladder/core";
 import {
   createClient,
   directSource,
@@ -88,7 +88,10 @@ describe.skipIf(adminUrl === undefined)("targets of an account connected in the 
       const clientId = `${database.prefix}_t`;
       const box = secretBox("test-only-app-encryption-key-0123456789");
       await createClient(database.db, { client: { slug: clientId, name: "Targets" }, actor: "test" });
-      const env = { NODE_ENV: "test", [clientSecretName("META_PAGE_ID", clientId)]: "555" } as const;
+      const env = {
+        NODE_ENV: "test",
+        [clientEnvName({ prefix: "META_PAGE_ID", clientSlug: clientId })]: "555",
+      } as const;
       const source = connectedTargets(database.db, { env, box, settings });
       const meta = async () => (await source({ ...SCOPE, clientId })).meta;
       expect((await meta()).kind).toBe("not_configured");

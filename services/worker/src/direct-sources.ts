@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import {
   describeError,
   directSourceJobSchema,
@@ -148,7 +149,9 @@ export async function pullSource(
   const refusal = refusalFor(deps, job);
   const row = await directSource(deps.db, job);
   if (deps.direct === null || row === null || refusal !== null) return { skipped: refusal ?? "not connected" };
-  const refresh = () => deps.enqueue("refresh", { clientId, after: run.id, rematchAll: false });
+  const refresh = (after: string) => deps.enqueue("refresh", { clientId, after, rematchAll: false });
+  let saved = 0;
+  const refreshSaved = () => (saved > 0 ? refresh([run.id, "partial", randomUUID()].join("-")) : Promise.resolve());
   const { access } = deps.direct;
   try {
     const outcome = await pullDirectSource(access, {
@@ -156,9 +159,16 @@ export async function pullSource(
       source,
       holder: run.id,
       timeZone: await clientTimeZone(deps.db, clientId),
+      onAdded: (added) => {
+        saved += added;
+      },
     });
-    if (outcome.kind === "skipped") return { skipped: outcome.reason };
-    if (outcome.added > 0 || run.retried) await refresh();
+    if (outcome.kind === "skipped") {
+      await refreshSaved();
+      return { skipped: outcome.reason };
+    }
+    if (outcome.added > 0 || run.retried) await refresh(run.id);
+    saved = 0;
     if (outcome.kind === "done") {
       await recordState(deps, row, { error: null, syncedAt: deps.now() });
       return { added: outcome.added };
@@ -166,9 +176,10 @@ export async function pullSource(
     if (job.part + 1 >= LIMITS.directPullContinuations) {
       throw new UnrecoverableError(`${SOURCE_NAMES[source]} is still loading after ${job.part + 1} parts`);
     }
-    await deps.followUp(pullFollowUp({ ...job, part: job.part + 1 }, Math.min(outcome.waitMs, HOUR_MS)));
+    await deps.followUp(pullFollowUp({ ...job, part: job.part + 1 }, outcome.waitMs));
     return { added: outcome.added, next: job.part + 1 };
   } catch (error) {
+    await refreshSaved();
     const refused = error instanceof SourceAccessError;
     if (refused || run.retried) await recordState(deps, row, { error: describeError(error), syncedAt: null });
     throw refused ? new UnrecoverableError(describeError(error)) : error;

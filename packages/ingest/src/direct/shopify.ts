@@ -19,6 +19,7 @@ const THROTTLE_TRIES = 6;
 const THROTTLE_WAIT_MS = 2_000;
 const TOKEN_MARGIN_MS = 5 * MINUTE_MS;
 const INNER_PAGE = 250;
+const REFUNDS_SHOWN = 10;
 
 const tokenSchema = z.object({
   access_token: z.string().min(1),
@@ -212,6 +213,15 @@ const orderSchema = z.object({
 });
 type Order = z.infer<typeof orderSchema>;
 
+const ALL_REFUNDS_QUERY = `query AllRefunds($id: ID!) {
+  node(id: $id) {
+    ... on Order {
+      refunds(first: ${INNER_PAGE}) { id refundLineItems(first: 1) { nodes { ${REFUND_LINE_FIELDS} } ${PAGE_INFO} } }
+    }
+  }
+}`;
+const allRefundsSchema = z.object({ node: orderSchema.pick({ refunds: true }) });
+
 const ORDERS_QUERY = `query Orders($first: Int!, $after: String, $query: String) {
   orders(first: $first, after: $after, query: $query, sortKey: UPDATED_AT) {
     nodes {
@@ -224,7 +234,7 @@ const ORDERS_QUERY = `query Orders($first: Int!, $after: String, $query: String)
         lastVisit { landingPage referrerUrl }
       }
       lineItems(first: 10) { nodes { ${LINE_FIELDS} } ${PAGE_INFO} }
-      refunds(first: 10) { id refundLineItems(first: 5) { nodes { ${REFUND_LINE_FIELDS} } ${PAGE_INFO} } }
+      refunds(first: ${REFUNDS_SHOWN}) { id refundLineItems(first: 5) { nodes { ${REFUND_LINE_FIELDS} } ${PAGE_INFO} } }
     }
     ${PAGE_INFO}
   }
@@ -297,16 +307,28 @@ async function wholeInner<T>(
   },
 ): Promise<readonly T[]> {
   const { owner, field } = input;
-  const query = `query More($id: ID!, $after: String) {
-    node(id: $id) { ... on ${owner.type} { items: ${field.name}(first: ${INNER_PAGE}, after: $after) { nodes { ${field.nodes} } ${PAGE_INFO} } } }
+  const query = `query More($id: ID!, $first: Int!, $after: String) {
+    node(id: $id) { ... on ${owner.type} { items: ${field.name}(first: $first, after: $after) { nodes { ${field.nodes} } ${PAGE_INFO} } } }
   }`;
   const schema = z.object({ node: z.object({ items: connection(field.schema) }) });
-  const more = async (page: Inner<T>): Promise<readonly T[]> => {
-    if (!page.pageInfo.hasNextPage) return page.nodes;
-    const { data } = await client.ask({ query, variables: { id: owner.id, after: page.pageInfo.endCursor }, schema });
-    return [...page.nodes, ...(await more(data.node.items))];
+  const ask = async (
+    after: string | null,
+    size: number,
+  ): Promise<{ readonly page: Inner<T>; readonly size: number }> => {
+    try {
+      const { data } = await client.ask({ query, variables: { id: owner.id, first: size, after }, schema });
+      return { page: data.node.items, size };
+    } catch (error) {
+      if (!(error instanceof SourceTooLargeError) || size === 1) throw error;
+      return ask(after, smaller(size));
+    }
   };
-  return more(input.first);
+  const more = async (page: Inner<T>, size: number): Promise<readonly T[]> => {
+    if (!page.pageInfo.hasNextPage) return page.nodes;
+    const next = await ask(page.pageInfo.endCursor, size);
+    return [...page.nodes, ...(await more(next.page, next.size))];
+  };
+  return more(input.first, INNER_PAGE);
 }
 
 function inTurn<T, R>(rows: readonly T[], work: (row: T) => Promise<R>): Promise<R[]> {
@@ -316,13 +338,23 @@ function inTurn<T, R>(rows: readonly T[], work: (row: T) => Promise<R>): Promise
   );
 }
 
+async function wholeRefunds(client: ShopifyClient, order: Order): Promise<Order["refunds"]> {
+  if (order.refunds.length < REFUNDS_SHOWN) return order.refunds;
+  const { data } = await client.ask({
+    query: ALL_REFUNDS_QUERY,
+    variables: { id: order.id },
+    schema: allRefundsSchema,
+  });
+  return data.node.refunds;
+}
+
 async function orderRecord(client: ShopifyClient, order: Order) {
   const lines = await wholeInner(client, {
     owner: { type: "Order", id: order.id },
     field: { name: "lineItems", nodes: LINE_FIELDS, schema: lineSchema },
     first: order.lineItems,
   });
-  const refunds = await inTurn(order.refunds, (refund) =>
+  const refunds = await inTurn(await wholeRefunds(client, order), (refund) =>
     wholeInner(client, {
       owner: { type: "Refund", id: refund.id },
       field: { name: "refundLineItems", nodes: REFUND_LINE_FIELDS, schema: refundLineSchema },

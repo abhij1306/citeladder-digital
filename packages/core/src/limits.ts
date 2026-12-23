@@ -205,6 +205,7 @@ export const LIMITS = {
   directAdRecentDays: 28,
   directPullSliceMs: 120_000,
   directPullLeaseSeconds: 900,
+  directPullWaitMs: 86_400_000,
   directPullContinuations: 2_000,
   directCursorHours: 24,
   directRewindDays: 3,

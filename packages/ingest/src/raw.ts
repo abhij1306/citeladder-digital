@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { chunksOf } from "@citeladder/core";
+import { chunksOf, LIMITS } from "@citeladder/core";
 import { clientObjects, type Database } from "@citeladder/db";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
@@ -107,7 +107,8 @@ export async function appendRawVersions(
     where _airbyte_meta ? 'key'
   `);
   const at = extractedAt.toISOString();
-  const latest = [...new Map(records.map((record) => [record.key, record])).values()];
+  const indexable = records.filter((record) => Buffer.byteLength(record.key) <= LIMITS.externalIdBytes);
+  const latest = [...new Map(indexable.map((record) => [record.key, record])).values()];
   return chunksOf(latest, RAW_BATCH).reduce<Promise<number>>(async (previous, batch) => {
     const added = await previous;
     const values = JSON.stringify(
