@@ -1,5 +1,5 @@
 {
-  "id": "a2d122a6-3c33-44c8-a2aa-a8a66e267796",
+  "id": "22eafc32-fdfb-4b17-80c1-7d99a46eccd9",
   "prevId": "c48bfa98-a756-49e3-a842-6eac84f35059",
   "version": "7",
   "dialect": "postgresql",
@@ -68,6 +68,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "platform_leads": {
+          "name": "platform_leads",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        },
         "impression_share_lost_budget": {
           "name": "impression_share_lost_budget",
           "type": "double precision",
@@ -132,6 +138,10 @@
         "ad_daily_reach": {
           "name": "ad_daily_reach",
           "value": "\"reach\" >= 0"
+        },
+        "ad_daily_platform_leads": {
+          "name": "ad_daily_platform_leads",
+          "value": "\"platform_leads\" >= 0 and \"platform_leads\" < 'Infinity'::double precision"
         },
         "ad_daily_platform_orders_finite": {
           "name": "ad_daily_platform_orders_finite",
@@ -847,53 +857,351 @@
       },
       "isRLSEnabled": false
     },
-    "c_template.landing_page_events_daily": {
-      "name": "landing_page_events_daily",
+    "c_template.lead_attribution": {
+      "name": "lead_attribution",
       "schema": "c_template",
       "columns": {
-        "date": {
-          "name": "date",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "landing_page": {
-          "name": "landing_page",
+        "record_source": {
+          "name": "record_source",
           "type": "text",
           "primaryKey": false,
           "notNull": true
         },
-        "device": {
-          "name": "device",
+        "lead_ref": {
+          "name": "lead_ref",
           "type": "text",
           "primaryKey": false,
           "notNull": true
         },
-        "event": {
-          "name": "event",
+        "method": {
+          "name": "method",
           "type": "text",
           "primaryKey": false,
           "notNull": true
         },
-        "sessions": {
-          "name": "sessions",
-          "type": "bigint",
+        "channel": {
+          "name": "channel",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "platform": {
+          "name": "platform",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "campaign_id": {
+          "name": "campaign_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "origin": {
+          "name": "origin",
+          "type": "text",
           "primaryKey": false,
           "notNull": true
         }
       },
+      "indexes": {},
+      "foreignKeys": {
+        "lead_attribution_lead_fk": {
+          "name": "lead_attribution_lead_fk",
+          "tableFrom": "lead_attribution",
+          "tableTo": "leads",
+          "schemaTo": "c_template",
+          "columnsFrom": [
+            "record_source",
+            "lead_ref"
+          ],
+          "columnsTo": [
+            "record_source",
+            "lead_ref"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "lead_attribution_pk": {
+          "name": "lead_attribution_pk",
+          "columns": [
+            "record_source",
+            "lead_ref"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "lead_attribution_method": {
+          "name": "lead_attribution_method",
+          "value": "\"method\" in ('campaign_id', 'utm', 'campaign_name', 'source', 'none')"
+        },
+        "lead_attribution_channel": {
+          "name": "lead_attribution_channel",
+          "value": "\"channel\" in ('meta_ads', 'google_ads', 'whatsapp', 'email', 'social')"
+        },
+        "lead_attribution_platform": {
+          "name": "lead_attribution_platform",
+          "value": "\"platform\" in ('meta', 'google', 'whatsapp', 'email', 'social')"
+        },
+        "lead_attribution_origin": {
+          "name": "lead_attribution_origin",
+          "value": "\"origin\" in ('direct', 'organic', 'referral', 'ai_assistant', 'email', 'whatsapp', 'social', 'offline', 'other', 'not_recorded')"
+        },
+        "lead_attribution_matched": {
+          "name": "lead_attribution_matched",
+          "value": "(\"method\" = 'none') = (\"channel\" is null) and (\"channel\" is null) = (\"platform\" is null) and (\"method\" in ('none', 'source')) = (\"campaign_id\" is null)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "c_template.lead_imports": {
+      "name": "lead_imports",
+      "schema": "c_template",
+      "columns": {
+        "import_id": {
+          "name": "import_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "state": {
+          "name": "state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rows_read": {
+          "name": "rows_read",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rows_rejected": {
+          "name": "rows_rejected",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "leads_added": {
+          "name": "leads_added",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "leads_changed": {
+          "name": "leads_changed",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "uploaded_by": {
+          "name": "uploaded_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "uploaded_at": {
+          "name": "uploaded_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
       "indexes": {
-        "landing_page_events_daily_page": {
-          "name": "landing_page_events_daily_page",
+        "lead_imports_uploaded_at": {
+          "name": "lead_imports_uploaded_at",
           "columns": [
             {
-              "expression": "landing_page",
+              "expression": "uploaded_at",
               "isExpression": false,
-              "asc": true,
+              "asc": false,
               "nulls": "last"
-            },
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "lead_imports_state": {
+          "name": "lead_imports_state",
+          "value": "\"state\" in ('imported', 'rejected')"
+        },
+        "lead_imports_rows": {
+          "name": "lead_imports_rows",
+          "value": "\"rows_rejected\" between 0 and \"rows_read\" and \"leads_added\" >= 0 and \"leads_changed\" >= 0 and \"leads_added\" + \"leads_changed\" <= \"rows_read\""
+        },
+        "lead_imports_uploaded_by_bytes": {
+          "name": "lead_imports_uploaded_by_bytes",
+          "value": "octet_length(\"uploaded_by\") <= 128"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "c_template.lead_stage_map": {
+      "name": "lead_stage_map",
+      "schema": "c_template",
+      "columns": {
+        "word": {
+          "name": "word",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "stage": {
+          "name": "stage",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "lead_stage_map_stage": {
+          "name": "lead_stage_map_stage",
+          "value": "\"stage\" in ('new', 'contacted', 'qualified', 'opportunity', 'won', 'lost')"
+        },
+        "lead_stage_map_word_length": {
+          "name": "lead_stage_map_word_length",
+          "value": "char_length(\"word\") between 1 and 80"
+        },
+        "lead_stage_map_word_bytes": {
+          "name": "lead_stage_map_word_bytes",
+          "value": "octet_length(\"word\") <= 320"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "c_template.leads": {
+      "name": "leads",
+      "schema": "c_template",
+      "columns": {
+        "record_source": {
+          "name": "record_source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "lead_ref": {
+          "name": "lead_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "stage": {
+          "name": "stage",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "qualified": {
+          "name": "qualified",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "qualified_at": {
+          "name": "qualified_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "won_at": {
+          "name": "won_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "value_paise": {
+          "name": "value_paise",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "contact_key": {
+          "name": "contact_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "source_label": {
+          "name": "source_label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "utm_source": {
+          "name": "utm_source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "utm_medium": {
+          "name": "utm_medium",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "utm_campaign": {
+          "name": "utm_campaign",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "referrer_domain": {
+          "name": "referrer_domain",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "campaign_id": {
+          "name": "campaign_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "campaign_name": {
+          "name": "campaign_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "leads_created_at": {
+          "name": "leads_created_at",
+          "columns": [
             {
-              "expression": "date",
+              "expression": "created_at",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -907,34 +1215,80 @@
       },
       "foreignKeys": {},
       "compositePrimaryKeys": {
-        "landing_page_events_daily_pk": {
-          "name": "landing_page_events_daily_pk",
+        "leads_pk": {
+          "name": "leads_pk",
           "columns": [
-            "date",
-            "landing_page",
-            "device",
-            "event"
+            "record_source",
+            "lead_ref"
           ]
         }
       },
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
-        "landing_page_events_daily_device": {
-          "name": "landing_page_events_daily_device",
-          "value": "\"device\" in ('mobile', 'desktop', 'tablet', 'other')"
+        "leads_record_source": {
+          "name": "leads_record_source",
+          "value": "\"record_source\" in ('csv')"
         },
-        "landing_page_events_daily_event": {
-          "name": "landing_page_events_daily_event",
-          "value": "\"event\" in ('session', 'view_item', 'add_to_cart', 'begin_checkout', 'purchase', 'form_start', 'generate_lead', 'click_to_call')"
+        "leads_stage": {
+          "name": "leads_stage",
+          "value": "\"stage\" in ('new', 'contacted', 'qualified', 'opportunity', 'won', 'lost')"
         },
-        "landing_page_events_daily_page_bytes": {
-          "name": "landing_page_events_daily_page_bytes",
-          "value": "octet_length(\"landing_page\") <= 512"
+        "leads_qualified": {
+          "name": "leads_qualified",
+          "value": "case when \"stage\" in ('new', 'contacted') then not \"qualified\" when \"stage\" = 'lost' then true else \"qualified\" end"
         },
-        "landing_page_events_daily_sessions": {
-          "name": "landing_page_events_daily_sessions",
-          "value": "\"sessions\" >= 0"
+        "leads_qualified_at": {
+          "name": "leads_qualified_at",
+          "value": "\"qualified_at\" is null or \"qualified\""
+        },
+        "leads_won": {
+          "name": "leads_won",
+          "value": "\"stage\" = 'won' or (\"won_at\" is null and \"value_paise\" is null)"
+        },
+        "leads_value": {
+          "name": "leads_value",
+          "value": "\"value_paise\" >= 0"
+        },
+        "leads_contact_key": {
+          "name": "leads_contact_key",
+          "value": "\"contact_key\" ~ '^[0-9a-f]{64}$'"
+        },
+        "leads_no_email_ref": {
+          "name": "leads_no_email_ref",
+          "value": "position('@' in \"lead_ref\") = 0"
+        },
+        "leads_lead_ref_bytes": {
+          "name": "leads_lead_ref_bytes",
+          "value": "octet_length(\"lead_ref\") <= 128"
+        },
+        "leads_source_label_bytes": {
+          "name": "leads_source_label_bytes",
+          "value": "octet_length(\"source_label\") <= 128"
+        },
+        "leads_utm_source_bytes": {
+          "name": "leads_utm_source_bytes",
+          "value": "octet_length(\"utm_source\") <= 128"
+        },
+        "leads_utm_medium_bytes": {
+          "name": "leads_utm_medium_bytes",
+          "value": "octet_length(\"utm_medium\") <= 128"
+        },
+        "leads_utm_campaign_bytes": {
+          "name": "leads_utm_campaign_bytes",
+          "value": "octet_length(\"utm_campaign\") <= 128"
+        },
+        "leads_referrer_domain_bytes": {
+          "name": "leads_referrer_domain_bytes",
+          "value": "octet_length(\"referrer_domain\") <= 128"
+        },
+        "leads_campaign_id_bytes": {
+          "name": "leads_campaign_id_bytes",
+          "value": "octet_length(\"campaign_id\") <= 128"
+        },
+        "leads_campaign_name_bytes": {
+          "name": "leads_campaign_name_bytes",
+          "value": "octet_length(\"campaign_name\") <= 2048"
         }
       },
       "isRLSEnabled": false

@@ -1,70 +1,91 @@
-import { LIMITS } from "./limits.ts";
+import { isAiAssistantDomain } from "./ai-domains.ts";
+import type { AdPlatform, Channel, LandingSource, Platform } from "./domain.ts";
 
-export const LANDING_DEVICES = ["mobile", "desktop", "tablet", "other"] as const;
-export type LandingDevice = (typeof LANDING_DEVICES)[number];
-
-export const ALL_SESSIONS = "session";
-
-export const TRACKED_EVENTS = [
-  "view_item",
-  "add_to_cart",
-  "begin_checkout",
-  "purchase",
-  "form_start",
-  "generate_lead",
-  "click_to_call",
-] as const;
-export type TrackedEvent = (typeof TRACKED_EVENTS)[number];
-
-export const LANDING_EVENTS = [ALL_SESSIONS, ...TRACKED_EVENTS] as const;
-export type LandingEvent = (typeof LANDING_EVENTS)[number];
-
-export const OTHER_PAGES = "(other)";
-export const PAGE_NOT_SET = "(not set)";
-
-export const CONVERSION_EVENTS = [
-  "purchase",
-  "generate_lead",
-  "click_to_call",
-] as const satisfies readonly TrackedEvent[];
-export type ConversionEvent = (typeof CONVERSION_EVENTS)[number];
-
-export type FunnelStep = { readonly event: LandingEvent; readonly label: string };
-
-export type ConversionGoal = {
-  readonly event: ConversionEvent;
-  readonly noun: string;
-  readonly steps: readonly FunnelStep[];
+export type LandingVisit = {
+  readonly utmSource: string | null;
+  readonly utmMedium: string | null;
+  readonly referrerDomain: string | null;
 };
 
-export const STORE_GOAL: ConversionGoal = {
-  event: "purchase",
-  noun: "purchase",
-  steps: [
-    { event: "session", label: "Visited the site" },
-    { event: "view_item", label: "Viewed a product" },
-    { event: "add_to_cart", label: "Added to cart" },
-    { event: "begin_checkout", label: "Started checkout" },
-    { event: "purchase", label: "Purchased" },
-  ],
+const PAID_MEDIUMS = new Set(["cpc", "ppc", "paid", "paid_social", "paidsocial", "cpm", "display"]);
+const SOCIAL_MEDIUMS = new Set(["social", "organic_social", "social_organic"]);
+const SEARCH_DOMAINS = ["google.", "bing.com", "duckduckgo.com", "yahoo.", "yandex.", "ecosia.org"];
+const SOCIAL_DOMAINS = [
+  "facebook.com",
+  "instagram.com",
+  "t.co",
+  "x.com",
+  "twitter.com",
+  "linkedin.com",
+  "pinterest.com",
+];
+const PLATFORM_SOURCES = new Map<string, AdPlatform>([
+  ["facebook", "meta"],
+  ["fb", "meta"],
+  ["instagram", "meta"],
+  ["ig", "meta"],
+  ["meta", "meta"],
+  ["google", "google"],
+  ["youtube", "google"],
+  ["adwords", "google"],
+]);
+export const CHANNEL_OF_PLATFORM: Readonly<Record<Platform, Channel>> = {
+  meta: "meta_ads",
+  google: "google_ads",
+  whatsapp: "whatsapp",
+  email: "email",
+  social: "social",
 };
 
-export const LEAD_GOAL: ConversionGoal = {
-  event: "generate_lead",
-  noun: "enquiry",
-  steps: [
-    { event: "session", label: "Visited the site" },
-    { event: "form_start", label: "Started a form" },
-    { event: "generate_lead", label: "Sent an enquiry" },
-  ],
-};
+const ANY_SUFFIX = String.raw`(?:com|[a-z]{2}|(?:co|com)\.[a-z]{2})`;
 
-const utf8 = new TextEncoder();
+export function isPaidMedium(medium: string | null): boolean {
+  return PAID_MEDIUMS.has(utmKey(medium));
+}
 
-export function landingPath(value: string): string {
-  const path = (value.split(/[?#]/, 1)[0] ?? "").trim();
-  if (path === "") return PAGE_NOT_SET;
-  if (utf8.encode(path).byteLength > LIMITS.landingPathBytes) return OTHER_PAGES;
-  const rooted = path.startsWith("/");
-  return rooted && path.length > 1 && path.endsWith("/") ? path.slice(0, -1) : path;
+function onDomain(host: string, domain: string): boolean {
+  if (!domain.endsWith(".")) return host === domain || host.endsWith(`.${domain}`);
+  const name = domain.slice(0, -1).replaceAll(".", String.raw`\.`);
+  return new RegExp(String.raw`(?:^|\.)${name}\.${ANY_SUFFIX}$`).test(host);
+}
+
+function anyDomain(host: string, domains: readonly string[]): boolean {
+  return domains.some((domain) => onDomain(host, domain));
+}
+
+export function utmKey(value: string | null): string {
+  return (value ?? "").trim().toLowerCase();
+}
+
+export function landingSourceOf(visit: LandingVisit): LandingSource {
+  const medium = utmKey(visit.utmMedium);
+  const host = utmKey(visit.referrerDomain);
+  if (medium === "email") return "email";
+  if (medium === "whatsapp") return "whatsapp";
+  if (SOCIAL_MEDIUMS.has(medium)) return "social";
+  if (isPaidMedium(medium)) return "direct";
+  if (isAiAssistantDomain(utmKey(visit.utmSource)) || (host !== "" && isAiAssistantDomain(host))) return "ai_assistant";
+  if (host === "") return "direct";
+  if (anyDomain(host, SEARCH_DOMAINS)) return "organic";
+  if (anyDomain(host, SOCIAL_DOMAINS)) return "social";
+  return "referral";
+}
+
+export function paidPlatformOf(visit: LandingVisit): AdPlatform | null {
+  if (!isPaidMedium(visit.utmMedium)) return null;
+  const bySource = PLATFORM_SOURCES.get(utmKey(visit.utmSource));
+  if (bySource !== undefined) return bySource;
+  const host = utmKey(visit.referrerDomain);
+  if (anyDomain(host, ["facebook.com", "instagram.com"])) return "meta";
+  if (anyDomain(host, ["google.", "youtube.com"])) return "google";
+  return null;
+}
+
+export function hostOf(referrer: string | null): string | null {
+  if (referrer === null || referrer.trim() === "") return null;
+  try {
+    return new URL(referrer.includes("://") ? referrer : `https://${referrer}`).hostname.replace(/^www\./, "");
+  } catch {
+    return null;
+  }
 }

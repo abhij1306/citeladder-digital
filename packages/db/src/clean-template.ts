@@ -24,4 +24,8 @@ export const {
   reportImports,
   searchTermDaily,
   landingPageEventsDaily,
+  leads,
+  leadAttribution,
+  leadStageMap,
+  leadImports,
 } = cleanTables(CLEAN_TEMPLATE_SCHEMA);

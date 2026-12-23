@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { landingPath, OTHER_PAGES, PAGE_NOT_SET } from "./landing.ts";
+import { landingPath, OTHER_PAGES, PAGE_NOT_SET } from "./landing-events.ts";
 
 describe("landing page paths", () => {
   it("drops the query, the fragment and the trailing slash", () => {

@@ -107,7 +107,9 @@ function deviceNote(goal: ConversionGoal, count: Counter): string | null {
   const compared = mobile === null || desktop === null ? null : compareRates(desktop, mobile);
   if (compared === null) return null;
   const rates = `${formatRate(compared.rate)} of mobile visits against ${formatRate(compared.baseRate)} on desktop`;
-  if (compared.pValue >= SIGNIFICANCE) return `Mobile and desktop convert about the same: ${rates}.`;
+  if (compared.pValue >= SIGNIFICANCE) {
+    return `${rates} end in a ${goal.noun}. A gap this size can be chance with this many visits.`;
+  }
   return compared.difference < 0
     ? `Mobile converts worse than desktop: ${rates} end in a ${goal.noun}. The gap is larger than chance.`
     : `Mobile converts better than desktop: ${rates} end in a ${goal.noun}. The gap is larger than chance.`;
