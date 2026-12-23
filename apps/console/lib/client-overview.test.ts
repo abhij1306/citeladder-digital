@@ -92,6 +92,14 @@ describe("clientRows", () => {
     expect(row?.status.word).toBe("No orders yet");
   });
 
+  it("names high-priority Actions before missing data, matching the order of the rows", () => {
+    const [row] = clientRows(
+      [client("a")],
+      [overview("a", { highPriority: 2, results: { ...SELLING, hasOrders: false } })],
+    );
+    expect(row?.status.word).toBe("2 high priority");
+  });
+
   it("shows leads and cost per lead for a lead generation client", () => {
     const kpis = { ...LEADS, leads: 120, spendPaise: 6_000_000, costPerLeadPaise: 50_000 };
     const [row] = clientRows(

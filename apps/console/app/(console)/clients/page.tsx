@@ -86,12 +86,13 @@ export default async function AllClientsPage({ searchParams }: Readonly<PageProp
   const [viewer, clients, query] = await Promise.all([requireUser(), activeClients(), searchParams]);
   const requested = single(query["period"]);
   const now = new Date();
-  const windowIn = (timeZone: string) => insightWindow(requested, { today: localDate(now, timeZone), timeZone });
+  const windowIn = (timeZone: string, period = requested) =>
+    insightWindow(period, { today: localDate(now, timeZone), timeZone });
   const shared = windowIn(DEFAULT_TIMEZONE);
   const overviews = await clientsOverview(
     database(),
     clients.map((client) => {
-      const { period, previous } = windowIn(client.timezone);
+      const { period, previous } = windowIn(client.timezone, shared.param);
       return {
         clientId: client.id,
         timeZone: client.timezone,

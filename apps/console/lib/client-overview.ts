@@ -28,9 +28,9 @@ function statusOf(row: ClientOverview): ClientRowView["status"] {
       word: row.brokenConnections === 1 ? "1 connection down" : `${row.brokenConnections} connections down`,
     };
   }
+  if (row.highPriority > 0) return { tone: "warning", word: `${row.highPriority} high priority` };
   if (row.results.model === "ecommerce" && !row.results.hasOrders) return { tone: "neutral", word: "No orders yet" };
   if (row.results.model === "lead_gen" && !row.results.hasLeads) return { tone: "neutral", word: "No leads yet" };
-  if (row.highPriority > 0) return { tone: "warning", word: `${row.highPriority} high priority` };
   return { tone: "positive", word: "Nothing urgent" };
 }
 
