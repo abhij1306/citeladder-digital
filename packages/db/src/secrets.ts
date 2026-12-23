@@ -111,6 +111,11 @@ export async function loadSecret(
 
 export type SecretAge = { readonly name: string; readonly updatedAt: Date; readonly rotationDue: boolean };
 
+export async function secretStored(db: Pick<Database, "select">, name: string): Promise<boolean> {
+  const rows = await db.select({ name: secrets.name }).from(secrets).where(eq(secrets.name, name));
+  return rows.length > 0;
+}
+
 export async function secretAges(db: Database, now: Date): Promise<SecretAge[]> {
   const rows = await allSecretRows(db);
   const dueBefore = now.getTime() - LIMITS.secretRotationDays * DAY_MS;
