@@ -93,7 +93,7 @@ Clean migration 0007. `leads` (record_source `csv`, lead_ref) holds one row per 
 
 `matchLeads` (after each import and with `match_orders`) matches every lead: campaign ID, then `utm_campaign`, then an exact campaign name that only one campaign has, then the ad platform alone (paid UTM medium or a CRM label such as "Google Ads") as method `source`, else `none` with an origin. A plain "Facebook" label is social, not an ad.
 
-`v_lead_kpis`, `v_lead_channels` and `v_lead_campaigns` count leads by the local day they were created, and their qualified leads, customers and value by where those same leads stand now, so a recent period keeps improving. Costs divide spend by leads matched to a channel, never by all leads. Claimed leads are Meta's `lead` action (website plus on-Facebook leads) and Google's `conversions`, which counts every conversion action the account optimises for. Over-claimed leads are claimed minus recorded leads from paid platforms, floored at 0, an estimate.
+`v_lead_kpis`, `v_lead_channels` and `v_lead_campaigns` count leads by the local day they were created, and their qualified leads, customers and value by where those same leads stand now, so a recent period keeps improving. Costs divide spend by the leads of the channels whose spend is known, never by all leads, so a channel that is not connected cannot make the others look cheaper. Claimed leads are Meta's `lead` action (website plus on-Facebook leads) and Google's `conversions`, which counts every conversion action the account optimises for. Over-claimed leads are claimed minus recorded leads from the platforms that report claims, floored at 0, an estimate.
 
 ## Ingestion schedules (worker, Asia/Kolkata)
 

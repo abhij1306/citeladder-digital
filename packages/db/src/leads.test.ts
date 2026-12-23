@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { cleanTablesFor } from "./clean.ts";
 import { createClient } from "./clients.ts";
 import { importLeads } from "./lead-imports.ts";
-import { leadCampaigns, leadChannels, leadKpis } from "./lead-insights.ts";
+import { leadBoard, leadCampaigns, leadChannels, leadImportHistory, leadKpis } from "./lead-insights.ts";
 import { matchLeads } from "./lead-matching.ts";
 import { createTestDatabase, testDatabaseUrl, type TestDatabase } from "./test-database.ts";
 import { periodRange } from "@citeladder/core";
@@ -114,9 +114,9 @@ describe.skipIf(adminUrl === undefined)("leads", () => {
       customers: 2,
       valuedCustomers: 1,
       revenuePaise: 12_000_000,
-      channelLeads: 3,
-      channelQualified: 2,
-      channelCustomers: 1,
+      pricedLeads: 3,
+      pricedQualified: 2,
+      pricedCustomers: 1,
       spendPaise: 900_000,
       costPerLeadPaise: 300_000,
       costPerQualifiedLeadPaise: 450_000,
@@ -195,6 +195,42 @@ describe.skipIf(adminUrl === undefined)("leads", () => {
       { campaignId: "w1", spendPaise: 40_000, leads: 1, costPerLeadPaise: 40_000 },
       { campaignId: "e1", spendPaise: null, leads: 0, costPerLeadPaise: null },
     ]);
+  });
+
+  it("leaves leads of a channel with unknown spend out of the costs", async () => {
+    const tables = cleanTablesFor(client);
+    await database.db.insert(tables.adDaily).values({
+      platform: "meta",
+      campaignId: "m1",
+      adId: "a1",
+      date: "2026-05-05",
+      spendPaise: 100_000,
+      impressions: 10,
+      clicks: 1,
+      platformOrders: 0,
+      platformRevenuePaise: 0,
+      platformLeads: 4,
+    });
+    await upload(`${HEADER},Lead Source\nK1,2026-05-06,New,Facebook Ads\nK2,2026-05-06,Won,Google Ads`);
+    const may = { ...november(), period: periodRange({ kind: "month", month: "2026-05" }, TIME_ZONE) };
+    expect(await leadKpis(database.db, may)).toMatchObject({
+      leads: 2,
+      pricedLeads: 1,
+      costPerLeadPaise: 100_000,
+      costPerCustomerPaise: null,
+      overClaimedLeads: 3,
+    });
+    const board = await leadBoard(database.db, may);
+    expect(board.hasLeads).toBe(true);
+    expect(board.stages.filter((stage) => stage.leads > 0)).toEqual([
+      { stage: "new", leads: 1 },
+      { stage: "won", leads: 1 },
+    ]);
+  });
+
+  it("lists past imports, newest first", async () => {
+    const [newest] = await leadImportHistory(database.db, client);
+    expect(newest).toMatchObject({ uploadedBy: "marketer@example.com" });
   });
 
   it("keeps only the host of a referrer link", async () => {

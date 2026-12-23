@@ -35,9 +35,9 @@
 
 ## Shell
 
-- Left sidebar (232 px, an owner ruling that overrides the 248 px `sidebar-width` token, collapses to icon rail under 1280 px): client switcher (top), Home, Actions (count), **Plan**: Skills; **Insights**: Revenue truth, Products, Marketplaces, Creatives, Competitor ads, AI visibility (deep link to CiteLadder); **Run**: Campaigns, Flows, Contacts and segments; **Settings**: Connections and agents.
+- Left sidebar (232 px, an owner ruling that overrides the 248 px `sidebar-width` token, collapses to icon rail under 1280 px): client switcher (top), Home, Actions (count), **Plan**: Skills; **Insights**: Revenue truth, Products, Marketplaces, Leads, Creatives, Competitor ads, AI visibility (deep link to CiteLadder); **Run**: Campaigns, Flows, Contacts and segments; **Settings**: Connections and agents. Lead generation clients see Leads instead of Products and Marketplaces; ecommerce clients do not see Leads.
 - Top bar 56 px: breadcrumbs, page title (20/28 regular display face), page actions identical on every tab of a page.
-- Dates: Home, Revenue truth, Products, Marketplaces, Campaigns and Flows take `?period=` (`yesterday`, `7d`, `30d`, `this_month` or `YYYY-MM`; default the last full month) from one `PeriodFilter` menu in the page header. Presets end yesterday in the client's timezone and compare with the same number of days before (`this_month` with the same days last month, up to its last day). The sidebar and client switcher carry the choice between these screens. When ad data ends before the period does, the header says how far it reaches, by the platform with live campaigns that is furthest behind.
+- Dates: Home, Revenue truth, Products, Marketplaces, Leads, Campaigns and Flows take `?period=` (`yesterday`, `7d`, `30d`, `this_month` or `YYYY-MM`; default the last full month) from one `PeriodFilter` menu in the page header. Presets end yesterday in the client's timezone and compare with the same number of days before (`this_month` with the same days last month, up to its last day). The sidebar and client switcher carry the choice between these screens. When ad data ends before the period does, the header says how far it reaches, by the platform with live campaigns that is furthest behind.
 - Client switcher scopes every page and API call (`/c/[client]/...`). Last client remembered per user.
 
 ## Screens
@@ -100,3 +100,8 @@ Sentence case everywhere; no em dashes in copy (use a full stop, colon or comma;
 ## Accessibility
 
 Real buttons, links and labelled inputs; keyboard reachable; visible focus ring; 4.5:1 text contrast in both themes. Playwright runs axe on every screen in e2e.
+
+## Leads (lead generation clients)
+
+- Leads: figures for leads, cost per lead, cost per qualified lead and cost per customer; then the leads by stage, the leads with no channel by origin, and one table by channel and one by campaign with spend, claimed leads, leads, qualified, customers, revenue and the three costs. Costs cover only channels whose spend is known. No change against the previous period is shown, because recent leads are still moving.
+- Import leads: one CSV file. A stage word it does not know becomes a question on the same form, and the answer is kept. A bad row rejects the whole file with the reason per row. Past imports list who, when and what changed.

@@ -1,5 +1,6 @@
 "use client";
 
+import type { BusinessModel } from "@citeladder/core";
 import {
   Menu,
   MenuContent,
@@ -27,6 +28,7 @@ import {
   Receipt,
   ShieldCheck,
   Store,
+  UserPlus,
   Sparkles,
   Users,
   WandSparkles,
@@ -36,10 +38,16 @@ import {
 import Link from "next/link";
 import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
+import { showsPage } from "@/lib/client-pages";
 import { THEME_COOKIE } from "@/lib/auth/config";
 import { THEMES, themeAttribute, themeSchema, type Theme } from "@/lib/theme";
 
-export type SidebarClientEntry = { readonly id: string; readonly name: string; readonly open: number };
+export type SidebarClientEntry = {
+  readonly id: string;
+  readonly name: string;
+  readonly open: number;
+  readonly businessModel: BusinessModel;
+};
 
 export type ConsoleSidebarProps = {
   readonly clients: readonly SidebarClientEntry[];
@@ -60,6 +68,7 @@ const groups: readonly { readonly label: string; readonly sections: readonly Sec
       { kind: "page", path: "revenue", label: "Revenue truth", icon: Receipt },
       { kind: "page", path: "products", label: "Products", icon: Package },
       { kind: "page", path: "marketplaces", label: "Marketplaces", icon: Store },
+      { kind: "page", path: "leads", label: "Leads", icon: UserPlus },
       { kind: "page", path: "creatives", label: "Creatives", icon: Image },
       { kind: "page", path: "competitor-ads", label: "Competitor ads", icon: Binoculars },
       { kind: "external", href: "https://citeladder.com", label: "AI visibility", icon: Sparkles },
@@ -76,7 +85,15 @@ const groups: readonly { readonly label: string; readonly sections: readonly Sec
   { label: "Settings", sections: [{ kind: "page", path: "settings", label: "Connections and agents", icon: Plug }] },
 ];
 
-const DATED_PATHS: ReadonlySet<string> = new Set(["", "revenue", "products", "marketplaces", "campaigns", "flows"]);
+const DATED_PATHS: ReadonlySet<string> = new Set([
+  "",
+  "revenue",
+  "products",
+  "marketplaces",
+  "leads",
+  "campaigns",
+  "flows",
+]);
 
 const themeLabels: Record<Theme, string> = { system: "Match system", light: "Light", dark: "Dark" };
 const ONE_YEAR_SECONDS = 31_536_000;
@@ -106,7 +123,11 @@ function ClientSwitcher({ clients, current }: Readonly<{ clients: ConsoleSidebar
         <MenuLabel>Clients</MenuLabel>
         <MenuRadioGroup
           value={current ?? ""}
-          onValueChange={(id) => router.push(sectionHref({ client: id, path: section, period }))}
+          onValueChange={(id) => {
+            const next = clients.find((client) => client.id === id);
+            const path = next !== undefined && showsPage(next.businessModel, section) ? section : "";
+            router.push(sectionHref({ client: id, path, period }));
+          }}
         >
           {clients.map((client) => (
             <MenuRadioItem key={client.id} value={client.id}>
@@ -183,28 +204,30 @@ export function ConsoleSidebar({ clients, user, mode, theme }: Readonly<ConsoleS
             </SidebarGroup>
             {groups.map((group) => (
               <SidebarGroup key={group.label} label={group.label}>
-                {group.sections.map((item) =>
-                  item.kind === "page" ? (
-                    <SidebarItem
-                      key={item.path}
-                      as={Link}
-                      href={sectionHref({ client: current.id, path: item.path, period })}
-                      icon={item.icon}
-                      label={item.label}
-                      current={section === item.path}
-                    />
-                  ) : (
-                    <SidebarItem
-                      key={item.href}
-                      href={item.href}
-                      target="_blank"
-                      rel="noreferrer"
-                      icon={item.icon}
-                      label={item.label}
-                      trailing="CiteLadder"
-                    />
-                  ),
-                )}
+                {group.sections
+                  .filter((item) => item.kind === "external" || showsPage(current.businessModel, item.path))
+                  .map((item) =>
+                    item.kind === "page" ? (
+                      <SidebarItem
+                        key={item.path}
+                        as={Link}
+                        href={sectionHref({ client: current.id, path: item.path, period })}
+                        icon={item.icon}
+                        label={item.label}
+                        current={section === item.path}
+                      />
+                    ) : (
+                      <SidebarItem
+                        key={item.href}
+                        href={item.href}
+                        target="_blank"
+                        rel="noreferrer"
+                        icon={item.icon}
+                        label={item.label}
+                        trailing="CiteLadder"
+                      />
+                    ),
+                  )}
               </SidebarGroup>
             ))}
           </>
