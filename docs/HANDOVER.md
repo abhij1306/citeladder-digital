@@ -69,6 +69,8 @@ Do these in order. The details for each step are in `operator-guide.md`.
    | `INR_PER_USD` | Turns skill-run cost into paise for the per-client daily skill cap | 90 |
    | `ASSET_S3_ACCESS_KEY_ID`, `ASSET_S3_SECRET_ACCESS_KEY` | Competitor-ad and ad-draft assets in the backup bucket under `<BACKUP_S3_PREFIX>-assets/`, with a key scoped to that prefix | local volume `competitor-assets` |
    | Media generator | Generate visuals on ad drafts: pipe the credential into `sudo deploy/apps.sh exec worker node src/bin/media-generator.ts set '<json>' --token-stdin` (`show`, `off`, `token` to rotate). The credential is sealed in `core.secrets` only; do not put it in `.env` | `none` (Upload only) |
+   | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM` | Alerts and the daily summary by email | unset: not sent, and each message says so |
+   | `ALERT_WHATSAPP_PHONE_ID`, sealed `WHATSAPP_ALERTS_TOKEN` | Alerts and the daily summary on WhatsApp, through an approved template (`operator-guide.md`) | unset: not sent |
    | `SHOPIFY_CLIENT_SECRET_<SLUG>` | Flow webhooks: the Shopify app's client secret, which signs webhooks. Without it every webhook for that client is refused | unset: webhooks refused |
    | Google Ads (not needed for an account connected in the Console): `GOOGLE_ADS_CLIENT_ID`, `GOOGLE_ADS_CLIENT_SECRET`, per client `GOOGLE_ADS_CUSTOMER_ID_<SLUG>` and `GOOGLE_ADS_REFRESH_TOKEN_<SLUG>`. GA4: `GA4_CLIENT_ID`, `GA4_CLIENT_SECRET`, `GA4_PROPERTY_ID_<SLUG>`, `GA4_REFRESH_TOKEN_<SLUG>`. CiteLadder: `CITELADDER_API_BASE`, `CITELADDER_API_TOKEN`, `CITELADDER_PROJECT_ID_<SLUG>` | Platform reads by agents through the gateway (Meta uses the Meta row above) | unset: that platform's tools answer "not connected" for the client |
    | `INGEST_MODE=airbyte` and `AIRBYTE_*` | Real ingestion (`deploy/airbyte/README.md`) | `fixture` |
@@ -103,7 +105,7 @@ Visible design or product choices recorded as "proposed, needs owner". Each work
 | --- | --- | --- | --- |
 | 9 | Floating sidebar panel (224 px inset in a 232 px column), from `direction.md` | Console shell | Keep |
 | 10 | The Campaigns "Calendar view" button is dropped because the calendar card is always on the page | Campaigns | Keep it dropped |
-| 11 | Home "By channel" AI answers row shows "Named in N% of answers" (mean topic mention rate of the latest CiteLadder week; the demo shows 12 %, the mockup 10 %), "not connected" without a CiteLadder pull. "Share report" copies the page link, which works for signed-in users only | Home | Add a report export |
+| 11 | Home "By channel" AI answers row shows "Named in N% of answers" (mean topic mention rate of the latest CiteLadder week; the demo shows 12 %, the mockup 10 %), "not connected" without a CiteLadder pull. | Home | None |
 | 12 | Agents table adds "Cost, 30 days" and a "Run now" button on each row. Agent cost is shown in USD (the model bill is in dollars) | Connections and agents | Keep. Optionally show INR using `INR_PER_USD` |
 | 13 | No token rotation badge on Connections. The 90-day flag exists in the data layer and `secrets.ts list` | Connections | Add a badge per connection from `rotationDue` |
 | 14 | Actions: the AI finding caption omits the runtime name, because Actions do not store it | Action detail | Accept |
@@ -114,6 +116,7 @@ Visible design or product choices recorded as "proposed, needs owner". Each work
 | 19 | The Flow step card lacks the mockup's Template, Meta approval and message text (template approval is not read into the warehouse) | `/c/<client>/flows/<id>` | Read WhatsApp template status into the warehouse and show it |
 | 20 | Creatives cards without an AI note leave about a third of the card empty | Creatives | Collapse the note area when empty |
 | 21 | At 390 px, the Action detail title and the Home "AI found this week" titles truncate to a few words | Mobile | Wrap to two lines |
+| 21a | A goal card has a verdict chip, a progress bar and a line of pace, unlike the two-row metric card | `/c/<client>/goals` | Keep. A goal needs its target and pace beside the result |
 
 ### Product and security choices
 
@@ -128,7 +131,7 @@ The full list is in [`known-limits.md`](known-limits.md). The main items:
 - Checks and skills have not run against a live model (no public MCP URLs in the build); instructions are untuned. Ad writers pass live.
 - The platform MCP gateway, direct pulls and the Airbyte path have run only against mock or recorded APIs. Connect one test client per platform and approve one Action per channel before real clients.
 - Nothing writes segment AI notes; nothing reads AI referral visits from GA4 into `ai_referrals_daily` yet.
-- Deferred features: contact search, report export, generator settings screen, job history page, per-skill on/off switch, editing a launch while in review.
+- Deferred features: contact search, emailing client reports, generator settings screen, job history page, per-skill on/off switch, editing a launch while in review.
 - Marketplaces (Amazon, Flipkart, quick commerce) shipped as M7; the operator should start the Amazon SP-API and Ads API registrations early.
 
 ## 6. Mocks used during the build, and what to switch to

@@ -5,6 +5,7 @@ import { connect, schema, syncSkills } from "@citeladder/db";
 import { directDepsFromEnv, syncTrackingFromEnv } from "@citeladder/ingest";
 import { and, eq, sql } from "drizzle-orm";
 import { connectedTargets } from "./actions/targets.ts";
+import { teamSendersFromEnv } from "./alerts/senders.ts";
 import { adJobDepsFromEnv, createAdWorker, storedSecretReader } from "./ads/worker.ts";
 import { configFromEnv } from "./config.ts";
 import { createEngineWriteWorker, engineWriteDepsFromEnv } from "./engine-writes/worker.ts";
@@ -87,6 +88,10 @@ const workers = createWorkers(
       contactKeySecret: config.contactKeySecret,
       fixtureClient: seededOnlyFor(config.ingestMode),
     }),
+    team: {
+      senders: teamSendersFromEnv(engineEnv, { fetch, logger }),
+      consoleUrl: config.consoleUrl,
+    },
     contactKeySecret: config.contactKeySecret,
     logger,
     now: () => new Date(),

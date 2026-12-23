@@ -34,6 +34,9 @@ const QUEUE_OF: Readonly<Record<JobName, QueueName>> = {
   execute_action: "actions",
   measure_action: "actions",
   ingest_amazon_sp: "ingest",
+  evaluate_alerts: "connections",
+  daily_summary: "connections",
+  send_team_messages: "connections",
   pull_ga4: "ingest",
 };
 

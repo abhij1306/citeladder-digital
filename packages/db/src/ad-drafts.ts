@@ -21,6 +21,7 @@ import {
 import { and, asc, count, desc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "./connection.ts";
+import { creatorAdAssets } from "./creator-schema.ts";
 import { cleanObject } from "./insights.ts";
 import { adAssets, adDraftItems, adDrafts, auditLog, clients, competitors, mediaGenerator } from "./schema.ts";
 
@@ -116,7 +117,11 @@ export function createAdDraft(
   });
 }
 
-export async function listAdDrafts(db: Database, clientId: string): Promise<readonly AdDraftSummary[]> {
+export async function listAdDrafts(
+  db: Database,
+  clientId: string,
+  status?: AdDraftStatus,
+): Promise<readonly AdDraftSummary[]> {
   const rows = await db
     .select({
       id: adDrafts.id,
@@ -126,7 +131,7 @@ export async function listAdDrafts(db: Database, clientId: string): Promise<read
       items: sql<number>`(select count(*)::int from ${adDraftItems} where ${adDraftItems.clientId} = ${adDrafts.clientId} and ${adDraftItems.draftId} = ${adDrafts.id})`,
     })
     .from(adDrafts)
-    .where(eq(adDrafts.clientId, clientId))
+    .where(and(eq(adDrafts.clientId, clientId), status === undefined ? undefined : eq(adDrafts.status, status)))
     .orderBy(desc(adDrafts.updatedAt))
     .limit(LIMITS.adDraftRows);
   return rows.map((row) => ({ ...row, brief: adBriefSchema.parse(row.brief), items: Number(row.items) }));
@@ -266,7 +271,12 @@ export type GenerationCap = { readonly config: MediaGeneratorConfig; readonly at
 
 export function insertAdAssets(
   db: Database,
-  input: DraftScope & { readonly actor: Actor; readonly assets: readonly NewAdAsset[]; readonly cap?: GenerationCap },
+  input: DraftScope & {
+    readonly actor: Actor;
+    readonly assets: readonly NewAdAsset[];
+    readonly cap?: GenerationCap;
+    readonly deliverableId?: string;
+  },
 ): Promise<"saved" | "full" | "capped"> {
   if (input.assets.length === 0) return Promise.resolve("saved");
   return db.transaction(async (tx) => {
@@ -306,6 +316,12 @@ export function insertAdAssets(
             }),
       })),
     );
+    const { clientId, deliverableId } = input;
+    if (deliverableId !== undefined) {
+      await tx
+        .insert(creatorAdAssets)
+        .values(input.assets.map((asset) => ({ clientId, assetId: asset.id, deliverableId })));
+    }
     await tx
       .update(adDrafts)
       .set({ updatedAt: sql`now()` })

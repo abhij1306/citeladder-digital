@@ -68,6 +68,8 @@ Clean tables are Drizzle definitions in `packages/db/src/clean-schema.ts`, gener
 
 `core.client_reports` (migration 0023) holds one report per client and month: the summary the client reads, the work the marketer hid, and a snapshot of the numbers, finished work and next steps (`reportSnapshotSchema`). The PDF is drawn from the snapshot on each download, so a sent report and its copy keep the same numbers until a marketer refreshes them. `core.agency_profile` holds a single row: the agency's name, contact line and logo (PNG or JPEG, checked by its bytes).
 
+Alerts (migration 0025, all in `core`): `alert_rules` (client_id, rule, enabled, threshold) keeps only what an admin changed from the defaults in `packages/core/src/alerts.ts`; `alerts` (rule, subject, title, detail, path) is the list of what was raised; `alert_recipients` (channel `email`|`whatsapp`, address, alerts, daily_summary) says who is told; `team_messages` (recipient, kind `alert`|`daily_summary`|`test`, ref, message, state, attempts, error) is the outbox, one row per recipient, kind and ref, so nobody gets the same message twice.
+
 ### Directly connected accounts (core)
 
 `core.direct_sources` (migration 0016; client_id, source `shopify`|`facebook_marketing`|`google_ads`, connection_id, auth, non-secret settings, credentials_set_at, last test as steps, pull state and note, lease) holds one account per platform and client. Credentials are sealed in `core.secrets` under the client's names (`SHOPIFY_DIRECT_CLIENT_SECRET_`, `SHOPIFY_ADMIN_TOKEN_`, `META_ACCESS_TOKEN_`, `GOOGLE_ADS_SERVICE_ACCOUNT_`, `GOOGLE_ADS_CLIENT_SECRET_`, `GOOGLE_ADS_REFRESH_TOKEN_` + `<SLUG>`). `core.source_cursors` keeps one resumable position per stream.
@@ -98,6 +100,7 @@ Influencer and creator-made content campaigns live in `core` only (`packages/db/
 - `creator_campaigns`: name, kind `influencer`|`ugc`, brief, product_id, starts_on, ends_on.
 - `creator_bookings`: one creator in one campaign with fee_paise, product_cost_paise, coupon_code (upper case, one booking per client) and payment `agreed`|`invoiced`|`paid`.
 - `creator_deliverables`: kind, due_on, status `due` → `submitted` → `approved` → `posted`, with `changes_requested` back to `submitted`; post_url, asset_ref, and usage rights: `none`|`organic`|`paid_ads` with a start, an optional end and proof of the permission.
+- `creator_ad_assets`: which `ad_assets` row came from which deliverable. The file is copied, so ad and content are kept apart. `insertAdAssets` writes the link in the same transaction; `submitAdDraft` and `launchBatch` refuse while the deliverable's rights do not allow paid ads on the client's current day.
 
 `creatorSales` counts code sales: orders `period_orders` counts, placed from the campaign's start day, whose discount codes hold a booking's code. An order with two creators' codes goes to the first code entered. It writes no `order_attribution`, so Revenue truth does not move. Orders that attribution also matched to a campaign are counted beside it (`alsoMatched`), and a code that is also a campaign's coupon is named (`campaignCodes`).
 
@@ -121,7 +124,7 @@ Clean migration 0007. `leads` (record_source `csv`, lead_ref) holds one row per 
 
 `matchLeads` (after each import and with `match_orders`) matches every lead: campaign ID, then `utm_campaign`, then an exact campaign name that only one campaign has, then the ad platform alone (paid UTM medium or a CRM label such as "Google Ads") as method `source`, else `none` with an origin. A plain "Facebook" label is social, not an ad.
 
-`v_lead_kpis`, `v_lead_channels` and `v_lead_campaigns` count leads by the local day they were created, and their qualified leads, customers and value by where those same leads stand now, so a recent period keeps improving. Costs divide spend by leads matched to a channel, never by all leads. Claimed leads are Meta's `lead` action (website plus on-Facebook leads) and Google's `conversions`, which counts every conversion action the account optimises for. Over-claimed leads are claimed minus recorded leads from paid platforms, floored at 0, an estimate.
+`v_lead_kpis`, `v_lead_channels` and `v_lead_campaigns` count leads by the local day they were created, and their qualified leads, customers and value by where those same leads stand now, so a recent period keeps improving. Costs divide spend by the leads of the channels whose spend is known, never by all leads, so a channel that is not connected cannot make the others look cheaper. Claimed leads are Meta's `lead` action (website plus on-Facebook leads) and Google's `conversions`, which counts every conversion action the account optimises for. Over-claimed leads are claimed minus recorded leads from the platforms that report claims, floored at 0, an estimate.
 
 ## Ingestion schedules (worker, Asia/Kolkata)
 
@@ -133,6 +136,9 @@ Clean migration 0007. `leads` (record_source `csv`, lead_ref) holds one row per 
 | `pull_citeladder` | Mon 05:00 | latest run + 3 weeks | Topic rates from the CiteLadder visibility API (`CITELADDER_API_BASE`, mock in dev) → `visibility_weekly` |
 | `pull_ga4` | daily 04:30 | 4 days before the newest stored day, 90 on the first pull | Visits per landing page, device and event for each `ga4` connection (external ref = property id) → `landing_page_events_daily`, through yesterday; a pull replaces the days it reads, fills the days an outage missed, and stops when the connection names another property than the worker's settings. A read over `LIMITS.ga4PullRows` rows is split by date; a single day over it keeps only site totals under `(other)` |
 | `check_connections` | hourly :35, and on save | — | Adapter health or warehouse freshness → `connections.state`, `last_error`, `last_sync_at` |
+| `evaluate_alerts` | hourly :50, 08:50 to 21:50 | 42 days | Rules in `packages/core/src/alerts.ts` over spend, Shopify orders, stock cover, connections and Actions → `alerts`, `team_messages`; the same problem is raised again after 3 days |
+| `daily_summary` | daily 09:00 | yesterday, 14-day averages | One message per recipient of the daily summary → `team_messages` |
+| `send_team_messages` | after the two jobs above, and on a test send | 24 hours | Sends the outbox by SMTP or the WhatsApp Cloud API. Only a clear temporary refusal is tried again (3 attempts); a send whose result is unknown is marked failed, never repeated |
 | `ingest_amazon_sp` | hourly :10 | orders 3 days (last updated), settlements 30 days (group start) | Each `amazon_sp` connection (external ref = seller id) through `@citeladder/adapters/amazon-sp` → `orders` (`channel = 'amazon'`), `order_lines`, `marketplace_fees`, `listings`, new ASINs into `product_channel_map` as `unmatched` |
 | `pull_competitor_ads` | daily 03:30 | 90 days | SearchApi (when `SEARCHAPI_API_KEY` is set), else Meta Ad Library (when `META_AD_LIBRARY_TOKEN` is set), then up to 50 new ads tagged → `competitor_ads`, `competitor_ad_checks` |
 | `update_segments` | hourly :45, after refresh and `pull_engines`, on rule save | — | Warehouse-field segment rules → `contacts.segments`, `segments` counts |

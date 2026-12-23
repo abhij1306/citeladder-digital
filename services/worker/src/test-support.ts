@@ -4,6 +4,7 @@ import { createClient } from "@citeladder/db";
 import { createTestDatabase, type TestDatabase } from "@citeladder/db/testing";
 import { airbyteStreams, demoData } from "@citeladder/mocks-server/airbyte";
 import { createFixtureIngestor } from "@citeladder/ingest";
+import { NO_TEAM } from "./alerts/jobs.ts";
 import { NO_TARGETS } from "./actions/targets.ts";
 import type { AgentDeps } from "./agents/run.ts";
 import { NOT_CONFIGURED } from "./configured.ts";
@@ -71,6 +72,7 @@ export function demoDeps(demo: DemoClient, agents: AgentDeps = NO_AGENTS): Omit<
       amazonSp: () => null,
       ga4: () => NOT_CONFIGURED,
     },
+    team: NO_TEAM,
     contactKeySecret: TEST_CONTACT_SECRET,
     logger: createLogger("worker-test", () => undefined),
     now: () => TEST_NOW,

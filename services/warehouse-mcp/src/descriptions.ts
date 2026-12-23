@@ -52,7 +52,7 @@ export const DESCRIPTIONS: Readonly<Record<string, string>> = {
   v_lead_campaigns:
     "Per campaign for the period: spend, claimed leads, recorded leads, qualified leads, customers, value and the cost of each.",
   v_lead_kpis:
-    "Headline lead figures for the period: leads, qualified, customers, value, spend, costs over leads matched to a channel, and over-claimed leads (an estimate).",
+    "Headline lead figures for the period: leads, qualified, customers, value, spend, costs over the leads of channels whose spend is known, and over-claimed leads (an estimate).",
   product_returns_90d: "Units sold, returned and return rate per product over the last 90 days.",
   v_segment_summary: "Segments with size, email and WhatsApp reachable counts, ad audience and flows.",
   period_orders: "Counted Shopify orders (not cancelled, refunded or voided) created in the period.",

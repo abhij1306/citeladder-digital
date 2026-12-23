@@ -16,7 +16,7 @@ import {
   TableRow,
 } from "@citeladder/ui";
 import type { Metadata } from "next";
-import { requireClient } from "@/lib/clients";
+import { requireClientWith } from "@/lib/clients";
 import { database } from "@/lib/db";
 import { channelName, missingPeriods, periodLabel } from "@/lib/marketplaces";
 import { rejectionText, type ReportOption } from "@/lib/report-upload";
@@ -34,7 +34,7 @@ const OPTIONS: readonly ReportOption[] = REPORT_FORMATS.map((format) => ({
 }));
 
 export default async function UploadReportPage({ params }: Readonly<PageProps<"/c/[client]/marketplaces/upload">>) {
-  const client = await requireClient((await params).client);
+  const client = await requireClientWith((await params).client, "marketplaces");
   const [imports, periods] = await Promise.all([
     reportImports(database(), client.id),
     importedPeriods(database(), client.id),

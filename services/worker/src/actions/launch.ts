@@ -10,6 +10,7 @@ import {
 } from "@citeladder/adapters/meta-ads";
 import { assetContentType } from "@citeladder/core";
 import {
+  creatorRightsProblem,
   finishLaunch,
   launchBatch,
   recordPlacedAd,
@@ -143,6 +144,11 @@ export async function launchAds(run: LaunchRun, plan: LaunchPlan): Promise<Launc
     idempotencyKey: run.key,
     onVideo: ({ mediaKey, videoId }) =>
       recordUploadedVideo(run.db, { clientId: run.clientId, assetId: mediaKey, videoId }),
+    refusal: (key) =>
+      creatorRightsProblem(run.db, {
+        clientId: run.clientId,
+        assetIds: batch.items.filter((item) => item.id === key).map((item) => item.assetId),
+      }),
     onProgress,
   });
   switch (result.kind) {

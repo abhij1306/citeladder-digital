@@ -7,5 +7,9 @@ export function describeError(error: unknown): string {
 }
 
 function clipped(text: string): string {
-  return text.length <= LIMITS.errorChars ? text : `${text.slice(0, LIMITS.errorChars - 1)}…`;
+  return clippedText(text, LIMITS.errorChars);
+}
+
+export function clippedText(text: string, chars: number): string {
+  return text.length <= chars ? text : `${text.slice(0, chars - 1)}…`;
 }

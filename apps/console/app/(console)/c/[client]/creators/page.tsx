@@ -19,6 +19,7 @@ import {
   TableRowLink,
   Text,
   Value,
+  textClass,
 } from "@citeladder/ui";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -58,7 +59,7 @@ function Attention({ clientId, items }: Readonly<{ clientId: string; items: read
               <li key={item.key}>
                 <Link
                   href={`/c/${clientId}/creators/${item.campaignId}`}
-                  className="text-sm leading-5 font-medium text-foreground no-underline hover:underline focus-visible:underline"
+                  className={`${textClass("label")} no-underline hover:underline focus-visible:underline`}
                 >
                   {item.text}
                 </Link>
@@ -213,7 +214,7 @@ export default async function CreatorsPage({ params }: Readonly<PageProps<"/c/[c
       {filled ? (
         <>
           <KpiRow>
-            {campaignFigures(board, today).map((figure) => (
+            {campaignFigures(board, { today }).map((figure) => (
               <Stat
                 key={figure.label}
                 label={figure.label}
