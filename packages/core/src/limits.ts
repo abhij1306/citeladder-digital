@@ -40,6 +40,7 @@ export const LIMITS = {
   userNameChars: 120,
   auditLogRows: 50,
   adminListRows: 500,
+  overviewClientsAtOnce: 2,
   toolRows: 50,
   engineListPages: 1_000,
   engineIdsPerRequest: 50,

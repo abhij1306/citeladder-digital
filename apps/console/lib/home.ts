@@ -67,10 +67,10 @@ const PLATFORM_LABEL: Readonly<Record<Platform, string>> = {
 };
 
 export function revenueChange(now: HomeKpis, before: HomeKpis): Change | undefined {
-  return changeBetween(now.matchedRevenuePaise, before.matchedRevenuePaise);
+  return changeBetween({ now: now.matchedRevenuePaise, before: before.matchedRevenuePaise });
 }
 
-export function changeBetween(now: number, before: number): Change | undefined {
+export function changeBetween({ now, before }: { readonly now: number; readonly before: number }): Change | undefined {
   if (before <= 0) return undefined;
   const percent = Math.round((now / before - 1) * 100);
   if (percent === 0) return { trend: "flat", text: "±0%" };

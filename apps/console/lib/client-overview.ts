@@ -52,7 +52,7 @@ function resultView(results: ClientOverview["results"]): ResultView {
     }
     case "lead_gen": {
       const { kpis, previous, hasLeads } = results;
-      const change = hasLeads ? changeBetween(kpis.leads, previous.leads) : undefined;
+      const change = hasLeads ? changeBetween({ now: kpis.leads, before: previous.leads }) : undefined;
       return {
         result: shown(hasLeads ? kpis.leads : null, (leads) =>
           leads === 1 ? "1 lead" : `${formatCount(leads)} leads`,

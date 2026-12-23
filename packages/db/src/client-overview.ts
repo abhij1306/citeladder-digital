@@ -1,4 +1,4 @@
-import type { BusinessModel, PeriodRange } from "@citeladder/core";
+import { inBatches, LIMITS, type BusinessModel, type PeriodRange } from "@citeladder/core";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "./connection.ts";
@@ -49,6 +49,11 @@ async function clientResults(db: Database, query: OverviewQuery): Promise<Client
   }
 }
 
+async function clientTotals(db: Database, query: OverviewQuery) {
+  const [results, adsThrough] = await Promise.all([clientResults(db, query), adDataThrough(db, query.clientId)]);
+  return { clientId: query.clientId, results, adsThrough };
+}
+
 const count = sql<number>`count(*)::int`;
 
 export async function clientsOverview(db: Database, queries: readonly OverviewQuery[]): Promise<ClientOverview[]> {
@@ -64,11 +69,10 @@ export async function clientsOverview(db: Database, queries: readonly OverviewQu
       .from(connections)
       .where(and(inArray(connections.clientId, ids), eq(connections.state, "attention")))
       .groupBy(connections.clientId),
-    Promise.all(
-      queries.map(async (query) => {
-        const [results, adsThrough] = await Promise.all([clientResults(db, query), adDataThrough(db, query.clientId)]);
-        return { clientId: query.clientId, results, adsThrough };
-      }),
+    inBatches(
+      queries,
+      (batch) => Promise.all(batch.map((query) => clientTotals(db, query))),
+      LIMITS.overviewClientsAtOnce,
     ),
   ]);
   const highOf = new Map(high.map((row) => [row.clientId, row.count]));

@@ -1,4 +1,4 @@
-import { DEFAULT_TIMEZONE, localDate } from "@citeladder/core";
+import { DEFAULT_TIMEZONE, LIMITS, localDate } from "@citeladder/core";
 import { clientsOverview } from "@citeladder/db";
 import {
   Badge,
@@ -17,6 +17,7 @@ import {
   TableHeader,
   TableRow,
   TableRowLink,
+  Text,
   Value,
 } from "@citeladder/ui";
 import type { Metadata } from "next";
@@ -31,9 +32,14 @@ import { single } from "@/lib/search-params";
 
 export const metadata: Metadata = { title: "All clients" };
 
+function listMeta(count: number): string {
+  const first = count < LIMITS.adminListRows ? "" : `First ${LIMITS.adminListRows} by name · `;
+  return `${first}Those that need attention first`;
+}
+
 function ClientTable({ rows, period }: Readonly<{ rows: readonly ClientRowView[]; period: string }>) {
   return (
-    <Table minWidth={860}>
+    <Table minWidth={860} label="Client figures">
       <TableHeader>
         <TableRow className="hover:bg-transparent">
           <TableHead identity>Client</TableHead>
@@ -118,7 +124,7 @@ export default async function AllClientsPage({ searchParams }: Readonly<PageProp
       }
     >
       <Card aria-labelledby="clients-title">
-        <CardHeader titleId="clients-title" title="Clients" meta="Those that need attention first" />
+        <CardHeader titleId="clients-title" title="Clients" meta={listMeta(clients.length)} />
         {clients.length === 0 ? (
           <EmptyState
             title="No clients yet"
@@ -135,9 +141,15 @@ export default async function AllClientsPage({ searchParams }: Readonly<PageProp
               : "Each client gets its own data, checks and Actions. Ask an admin to add the first one."}
           </EmptyState>
         ) : (
-          <CardFlush>
-            <ClientTable rows={clientRows(clients, overviews)} period={shared.param} />
-          </CardFlush>
+          <>
+            <CardFlush>
+              <ClientTable rows={clientRows(clients, overviews)} period={shared.param} />
+            </CardFlush>
+            <Text as="p" variant="caption" tone="secondary" className="m-0 px-4 pb-4">
+              Revenue counts Shopify orders matched to a campaign. Cost per lead divides spend by the leads that came
+              from a campaign channel.
+            </Text>
+          </>
         )}
       </Card>
     </PageFrame>
