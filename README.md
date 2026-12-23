@@ -49,8 +49,8 @@ CiteLadder Digital puts all of it in one Postgres warehouse. AI agents then look
 
 <table>
   <tr>
-    <td width="50%"><img alt="Actions ranked by estimated monthly impact" src="docs/images/actions-dark.webp"></td>
-    <td width="50%"><img alt="Marketplaces with sales, fees, ad spend and margin per channel" src="docs/images/marketplaces-light.webp"></td>
+    <td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/actions-dark.webp"><img alt="Actions ranked by estimated monthly impact" src="docs/images/actions-light.webp"></picture></td>
+    <td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/marketplaces-dark.webp"><img alt="Marketplaces with sales, fees, ad spend and margin per channel" src="docs/images/marketplaces-light.webp"></picture></td>
   </tr>
   <tr>
     <td align="center"><sub>Actions, ranked by estimated impact</sub></td>
