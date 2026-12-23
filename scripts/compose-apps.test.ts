@@ -286,6 +286,11 @@ describe.skipIf(!dockerAvailable)("production compose", () => {
     );
   });
 
+  it("starts Postiz from the database tool in its image instead of downloading it from npm", () => {
+    const minutes = Number(appsConfig("*")["postiz"]?.environment?.["NPM_CONFIG_DLX_CACHE_MAX_AGE"]);
+    expect(minutes / (60 * 24 * 365)).toBeGreaterThanOrEqual(10);
+  });
+
   it("connects every engine, Temporal included, to its own database with its own role", () => {
     const services = Object.fromEntries(all());
     const env = (service: string, key: string) => services[service]?.environment?.[key] ?? "";
