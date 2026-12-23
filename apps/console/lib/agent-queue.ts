@@ -10,6 +10,7 @@ import {
   type ENGINE_WRITE_QUEUE,
   manualRunJobId,
   QUEUE_PREFIX,
+  SEND_TEAM_MESSAGES_JOB,
   SKILL_RUN_JOB,
   agentRunPayloadSchema,
   skillRunJobId,
@@ -209,6 +210,21 @@ export function queueConnectionCheck(queue: RunQueue, check: { readonly clientId
       data: { clientId: check.clientId },
       opts: {
         jobId: connectionCheckJobId(check),
+        attempts: 1,
+        removeOnComplete: { age: KEEP_DONE_SECONDS },
+        removeOnFail: { age: KEEP_FAILED_SECONDS },
+      },
+    },
+  ]);
+}
+
+export function queueTeamMessages(queue: RunQueue, send: { readonly clientId: string; readonly at: Date }) {
+  return addJobs(queue, [
+    {
+      name: SEND_TEAM_MESSAGES_JOB,
+      data: { clientId: send.clientId },
+      opts: {
+        jobId: `${SEND_TEAM_MESSAGES_JOB}--${send.clientId}--test-${send.at.getTime()}`,
         attempts: 1,
         removeOnComplete: { age: KEEP_DONE_SECONDS },
         removeOnFail: { age: KEEP_FAILED_SECONDS },

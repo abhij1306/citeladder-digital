@@ -35,7 +35,7 @@
 
 ## Shell
 
-- Left sidebar (232 px, an owner ruling that overrides the 248 px `sidebar-width` token, collapses to icon rail under 1280 px): client switcher (top), Home, Actions (count), **Plan**: Goals and plan, Skills; **Insights**: Revenue truth, Products, Landing pages, Marketplaces, Leads, Creatives, Competitor ads, AI visibility (deep link to CiteLadder); **Run**: Campaigns, Flows, Contacts and segments, Creators; **Settings**: Connections and agents; then All clients and, for admins, Admin. Lead generation clients see Leads instead of Products, Marketplaces, Contacts and segments, Flows and Creators; ecommerce clients do not see Leads.
+- Left sidebar (232 px, an owner ruling that overrides the 248 px `sidebar-width` token, collapses to icon rail under 1280 px): client switcher (top), Home, Actions (count), Alerts, **Plan**: Goals and plan, Reports, Skills; **Insights**: Revenue truth, Products, Landing pages, Marketplaces, Leads, Creatives, Competitor ads, AI visibility (deep link to CiteLadder); **Run**: Campaigns, Flows, Contacts and segments, Creators; **Settings**: Connections and agents; then All clients and, for admins, Admin. Lead generation clients see Leads instead of Products, Marketplaces, Contacts and segments, Flows and Creators; ecommerce clients do not see Leads.
 - Top bar 56 px: breadcrumbs, page title (20/28 regular display face), page actions identical on every tab of a page.
 - Dates: All clients, Home, Revenue truth, Products, Landing pages, Marketplaces, Leads, Campaigns and Flows take `?period=` (`yesterday`, `7d`, `30d`, `this_month` or `YYYY-MM`; default the last full month) from one `PeriodFilter` menu in the page header. Presets end yesterday in the client's timezone and compare with the same number of days before (`this_month` with the same days last month, up to its last day). The sidebar and client switcher carry the choice between these screens. When ad data ends before the period does, the header says how far it reaches, by the platform with live campaigns that is furthest behind.
 - Client switcher scopes every page and API call (`/c/[client]/...`). Last client remembered per user.
@@ -50,6 +50,7 @@ This table fixes each screen's content (facts, columns, labels); demo numbers ar
 | `/c/[client]` | KPI row (attributed revenue, spend, return, new contacts); "AI found this week" card (top 3 Actions); By channel table; Running now; Segments | `v_home_kpis`, `v_channel_summary`, actions, segments |
 | `/c/[client]/actions` | Tabs: To review, Approved and measuring, Verified, Declined; KPI row; ranked table | actions |
 | `/c/[client]/actions/[id]` | AI finding, evidence table + sources, reasoning list, proposed change, measurement, decision (note, Approve / Edit amounts / Decline), timeline of events | actions, action_events |
+| `/c/[client]/alerts` | Recent alerts (title, detail, rule, when, link to the screen that shows it); Who gets messages (person, alerts and daily summary switches, last message with its state and reason, Send test, Remove); What raises an alert (rule, what it compares, limit, on/off). Everyone reads, admins change | alerts, alert_recipients, team_messages, alert_rules |
 | `/c/[client]/goals` | Month menu (six months back to three ahead) and Set goals; a card per goal (result, target, expected by now, where the month is heading, verdict); the growth plan (Actions with their status and measured result, and other work with a result the marketer writes; goal it helps, due date, overdue mark); earlier months against their goals. Opens on the current month, or the newest month with data | goals, plan_items, actions, `v_home_kpis` |
 | `/c/[client]/reports` | Monthly reports (month, day the numbers were read, last changed by); Create report for this month or the six before it; a notice while the agency has no name | client_reports, agency_profile |
 | `/c/[client]/reports/[month]` | Summary to edit, finished work and next steps to include or leave out, the report's numbers with change and goal, what is missing; Open PDF, Download PDF, Refresh numbers, Delete. The PDF carries the agency's name, logo and contact line | client_reports, `v_home_kpis`, `v_channel_summary`, `v_lead_channels`, actions, plan_items |
@@ -99,6 +100,10 @@ Empty, loading and error states for every screen, per the `design-head` skill: s
 | PATCH `/api/c/:client/flows/:ref` | On/off, step params | marketer |
 | POST `/api/c/:client/segments` | Create segment in Twenty; optional ad audience sync | marketer |
 | POST `/api/c/:client/runs` | Run checks now `{checks?}` | marketer |
+| POST `/api/c/:client/alert-recipients` | `{channel, address, alerts, dailySummary, agreed?}` adds a person; WhatsApp needs `agreed: true` | admin |
+| PATCH, DELETE `/api/c/:client/alert-recipients/:id` | Change what a person gets, or remove them | admin |
+| POST `/api/c/:client/alert-recipients/:id/test` | Queue one test message, at most one a minute | admin |
+| PATCH `/api/c/:client/alert-rules/:rule` | `{enabled, threshold}` | admin |
 | GET `/api/c/:client/skills`, POST `/api/c/:client/skills/:key/runs`, GET `/api/c/:client/skill-runs`, GET `/api/skill-runs/:id`, GET `/api/skill-runs/:id/markdown` | Skills, run a skill, run history, a report, the report as a Markdown file | marketer |
 | POST `/api/c/:client/costs` | Product cost CSV | marketer |
 | CRUD `/api/admin/clients`, `/api/admin/users`, `/api/c/:client/connections`, `/api/c/:client/checks` | Admin | admin |

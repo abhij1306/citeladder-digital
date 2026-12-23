@@ -1,0 +1,1 @@
+CREATE INDEX "team_messages_latest" ON "core"."team_messages" USING btree ("recipient_id","created_at");

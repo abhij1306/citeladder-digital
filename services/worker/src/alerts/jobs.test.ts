@@ -114,6 +114,23 @@ describe.skipIf(adminUrl === undefined)("alert and summary jobs", () => {
     expect(await sendTeamMessages(deps(), demo.clientId)).toMatchObject({ sent: 0 });
   });
 
+  it("drops a waiting alert once the person switches alerts off, but still sends a test", async () => {
+    await addRecipient({ address: "a@example.com" });
+    const { db } = demo.database;
+    const busy: TeamSender = () => Promise.resolve({ kind: "retry", reason: "Mailbox busy" });
+    await evaluateClientAlerts(deps({ email: busy }), demo.clientId);
+    const [person] = await db.update(alertRecipients).set({ alerts: false }).returning();
+    if (person === undefined) throw new Error("no recipient");
+    const message = { title: "Test", lines: ["This is a test."], path: "/alerts" };
+    await db
+      .insert(teamMessages)
+      .values({ clientId: demo.clientId, recipientId: person.id, kind: "test", ref: "now", message });
+    expect(await sendTeamMessages(deps(), demo.clientId)).toEqual({ sent: 1, failed: 1, waiting: 0 });
+    expect(sent.map((outbound) => outbound.message.title)).toEqual(["Test"]);
+    const [dropped] = await db.select().from(teamMessages).where(eq(teamMessages.kind, "alert"));
+    expect(dropped).toMatchObject({ state: "failed", error: "Switched off before it was sent." });
+  });
+
   it("never sends again when a send was cut off or its result is unknown", async () => {
     await addRecipient({ address: "a@example.com" });
     const lost: TeamSender = () => Promise.resolve({ kind: "unknown", reason: "socket closed" });

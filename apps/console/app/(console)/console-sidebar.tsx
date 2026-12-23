@@ -19,6 +19,7 @@ import {
 } from "@citeladder/ui";
 import type { LucideIcon } from "lucide-react";
 import {
+  Bell,
   Binoculars,
   Building2,
   Clapperboard,
@@ -215,6 +216,13 @@ export function ConsoleSidebar({ clients, user, mode, theme }: Readonly<ConsoleS
                 label="Actions"
                 count={current.open}
                 current={section === "actions"}
+              />
+              <SidebarItem
+                as={Link}
+                href={sectionHref({ client: current.id, path: "alerts", period })}
+                icon={Bell}
+                label="Alerts"
+                current={section === "alerts"}
               />
             </SidebarGroup>
             {groups.map((group) => (
