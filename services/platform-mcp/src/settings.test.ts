@@ -1,5 +1,5 @@
 import { createLogger } from "@citeladder/core";
-import { createClient, putSecret, saveDirectSource, secretBox } from "@citeladder/db";
+import { createClient, directSource, putSecret, recordSourceTest, saveDirectSource, secretBox } from "@citeladder/db";
 import { createTestDatabase, testDatabaseUrl, type TestDatabase } from "@citeladder/db/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { cachedSettings, isGatewaySecretName, storedSecretsLoader } from "./settings.ts";
@@ -95,11 +95,28 @@ describe.skipIf(adminUrl === undefined)("stored platform tokens", () => {
       [`META_PAGE_ID_${slug}`]: "9",
     };
     const load = storedSecretsLoader(database.db, { box, logger });
-    const settings = await cachedSettings({ env, load, ttlMs: 1_000, logger })();
-    expect(settings).toMatchObject({
+    const read = cachedSettings({ env, load, ttlMs: 0, logger });
+    const row = await directSource(database.db, { clientId, source: "facebook_marketing" });
+    if (row === null) throw new Error("not connected");
+    const tested = (state: "ok" | "failed") =>
+      recordSourceTest(database.db, {
+        ...row,
+        test: { steps: [{ name: "Currency", state, detail: "" }] },
+        at: new Date(),
+      });
+    const refused = {
+      [`META_ACCESS_TOKEN_${slug}`]: "",
+      [`META_AD_ACCOUNT_${slug}`]: "",
+      [`META_PAGE_ID_${slug}`]: "",
+    };
+    expect(await read()).toMatchObject(refused);
+    await tested("failed");
+    expect(await read()).toMatchObject(refused);
+    await tested("ok");
+    expect(await read()).toMatchObject({
       [`META_ACCESS_TOKEN_${slug}`]: "console-token",
       [`META_AD_ACCOUNT_${slug}`]: "act_200",
-      [`META_PAGE_ID_${slug}`]: "9",
+      [`META_PAGE_ID_${slug}`]: "",
       META_GRAPH_BASE_URL: "https://graph.facebook.com/v27.0",
     });
   });

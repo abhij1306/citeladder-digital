@@ -13,7 +13,10 @@ export function isGatewaySecretName(name: string): boolean {
 
 export function storedSecretsLoader(db: Database, input: { readonly box: SecretBox; readonly logger: Logger }) {
   return async (): Promise<SettingsLayer> => {
-    const [stored, accounts] = await Promise.all([loadSecrets(db, input.box), directAccounts(db, null)]);
+    const [stored, accounts] = await db.transaction(
+      async (tx) => [await loadSecrets(tx, input.box), await directAccounts(tx, null)] as const,
+      { isolationLevel: "repeatable read", accessMode: "read only" },
+    );
     const unreadable = stored.unreadable.filter((name) => isGatewaySecretName(name));
     if (unreadable.length > 0) {
       input.logger.error("stored platform tokens cannot be decrypted with APP_ENCRYPTION_KEY", {

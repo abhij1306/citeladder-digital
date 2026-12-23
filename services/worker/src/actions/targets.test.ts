@@ -1,6 +1,15 @@
 import { NO_WAIT } from "@citeladder/adapters/kit/testing";
 import { clientSecretName, createLogger, directCredentialsSchema } from "@citeladder/core";
-import { createClient, removeDirectSource, saveDirectSource, schema, secretBox } from "@citeladder/db";
+import {
+  createClient,
+  directSource,
+  recordSourceTest,
+  type Database,
+  removeDirectSource,
+  saveDirectSource,
+  schema,
+  secretBox,
+} from "@citeladder/db";
 import { createTestDatabase, testDatabaseUrl } from "@citeladder/db/testing";
 import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
@@ -65,6 +74,13 @@ describe("execution targets", () => {
 
 const adminUrl = testDatabaseUrl();
 
+async function pass(db: Database, clientId: string) {
+  const row = await directSource(db, { clientId, source: "facebook_marketing" });
+  if (row === null) throw new Error("not connected");
+  const test = { steps: [{ name: "Sign-in", state: "ok" as const, detail: "Acme" }] };
+  await recordSourceTest(db, { ...row, test, at: new Date() });
+}
+
 describe.skipIf(adminUrl === undefined)("targets of an account connected in the Console", () => {
   it("writes to Meta with the entered account at once, and stops after a disconnect", async () => {
     const database = await createTestDatabase(adminUrl ?? "");
@@ -84,9 +100,11 @@ describe.skipIf(adminUrl === undefined)("targets of an account connected in the 
         pageId: "300",
       });
       await saveDirectSource(database.db, { box, clientId, credentials, actor: "test" });
+      expect((await meta()).kind).toBe("not_configured");
+      await pass(database.db, clientId);
       expect(await meta()).toMatchObject({ kind: "ok", value: { adAccountId: "200", pageId: "300" } });
       await database.db.update(schema.directSources).set({ settings: sql`'{}'::jsonb` });
-      expect(await meta()).toMatchObject({ kind: "ok", value: { adAccountId: "200", pageId: "555" } });
+      expect(await meta()).toMatchObject({ kind: "ok", value: { adAccountId: "200", pageId: null } });
       await removeDirectSource(database.db, { clientId, source: "facebook_marketing", actor: "test" });
       expect((await meta()).kind).toBe("not_configured");
     } finally {

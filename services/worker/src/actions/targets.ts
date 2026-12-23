@@ -12,7 +12,7 @@ import {
   type N8nConfig,
 } from "@citeladder/adapters/n8n";
 import { clientEnvName } from "@citeladder/core";
-import { directAccounts, loadSecrets, withDirectAccounts, type Database, type SecretBox } from "@citeladder/db";
+import { directAccounts, accountSecrets, withDirectAccounts, type Database, type SecretBox } from "@citeladder/db";
 import { z } from "zod";
 import { configured, NOT_CONFIGURED, type Configured } from "../configured.ts";
 
@@ -110,8 +110,9 @@ export function connectedTargets(
   const { env, box, settings } = input;
   const ledger = memoryLedger();
   return async (scope) => {
-    const accounts = box === null ? [] : await directAccounts(db, scope.clientId);
-    const secrets = box === null || accounts.length === 0 ? {} : (await loadSecrets(db, box)).values;
+    const connected = box === null ? [] : await directAccounts(db, scope.clientId);
+    const accounts = connected.filter((account) => account.source === "facebook_marketing");
+    const secrets = box === null ? {} : await accountSecrets(db, { box, accounts });
     return executionTargetsFromEnv(
       { NODE_ENV: env.NODE_ENV, ...withDirectAccounts(env, { accounts, secrets }) },
       settings,

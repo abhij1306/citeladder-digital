@@ -7,12 +7,17 @@ export const DEFAULT_GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token";
 const EARLY_REFRESH_MS = 60_000;
 
 type RefreshGrant = {
+  readonly kind: "refresh_token";
   readonly tokenUrl: string;
   readonly clientId: string;
   readonly clientSecret: string;
   readonly refreshToken: string;
 };
-type ServiceGrant = { readonly tokenUrl: string; readonly service: GoogleServiceLogin };
+type ServiceGrant = {
+  readonly kind: "service_account";
+  readonly tokenUrl: string;
+  readonly service: GoogleServiceLogin;
+};
 export type GoogleGrant = RefreshGrant | ServiceGrant;
 
 export type GoogleTokens = { readonly accessToken: (grant: GoogleGrant, http: HttpSettings) => Promise<string> };
@@ -21,7 +26,7 @@ const tokenResponse = z.object({ access_token: z.string().min(1), expires_in: z.
 
 function grantKey(grant: GoogleGrant): string {
   const login =
-    "service" in grant
+    grant.kind === "service_account"
       ? [grant.service.email, grant.service.scope, grant.service.privateKey]
       : [grant.clientId, grant.refreshToken];
   return createHash("sha256")
@@ -30,7 +35,7 @@ function grantKey(grant: GoogleGrant): string {
 }
 
 function grantBody(grant: GoogleGrant, now: Date): Record<string, string> {
-  if ("service" in grant) return serviceAccountGrant(grant.service, now);
+  if (grant.kind === "service_account") return serviceAccountGrant(grant.service, now);
   return {
     grant_type: "refresh_token",
     client_id: grant.clientId,

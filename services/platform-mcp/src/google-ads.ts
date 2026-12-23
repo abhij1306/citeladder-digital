@@ -61,7 +61,7 @@ function loginFrom(env: Settings, clientSlug: string): Login {
   const key = parseServiceAccountKey(env[named("GOOGLE_ADS_SERVICE_ACCOUNT")] ?? "");
   if (key !== null) {
     const service = { email: key.client_email, privateKey: key.private_key, scope: GOOGLE_ADS_SCOPE };
-    return { kind: "ready", grant: { tokenUrl, service } };
+    return { kind: "ready", grant: { kind: "service_account", tokenUrl, service } };
   }
   const own = (prefix: string) => blankToNull(env[named(prefix)]) ?? env[prefix];
   const refresh = named("GOOGLE_ADS_REFRESH_TOKEN");
@@ -74,6 +74,7 @@ function loginFrom(env: Settings, clientSlug: string): Login {
   return {
     kind: "ready",
     grant: {
+      kind: "refresh_token",
       tokenUrl,
       clientId: settings.value("GOOGLE_ADS_CLIENT_ID"),
       clientSecret: settings.value("GOOGLE_ADS_CLIENT_SECRET"),
