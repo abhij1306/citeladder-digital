@@ -1,4 +1,6 @@
+import { execFileSync } from "node:child_process";
 import { defineConfig, devices } from "@playwright/test";
+import { E2E_STORE } from "./e2e/seed-demo.ts";
 
 const ci = Boolean(process.env["CI"]);
 const port = process.env["CONSOLE_PORT"] ?? "3000";
@@ -13,6 +15,11 @@ const chromium = {
 const SCREENS = /\/final-screens\.spec\.ts$/;
 const DEMO_WRITERS = /\/(skills|ad-drafts)\.spec\.ts$/;
 const AFTER_WRITERS = /\/final-reports\.spec\.ts$/;
+
+function sealingKey(): string {
+  const env = { ...process.env, ...E2E_STORE };
+  return execFileSync("node", ["packages/db/src/bin/sealing-key.ts"], { env, encoding: "utf8" }).trim();
+}
 
 export default defineConfig({
   testDir: "e2e",
@@ -42,7 +49,7 @@ export default defineConfig({
             NEXT_TELEMETRY_DISABLED: "1",
             AUTH_MODE: process.env["AUTH_MODE"] ?? "dev",
             CREATOR_CONTACT_KEY: process.env["CREATOR_CONTACT_KEY"] ?? "dev-only-creator-contact-key",
-            APP_ENCRYPTION_KEY: "e2e-only-app-encryption-key",
+            SECRETS_PUBLIC_KEY: sealingKey(),
           },
         },
       }),
