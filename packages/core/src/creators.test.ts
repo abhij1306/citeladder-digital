@@ -5,6 +5,7 @@ import {
   creatorContactSchema,
   deliverableChangeSchema,
   isLate,
+  newCreatorCampaignSchema,
   newCreatorSchema,
   usageRightsSchema,
 } from "./creators.ts";
@@ -44,6 +45,12 @@ describe("creator input", () => {
     expect(creatorContactSchema.safeParse({ email: null, phone: null }).success).toBe(false);
     expect(creatorContactSchema.safeParse({ email: null, phone: "+91 90000 10001" }).success).toBe(true);
     expect(deliverableChangeSchema.safeParse({ kind: "approve", disclosure_checked: false }).success).toBe(false);
+  });
+
+  it("measures a product id in bytes, as the database does", () => {
+    const campaign = { name: "Diwali", kind: "ugc", brief: "Show it.", starts_on: TODAY, ends_on: TODAY };
+    expect(newCreatorCampaignSchema.safeParse({ ...campaign, product_id: "p".repeat(128) }).success).toBe(true);
+    expect(newCreatorCampaignSchema.safeParse({ ...campaign, product_id: "é".repeat(128) }).success).toBe(false);
   });
 
   it("calls a deliverable late only while the creator still owes it", () => {

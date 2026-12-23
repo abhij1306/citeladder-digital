@@ -169,7 +169,7 @@ services:
       CF_ACCESS_AUD: ${CF_ACCESS_AUD:-}
       CONSOLE_ADMIN_EMAIL: ${ADMIN_EMAIL:?}
       INR_PER_USD: ${INR_PER_USD:-}
-      CREATOR_CONTACT_KEY: ${CREATOR_CONTACT_KEY:?}
+      CREATOR_CONTACT_KEY: ${CREATOR_CONTACT_KEY:-}
     volumes:
       - competitor-assets:/data/competitor-assets
     build:

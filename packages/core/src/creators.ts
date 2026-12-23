@@ -41,11 +41,10 @@ export function normalCode(code: string): string {
 }
 
 const utf8 = new TextEncoder();
-const webAddress = z
-  .url({ protocol: /^https?$/ })
-  .refine((url) => utf8.encode(url).byteLength <= LIMITS.externalTextBytes, "too long");
+const withinBytes = (limit: number) => (text: string) => utf8.encode(text).byteLength <= limit;
+const webAddress = z.url({ protocol: /^https?$/ }).refine(withinBytes(LIMITS.externalTextBytes), "too long");
 const paise = z.number().int().min(0).max(LIMITS.creatorFeePaiseMax);
-const productId = z.string().trim().min(1).max(LIMITS.externalIdBytes).nullable();
+const productId = z.string().trim().min(1).refine(withinBytes(LIMITS.externalIdBytes), "too long").nullable();
 
 export const creatorContactSchema = z
   .object({
@@ -53,7 +52,7 @@ export const creatorContactSchema = z
     phone: z
       .string()
       .trim()
-      .regex(/^\+?[0-9][0-9 -]{5,18}[0-9]$/)
+      .regex(/^\+?\d[\d -]{5,18}\d$/)
       .nullable(),
   })
   .strict()
