@@ -2,10 +2,10 @@ import { Hono } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { z } from "zod";
 import type { MockDataset } from "../dataset.ts";
-import { hasBearer, readParams, type Platform } from "../platform.ts";
+import { decodeCursor, encodeCursor, hasBearer, readParams, slugOf, type Platform } from "../platform.ts";
 import type { MockStore } from "../store.ts";
 
-type Value = string | number;
+type Value = string | number | boolean;
 type Row = Readonly<Record<string, Value>>;
 type ErrorCode = Readonly<Record<string, string>>;
 
@@ -34,7 +34,7 @@ function googleError(status: ContentfulStatusCode, message: string, errorCode: E
 
 export const googleAdsPlatform: Platform = {
   prefix: "/google-ads",
-  authorized: (c) => hasBearer(c) && (c.req.header("developer-token") ?? "").length > 0,
+  authorized: (c) => hasBearer(c),
   error: (status, message) => googleError(status, message),
 };
 
@@ -47,10 +47,22 @@ const RESOURCES = new Map<string, (data: MockDataset) => readonly Row[]>([
   ["campaign", campaignRows],
   ["ad_group_ad", adRows],
   ["search_term_view", searchTermRows],
+  ["customer", customerRows],
 ]);
 
 function base(data: MockDataset) {
   return { "customer.id": data.accounts.googleAdsCustomerId, "customer.currency_code": data.currency };
+}
+
+function customerRows(data: MockDataset): readonly Row[] {
+  return [
+    {
+      ...base(data),
+      "customer.descriptive_name": "Demo Home Textiles",
+      "customer.time_zone": data.timeZone,
+      "customer.manager": false,
+    },
+  ];
 }
 
 function campaignFields(data: MockDataset, campaignId: string): Row {
@@ -63,6 +75,7 @@ function campaignFields(data: MockDataset, campaignId: string): Row {
     "campaign.name": campaign.name,
     "campaign.status": campaign.status,
     "campaign.advertising_channel_type": campaign.channelType,
+    "campaign.final_url_suffix": `utm_source=google&utm_medium=cpc&utm_campaign=${slugOf(campaign.name)}`,
     "campaign_budget.amount_micros": campaign.dailyBudgetPaise * MICROS_PER_PAISE,
   };
 }
@@ -353,9 +366,22 @@ function run(data: MockDataset, query: Query): RunResult {
   };
 }
 
-const searchBody = z.object({ query: z.string().min(1) });
+const searchBody = z.object({ query: z.string().min(1), pageToken: z.string().optional() });
+export const GOOGLE_PAGE_ROWS = 10_000;
 
-export function googleAdsRoutes(store: MockStore) {
+function pageOf(body: Record<string, unknown>, input: { readonly token: string | undefined; readonly rows: number }) {
+  const results = body["results"];
+  if (!Array.isArray(results)) return body;
+  const from = decodeCursor(input.token);
+  const end = from + input.rows;
+  return {
+    ...body,
+    results: results.slice(from, end),
+    ...(end < results.length ? { nextPageToken: encodeCursor(end) } : {}),
+  };
+}
+
+export function googleAdsRoutes(store: MockStore, pageRows = GOOGLE_PAGE_ROWS) {
   const app = new Hono();
 
   app.post("/:version/customers/:customerId/:method", async (c) => {
@@ -377,7 +403,8 @@ export function googleAdsRoutes(store: MockStore) {
     if (parsed.kind === "error") return c.json(googleError(400, parsed.message, { queryError: "BAD_QUERY" }), 400);
     const result = run(data, parsed.query);
     if (result.kind === "error") return c.json(googleError(400, result.message, result.code), 400);
-    return method === "googleAds:search" ? c.json(result.body) : c.json([result.body]);
+    if (method === "googleAds:searchStream") return c.json([result.body]);
+    return c.json(pageOf(result.body, { token: body.data?.pageToken, rows: pageRows }));
   });
 
   return app;

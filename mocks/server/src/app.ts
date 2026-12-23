@@ -12,11 +12,13 @@ import { googleAdsPlatform, googleAdsRoutes } from "./routes/google-ads.ts";
 import { GOOGLE_OAUTH_PREFIX, googleOauthRoutes } from "./routes/google-oauth.ts";
 import { MEDIA_PREFIX, mediaRoutes } from "./routes/media.ts";
 import { metaPlatform, metaRoutes } from "./routes/meta.ts";
+import { shopifyGraphqlRoutes } from "./routes/shopify-graphql.ts";
 import { shopifyPlatform, shopifyRoutes } from "./routes/shopify.ts";
 import { createStore, type MockStore } from "./store.ts";
 
 export { createStore };
-export type AppOptions = Partial<AdminOptions>;
+export type { MockStore };
+export type AppOptions = Partial<AdminOptions> & { readonly googlePageRows?: number };
 
 const DELIVERY_TIMEOUT_MS = 5_000;
 const DEFAULT_WEBHOOK_SECRET = "mock-shopify-webhook-secret";
@@ -35,8 +37,8 @@ export function createApp(store: MockStore = createStore(), options: AppOptions 
   );
 
   const platforms: readonly [Platform, Hono][] = [
-    [shopifyPlatform, shopifyRoutes(store)],
-    [googleAdsPlatform, googleAdsRoutes(store)],
+    [shopifyPlatform, shopifyRoutes(store).route("/", shopifyGraphqlRoutes(store))],
+    [googleAdsPlatform, googleAdsRoutes(store, options.googlePageRows)],
     [metaPlatform, metaRoutes(store)],
     [ga4Platform, ga4Routes(store)],
     [citeladderPlatform, citeladderRoutes(store)],

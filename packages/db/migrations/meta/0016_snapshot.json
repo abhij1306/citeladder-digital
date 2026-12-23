@@ -1,5 +1,5 @@
 {
-  "id": "912746f0-dcbb-4fcf-8784-81f38f252b91",
+  "id": "b3aa6281-2ac6-4521-b658-782c405ea24f",
   "prevId": "f344d3da-674b-4fd3-82eb-82d0fae6f2fe",
   "version": "7",
   "dialect": "postgresql",
@@ -2168,6 +2168,14 @@
             "kind",
             "external_ref"
           ]
+        },
+        "connections_client_id": {
+          "name": "connections_client_id",
+          "nullsNotDistinct": false,
+          "columns": [
+            "client_id",
+            "id"
+          ]
         }
       },
       "policies": {},
@@ -2183,8 +2191,8 @@
       },
       "isRLSEnabled": false
     },
-    "core.goals": {
-      "name": "goals",
+    "core.direct_sources": {
+      "name": "direct_sources",
       "schema": "core",
       "columns": {
         "client_id": {
@@ -2193,32 +2201,94 @@
           "primaryKey": false,
           "notNull": true
         },
-        "month": {
-          "name": "month",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "metric": {
-          "name": "metric",
+        "source": {
+          "name": "source",
           "type": "text",
           "primaryKey": false,
           "notNull": true
         },
-        "value": {
-          "name": "value",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "set_by": {
-          "name": "set_by",
+        "connection_id": {
+          "name": "connection_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
         },
-        "updated_at": {
-          "name": "updated_at",
+        "auth": {
+          "name": "auth",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "settings": {
+          "name": "settings",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "credentials_set_at": {
+          "name": "credentials_set_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "test": {
+          "name": "test",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "tested_at": {
+          "name": "tested_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "pull_state": {
+          "name": "pull_state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'waiting'"
+        },
+        "pull_note": {
+          "name": "pull_note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "run_id": {
+          "name": "run_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "pulled_at": {
+          "name": "pulled_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "progress_at": {
+          "name": "progress_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "lease_holder": {
+          "name": "lease_holder",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "lease_until": {
+          "name": "lease_until",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true,
@@ -2227,9 +2297,9 @@
       },
       "indexes": {},
       "foreignKeys": {
-        "goals_client_id_clients_id_fk": {
-          "name": "goals_client_id_clients_id_fk",
-          "tableFrom": "goals",
+        "direct_sources_client_id_clients_id_fk": {
+          "name": "direct_sources_client_id_clients_id_fk",
+          "tableFrom": "direct_sources",
           "tableTo": "clients",
           "schemaTo": "core",
           "columnsFrom": [
@@ -2241,15 +2311,17 @@
           "onDelete": "no action",
           "onUpdate": "no action"
         },
-        "goals_set_by_users_id_fk": {
-          "name": "goals_set_by_users_id_fk",
-          "tableFrom": "goals",
-          "tableTo": "users",
+        "direct_sources_connection_fk": {
+          "name": "direct_sources_connection_fk",
+          "tableFrom": "direct_sources",
+          "tableTo": "connections",
           "schemaTo": "core",
           "columnsFrom": [
-            "set_by"
+            "client_id",
+            "connection_id"
           ],
           "columnsTo": [
+            "client_id",
             "id"
           ],
           "onDelete": "no action",
@@ -2257,29 +2329,44 @@
         }
       },
       "compositePrimaryKeys": {
-        "goals_pk": {
-          "name": "goals_pk",
+        "direct_sources_pk": {
+          "name": "direct_sources_pk",
           "columns": [
             "client_id",
-            "month",
-            "metric"
+            "source"
           ]
         }
       },
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
-        "goals_metric": {
-          "name": "goals_metric",
-          "value": "\"metric\" in ('store_revenue', 'attributed_revenue', 'spend', 'cost_per_order')"
+        "direct_sources_source": {
+          "name": "direct_sources_source",
+          "value": "\"source\" in ('shopify', 'facebook_marketing', 'google_ads')"
         },
-        "goals_value_positive": {
-          "name": "goals_value_positive",
-          "value": "\"value\" > 0"
+        "direct_sources_auth": {
+          "name": "direct_sources_auth",
+          "value": "\"auth\" in ('app', 'token', 'service_account', 'oauth')"
         },
-        "goals_month_first_day": {
-          "name": "goals_month_first_day",
-          "value": "extract(day from \"month\") = 1"
+        "direct_sources_pull_state": {
+          "name": "direct_sources_pull_state",
+          "value": "\"pull_state\" in ('waiting', 'running', 'done', 'failed')"
+        },
+        "direct_sources_settings_object": {
+          "name": "direct_sources_settings_object",
+          "value": "jsonb_typeof(\"settings\") = 'object'"
+        },
+        "direct_sources_tested": {
+          "name": "direct_sources_tested",
+          "value": "(\"test\" is null) = (\"tested_at\" is null)"
+        },
+        "direct_sources_lease": {
+          "name": "direct_sources_lease",
+          "value": "(\"lease_holder\" is null) = (\"lease_until\" is null)"
+        },
+        "direct_sources_note_bytes": {
+          "name": "direct_sources_note_bytes",
+          "value": "octet_length(\"pull_note\") <= 2048"
         }
       },
       "isRLSEnabled": false
@@ -2854,6 +2941,99 @@
         "skills_inputs_object": {
           "name": "skills_inputs_object",
           "value": "jsonb_typeof(\"inputs_schema\") = 'object'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "core.source_cursors": {
+      "name": "source_cursors",
+      "schema": "core",
+      "columns": {
+        "client_id": {
+          "name": "client_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "stream": {
+          "name": "stream",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "state": {
+          "name": "state",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "records": {
+          "name": "records",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "run_id": {
+          "name": "run_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "done": {
+          "name": "done",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "saved_at": {
+          "name": "saved_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "source_cursors_source_fk": {
+          "name": "source_cursors_source_fk",
+          "tableFrom": "source_cursors",
+          "tableTo": "direct_sources",
+          "schemaTo": "core",
+          "columnsFrom": [
+            "client_id",
+            "source"
+          ],
+          "columnsTo": [
+            "client_id",
+            "source"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "source_cursors_pk": {
+          "name": "source_cursors_pk",
+          "columns": [
+            "client_id",
+            "source",
+            "stream"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "source_cursors_state_object": {
+          "name": "source_cursors_state_object",
+          "value": "jsonb_typeof(\"state\") = 'object'"
         }
       },
       "isRLSEnabled": false

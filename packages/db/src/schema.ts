@@ -23,6 +23,8 @@ import {
   DEFAULT_CURRENCY,
   DEFAULT_SKILL_DAILY_CAP_PAISE,
   DEFAULT_TIMEZONE,
+  DIRECT_AUTHS,
+  DIRECT_SOURCES,
   FB_PAGE_ID_PATTERN,
   GOAL_METRICS,
   IG_HANDLE_PATTERN,
@@ -30,6 +32,7 @@ import {
   LIMITS,
   OPEN_ACTION_STATUSES,
   PRIORITIES,
+  PULL_STATES,
   OPEN_SKILL_RUN_STATUSES,
   RUN_STATUSES,
   META_REF_PATTERN,
@@ -40,10 +43,12 @@ import {
   type AdBrief,
   type CompetitorAdTags,
   type CopyVariants,
+  type DirectSettings,
   type PreScore,
   type SkillInputs,
   type SkillInputValues,
   type SkillReport,
+  type SourceTest,
 } from "@citeladder/core";
 import { sql } from "drizzle-orm";
 import {
@@ -134,6 +139,7 @@ export const connections = core.table(
     check("connections_kind", oneOf(t.kind, CONNECTION_KINDS)),
     check("connections_state", oneOf(t.state, CONNECTION_STATES)),
     unique("connections_client_kind_ref").on(t.clientId, t.kind, t.externalRef),
+    unique("connections_client_id").on(t.clientId, t.id),
   ],
 );
 
@@ -402,6 +408,68 @@ export const secrets = core.table(
       ),
     ),
     check("secrets_sealed", sql.raw(`starts_with("${t.sealed.name}", ${literal(SEALED_PREFIX)})`)),
+  ],
+);
+
+export const directSources = core.table(
+  "direct_sources",
+  {
+    clientId: text("client_id")
+      .notNull()
+      .references(() => clients.id),
+    source: text("source", { enum: DIRECT_SOURCES }).notNull(),
+    connectionId: uuid("connection_id").notNull(),
+    auth: text("auth", { enum: DIRECT_AUTHS }).notNull(),
+    settings: jsonb("settings").$type<DirectSettings>().notNull(),
+    credentialsSetAt: timestamp("credentials_set_at", { withTimezone: true }).notNull().defaultNow(),
+    test: jsonb("test").$type<SourceTest>(),
+    testedAt: timestamp("tested_at", { withTimezone: true }),
+    pullState: text("pull_state", { enum: PULL_STATES }).notNull().default("waiting"),
+    pullNote: text("pull_note"),
+    runId: uuid("run_id"),
+    pulledAt: timestamp("pulled_at", { withTimezone: true }),
+    progressAt: timestamp("progress_at", { withTimezone: true }),
+    leaseHolder: text("lease_holder"),
+    leaseUntil: timestamp("lease_until", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ name: "direct_sources_pk", columns: [t.clientId, t.source] }),
+    foreignKey({
+      name: "direct_sources_connection_fk",
+      columns: [t.clientId, t.connectionId],
+      foreignColumns: [connections.clientId, connections.id],
+    }),
+    check("direct_sources_source", oneOf(t.source, DIRECT_SOURCES)),
+    check("direct_sources_auth", oneOf(t.auth, DIRECT_AUTHS)),
+    check("direct_sources_pull_state", oneOf(t.pullState, PULL_STATES)),
+    check("direct_sources_settings_object", sql.raw(`jsonb_typeof("settings") = 'object'`)),
+    check("direct_sources_tested", sql.raw(`("test" is null) = ("tested_at" is null)`)),
+    check("direct_sources_lease", sql.raw(`("lease_holder" is null) = ("lease_until" is null)`)),
+    check("direct_sources_note_bytes", maxBytes(t.pullNote, LIMITS.externalTextBytes)),
+  ],
+);
+
+export const sourceCursors = core.table(
+  "source_cursors",
+  {
+    clientId: text("client_id").notNull(),
+    source: text("source", { enum: DIRECT_SOURCES }).notNull(),
+    stream: text("stream").notNull(),
+    state: jsonb("state").notNull(),
+    records: bigint("records", { mode: "number" }).notNull().default(0),
+    runId: uuid("run_id").notNull(),
+    done: boolean("done").notNull(),
+    savedAt: timestamp("saved_at", { withTimezone: true }).notNull(),
+  },
+  (t) => [
+    primaryKey({ name: "source_cursors_pk", columns: [t.clientId, t.source, t.stream] }),
+    foreignKey({
+      name: "source_cursors_source_fk",
+      columns: [t.clientId, t.source],
+      foreignColumns: [directSources.clientId, directSources.source],
+    }).onDelete("cascade"),
+    check("source_cursors_state_object", sql.raw(`jsonb_typeof("state") = 'object'`)),
   ],
 );
 
