@@ -10,7 +10,7 @@ import {
   type JobName,
 } from "./jobs.ts";
 
-export const QUEUE_NAMES = ["ingest", "pipeline", "agents", "actions", "connections"] as const;
+export const QUEUE_NAMES = ["ingest", "pipeline", "agents", "actions", "connections", "competitors"] as const;
 export type QueueName = (typeof QUEUE_NAMES)[number];
 
 const QUEUE_OF: Readonly<Record<JobName, QueueName>> = {
@@ -19,7 +19,7 @@ const QUEUE_OF: Readonly<Record<JobName, QueueName>> = {
   ingest_wait: "ingest",
   pull_engines: "ingest",
   pull_citeladder: "ingest",
-  pull_competitor_ads: "ingest",
+  pull_competitor_ads: "competitors",
   update_segments: "pipeline",
   attribute_flows: "pipeline",
   check_connections: "connections",
@@ -40,6 +40,7 @@ const CONCURRENCY: Readonly<Record<QueueName, number>> = {
   agents: 2,
   actions: 2,
   connections: 1,
+  competitors: 1,
 };
 
 export type QueueSettings = {
@@ -77,6 +78,7 @@ export function createQueues(settings: QueueSettings): Queues {
     agents: make("agents"),
     actions: make("actions"),
     connections: make("connections"),
+    competitors: make("competitors"),
   };
 }
 

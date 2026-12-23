@@ -11,7 +11,7 @@ import {
   type Display,
 } from "@citeladder/core";
 import type { CompetitorAdCard, CompetitorAdsBoard, CompetitorBriefAction } from "@citeladder/db";
-import { rangeLabel } from "./campaigns";
+import { rangeLabel } from "./date-labels";
 import { ANGLE_LABELS } from "./competitor-labels";
 
 const DAY_MS = 86_400_000;
@@ -38,7 +38,7 @@ export type AdView = {
   readonly checks: readonly { readonly key: string; readonly when: string; readonly status: CompetitorAdStatus }[];
   readonly longRunner: boolean;
   readonly recheckDue: boolean;
-  readonly tagged: boolean;
+  readonly angleText: string;
 };
 
 export type CompetitorBrief = {
@@ -113,8 +113,13 @@ function adView(ad: CompetitorAdCard, scope: Scope, clientId: string): AdView {
     checks,
     longRunner: ad.status === "running" && days !== null && days >= threshold(scope.board, "long_runner_days"),
     recheckDue: ad.status !== "stopped" && lastChecked < scope.week,
-    tagged: Object.values(ad.tags).some((value) => (Array.isArray(value) ? value.length > 0 : value !== null)),
+    angleText: angleText(ad),
   };
+}
+
+function angleText(ad: CompetitorAdCard): string {
+  if (!ad.taggingDone) return "Not tagged yet";
+  return ad.tags.angles.map((angle) => ANGLE_LABELS[angle]).join(", ") || "No angle found";
 }
 
 function isNewAngle(ad: CompetitorAdCard, scope: Scope): boolean {

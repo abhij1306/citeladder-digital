@@ -8,7 +8,7 @@ import {
   type ManualCapture,
   type PulledCompetitorAd,
 } from "@citeladder/core";
-import { and, asc, eq, ne, notInArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, ne, not, notInArray, sql, type SQL } from "drizzle-orm";
 import type { Database } from "./connection.ts";
 import { pgErrorCode, UNIQUE_VIOLATION } from "./errors.ts";
 import { competitorAdChecks, competitorAds, competitors } from "./schema.ts";
@@ -242,6 +242,19 @@ export type SavedPull = {
   readonly withoutAsset: readonly { readonly id: string; readonly externalRef: string }[];
 };
 
+async function takeOverOtherFeeds(tx: Tx, input: PulledAds): Promise<void> {
+  const { clientId, competitorId, source } = input;
+  await tx.execute(sql`
+    update ${competitorAds} set source = ${source}, captured_by = ${source}
+    where client_id = ${clientId} and competitor_id = ${competitorId} and source not in ('manual', ${source})
+      and external_ref = any(${sql.param(input.ads.map((ad) => ad.externalRef))}::text[])
+      and not exists (
+        select 1 from ${competitorAds} other
+        where other.client_id = ${clientId} and other.source = ${source}
+          and other.external_ref = "competitor_ads"."external_ref"
+      )`);
+}
+
 async function checkCapturedByHand(tx: Tx, input: PulledAds): Promise<ReadonlySet<string>> {
   const rows = await tx
     .select({ id: competitorAds.id, adUrl: competitorAds.externalRef })
@@ -251,6 +264,10 @@ async function checkCapturedByHand(tx: Tx, input: PulledAds): Promise<ReadonlySe
         eq(competitorAds.clientId, input.clientId),
         eq(competitorAds.competitorId, input.competitorId),
         eq(competitorAds.source, "manual"),
+        inArray(
+          sql`substring(${competitorAds.externalRef} from '[?&]id=([0-9]+)')`,
+          input.ads.map((ad) => ad.externalRef),
+        ),
       ),
     );
   const pulled = new Map(input.ads.map((ad) => [ad.externalRef, ad]));
@@ -270,6 +287,10 @@ async function checkCapturedByHand(tx: Tx, input: PulledAds): Promise<ReadonlySe
   return new Set(known.map(({ ad }) => ad.externalRef));
 }
 
+function checkedAfter(at: Date): SQL {
+  return sql`exists (select 1 from "core"."competitor_ad_checks" k where k."competitor_ad_id" = "competitor_ads"."id" and k."checked_at" > ${at.toISOString()}::timestamptz)`;
+}
+
 async function stopMissing(tx: Tx, input: PulledAds): Promise<number> {
   if (input.coverage === "partial") return 0;
   const gone = await tx
@@ -281,6 +302,7 @@ async function stopMissing(tx: Tx, input: PulledAds): Promise<number> {
         eq(competitorAds.competitorId, input.competitorId),
         eq(competitorAds.source, input.source),
         ne(competitorAds.status, "stopped"),
+        not(checkedAfter(input.at)),
         notInArray(
           competitorAds.externalRef,
           input.ads.map((ad) => ad.externalRef),
@@ -310,6 +332,7 @@ function pulledCheck(
 export function savePulledCompetitorAds(db: Database, input: PulledAds): Promise<SavedPull> {
   const unique = [...new Map(input.ads.map((ad) => [ad.externalRef, ad])).values()];
   return db.transaction(async (tx) => {
+    await takeOverOtherFeeds(tx, input);
     const stopped = await stopMissing(tx, input);
     const byHand = await checkCapturedByHand(tx, input);
     const fresh = unique.filter((ad) => !byHand.has(ad.externalRef));
@@ -338,7 +361,7 @@ export function savePulledCompetitorAds(db: Database, input: PulledAds): Promise
         target: [competitorAds.clientId, competitorAds.source, competitorAds.externalRef],
         targetWhere: sql`"external_ref" is not null`,
         set: {
-          status: sql`case when exists (select 1 from "core"."competitor_ad_checks" k where k."competitor_ad_id" = "competitor_ads"."id" and k."checked_at" > ${input.at.toISOString()}::timestamptz) then "competitor_ads"."status" else excluded."status" end`,
+          status: sql`case when ${checkedAfter(input.at)} then "competitor_ads"."status" else excluded."status" end`,
           lastSeenActive: sql`greatest(${competitorAds.lastSeenActive}, excluded."last_seen_active")`,
           copyText: sql`coalesce(excluded."copy_text", ${competitorAds.copyText})`,
           format: sql`coalesce(excluded."format", ${competitorAds.format})`,

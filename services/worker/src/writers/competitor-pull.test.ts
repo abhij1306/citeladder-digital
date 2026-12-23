@@ -104,7 +104,10 @@ describe.skipIf(adminUrl === undefined)("pull_competitor_ads writer", () => {
         put: (key, asset) => Promise.resolve(void stored.set(key, asset)),
         get: (key) => Promise.resolve(stored.get(key) ?? null),
       },
-      fetch: () => Promise.resolve(new Response(Buffer.from([1, 2, 3]), { headers: { "content-type": "image/jpeg" } })),
+      fetch: (url) => {
+        const bytes = String(url).endsWith("a.jpg") ? [0xff, 0xd8, 0xff, 0xe0] : [1, 2, 3];
+        return Promise.resolve(new Response(Buffer.from(bytes), { headers: { "content-type": "image/jpeg" } }));
+      },
     });
     const ad = (externalRef: string, imageUrl: string) => ({
       externalRef,
@@ -125,7 +128,11 @@ describe.skipIf(adminUrl === undefined)("pull_competitor_ads writer", () => {
           kind: "pulled",
           copyDropped: 0,
           coverage: "every_active_ad",
-          ads: [ad("1", "https://scontent.xx.fbcdn.net/a.jpg"), ad("2", "https://169.254.169.254/latest")],
+          ads: [
+            ad("1", "https://scontent.xx.fbcdn.net/a.jpg"),
+            ad("2", "https://169.254.169.254/latest"),
+            ad("3", "https://scontent.xx.fbcdn.net/not-really.jpg"),
+          ],
         }),
     };
     const base = demoDeps(demo);
@@ -146,10 +153,10 @@ describe.skipIf(adminUrl === undefined)("pull_competitor_ads writer", () => {
     };
     const run = () =>
       runJob(deps, { name: "pull_competitor_ads", id: "pull-images", payload: { clientId }, retried: false });
-    expect(await run()).toMatchObject({ ads: 2, images: 1, failedPulls: 0, tagged: 2 });
+    expect(await run()).toMatchObject({ ads: 3, images: 1, failedPulls: 0, tagged: 3 });
     expect([...stored.keys()]).toEqual([expect.stringMatching(new RegExp(`^competitor-ads/${clientId}/.+\\.jpg$`))]);
-    expect(await run()).toMatchObject({ ads: 2, images: 0, tagged: 0 });
-    expect(tagged).toBe(2);
+    expect(await run()).toMatchObject({ ads: 3, images: 0, tagged: 0 });
+    expect(tagged).toBe(3);
   });
 
   it("counts a failing pull and fails only when every pull fails", async () => {

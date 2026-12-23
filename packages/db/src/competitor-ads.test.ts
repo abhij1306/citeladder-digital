@@ -234,12 +234,48 @@ describe.skipIf(adminUrl === undefined)("competitor ad records", () => {
     expect(await pull(["9001"], "partial", "2026-11-30")).toMatchObject({ saved: 1, stopped: 0 });
     expect(await pull(["9001"], "every_active_ad", "2026-12-01")).toMatchObject({ saved: 1, stopped: 1 });
     expect(await pull(["9001"], "every_active_ad", "2026-12-02")).toMatchObject({ saved: 1, stopped: 0 });
+    expect(await pull([], "every_active_ad", "2026-12-01")).toMatchObject({ saved: 0, stopped: 0 });
     const board = await competitorAdsBoard(database.db, { clientId: slug, today: "2026-12-02" });
     const shown = new Map(board.ads.map((ad) => [ad.adUrl, ad.status]));
     expect(shown.get("https://www.facebook.com/ads/library/?id=9001")).toBe("running");
     expect(shown.get("https://www.facebook.com/ads/library/?id=9002")).toBe("stopped");
     expect(board.ads).toHaveLength(3);
     expect(await pull([], "every_active_ad", "2026-12-03")).toMatchObject({ saved: 0, stopped: 1 });
+  });
+
+  it("keeps one row per ad when the feed changes", async () => {
+    const slug = `${database.prefix}_e`;
+    await createClient(database.db, { client: { slug, name: slug }, actor: "test" });
+    const profile = { name: "Rival", fbPageId: "300000000001", igHandle: null, website: null };
+    const competitorId = (await addCompetitor(database.db, { clientId: slug, profile })) ?? "";
+    const pull = (source: "meta_api" | "provider", refs: readonly string[]) =>
+      savePulledCompetitorAds(database.db, {
+        clientId: slug,
+        competitorId,
+        source,
+        coverage: "every_active_ad",
+        at: new Date("2026-11-29T01:00:00Z"),
+        ads: refs.map((externalRef) => ({
+          externalRef,
+          platform: "facebook",
+          format: null,
+          startDate: "2026-11-01",
+          lastSeenActive: "2026-11-29",
+          status: "running",
+          copyText: "Percale",
+          landingUrl: null,
+          imageUrl: null,
+        })),
+      });
+    await pull("meta_api", ["9101", "9102"]);
+    await pull("provider", ["9101", "9103"]);
+    const rows = await database.db.$client<{ external_ref: string; source: string }[]>`
+      select external_ref, source from core.competitor_ads where client_id = ${slug} order by external_ref`;
+    expect(rows.map((row) => [row.external_ref, row.source])).toEqual([
+      ["9101", "provider"],
+      ["9102", "meta_api"],
+      ["9103", "provider"],
+    ]);
   });
 
   it("refuses rows the code never writes", async () => {

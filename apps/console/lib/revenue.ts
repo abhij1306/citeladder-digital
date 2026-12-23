@@ -26,7 +26,7 @@ export type RevenueView = {
     readonly claimedTotal: Display;
     readonly matchedTotal: string;
     readonly description: string;
-    readonly monthName: string;
+    readonly during: string;
   };
   readonly unmatched: {
     readonly meta: string;
@@ -107,7 +107,7 @@ function barSentence(row: ChannelSummary): string {
   return `${label} claimed ${formatInrCompact(row.claimedRevenuePaise)}, ${matched} matched.`;
 }
 
-function chart(data: RevenueTruthData, monthName: string): RevenueView["chart"] {
+function chart(data: RevenueTruthData, during: string): RevenueView["chart"] {
   return {
     bars: data.channels.map((row) => ({
       channel: CHANNEL_LOOK[row.channel].label,
@@ -117,7 +117,7 @@ function chart(data: RevenueTruthData, monthName: string): RevenueView["chart"] 
     claimedTotal: display(data.totals.claimedRevenuePaise, { format: formatInrCompact, whenNull: "not_measured" }),
     matchedTotal: formatInrCompact(data.totals.matchedRevenuePaise),
     description: data.channels.map(barSentence).join(" "),
-    monthName,
+    during,
   };
 }
 
@@ -147,7 +147,7 @@ export function revenueView(
       ? summaryView(data.summary, { clientId: scope.clientId, timeZone: scope.timeZone, checkKey: "revenue_truth" })
       : null,
     kpis: kpis(data.totals, scope.window),
-    chart: chart(data, scope.window.monthName),
+    chart: chart(data, scope.window.during),
     unmatched: unmatched(data.totals),
     table: data.channels.map((row) => ({
       key: row.channel,

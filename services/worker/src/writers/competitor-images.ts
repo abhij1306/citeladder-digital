@@ -9,6 +9,13 @@ export type SaveCompetitorImage = (image: {
 }) => Promise<string>;
 
 const IMAGE_HOST = /(?:^|\.)fbcdn\.net$/;
+const SIGNATURES: Readonly<Record<string, RegExp>> = {
+  "image/png": /^\x89PNG/,
+  "image/jpeg": /^\xff\xd8\xff/,
+  "image/webp": /^RIFF[^]{4}WEBP/,
+  "image/gif": /^GIF8/,
+};
+const SIGNATURE_BYTES = 12;
 const IMAGE_TIMEOUT_MS = 20_000;
 
 async function boundedBody(response: Response): Promise<Uint8Array> {
@@ -36,11 +43,14 @@ export function competitorImageSaver(deps: { readonly store: AssetStore; readonl
     if (!response.ok) throw new Error(`image answered ${response.status}`);
     const answered = response.headers.get("content-type")?.split(";")[0]?.trim();
     const type = ASSET_TYPES.find((candidate) => candidate.contentType === answered);
-    if (type === undefined || !type.contentType.startsWith("image/")) {
-      throw new Error(`image has type ${answered ?? "unknown"}`);
+    const signature = SIGNATURES[type?.contentType ?? ""];
+    if (type === undefined || signature === undefined) throw new Error(`image has type ${answered ?? "unknown"}`);
+    const body = await boundedBody(response);
+    if (!signature.test(Buffer.from(body.subarray(0, SIGNATURE_BYTES)).toString("latin1"))) {
+      throw new Error(`image is not really ${type.contentType}`);
     }
     const key = competitorAssetKey({ clientId, adId, contentType: type.contentType });
-    await deps.store.put(key, { body: await boundedBody(response), contentType: type.contentType });
+    await deps.store.put(key, { body, contentType: type.contentType });
     return key;
   };
 }

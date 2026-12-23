@@ -2,7 +2,7 @@ import { createLogger, LIMITS } from "@citeladder/core";
 import { describe, expect, it } from "vitest";
 import { NO_WAIT } from "../kit/testing.ts";
 import { competitorAdSourcesFromEnv, PROVIDER_REPLACES_META } from "./index.ts";
-import { NO_SEARCHAPI_KEY } from "./searchapi.ts";
+import { NO_SEARCHAPI_KEY, SEARCHAPI_OFF } from "./searchapi.ts";
 import { NO_PAGE_ID, type CompetitorRef } from "./source.ts";
 
 const RIVAL: CompetitorRef = { id: "rival", name: "Rival Linen Co", fbPageId: "300000000001" };
@@ -65,6 +65,24 @@ describe("SearchApi adapter contract (documented meta_ad_library responses)", ()
     expect(await provider.pull(RIVAL, WINDOW)).toEqual({ kind: "skipped", reason: NO_SEARCHAPI_KEY });
     expect(meta.state).toEqual({ kind: "enabled" });
     expect(calls).toEqual([]);
+  });
+
+  it("can be turned off while the key stays stored, which brings Meta's own feed back", () => {
+    const { provider, meta } = setup([], {
+      SEARCHAPI_API_KEY: "k",
+      SEARCHAPI_ENABLED: "false",
+      META_GRAPH_BASE_URL: "http://mocks.test/meta/v27.0",
+      META_AD_LIBRARY_TOKEN: "t",
+    });
+    expect(provider.state).toEqual({ kind: "disabled", reason: SEARCHAPI_OFF });
+    expect(meta.state).toEqual({ kind: "enabled" });
+    expect(() => setup([], { SEARCHAPI_API_KEY: "k", SEARCHAPI_ENABLED: "off" })).toThrow("SEARCHAPI_ENABLED");
+  });
+
+  it("does not claim every ad was read when a later page has no ad list", async () => {
+    const { provider } = setup([first([ad("1")], "t1"), { error: "try again" }]);
+    const result = await provider.pull(RIVAL, WINDOW);
+    expect(result).toMatchObject({ kind: "pulled", coverage: "partial", ads: [{ externalRef: "1" }] });
   });
 
   it("replaces Meta's own feed while it is on, so no ad is counted twice", () => {
@@ -149,6 +167,21 @@ describe("SearchApi adapter contract (documented meta_ad_library responses)", ()
     const { provider } = setup([first([ad("1"), ad("2", { is_active: false }), other])]);
     const result = await provider.pull(RIVAL, WINDOW);
     expect(result.kind === "pulled" ? result.ads.map((row) => row.externalRef) : []).toEqual(["1"]);
+  });
+
+  it("treats blank page ids and unusable image links as missing", async () => {
+    const images = [
+      { resized_image_url: "not a link", original_image_url: "" },
+      { resized_image_url: "", original_image_url: IMAGE },
+    ];
+    const blankPage = { ...ad("1", { snapshot: { images } }), page_id: "" };
+    const noImage = ad("2", { snapshot: { display_format: null, images: images.slice(0, 1) } });
+    const { provider } = setup([first([blankPage, noImage])]);
+    const result = await provider.pull(RIVAL, WINDOW);
+    expect(result.kind === "pulled" ? result.ads : []).toMatchObject([
+      { externalRef: "1", imageUrl: IMAGE },
+      { externalRef: "2", format: null, imageUrl: null },
+    ]);
   });
 
   it("fails instead of reporting no ads when the answer is not a search result", async () => {

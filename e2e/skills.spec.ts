@@ -159,6 +159,9 @@ test.describe("skills on the demo client", () => {
       await expect(run).toHaveAccessibleDescription(/reached the daily cap of ₹0/);
       await expectNoAxeViolations(page);
       await page.emulateMedia({ colorScheme: "dark" });
+      await page.evaluate(
+        "Promise.all(document.getAnimations().filter((item) => item instanceof CSSTransition).map((item) => item.finished))",
+      );
       await expectNoAxeViolations(page);
       await page.screenshot({ path: `${shots}/skills-dark-capped.png`, fullPage: true });
     } finally {

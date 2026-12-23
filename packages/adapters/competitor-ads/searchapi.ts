@@ -20,6 +20,7 @@ import {
   type PullWindow,
 } from "./source.ts";
 
+export const SEARCHAPI_OFF = "SearchApi is turned off: SEARCHAPI_ENABLED is false";
 export const NO_SEARCHAPI_KEY = "SearchApi is off: set SEARCHAPI_API_KEY";
 export const SEARCHAPI_BASE = "https://www.searchapi.io";
 export const DEFAULT_COUNTRY = "IN";
@@ -58,13 +59,21 @@ const firstPageSchema = z.object({
   ads: z.array(adSchema).default([]),
   pagination,
 });
-const nextPageSchema = z.object({ ads: z.array(adSchema).default([]), pagination });
+const nextPageSchema = z.object({ ads: z.array(adSchema).optional(), pagination });
 
 export type SearchApiConfig = { readonly http: EngineHttp; readonly country: string };
 
-export function searchApiConfigFromEnv(env: NodeJS.ProcessEnv, settings: HttpSettings): SearchApiConfig | null {
+export function searchApiConfigFromEnv(
+  env: NodeJS.ProcessEnv,
+  settings: HttpSettings,
+): SearchApiConfig | { readonly off: string } {
+  const enabled = parseSetting("SEARCHAPI_ENABLED", {
+    schema: z.enum(["true", "false"]),
+    value: blankToNull(env["SEARCHAPI_ENABLED"])?.toLowerCase() ?? "true",
+  });
+  if (enabled === "false") return { off: SEARCHAPI_OFF };
   const key = blankToNull(env["SEARCHAPI_API_KEY"]);
-  if (key === null) return null;
+  if (key === null) return { off: NO_SEARCHAPI_KEY };
   const http = engineHttp(
     {
       engine: "meta_ads",
@@ -80,7 +89,7 @@ export function searchApiConfigFromEnv(env: NodeJS.ProcessEnv, settings: HttpSet
   return { http, country };
 }
 
-const CATALOG_PLACEHOLDER = /\{\{[^}]*\}\}/;
+const CATALOG_PLACEHOLDER = /\{\{[^{}]*\}\}/;
 
 function copyOf(ad: SearchApiAd): string | null {
   const cards = (ad.snapshot.cards ?? []).map((card) => (typeof card.body === "string" ? card.body : card.body?.text));
@@ -104,10 +113,10 @@ function landingUrlOf(ad: SearchApiAd): string | null {
 function imageUrlOf(ad: SearchApiAd): string | null {
   const { images, cards, videos } = ad.snapshot;
   const urls = [
-    ...[...(images ?? []), ...(cards ?? [])].map((image) => image.resized_image_url ?? image.original_image_url),
+    ...[...(images ?? []), ...(cards ?? [])].flatMap((image) => [image.resized_image_url, image.original_image_url]),
     ...[...(videos ?? []), ...(cards ?? [])].map((video) => video.video_preview_image_url),
   ];
-  return urls.find((url) => url !== null && url !== undefined && url !== "") ?? null;
+  return urls.map(webUrl).find((url) => url !== null) ?? null;
 }
 
 function formatOf(ad: SearchApiAd): CompetitorAdFormat | null {
@@ -146,7 +155,11 @@ function toPulledAd(ad: SearchApiAd, window: PullWindow): PulledCompetitorAd {
   };
 }
 
-type Page = { readonly ads: readonly SearchApiAd[]; readonly next: string | null };
+function pageIdOf(ad: SearchApiAd): string | null {
+  return blankToNull(ad.page_id ?? undefined) ?? blankToNull(ad.snapshot.page_id ?? undefined);
+}
+
+type Page = { readonly ads: readonly SearchApiAd[] | undefined; readonly next: string | null };
 
 async function readPage(
   cfg: SearchApiConfig,
@@ -179,12 +192,13 @@ async function pullSearchApi(
   const collected: SearchApiAd[] = [];
   const read = async (token: string | null, count: number): Promise<PagesRead> => {
     const page = await readPage(cfg, { pageId: input.pageId, token });
+    if (page.ads === undefined) return "cut_short";
     collected.push(...page.ads);
     if (page.next === null) return "all";
-    return count >= LIMITS.competitorProviderPages ? "capped" : read(page.next, count + 1);
+    return count >= LIMITS.competitorProviderPages ? "cut_short" : read(page.next, count + 1);
   };
   const pages = await read(null, 1);
-  const own = collected.filter((ad) => (ad.page_id ?? ad.snapshot.page_id ?? input.pageId) === input.pageId);
+  const own = collected.filter((ad) => (pageIdOf(ad) ?? input.pageId) === input.pageId);
   const active = own.filter((ad) => ad.is_active !== false);
   const ads = active.map((ad) => toPulledAd(ad, input.window));
   const withCopy = active.filter((ad) => copyOf(ad) !== null).length;
@@ -196,10 +210,10 @@ async function pullSearchApi(
   };
 }
 
-type PagesRead = "all" | "capped";
+type PagesRead = "all" | "cut_short";
 
-export function searchApiSource(cfg: SearchApiConfig | null): PullSource {
-  if (cfg === null) return disabledSource("provider", NO_SEARCHAPI_KEY);
+export function searchApiSource(cfg: SearchApiConfig | { readonly off: string }): PullSource {
+  if ("off" in cfg) return disabledSource("provider", cfg.off);
   return {
     kind: "provider",
     state: { kind: "enabled" },

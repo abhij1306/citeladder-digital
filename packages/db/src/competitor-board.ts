@@ -49,6 +49,7 @@ const adSchema = z
     external_ref: z.string().nullable(),
     asset_ref: z.string().nullable(),
     tags: competitorAdTagsSchema,
+    tagging_done: z.boolean(),
     checks: z.array(checkSchema),
   })
   .transform((row) => ({
@@ -66,6 +67,7 @@ const adSchema = z
     adUrl: adUrlOf(row),
     asset: row.asset_ref === null ? null : assetKind(row.asset_ref),
     tags: row.tags,
+    taggingDone: row.tagging_done,
     checks: row.checks,
   }));
 export type CompetitorAdCard = z.output<typeof adSchema>;
@@ -131,6 +133,7 @@ export async function competitorAdsBoard(
       select a.id, a.competitor_id, c.name as competitor, a.platform, a.format, a.status,
         a.start_date::text, a.first_seen::text, a.last_seen_active::text, a.copy_text, a.landing_url,
         a.source, a.external_ref, a.asset_ref, a.tags,
+        (a.tagged_at is not null or a.tags <> ${JSON.stringify(UNTAGGED)}::jsonb) as tagging_done,
         coalesce((
           select json_agg(json_build_object('at', k.checked_at, 'status', k.status) order by k.checked_at desc)
           from (select checked_at, status from core.competitor_ad_checks k
