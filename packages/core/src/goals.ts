@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { BusinessModel } from "./domain.ts";
 import { LIMITS } from "./limits.ts";
-import { paiseSchema } from "./money.ts";
+import { formatInr, formatInrCompact, paiseSchema } from "./money.ts";
 import { addDays, monthDays, monthSchema } from "./time.ts";
 
 export const GOAL_METRICS = [
@@ -110,6 +110,14 @@ export const GOAL_METRICS_BY_MODEL: Readonly<Record<BusinessModel, readonly Goal
   ecommerce: ["store_revenue", "attributed_revenue", "spend", "cost_per_order"],
   lead_gen: ["leads", "qualified_leads", "customers", "spend", "cost_per_lead", "cost_per_qualified_lead"],
 };
+
+const count = new Intl.NumberFormat("en-IN");
+
+export function formatGoal(metric: GoalMetric, value: number): string {
+  const { unit, shape } = GOAL_METRIC_SPECS[metric];
+  if (unit === "count") return count.format(value);
+  return shape === "ratio" ? formatInr(value) : formatInrCompact(value);
+}
 
 export type GoalValues = Readonly<Partial<Record<GoalMetric, number>>>;
 export type GoalReadings = Readonly<Record<GoalMetric, number | null>>;
@@ -234,6 +242,11 @@ function newestDay(spans: SourceSpans): string | null {
 export function sourceStopped(span: SourceSpan, spans: SourceSpans): boolean {
   const newest = newestDay(spans);
   return span !== null && newest !== null && span.last < addDays(newest, -LIMITS.connectionFreshDays);
+}
+
+export function sourcesReach(metric: GoalMetric, spans: SourceSpans, day: string): boolean {
+  const oldest = addDays(day, -LIMITS.alertGoalSourceLagDays);
+  return GOAL_METRIC_SPECS[metric].sources.every((source) => (spans[source]?.last ?? "") >= oldest);
 }
 
 function spanOf(metric: GoalMetric, spans: SourceSpans): SourceSpan {

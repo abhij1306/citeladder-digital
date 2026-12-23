@@ -2,8 +2,7 @@ import {
   addMonths,
   defaultGoalMonth,
   display,
-  formatInr,
-  formatInrCompact,
+  formatGoal,
   formatLocalDate,
   GOAL_METRIC_SPECS,
   GOAL_METRICS_BY_MODEL,
@@ -24,7 +23,6 @@ import {
 } from "@citeladder/core";
 import { goalMonth, goalTargets, sourceSpans, type Database, type GoalMonth } from "@citeladder/db";
 import type { BadgeTone } from "@citeladder/ui";
-import { formatCount } from "./insights";
 
 export type Verdict = { readonly tone: BadgeTone; readonly word: string };
 
@@ -43,12 +41,6 @@ const longMonth = new Intl.DateTimeFormat("en-IN", { timeZone: "UTC", month: "lo
 
 export function monthTitle(month: string): string {
   return longMonth.format(new Date(`${month}-01T00:00:00Z`));
-}
-
-export function formatGoal(metric: GoalMetric, value: number): string {
-  const { unit, shape } = GOAL_METRIC_SPECS[metric];
-  if (unit === "count") return formatCount(value);
-  return shape === "ratio" ? formatInr(value) : formatInrCompact(value);
 }
 
 export type GoalCardView = {

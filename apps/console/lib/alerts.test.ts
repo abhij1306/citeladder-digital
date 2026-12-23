@@ -49,9 +49,14 @@ describe("alertsView", () => {
   });
 
   it("offers a lead generation client only the rules that apply to it", () => {
-    expect(alertsView(BOARD, SHOP).rules).toHaveLength(6);
+    expect(alertsView(BOARD, SHOP).rules).toHaveLength(7);
     const rules = alertsView(BOARD, { ...SHOP, sellsOnline: false }).rules;
-    expect(rules.map((row) => row.rule)).toEqual(["connection_down", "spend_spike", "high_priority_action"]);
+    expect(rules.map((row) => row.rule)).toEqual([
+      "connection_down",
+      "spend_spike",
+      "goal_off_track",
+      "high_priority_action",
+    ]);
     expect(rules[1]).toMatchObject({ enabled: false, limit: { value: 80 } });
   });
 });
