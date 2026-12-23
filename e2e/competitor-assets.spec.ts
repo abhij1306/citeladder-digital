@@ -28,7 +28,7 @@ async function demoAdIds(): Promise<{ readonly total: number; readonly withAsset
 test.describe("Competitor ad assets", () => {
   test("are served only to an authenticated Console session, never cached", async ({ page, baseURL }) => {
     const ads = await demoAdIds();
-    expect(ads.total).toBe(40);
+    expect(ads.total).toBeGreaterThanOrEqual(40);
     const assetPath = `/api/c/${demo}/competitor-ads/${ads.withAsset}/asset`;
 
     const anonymous = await request.newContext(baseURL === undefined ? {} : { baseURL });

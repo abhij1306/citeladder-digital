@@ -35,11 +35,11 @@ import {
   CHECK_INFO,
   CONNECTION_INFO,
   CONNECTION_STATE_WORDS,
-  formatUsdMicros,
   scheduleLabel,
   shortDate,
   shortDateTime,
 } from "@/lib/settings";
+import { agentCost, inrPerUsd } from "@/lib/skills";
 import { CHANNEL_LEVELS, channelName } from "@/lib/marketplaces";
 import { SetupCard } from "@/components/sources/setup-card";
 import { ManageSource } from "@/components/sources/source-dialogs";
@@ -51,6 +51,7 @@ import {
   type SourceView,
   type StoredSource,
 } from "@/lib/source-view";
+import { screenMeta } from "@/lib/screen-meta";
 import { AddConnection } from "./add-connection";
 import { AgentsCard, type AgentView } from "./agents-card";
 
@@ -83,7 +84,7 @@ function agentView(row: AgentRow, timeZone: string): AgentView {
       row.lastRun === null ? null : { date: shortDate(row.lastRun.startedAt, timeZone), status: row.lastRun.status },
     actions: row.actions,
     accepted: row.accepted,
-    cost: formatUsdMicros(row.costUsdMicros),
+    cost: agentCost(row.costUsdMicros, inrPerUsd()),
     enabled: row.enabled,
   };
 }
@@ -187,7 +188,7 @@ function SalesChannelsCard({ days }: Readonly<{ days: readonly ChannelDay[] }>) 
                   <Text variant="label">{channelName(row.channel)}</Text>
                 </TableCell>
                 <TableCell className="whitespace-nowrap">{CHANNEL_LEVELS[row.channel].level}</TableCell>
-                <TableCell>
+                <TableCell className="whitespace-nowrap">
                   <Text tone="secondary">{CHANNEL_LEVELS[row.channel].detail}</Text>
                 </TableCell>
                 <TableCell className="whitespace-nowrap tabular-nums">{formatLocalDate(row.lastOn)}</TableCell>
@@ -227,8 +228,8 @@ export default async function SettingsPage({ params }: Readonly<PageProps<"/c/[c
       header={
         <PageHeader
           title="Connections and agents"
-          crumbs={[{ label: client.name }, { label: "Settings" }]}
-          meta={`Agent cost today ${formatUsdMicros(board.todayCostUsdMicros)}`}
+          crumbs={[{ label: client.name, href: `/c/${client.id}` }, { label: "Settings" }]}
+          meta={screenMeta(client.id, `Agent cost today ${agentCost(board.todayCostUsdMicros, inrPerUsd())}`)}
           actions={<AddConnection clientId={client.id} allowed={admin} />}
         />
       }

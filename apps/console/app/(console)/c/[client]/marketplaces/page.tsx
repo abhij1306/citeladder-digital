@@ -1,4 +1,4 @@
-import { DEMO_CLIENT_SLUG, localDate } from "@citeladder/core";
+import { localDate } from "@citeladder/core";
 import { marketplaceDataDays, marketplacesData } from "@citeladder/db";
 import {
   Badge,
@@ -40,6 +40,7 @@ import {
   type ChannelCardView,
 } from "@/lib/marketplaces";
 import { single } from "@/lib/search-params";
+import { screenMeta } from "@/lib/screen-meta";
 
 export const metadata: Metadata = { title: "Marketplaces" };
 
@@ -206,7 +207,6 @@ export default async function MarketplacesPage({
     },
     { key: "imports", label: "Imports", body: <ImportsTab rows={importRows(data.imports)} /> },
   ];
-  const sample = client.id === DEMO_CLIENT_SLUG ? " · Sample data" : "";
   const filled = history.length > 0 || cards.length > 0 || data.imports.length > 0 || data.listings.length > 0;
   const upload = `/c/${client.id}/marketplaces/upload`;
   return (
@@ -215,7 +215,7 @@ export default async function MarketplacesPage({
         <PageHeader
           title="Marketplaces"
           crumbs={[{ label: client.name, href: `/c/${client.id}` }, { label: "Insights" }]}
-          meta={filled ? `${months.label} · margin after fees and ads${sample}` : undefined}
+          meta={filled ? screenMeta(client.id, `${months.label} · margin after fees and ads`) : undefined}
           actions={
             filled ? (
               <>

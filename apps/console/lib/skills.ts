@@ -63,7 +63,7 @@ export function isOpenRun(status: SkillRunStatus): boolean {
   return status === "queued" || status === "running";
 }
 
-export function skillCost(micros: number, rate: number): string {
+export function agentCost(micros: number, rate: number): string {
   return formatInr(usdMicrosToPaise(micros, rate));
 }
 

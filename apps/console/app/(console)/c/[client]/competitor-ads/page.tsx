@@ -1,4 +1,4 @@
-import { DEMO_CLIENT_SLUG, localDate } from "@citeladder/core";
+import { localDate } from "@citeladder/core";
 import { competitorAdsBoard } from "@citeladder/db";
 import { Card, CardBody, CardHeader, EmptyState, PageFrame, PageHeader, Text } from "@citeladder/ui";
 import type { Metadata } from "next";
@@ -8,6 +8,7 @@ import { requireClient } from "@/lib/clients";
 import { competitorAdsView, type CompetitorBrief } from "@/lib/competitor-ads";
 import { ANGLE_LABELS } from "@/lib/competitor-labels";
 import { database } from "@/lib/db";
+import { screenMeta } from "@/lib/screen-meta";
 import { AdBoard } from "./ad-board";
 import { AddAd } from "./add-ad";
 import { CompetitorList } from "./competitor-list";
@@ -124,7 +125,6 @@ export default async function CompetitorAdsPage({ params }: Readonly<PageProps<"
     today: localDate(new Date(), client.timezone),
   });
   const view = competitorAdsView(board, { clientId: client.id, timeZone: client.timezone });
-  const sample = client.id === DEMO_CLIENT_SLUG ? " · Sample data" : "";
   const filled = view.ads.length > 0;
   const hasCompetitors = board.competitors.length > 0;
   return (
@@ -133,7 +133,11 @@ export default async function CompetitorAdsPage({ params }: Readonly<PageProps<"
         <PageHeader
           title="Competitor ads"
           crumbs={[{ label: client.name, href: `/c/${client.id}` }, { label: "Insights" }]}
-          meta={filled ? `${view.ads.length} ads from ${board.competitors.length} competitors${sample}` : undefined}
+          meta={
+            filled
+              ? screenMeta(client.id, `${view.ads.length} ads from ${board.competitors.length} competitors`)
+              : undefined
+          }
           actions={
             <>
               <CompetitorList clientId={client.id} competitors={board.competitors} />

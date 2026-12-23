@@ -20,6 +20,7 @@ import { requireClientWith } from "@/lib/clients";
 import { database } from "@/lib/db";
 import { channelName, missingPeriods, periodLabel } from "@/lib/marketplaces";
 import { rejectionText, type ReportOption } from "@/lib/report-upload";
+import { screenMeta } from "@/lib/screen-meta";
 import { ReportForm } from "./report-form";
 
 export const metadata: Metadata = { title: "Upload report" };
@@ -60,6 +61,7 @@ export default async function UploadReportPage({ params }: Readonly<PageProps<"/
             { label: client.name, href: `/c/${client.id}` },
             { label: "Marketplaces", href: `/c/${client.id}/marketplaces` },
           ]}
+          meta={screenMeta(client.id)}
         />
       }
     >

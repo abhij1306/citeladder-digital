@@ -1,5 +1,5 @@
 import { newCampaignUrl } from "@citeladder/adapters/listmonk";
-import { DEMO_CLIENT_SLUG, localDate } from "@citeladder/core";
+import { localDate } from "@citeladder/core";
 import { adDataThrough, homeData } from "@citeladder/db";
 import {
   Button,
@@ -36,6 +36,7 @@ import { PeriodFilter } from "@/components/period-filter";
 import { channelScope } from "@/lib/channel-scope";
 import { channelKpis, channelParam, isMarketplace } from "@/lib/marketplaces";
 import { single } from "@/lib/search-params";
+import { screenMeta } from "@/lib/screen-meta";
 
 export const metadata: Metadata = { title: "Home" };
 
@@ -132,7 +133,6 @@ export default async function ClientHomePage({ params, searchParams }: Readonly<
   const kpis: readonly KpiView[] = isMarketplace(channel)
     ? channelKpis(menu.row, { channel, window: months.label })
     : view.kpis;
-  const sample = client.id === DEMO_CLIENT_SLUG ? " · Sample data" : "";
   return (
     <PageFrame
       header={
@@ -141,7 +141,7 @@ export default async function ClientHomePage({ params, searchParams }: Readonly<
           crumbs={[{ label: client.name }]}
           meta={
             data.hasOrders || isMarketplace(channel)
-              ? `${comparedPeriod(months, isMarketplace(channel) ? null : adsThrough)}${sample}`
+              ? screenMeta(client.id, comparedPeriod(months, isMarketplace(channel) ? null : adsThrough))
               : undefined
           }
           actions={

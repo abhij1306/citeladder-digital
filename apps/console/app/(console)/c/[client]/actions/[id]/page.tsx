@@ -39,6 +39,7 @@ import {
 } from "@/lib/actions";
 import { requireClient } from "@/lib/clients";
 import { database } from "@/lib/db";
+import { screenMeta } from "@/lib/screen-meta";
 import { NewDraft } from "../../creatives/new-draft";
 import { MarkDone, ReviewDecision, type EditableAmount } from "./decision";
 
@@ -300,6 +301,7 @@ export default async function ActionDetailPage({ params }: Readonly<PageProps<"/
             { label: client.name, href: `/c/${client.id}` },
             { label: "Actions", href: `/c/${client.id}/actions` },
           ]}
+          meta={screenMeta(client.id)}
         />
       }
     >

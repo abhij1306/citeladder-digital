@@ -1,5 +1,5 @@
 import { newCampaignUrl } from "@citeladder/adapters/listmonk";
-import { addDays, DEMO_CLIENT_SLUG, LIMITS, localDate } from "@citeladder/core";
+import { addDays, LIMITS, localDate } from "@citeladder/core";
 import { campaignBoard, leadOutcomes } from "@citeladder/db";
 import { Button, Card, EmptyState, PageFrame, PageHeader } from "@citeladder/ui";
 import type { Metadata } from "next";
@@ -10,6 +10,7 @@ import { requireClient } from "@/lib/clients";
 import { insightWindow } from "@/lib/insights";
 import { database } from "@/lib/db";
 import { single } from "@/lib/search-params";
+import { screenMeta } from "@/lib/screen-meta";
 import { CampaignBoard } from "./campaign-board";
 import { NewCampaignMenu } from "./campaign-actions";
 import { PeriodFilter } from "@/components/period-filter";
@@ -43,8 +44,8 @@ export default async function CampaignsPage({ params, searchParams }: Readonly<P
       header={
         <PageHeader
           title="Campaigns"
-          crumbs={[{ label: client.name }]}
-          meta={client.id === DEMO_CLIENT_SLUG ? "Sample data" : undefined}
+          crumbs={[{ label: client.name, href: `/c/${client.id}` }, { label: "Run" }]}
+          meta={screenMeta(client.id)}
           actions={
             <>
               {empty ? null : (

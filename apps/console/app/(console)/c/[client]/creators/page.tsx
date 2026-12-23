@@ -1,4 +1,4 @@
-import { DEMO_CLIENT_SLUG, localDate } from "@citeladder/core";
+import { localDate } from "@citeladder/core";
 import { creatorBoard, draftChoices } from "@citeladder/db";
 import {
   Card,
@@ -39,6 +39,7 @@ import {
 } from "@/lib/creators";
 import { database } from "@/lib/db";
 import { formatCount } from "@/lib/insights";
+import { screenMeta } from "@/lib/screen-meta";
 import { CreatorContact, type ContactAccess } from "./creator-contact";
 import { AddCreator, NewCampaign } from "./new-entries";
 
@@ -192,14 +193,13 @@ export default async function CreatorsPage({ params }: Readonly<PageProps<"/c/[c
   const creators = creatorRows(board, today);
   const filled = creators.length > 0 || board.campaigns.length > 0;
   const access = { ready: creatorContactBox(process.env) !== null, admin: user.role === "admin" };
-  const sample = client.id === DEMO_CLIENT_SLUG ? " · Sample data" : "";
   return (
     <PageFrame
       header={
         <PageHeader
           title="Creators"
           crumbs={[{ label: client.name, href: `/c/${client.id}` }, { label: "Run" }]}
-          meta={filled ? `All campaigns to date${sample}` : undefined}
+          meta={filled ? screenMeta(client.id, "All campaigns to date") : undefined}
           actions={
             filled ? (
               <>

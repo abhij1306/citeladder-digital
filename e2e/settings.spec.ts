@@ -29,7 +29,7 @@ test.describe("connections and agents on the demo client", () => {
     await signIn(page);
     await page.getByRole("link", { name: "Connections and agents" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Connections and agents" })).toBeVisible();
-    await expect(page.getByText("Agent cost today $0.00")).toBeVisible();
+    await expect(page.getByText("Agent cost today ₹0")).toBeVisible();
 
     const sources = connections(page).getByRole("row");
     await expect(sources).toHaveCount(9);
@@ -63,8 +63,8 @@ test.describe("connections and agents on the demo client", () => {
       await expect(row).toContainText(schedule);
     }
     await expect(agentRow(page, "Revenue truth")).toContainText("Ad platforms, Shopify orders");
-    await expect(agentRow(page, "Revenue truth")).toContainText(/\d+ [A-Z][a-z]{2}\s*1\s*0 of 1\s*\$0\.00/);
-    await expect(agentRow(page, "Feed and listing audit")).toContainText(/2\s*0 of 2\s*\$0\.00/);
+    await expect(agentRow(page, "Revenue truth")).toContainText(/\d+ [A-Z][a-z]{2}\s*1\s*0 of 1\s*₹0/);
+    await expect(agentRow(page, "Feed and listing audit")).toContainText(/2\s*0 of 2\s*₹0/);
     await expect(agentRow(page, "Creative fatigue")).toContainText(/2\s*0 of 2/);
     await expect(agentRow(page, "Revenue truth").getByRole("switch", { name: "Revenue truth" })).toBeChecked();
     await expectNoAxeViolations(page);

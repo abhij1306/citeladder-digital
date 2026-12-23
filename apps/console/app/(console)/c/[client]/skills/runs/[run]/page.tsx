@@ -29,6 +29,7 @@ import { z } from "zod";
 import { requireClient } from "@/lib/clients";
 import { database } from "@/lib/db";
 import { formatCount } from "@/lib/insights";
+import { screenMeta } from "@/lib/screen-meta";
 import { shortDateTime } from "@/lib/settings";
 import {
   actionLook,
@@ -40,7 +41,7 @@ import {
   isOpenRun,
   runTime,
   SKILL_STATUS_LOOK,
-  skillCost,
+  agentCost,
 } from "@/lib/skills";
 import { ExportReport, LiveRefresh, RetryRun } from "./report-controls";
 
@@ -227,7 +228,7 @@ export default async function SkillReportPage({ params }: Readonly<PageProps<"/c
             { label: client.name, href: `/c/${client.id}` },
             { label: "Skills", href: `/c/${client.id}/skills` },
           ]}
-          meta={`Run by ${run.startedBy} · ${started}`}
+          meta={screenMeta(client.id, `Run by ${run.startedBy} · ${started}`)}
           actions={
             run.reportMd === null ? undefined : (
               <ExportReport markdown={run.reportMd} href={`/api/skill-runs/${run.id}/markdown`} />
@@ -249,7 +250,7 @@ export default async function SkillReportPage({ params }: Readonly<PageProps<"/c
       {report === null ? null : <AiSummary {...summaryMeta(report)}>{report.answer}</AiSummary>}
       {isOpenRun(run.status) ? null : (
         <KpiRow>
-          <Stat label="Cost" value={skillCost(run.costUsdMicros, rate)} hint={`Agent cost at ₹${rate} a US dollar`} />
+          <Stat label="Cost" value={agentCost(run.costUsdMicros, rate)} hint={`Agent cost at ₹${rate} a US dollar`} />
           <Stat
             label="Run time"
             value={<Value value={runTime(run)} spelled />}

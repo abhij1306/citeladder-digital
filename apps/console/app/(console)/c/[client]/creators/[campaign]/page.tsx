@@ -1,4 +1,4 @@
-import { DEMO_CLIENT_SLUG, localDate } from "@citeladder/core";
+import { localDate } from "@citeladder/core";
 import { creatorBoard, creatorScript, draftChoices, listAdDrafts } from "@citeladder/db";
 import {
   Card,
@@ -33,6 +33,7 @@ import {
   type BookingView,
 } from "@/lib/creators";
 import { database } from "@/lib/db";
+import { screenMeta } from "@/lib/screen-meta";
 import { AddDeliverable, BookCreator, EditBooking } from "./bookings";
 import { Deliverables } from "./deliverables";
 import { ScriptCard } from "./script-card";
@@ -124,7 +125,6 @@ export default async function CreatorCampaignPage({ params }: Readonly<PageProps
     .map(({ id, name, handle }) => ({ id, name, handle }));
   const openDrafts = drafts.map((draft) => ({ id: draft.id, title: draftTitle(draft) }));
   const product = products.find((row) => row.id === campaign.productId);
-  const sample = client.id === DEMO_CLIENT_SLUG ? " · Sample data" : "";
   return (
     <PageFrame
       header={
@@ -134,7 +134,7 @@ export default async function CreatorCampaignPage({ params }: Readonly<PageProps
             { label: client.name, href: `/c/${client.id}` },
             { label: "Creators", href: `/c/${client.id}/creators` },
           ]}
-          meta={`${campaignMeta(campaign)}${sample}`}
+          meta={screenMeta(client.id, campaignMeta(campaign))}
           actions={
             free.length === 0 ? undefined : (
               <BookCreator clientId={client.id} campaignId={campaign.id} creators={free} variant="primary" />

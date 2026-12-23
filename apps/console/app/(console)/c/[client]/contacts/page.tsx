@@ -21,6 +21,7 @@ import type { Metadata } from "next";
 import { requireClientWith } from "@/lib/clients";
 import { contactLabel, optedIn, segmentNames, shareOf, shortDate } from "@/lib/contacts";
 import { database } from "@/lib/db";
+import { screenMeta } from "@/lib/screen-meta";
 import { NewSegmentDialog } from "./new-segment";
 
 export const metadata: Metadata = { title: "Contacts and segments" };
@@ -41,8 +42,8 @@ export default async function ContactsPage({ params }: Readonly<PageProps<"/c/[c
       header={
         <PageHeader
           title="Contacts and segments"
-          crumbs={[{ label: client.name }]}
-          meta="Synced from Shopify every hour"
+          crumbs={[{ label: client.name, href: `/c/${client.id}` }, { label: "Run" }]}
+          meta={screenMeta(client.id, "Synced from Shopify every hour")}
           actions={<NewSegmentDialog clientId={client.id} />}
         />
       }

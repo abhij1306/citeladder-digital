@@ -1,4 +1,4 @@
-import { DEMO_CLIENT_SLUG, formatLocalDate, monthSchema, type ReportWork } from "@citeladder/core";
+import { formatLocalDate, monthSchema, type ReportWork } from "@citeladder/core";
 import { agencyDetails, clientReport } from "@citeladder/db";
 import {
   Absence,
@@ -22,6 +22,7 @@ import { notFound } from "next/navigation";
 import { requireClient } from "@/lib/clients";
 import { database } from "@/lib/db";
 import { reportView, type ReportView } from "@/lib/reports";
+import { screenMeta } from "@/lib/screen-meta";
 import { AgencyNotice } from "../agency-notice";
 import { ReportActions } from "./report-actions";
 import { ReportForm, type WorkChoice } from "./report-form";
@@ -104,7 +105,7 @@ export default async function ReportPage({ params }: Readonly<PageProps<"/c/[cli
             { label: client.name, href: `/c/${client.id}` },
             { label: "Reports", href: list },
           ]}
-          meta={client.id === DEMO_CLIENT_SLUG ? "Sample data" : undefined}
+          meta={screenMeta(client.id)}
           actions={
             <>
               <ReportActions url={url} list={list} title={`The report for ${view.title}`} />

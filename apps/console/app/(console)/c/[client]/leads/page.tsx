@@ -24,6 +24,7 @@ import { requireClientWith } from "@/lib/clients";
 import { database } from "@/lib/db";
 import { adDataNote, insightWindow } from "@/lib/insights";
 import { leadsView, type LeadsView } from "@/lib/leads";
+import { screenMeta } from "@/lib/screen-meta";
 import { single } from "@/lib/search-params";
 
 export const metadata: Metadata = { title: "Leads" };
@@ -88,11 +89,12 @@ export default async function LeadsPage({ params, searchParams }: Readonly<PageP
         <PageHeader
           title="Leads"
           crumbs={[{ label: client.name, href: `/c/${client.id}` }, { label: "Insights" }]}
-          meta={
+          meta={screenMeta(
+            client.id,
             board.hasLeads
               ? `${window.label} · by the day each lead came in${adDataNote(adsThrough, window)}`
-              : undefined
-          }
+              : undefined,
+          )}
           actions={
             board.hasLeads ? (
               <>

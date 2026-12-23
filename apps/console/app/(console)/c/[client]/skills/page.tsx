@@ -26,7 +26,8 @@ import { requireClient } from "@/lib/clients";
 import { database } from "@/lib/db";
 import { reportPath } from "@/lib/skill-run";
 import { shortDateTime } from "@/lib/settings";
-import { choiceNames, inputsSummary, inrPerUsd, SKILL_STATUS_LOOK, skillCost, type ChoiceNames } from "@/lib/skills";
+import { choiceNames, inputsSummary, inrPerUsd, SKILL_STATUS_LOOK, agentCost, type ChoiceNames } from "@/lib/skills";
+import { screenMeta } from "@/lib/screen-meta";
 import { RunSkill } from "./run-skill";
 
 export const metadata: Metadata = { title: "Skills" };
@@ -103,7 +104,7 @@ function HistoryRow({
       <TableCell>
         <Badge tone={look.tone}>{look.word}</Badge>
       </TableCell>
-      <TableCell numeric>{skillCost(run.costUsdMicros, scope.rate)}</TableCell>
+      <TableCell numeric>{agentCost(run.costUsdMicros, scope.rate)}</TableCell>
     </TableRow>
   );
 }
@@ -203,8 +204,11 @@ export default async function SkillsPage({ params, searchParams }: Readonly<Page
       header={
         <PageHeader
           title="Skills"
-          crumbs={[{ label: client.name, href: `/c/${client.id}` }, { label: "Insights" }]}
-          meta={`Spent today ${formatInr(board.cap.spentPaise)} of the ${formatInr(board.cap.capPaise)} daily cap`}
+          crumbs={[{ label: client.name, href: `/c/${client.id}` }, { label: "Plan" }]}
+          meta={screenMeta(
+            client.id,
+            `Spent today ${formatInr(board.cap.spentPaise)} of the ${formatInr(board.cap.capPaise)} daily cap`,
+          )}
         />
       }
     >
