@@ -133,13 +133,16 @@ function ContactForm({ clientId, creator }: Readonly<Omit<Props, "access">>) {
 function RemoveCreator({ clientId, creator, onRemoved }: Readonly<Omit<Props, "access"> & { onRemoved: () => void }>) {
   const router = useRouter();
   const [asked, setAsked] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
   const remove = async () => {
+    setBusy(true);
     const answer = await sendJson({
       url: `/api/c/${clientId}/creators/${creator.id}/archive`,
       method: "POST",
       body: {},
     });
+    setBusy(false);
     if (answer.kind !== "ok") {
       setFailed(failureText(answer));
       return;
@@ -156,8 +159,10 @@ function RemoveCreator({ clientId, creator, onRemoved }: Readonly<Omit<Props, "a
             results.
           </Text>
           <div className="flex gap-2">
-            <Button onClick={remove}>Remove for good</Button>
-            <Button variant="ghost" onClick={() => setAsked(false)}>
+            <Button disabled={busy} onClick={remove}>
+              Remove for good
+            </Button>
+            <Button variant="ghost" disabled={busy} onClick={() => setAsked(false)}>
               Keep
             </Button>
           </div>

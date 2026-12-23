@@ -151,6 +151,7 @@ function Upload({ clientId, row }: Readonly<Panel>) {
     const file = input.files?.[0];
     if (file === undefined) return;
     if (file.size > LIMITS.adAssetBytes) {
+      input.value = "";
       setFailed(`The file is over ${MAX_MB} MB. Export a smaller one, or add a link to it.`);
       return;
     }
@@ -422,7 +423,7 @@ function Preview({ row }: Readonly<{ row: DeliverableView }>) {
           {row.posted === null ? `Due ${row.due}` : `Posted ${row.posted}`}
         </Text>
       </div>
-      {row.file?.kind === "image" ? <img src={row.file.src} alt={label} className={media} /> : null}
+      {row.file?.kind === "image" ? <img src={row.file.src} alt={label} decoding="async" className={media} /> : null}
       {row.file?.kind === "video" ? (
         <video src={row.file.src} controls muted preload="metadata" aria-label={label} className={media} />
       ) : null}
@@ -431,6 +432,7 @@ function Preview({ row }: Readonly<{ row: DeliverableView }>) {
           href={row.postUrl}
           target="_blank"
           rel="noreferrer"
+          aria-label={`Open the link to the ${label}, in a new tab`}
           className={`${textClass("label")} self-start underline underline-offset-2`}
         >
           Open the link

@@ -122,7 +122,11 @@ export function fakeScript(input: ScriptFacts): CreatorScript {
       winner === undefined ? "Three things to check before you buy." : firstSentence(winner, LIMITS.adHookChars),
     ],
     scenes: [
-      { shot: "Close on the creator at home, daylight from a window.", says: hook, on_screen: null },
+      {
+        shot: "Close on the creator at home, daylight from a window.",
+        says: hook,
+        on_screen: input.kind === "influencer" ? "Ad" : null,
+      },
       { shot: `Hands show ${subject} up close.`, says: "Look at the fabric and the stitching.", on_screen: null },
       {
         shot: "Wide shot of the finished room.",
@@ -132,6 +136,12 @@ export function fakeScript(input: ScriptFacts): CreatorScript {
     ],
     avoid: ["Claims about results that the brief does not support."],
   };
+}
+
+const PAID_LABEL = /\b(?:ad|ads|advert|advertisement|paid|sponsored|partnership|collaboration)\b/i;
+
+function hasPaidLabel(script: CreatorScript): boolean {
+  return script.scenes.some((scene) => PAID_LABEL.test(scene.on_screen ?? ""));
 }
 
 function scriptWithoutCompetitors(script: CreatorScript, competitors: readonly string[]): CreatorScript {
@@ -334,6 +344,9 @@ export function createAdWriter(runtime: AgentRuntime, options: AdWriterOptions =
       });
       const parsed = creatorScriptSchema.safeParse(raw);
       if (!parsed.success) throw new AdWriterError("the script answer did not fit the script limits");
+      if (kind === "influencer" && !hasPaidLabel(parsed.data)) {
+        throw new AdWriterError("the script has no on-screen paid label");
+      }
       return scriptWithoutCompetitors(parsed.data, competitors);
     },
   };

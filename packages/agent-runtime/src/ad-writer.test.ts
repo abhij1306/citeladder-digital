@@ -57,10 +57,18 @@ describe("creator script writer", () => {
     const script = fakeScript(scriptFacts);
     const { writer } = writerWith(() => ({ ...script, hooks: [...script.hooks, "Better than Rival Linen Co"] }));
     expect((await writer.writeScript(scriptInput)).hooks).toEqual(script.hooks);
+    expect(script.scenes[0]?.on_screen).toBe("Ad");
     const { writer: naming } = writerWith(() => ({ ...script, idea: "Compare it with Rival Linen Co." }));
     await expect(naming.writeScript(scriptInput)).rejects.toThrow(/names a competitor/);
     const { writer: short } = writerWith(() => ({ ...script, hooks: [] }));
     await expect(short.writeScript(scriptInput)).rejects.toThrow(/script limits/);
+  });
+
+  it("refuses an influencer script without an on-screen paid label, which made-to-order content does not need", async () => {
+    const script = fakeScript({ ...scriptFacts, kind: "ugc" });
+    const { writer } = writerWith(() => script);
+    await expect(writer.writeScript(scriptInput)).rejects.toThrow(/paid label/);
+    expect(await writer.writeScript({ ...scriptInput, kind: "ugc" })).toEqual(script);
   });
 });
 

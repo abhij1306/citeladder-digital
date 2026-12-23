@@ -21,7 +21,7 @@ import type { Actor } from "./ad-drafts.ts";
 import type { Database } from "./connection.ts";
 import { launchedAds, storedRights } from "./creator-ads.ts";
 import { creatorBookings, creatorCampaigns, creatorDeliverables, creators } from "./creator-schema.ts";
-import { pgErrorCode } from "./errors.ts";
+import { pgErrorCode, pgErrorConstraint } from "./errors.ts";
 import { cleanObject } from "./insights.ts";
 import { auditLog, clients } from "./schema.ts";
 import type { SecretBox } from "./secrets.ts";
@@ -32,7 +32,7 @@ type Scope = { readonly clientId: string; readonly actor: Actor };
 export type Saved =
   | { readonly kind: "saved"; readonly id: string }
   | { readonly kind: "not_found" }
-  | { readonly kind: "duplicate" }
+  | { readonly kind: "duplicate"; readonly constraint: string | undefined }
   | { readonly kind: "full"; readonly limit: number };
 
 const UNIQUE_VIOLATION = "23505";
@@ -63,7 +63,7 @@ async function saving(write: Promise<string | null>): Promise<Saved> {
   } catch (error) {
     if (error instanceof FullListError) return { kind: "full", limit: error.limit };
     const code = pgErrorCode(error);
-    if (code === UNIQUE_VIOLATION) return { kind: "duplicate" };
+    if (code === UNIQUE_VIOLATION) return { kind: "duplicate", constraint: pgErrorConstraint(error) };
     if (code === FOREIGN_KEY_VIOLATION) return { kind: "not_found" };
     throw error;
   }

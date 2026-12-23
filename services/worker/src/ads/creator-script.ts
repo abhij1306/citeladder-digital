@@ -16,18 +16,23 @@ export type ScriptJobDeps = {
   readonly now: () => Date;
 };
 
+async function failed(db: Database, payload: CreatorScriptPayload, reason: string): Promise<CreatorScriptResult> {
+  await failCreatorScript(db, { ...payload, reason });
+  return { kind: "failed", reason };
+}
+
 export async function runCreatorScript(
   deps: ScriptJobDeps,
   payload: CreatorScriptPayload,
 ): Promise<CreatorScriptResult> {
   const { db } = deps;
   const client = await activeClientById(db, payload.clientId);
-  if (client === undefined) return { kind: "failed", reason: "The client no longer exists." };
+  if (client === undefined) return failed(db, payload, "The client is no longer active.");
   const [facts, competitors] = await Promise.all([
     creatorScriptFacts(db, { ...payload, today: localDate(deps.now(), client.timezone) }),
     competitorNames(db, payload.clientId),
   ]);
-  if (facts === null) return { kind: "failed", reason: "The campaign no longer exists." };
+  if (facts === null) return failed(db, payload, "The campaign no longer exists.");
   try {
     const script = await deps.writer.writeScript({ ...facts, clientId: payload.clientId, competitors });
     await saveCreatorScript(db, { ...payload, script, basis: facts });
@@ -38,8 +43,6 @@ export async function runCreatorScript(
       campaign: payload.campaignId,
       error: error instanceof Error ? error.message : String(error),
     });
-    const reason = "AI did not return a usable script. Try again.";
-    await failCreatorScript(db, { ...payload, reason });
-    return { kind: "failed", reason };
+    return failed(db, payload, "AI did not return a usable script. Try again.");
   }
 }

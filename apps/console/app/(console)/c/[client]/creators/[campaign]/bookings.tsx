@@ -29,7 +29,8 @@ const TAKEN = {
 
 function paiseFrom(form: FormData, name: string): number {
   const text = textValue(form, name).replaceAll(",", "");
-  return /^\d+(?:\.\d{1,2})?$/.test(text) ? rupeesToPaise(Number(text)) : Number.NaN;
+  const rupees = /^\d+(?:\.\d{1,2})?$/.test(text) ? Number(text) : Number.NaN;
+  return rupees <= paiseToRupees(LIMITS.creatorFeePaiseMax) ? rupeesToPaise(rupees) : Number.NaN;
 }
 
 function readTerms(form: FormData) {

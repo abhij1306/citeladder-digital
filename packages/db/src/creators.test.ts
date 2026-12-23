@@ -90,7 +90,7 @@ describe.skipIf(adminUrl === undefined)("creator campaigns", () => {
       ...by(clientA),
       creator: { name: "Same", platform: "instagram", handle: "handle.one", followers: null, niche: null },
     });
-    expect(again).toEqual({ kind: "duplicate" });
+    expect(again).toEqual({ kind: "duplicate", constraint: "creators_client_handle" });
     expect(await creator(clientB, "Handle.One")).toMatch(/^[0-9a-f-]{36}$/);
   });
 
@@ -147,7 +147,11 @@ describe.skipIf(adminUrl === undefined)("creator campaigns", () => {
     const booked = idOf(await book(mine, "RULES10"));
     expect(await book(other, null)).toEqual({ kind: "not_found" });
     expect(await book(gone, null)).toEqual({ kind: "not_found" });
-    expect(await book(third, "RULES10")).toEqual({ kind: "duplicate" });
+    expect(await book(third, "RULES10")).toEqual({ kind: "duplicate", constraint: "creator_bookings_coupon" });
+    expect(await book(mine, "FRESH10")).toEqual({
+      kind: "duplicate",
+      constraint: "creator_bookings_campaign_creator",
+    });
     expect(await changeBooking(database.db, { ...by(clientB), bookingId: booked, terms })).toEqual({
       kind: "not_found",
     });

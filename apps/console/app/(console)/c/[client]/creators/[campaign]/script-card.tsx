@@ -18,7 +18,7 @@ function Part({ title, children }: Readonly<{ title: string; children: ReactNode
 function Lines({ items }: Readonly<{ items: readonly string[] }>) {
   return (
     <ul className="m-0 flex list-none flex-col gap-2 p-0">
-      {items.map((item) => (
+      {[...new Set(items)].map((item) => (
         <li key={item} className="border-l-2 border-border pl-3">
           <Text className="[overflow-wrap:anywhere]">{item}</Text>
         </li>
@@ -48,7 +48,7 @@ function Script({ script }: Readonly<{ script: CreatorScript }>) {
       <Part title="Scenes">
         <ol className="m-0 flex list-none flex-col gap-3 p-0">
           {script.scenes.map((scene, at) => (
-            <li key={scene.shot} className="flex min-w-0 flex-col gap-1 border-l-2 border-border pl-3">
+            <li key={`${at + 1} ${scene.shot}`} className="flex min-w-0 flex-col gap-1 border-l-2 border-border pl-3">
               <Text className="[overflow-wrap:anywhere]">{`${at + 1}. ${scene.shot}`}</Text>
               {scene.says === null ? null : (
                 <Text tone="secondary" className="[overflow-wrap:anywhere]">{`Say: ${scene.says}`}</Text>

@@ -9,6 +9,7 @@ import {
   type ScriptScope,
 } from "@citeladder/db";
 import { testDatabaseUrl } from "@citeladder/db/testing";
+import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createDemoClient, seedOnce, TEST_NOW, type DemoClient } from "../test-support.ts";
 import { runCreatorScript } from "./creator-script.ts";
@@ -69,6 +70,20 @@ describe.skipIf(adminUrl === undefined)("creator script job", () => {
     expect(await startCreatorScript(db, { ...scope, actor })).toBe("started");
     expect(await run(() => Promise.reject(new AdWriterError("no answer")))).toMatchObject({ kind: "failed" });
     expect(await creatorScript(db, scope)).toMatchObject({ state: "failed", script: written?.script });
+  });
+
+  it("records the failure when the client is archived before the job runs", async () => {
+    const { db } = demo.database;
+    expect(await startCreatorScript(db, { ...scope, actor })).toBe("started");
+    const setActive = (active: boolean) =>
+      db.update(schema.clients).set({ active }).where(eq(schema.clients.id, scope.clientId));
+    await setActive(false);
+    expect(await run(fake)).toMatchObject({ kind: "failed" });
+    await setActive(true);
+    expect(await creatorScript(db, scope)).toMatchObject({
+      state: "failed",
+      error: "The client is no longer active.",
+    });
   });
 
   it("does not start for another client's campaign", async () => {
