@@ -1,7 +1,18 @@
+import { randomUUID } from "node:crypto";
+import { LIMITS } from "@citeladder/core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { actionBoard, actionDetail } from "./action-board.ts";
-import { addAdItem, adDraftById, createAdDraft, insertAdAssets, setAdAssetCover, type Actor } from "./ad-drafts.ts";
-import { launchBatch, submitAdDraft } from "./ad-launch.ts";
+import {
+  addAdItems,
+  adDraftById,
+  createAdDraft,
+  insertAdAssets,
+  removeAdItem,
+  setAdAssetCover,
+  type Actor,
+  type NewAdItem,
+} from "./ad-drafts.ts";
+import { finishLaunch, launchBatch, submitAdDraft } from "./ad-launch.ts";
 import { createClient } from "./clients.ts";
 import { users } from "./schema.ts";
 import { createTestDatabase, testDatabaseUrl, type TestDatabase } from "./test-database.ts";
@@ -51,20 +62,26 @@ describe.skipIf(adminUrl === undefined)("ad draft launch", () => {
       actor,
       assets: [{ origin: "upload", id: ASSET, kind: "image", storageRef, fileName: null, coverRef: null }],
     });
-    await addAdItem(database.db, {
+    await addAdItems(database.db, {
       ...scope,
       actor,
-      item: {
-        id: ITEM,
-        assetId: ASSET,
-        primaryText: "Soft cotton",
-        headline: "Sleep cooler",
-        description: "Free delivery",
-        url: "https://shop.example/p",
-        utm: "utm_content=ad",
-        score: { kind: "not_enough_history", ads: 3 },
-        critique: null,
-      },
+      items: [
+        {
+          id: ITEM,
+          assetId: ASSET,
+          campaignRef: "meta:120000001001",
+          adSetRef: "meta:120000002001",
+          adSetName: null,
+          primaryText: "Soft cotton",
+          headline: "Sleep cooler",
+          description: "Free delivery",
+          url: "https://shop.example/p",
+          utm: "utm_content=ad",
+          score: { kind: "not_enough_history", ads: 3 },
+          critique: null,
+        },
+      ],
+      replace: false,
     });
     expect(await submitAdDraft(database.db, { clientId: clientB, draftId, actor })).toEqual({ kind: "not_found" });
     const submitted = await submitAdDraft(database.db, { ...scope, actor });
@@ -90,6 +107,77 @@ describe.skipIf(adminUrl === undefined)("ad draft launch", () => {
     ).toMatchObject({ kind: "drifted", note: "1 approved ads are gone or lost their accepted visual" });
   });
 
+  it("adds a sheet of ads in one go, groups the launch by ad set and freezes the ads once sent", async () => {
+    const draftId = await newDraft();
+    const scope = { clientId: clientA, draftId };
+    const assetId = randomUUID();
+    const storageRef = `ad-assets/${clientA}/${assetId}.png`;
+    await insertAdAssets(database.db, {
+      ...scope,
+      actor,
+      assets: [{ origin: "upload", id: assetId, kind: "image", storageRef, fileName: "quilt.png", coverRef: null }],
+    });
+    const adOf = (adSet: string, campaign = "meta:120000001001"): NewAdItem => ({
+      id: randomUUID(),
+      assetId,
+      campaignRef: campaign,
+      adSetRef: adSet,
+      adSetName: `Name of ${adSet}`,
+      primaryText: "Soft cotton",
+      headline: "Sleep cooler",
+      description: "Free delivery",
+      url: "https://shop.example/p",
+      utm: "utm_content=ad",
+      score: { kind: "not_enough_history", ads: 3 },
+      critique: null,
+    });
+    const add = (items: readonly NewAdItem[], replace = false) =>
+      addAdItems(database.db, { ...scope, actor, items, replace });
+    const many = (count: number, adSet: string) => Array.from({ length: count }, () => adOf(adSet));
+
+    expect(await add([adOf("meta:1"), { ...adOf("meta:1"), assetId: randomUUID() }])).toBe("asset_not_ready");
+    expect(await add(many(LIMITS.metaAdsPerAdSet + 1, "meta:1"))).toBe("ad_set_full");
+    expect((await adDraftById(database.db, scope))?.items).toEqual([]);
+    expect(await add(many(LIMITS.metaAdsPerAdSet, "meta:1"))).toBe("added");
+    expect(await add(many(1, "meta:1"))).toBe("ad_set_full");
+    expect(await add([...many(LIMITS.metaAdsPerAdSet, "meta:2"), adOf("meta:3")])).toBe("full");
+
+    const sheet = [adOf("meta:1"), adOf("meta:2", "meta:120000001002"), adOf("meta:1"), adOf("meta:3")];
+    expect(await add(sheet, true)).toBe("added");
+    const extra = sheet[3]?.id ?? "";
+    expect(await removeAdItem(database.db, { ...scope, clientId: clientB, itemId: extra, actor })).toBe("not_found");
+    expect(await removeAdItem(database.db, { ...scope, itemId: extra, actor })).toBe("removed");
+    expect((await adDraftById(database.db, scope))?.items.map((item) => item.id)).toEqual(
+      sheet.slice(0, 3).map((item) => item.id),
+    );
+
+    const submitted = await submitAdDraft(database.db, { ...scope, actor });
+    const actionId = submitted.kind === "submitted" ? submitted.actionId : "";
+    const detail = await actionDetail(database.db, { clientId: clientA, actionId });
+    expect(detail).toMatchObject({
+      title: "Launch 3 ads in 2 ad sets on Meta",
+      finding: "3 assembled ads from an ad draft go into 2 ad sets: created paused, read back, then activated.",
+      measurement: { params: { campaigns: ["meta:120000001001", "meta:120000001002"] } },
+    });
+    expect(detail?.proposal).toMatchObject({
+      ad_sets: [
+        {
+          campaign: "meta:120000001001",
+          ad_set: "meta:1",
+          name: "Name of meta:1",
+          items: [sheet[0]?.id, sheet[2]?.id],
+        },
+        { campaign: "meta:120000001002", ad_set: "meta:2", name: "Name of meta:2", items: [sheet[1]?.id] },
+      ],
+    });
+
+    await finishLaunch(database.db, { ...scope, actionId, complete: false });
+    expect((await adDraftById(database.db, scope))?.status).toBe("draft");
+    expect(await add([adOf("meta:1")], true)).toBe("sent_before");
+    expect(await removeAdItem(database.db, { ...scope, itemId: sheet[0]?.id ?? "", actor })).toBe("sent_before");
+    expect((await adDraftById(database.db, scope))?.items).toHaveLength(3);
+  });
+
   it("sends a video ad only once the video has a cover image", async () => {
     const draftId = await newDraft();
     const scope = { clientId: clientA, draftId };
@@ -108,20 +196,26 @@ describe.skipIf(adminUrl === undefined)("ad draft launch", () => {
         },
       ],
     });
-    await addAdItem(database.db, {
+    await addAdItems(database.db, {
       ...scope,
       actor,
-      item: {
-        id: "0a5d1b8e-8888-4c55-8f3e-2a8d4f1c7e90",
-        assetId: video,
-        primaryText: "Soft cotton",
-        headline: "Sleep cooler",
-        description: "Free delivery",
-        url: "https://shop.example/p",
-        utm: "utm_content=ad",
-        score: { kind: "not_enough_history", ads: 3 },
-        critique: null,
-      },
+      items: [
+        {
+          id: "0a5d1b8e-8888-4c55-8f3e-2a8d4f1c7e90",
+          assetId: video,
+          campaignRef: "meta:120000001001",
+          adSetRef: "meta:120000002001",
+          adSetName: null,
+          primaryText: "Soft cotton",
+          headline: "Sleep cooler",
+          description: "Free delivery",
+          url: "https://shop.example/p",
+          utm: "utm_content=ad",
+          score: { kind: "not_enough_history", ads: 3 },
+          critique: null,
+        },
+      ],
+      replace: false,
     });
     expect(await submitAdDraft(database.db, { ...scope, actor })).toEqual({ kind: "unlaunchable" });
     expect((await adDraftById(database.db, scope))?.status).toBe("draft");

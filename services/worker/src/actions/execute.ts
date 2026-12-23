@@ -10,7 +10,7 @@ import { scheduleCampaign } from "@citeladder/adapters/listmonk";
 import { applyBudget, pauseAd, retireCreative, type MetaAdsConfig } from "@citeladder/adapters/meta-ads";
 import { createFromTemplate, setActive, templateDefaults } from "@citeladder/adapters/n8n";
 import { LIMITS, type ExecutionInput, type Logger } from "@citeladder/core";
-import { cleanTablesFor, consentGate, contactKeyer, finishLaunch, type Database } from "@citeladder/db";
+import { adDraftById, cleanTablesFor, consentGate, contactKeyer, finishLaunch, type Database } from "@citeladder/db";
 import { z } from "zod";
 import { clientTimeZone } from "../clients.ts";
 import type { Unavailable } from "../configured.ts";
@@ -528,6 +528,17 @@ async function finish(
 export const LAUNCH_WAITING_NOTE = "launch_waiting";
 const launchWaitSchema = z.object({ kind: z.literal(LAUNCH_WAITING_NOTE) });
 
+async function placedSoFar(db: Database, input: { readonly ref: ActionRef; readonly plan: Ready }): Promise<string> {
+  const { ref, plan } = input;
+  if (plan.kind !== "meta_launch") return "";
+  const draft = await adDraftById(db, { clientId: ref.clientId, draftId: plan.draftId });
+  const placed = (draft?.items ?? []).filter((item) => item.platformAdId !== null);
+  const ids = (status: "active" | "paused") =>
+    placed.filter((item) => item.adStatus === status).map((item) => item.platformAdId);
+  const listed = (found: readonly (string | null)[]) => (found.length === 0 ? "none" : found.join(", "));
+  return `Went live: ${listed(ids("active"))}. Created paused: ${listed(ids("paused"))}.`;
+}
+
 async function waitForMeta(
   deps: ActionDeps,
   input: { readonly ref: ActionRef; readonly plan: Ready; readonly note: string },
@@ -536,7 +547,7 @@ async function waitForMeta(
   const notes = await latestEvents(deps.db, { ...ref, type: "note" });
   const waits = notes.filter((event) => launchWaitSchema.safeParse(event.payload).success).length;
   if (waits >= LIMITS.adLaunchWaits) {
-    const stopped = `stopped after ${waits} attempts. ${note}. Check the ad set in Ads Manager for ads left paused.`;
+    const stopped = `stopped after ${waits} attempts. ${note}. ${await placedSoFar(deps.db, { ref, plan })}`;
     return finish(deps, { ref, plan, outcome: { kind: "aborted", outcome: "refused", note: stopped, steps: [] } });
   }
   await addNote(deps.db, ref, { payload: { kind: LAUNCH_WAITING_NOTE, note }, at: deps.now() });

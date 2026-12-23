@@ -248,10 +248,32 @@ export function AddAd({
   );
 }
 
-const UNLAUNCHABLE = "An ad uses a video with no cover image. Add a cover to that video, then send again.";
+const UNLAUNCHABLE = "An ad uses a video with no cover image, or an ad set has more ads than Meta allows (50).";
 
 function adCount(count: number): string {
   return count === 1 ? "1 ad" : `${count} ads`;
+}
+
+export function RemoveAd({ scope, itemId, headline }: Readonly<{ scope: Scope; itemId: string; headline: string }>) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const remove = async () => {
+    setBusy(true);
+    setMessage(null);
+    const result = await sendJson({ url: `${base(scope)}/items/${itemId}`, method: "POST", body: { remove: true } });
+    setBusy(false);
+    if (result.kind === "ok") router.refresh();
+    else setMessage(failureText(result));
+  };
+  return (
+    <span className="flex flex-col items-start gap-1">
+      <Button size="sm" variant="ghost" disabled={busy} onClick={remove} aria-label={`Remove the ad ${headline}`}>
+        Remove
+      </Button>
+      <Said text={message} alert />
+    </span>
+  );
 }
 
 export function SendForApproval({ scope, count }: Readonly<{ scope: Scope; count: number }>) {

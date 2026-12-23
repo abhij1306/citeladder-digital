@@ -2,6 +2,7 @@ import type { AssetStore } from "@citeladder/adapters/asset-store";
 import {
   createAds,
   type AdMedia,
+  type LoadBytes,
   type MetaAdsConfig,
   type NewAd,
   type PlacedAd,
@@ -52,25 +53,30 @@ type Loaded =
 
 type AssetFields = Pick<LaunchItem, "assetId" | "assetKind" | "storageRef" | "coverRef" | "platformVideoId">;
 
+function bytesOf(assets: AssetStore, ref: string): LoadBytes {
+  return async () => {
+    const stored = await assets.get(ref);
+    if (stored === null) throw new Error(`${ref} left the asset store during the launch`);
+    return stored.body;
+  };
+}
+
 async function mediaOf(assets: AssetStore, item: AssetFields): Promise<AdMedia | null> {
-  const [file, cover] = await Promise.all([
-    assets.get(item.storageRef),
-    item.coverRef === null ? null : assets.get(item.coverRef),
-  ]);
+  const file = await assets.get(item.storageRef);
   if (file === null) return null;
-  if (item.assetKind === "image") return { kind: "image", key: item.assetId, image: file.body };
-  if (cover === null) return null;
+  if (item.assetKind === "image") return { kind: "image", key: item.assetId, image: bytesOf(assets, item.storageRef) };
+  if (item.coverRef === null || (await assets.get(item.coverRef)) === null) return null;
   return {
     kind: "video",
     key: item.assetId,
-    video: file.body,
+    video: bytesOf(assets, item.storageRef),
     contentType: file.contentType,
-    cover: cover.body,
+    cover: bytesOf(assets, item.coverRef),
     uploadedId: item.platformVideoId,
   };
 }
 
-async function loadMedia(assets: AssetStore, items: readonly LaunchItem[]): Promise<Loaded> {
+async function findMediaInOrder(assets: AssetStore, items: readonly LaunchItem[]): Promise<Loaded> {
   const unique = [...new Map(items.map((item) => [item.assetId, item])).values()];
   const media = new Map<string, AdMedia>();
   for (const item of unique) {
@@ -87,22 +93,28 @@ function newAds(
   plan: LaunchPlan,
   input: { readonly items: readonly LaunchItem[]; readonly media: ReadonlyMap<string, AdMedia> },
 ): NewAd[] {
-  return input.items.flatMap((item) => {
-    const media = input.media.get(item.assetId);
-    if (media === undefined) return [];
-    return [
-      {
-        key: item.id,
-        campaignId: plan.campaignId,
-        adSetId: plan.adSetId,
-        media,
-        primaryText: item.primaryText,
-        headline: item.headline,
-        description: item.description,
-        link: item.url,
-      },
-    ];
-  });
+  const items = new Map(input.items.map((item) => [item.id, item]));
+  return plan.adSets.flatMap(({ campaignId, adSetId, itemIds }) =>
+    itemIds.flatMap((id) => {
+      const item = items.get(id);
+      const media = item === undefined ? undefined : input.media.get(item.assetId);
+      if (item === undefined || media === undefined) return [];
+      return [
+        {
+          key: item.id,
+          label: item.fileName?.replace(/\.[a-z0-9]+$/i, "") ?? item.headline,
+          placedAdId: item.platformAdId,
+          campaignId,
+          adSetId,
+          media,
+          primaryText: item.primaryText,
+          headline: item.headline,
+          description: item.description,
+          link: item.url,
+        },
+      ];
+    }),
+  );
 }
 
 function listed(ads: readonly PlacedAd[]): string {
@@ -111,9 +123,9 @@ function listed(ads: readonly PlacedAd[]): string {
 
 export async function launchAds(run: LaunchRun, plan: LaunchPlan): Promise<LaunchOutcome> {
   const scope = { clientId: run.clientId, draftId: plan.draftId, actionId: run.actionId };
-  const batch = await launchBatch(run.db, { ...scope, itemIds: plan.itemIds });
+  const batch = await launchBatch(run.db, { ...scope, itemIds: plan.adSets.flatMap((adSet) => adSet.itemIds) });
   if (batch.kind === "drifted") return { kind: "aborted", outcome: "drifted", note: batch.note, steps: [] };
-  const loaded = await loadMedia(run.assets, batch.items);
+  const loaded = await findMediaInOrder(run.assets, batch.items);
   if (loaded.kind === "refused") return { kind: "aborted", outcome: "refused", note: loaded.note, steps: [] };
   const steps: LaunchStep[] = [];
   const onProgress = async ({ ad, live }: Progress) => {

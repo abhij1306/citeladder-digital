@@ -141,6 +141,13 @@
       "when": 1798044444221,
       "tag": "0019_ad_videos",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1798044843327,
+      "tag": "0020_ad_item_ad_sets",
+      "breakpoints": true
     }
   ]
 }

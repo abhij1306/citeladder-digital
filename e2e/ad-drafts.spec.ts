@@ -1,24 +1,18 @@
 /// <reference lib="dom" />
 import { execFileSync } from "node:child_process";
-import { rm } from "node:fs/promises";
+import { readFile, rm } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import postgres from "postgres";
 import { z } from "zod";
-import { E2E_MOCKS_PORT } from "./seed-demo.ts";
+import { DEMO_META_ENV, E2E_MOCKS_PORT } from "./seed-demo.ts";
 
 const shots = "test-results/screens/M5b";
 const demo = "demo_home_textiles";
 const mocks = `http://127.0.0.1:${E2E_MOCKS_PORT}`;
 const media = `${mocks}/media`;
-const DEMO_META_ENV = {
-  META_GRAPH_BASE_URL: `${mocks}/meta/v27.0`,
-  META_ACCESS_TOKEN_DEMO_HOME_TEXTILES: "e2e-meta-token",
-  META_AD_ACCOUNT_DEMO_HOME_TEXTILES: "act_100000000001",
-  META_PAGE_ID_DEMO_HOME_TEXTILES: "400000000001",
-};
 const DAY_MS = 86_400_000;
 const writeLogSchema = z.object({
   writes: z.array(z.object({ method: z.string(), path: z.string(), body: z.unknown() })),
@@ -216,7 +210,7 @@ test.describe("Ad drafts on the demo client", () => {
     const unreadable = page.getByRole("listitem", { name: "Visual 3" });
     await expect(unreadable).toContainText("Needs a cover image before it can launch");
     await unreadable
-      .getByLabel("Add a cover for Visual 3")
+      .getByLabel("Add the cover of Visual 3")
       .setInputFiles({ name: "cover.png", mimeType: "image/png", buffer: PNG });
     await expect(unreadable).not.toContainText("Needs a cover image");
     await page.getByRole("radio", { name: "Visual 2" }).check();
@@ -225,6 +219,55 @@ test.describe("Ad drafts on the demo client", () => {
     await expect(page.getByRole("heading", { name: "Ads (2)" })).toBeVisible();
     await expectNoAxeViolations(page);
     await page.screenshot({ path: `${shots}/ad-draft-video-light.png`, fullPage: true });
+  });
+
+  test("a sheet adds ads across ad sets only when every row and every ad set is right", async ({ page }) => {
+    await fetch(`${mocks}/_admin/scenario/demo`, { method: "POST" });
+    await signIn(page);
+    await page.goto(draftUrl);
+    const open = page.getByRole("button", { name: "Import ad sheet" });
+    await open.click();
+    const dialog = page.getByRole("dialog", { name: "Import ad sheet" });
+    const download = page.waitForEvent("download");
+    await dialog.getByRole("link", { name: "Download a sheet for these visuals" }).click();
+    const template = await readFile(await (await download).path(), "utf8");
+    const [head = "", first = ""] = template.split("\r\n");
+    expect(first).toContain("meta:120000002001,blanket.png");
+
+    const upload = async (rows: readonly string[]) => {
+      const buffer = Buffer.from([head, ...rows].join("\r\n"));
+      await dialog.getByLabel("Ad sheet").setInputFiles({ name: "ads.csv", mimeType: "text/csv", buffer });
+      await dialog.getByRole("button", { name: "Import ads" }).click();
+    };
+    const row = first.endsWith(",") ? `${first}https://demo-home-textiles.example/products/ac-blanket` : first;
+    await upload([row, row.replace("blanket.png", "lost.png"), row]);
+    await expect(dialog.getByText("No ads were added. Fix these rows and upload the sheet again.")).toBeVisible();
+    await expect(dialog.getByRole("listitem")).toHaveText([
+      'Row 3: visual "lost.png" is not an accepted visual in this draft. Upload it first.',
+      "Row 4: the same ad is already on row 2.",
+    ]);
+    await expectNoAxeViolations(page);
+    await page.screenshot({ path: `${shots}/ad-sheet-problems.png` });
+
+    await upload([row, row.replace("meta:120000002001", "meta:999999999999")]);
+    await expect(dialog.getByRole("listitem")).toHaveText(["Row 3: ad set 999999999999 does not exist in Meta."]);
+    await expect(page.getByRole("heading", { name: "Ads (2)", includeHidden: true })).toBeAttached();
+
+    await upload([
+      row,
+      row.replace(/^.*meta:120000002001/, "meta:120000001002,meta:120000002002"),
+      row.replace("blanket.png", "reel.webm"),
+    ]);
+    await expect(dialog.getByRole("status")).toContainText("Added 3 ads in 2 ad sets. Meta confirmed every ad set.");
+    await dialog.getByRole("button", { name: "Done" }).click();
+    await expect(page.getByRole("heading", { name: "Ads (5)" })).toBeVisible();
+    await page
+      .getByRole("button", { name: /^Remove the ad/ })
+      .first()
+      .click();
+    await expect(page.getByRole("heading", { name: "Ads (4)" })).toBeVisible();
+    await expectNoAxeViolations(page);
+    await page.screenshot({ path: `${shots}/ad-draft-sheet-light.png`, fullPage: true });
   });
 
   test("Generate with mock api and mcp generators returns AI-marked candidates and counts against the cap", async ({
@@ -278,8 +321,8 @@ test.describe("Ad drafts on the demo client", () => {
     test("the draft and the Creatives drafts table are axe clean", async ({ page }) => {
       await signIn(page);
       await page.goto(draftUrl);
-      await expect(page.getByRole("heading", { name: "Ads (2)" })).toBeVisible();
-      await page.getByRole("heading", { name: "Ads (2)" }).scrollIntoViewIfNeeded();
+      await expect(page.getByRole("heading", { name: "Ads (4)" })).toBeVisible();
+      await page.getByRole("heading", { name: "Ads (4)" }).scrollIntoViewIfNeeded();
       await expectNoAxeViolations(page);
       await page.screenshot({ path: `${shots}/ad-draft-dark.png`, fullPage: true });
       await page.goto(`/c/${demo}/creatives`);
@@ -297,12 +340,12 @@ test.describe("Ad drafts on the demo client", () => {
     expect(loaded.ok).toBe(true);
     await signIn(page);
     await page.goto(draftUrl);
-    await page.getByRole("button", { name: "Send 2 ads for approval" }).click();
+    await page.getByRole("button", { name: "Send 4 ads for approval" }).click();
     await expect(page.getByText("In review: ads can no longer be added to this draft.")).toBeVisible();
     await page.getByRole("link", { name: "Open the launch Action" }).click();
-    await expect(page.getByRole("heading", { level: 1, name: "Launch 2 ads on Meta" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Launch 4 ads in 2 ad sets on Meta" })).toBeVisible();
     await expect(page.getByRole("region", { name: "Proposed change" })).toContainText(
-      "2 ads, created paused, then activated",
+      "4 ads, created paused, then activated",
     );
     const decision = page.getByRole("region", { name: "Decision" });
     await expect(decision).toContainText("To review");
@@ -322,8 +365,11 @@ test.describe("Ad drafts on the demo client", () => {
       "image",
       "creative",
       "ad PAUSED",
-      "update ACTIVE",
-      "update ACTIVE",
+      "creative",
+      "ad PAUSED",
+      "creative",
+      "ad PAUSED",
+      ...Array.from({ length: 4 }, () => "update ACTIVE"),
     ]);
     await page.reload();
     await expect(decision).toContainText(/Measuring until/);

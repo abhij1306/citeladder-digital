@@ -40,7 +40,7 @@ Flow attribution matches by offer code or UTM within 7 days of a send day, not p
 - Token rotation badge on Connections (data and CLI exist).
 - No job history page (Bull Board). Use the worker logs (`deploy/apps.sh logs worker`). Adding it safely needs an admin-only route in the Console and Redis access from the Console process.
 - Skills: a marketer on/off switch per skill; picker search for clients with more than 200 campaigns or products; landing page load time is not measured.
-- Ad drafts: videos over 20 MB (Meta's chunked upload); per-ad placement in launches; editing copy or dropping ads while a launch is in review; video byte-range responses; deleting stored files from capped generate runs; an unused creative or video can stay in the Meta library when an answer is lost or a launch waits between the creative and its ad (it runs nothing and spends nothing).
+- Ad drafts: new campaigns or ad sets from an ad sheet (it only adds ads to ad sets that exist in Meta); videos over 20 MB (Meta's chunked upload); per-ad placement in launches; editing copy or dropping ads while a launch is in review; video byte-range responses; deleting stored files from capped generate runs; an unused creative or video can stay in the Meta library when an answer is lost or a launch waits between the creative and its ad (it runs nothing and spends nothing).
 - Competitor ads: "Use in a brief" from the ad drawer.
 - Flows: editing the WhatsApp send window (10:00 to 20:00 IST is fixed); the step card lacks template and Meta approval.
 - Campaigns: Postiz schedule and pause from the Campaigns screen; ads calendar items arrive only with Actions.

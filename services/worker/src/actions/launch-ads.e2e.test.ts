@@ -4,9 +4,9 @@ import { join } from "node:path";
 import { adAssetKey, adCoverKey, localAssetStore } from "@citeladder/adapters/asset-store";
 import { engineHttp, memoryLedger } from "@citeladder/adapters/kit";
 import { NO_WAIT } from "@citeladder/adapters/kit/testing";
-import { createLogger, type CopyVariants } from "@citeladder/core";
+import { createLogger, LIMITS, type CopyVariants } from "@citeladder/core";
 import {
-  addAdItem,
+  addAdItems,
   adDraftById,
   createAdDraft,
   decideAction,
@@ -24,7 +24,8 @@ import { z } from "zod";
 import { runJob } from "../jobs.ts";
 import { createDemoClient, demoDeps, inlineDeps, seedOnce, type DemoClient } from "../test-support.ts";
 import { configured } from "../configured.ts";
-import { holdingAction } from "./store.ts";
+import { LAUNCH_WAITING_NOTE } from "./execute.ts";
+import { addNote, holdingAction } from "./store.ts";
 import { NO_TARGETS, type ExecutionTargets } from "./targets.ts";
 
 const adminUrl = testDatabaseUrl();
@@ -139,20 +140,26 @@ describe.skipIf(adminUrl === undefined)("Launching an approved ad draft on Meta"
     await saveCopy(db, { ...scope, copy: COPY });
     const itemIds = Array.from({ length: count }, () => crypto.randomUUID());
     for (const [index, id] of itemIds.entries()) {
-      const outcome = await addAdItem(db, {
+      const outcome = await addAdItems(db, {
         ...scope,
         actor,
-        item: {
-          id,
-          assetId,
-          primaryText: COPY.primary_text[index % 3]?.text ?? "",
-          headline: COPY.headline[index % 3]?.text ?? "",
-          description: COPY.description[index % 3]?.text ?? "",
-          url: `https://shop.example/cotton?utm_content=ad-${id}`,
-          utm: `utm_content=ad-${id}`,
-          score: { kind: "not_enough_history", ads: 7 },
-          critique: null,
-        },
+        items: [
+          {
+            id,
+            assetId,
+            campaignRef: CAMPAIGN,
+            adSetRef: AD_SET,
+            adSetName: null,
+            primaryText: COPY.primary_text[index % 3]?.text ?? "",
+            headline: COPY.headline[index % 3]?.text ?? "",
+            description: COPY.description[index % 3]?.text ?? "",
+            url: `https://shop.example/cotton?utm_content=ad-${id}`,
+            utm: `utm_content=ad-${id}`,
+            score: { kind: "not_enough_history", ads: 7 },
+            critique: null,
+          },
+        ],
+        replace: false,
       });
       expect(outcome).toBe("added");
     }
@@ -287,6 +294,24 @@ describe.skipIf(adminUrl === undefined)("Launching an approved ad draft on Meta"
     const paths = (await metaWrites()).map((write) => write.path.split("/").at(-1));
     expect(paths.filter((path) => path === "advideos")).toHaveLength(1);
     expect(paths.filter((path) => path === "ads")).toHaveLength(2);
+  });
+
+  it("gives up after the allowed waits and says which ads were made", async () => {
+    clock = new Date("2026-11-06T13:30:00Z");
+    await mocks.request("/_admin/scenario/demo", { method: "POST" });
+    const { draftId } = await draftWithAds(1, "slow reel");
+    const actionId = await submitAndApprove(draftId);
+    const ref = { clientId: demo.clientId, actionId };
+    for (let wait = 0; wait < LIMITS.adLaunchWaits; wait += 1) {
+      await addNote(demo.database.db, ref, { payload: { kind: LAUNCH_WAITING_NOTE, note: "earlier" }, at: clock });
+    }
+    await sweep();
+    const failed = await state(actionId);
+    expect(failed.status).toBe("failed");
+    const report = failed.events.find((event) => event.type === "execution_failed");
+    expect(report?.payload).toMatchObject({
+      note: expect.stringMatching(/^stopped after 24 attempts\..*Went live: none\. Created paused: none\.$/),
+    });
   });
 
   it("declining the launch declines the draft and writes nothing to Meta", async () => {

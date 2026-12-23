@@ -2,14 +2,16 @@ import { LIMITS } from "@citeladder/core";
 import { z } from "zod";
 import { accountPath, numericId, postNode, readNode, uploadOnce, type MetaAdsConfig } from "./adapter.ts";
 
+export type LoadBytes = () => Promise<Uint8Array>;
+
 export type AdMedia =
-  | { readonly kind: "image"; readonly key: string; readonly image: Uint8Array }
+  | { readonly kind: "image"; readonly key: string; readonly image: LoadBytes }
   | {
       readonly kind: "video";
       readonly key: string;
-      readonly video: Uint8Array;
+      readonly video: LoadBytes;
       readonly contentType: string;
-      readonly cover: Uint8Array;
+      readonly cover: LoadBytes;
       readonly uploadedId: string | null;
     };
 
@@ -32,12 +34,12 @@ const videoSchema = z.object({ id: numericId, status: z.object({ video_status: z
 
 export async function uploadImage(
   cfg: MetaAdsConfig,
-  input: { readonly image: Uint8Array; readonly idempotencyKey: string },
+  input: { readonly image: LoadBytes; readonly idempotencyKey: string },
 ): Promise<string> {
   const uploaded = imageSchema.parse(
     await postNode(cfg, {
       path: accountPath(cfg, "adimages"),
-      body: { bytes: Buffer.from(input.image).toString("base64") },
+      body: { bytes: Buffer.from(await input.image()).toString("base64") },
       idempotencyKey: input.idempotencyKey,
     }),
   );
@@ -49,7 +51,7 @@ export async function uploadImage(
 async function uploadVideo(cfg: MetaAdsConfig, media: AdVideo): Promise<string> {
   const form = new FormData();
   form.set("name", `cl-${media.key}`);
-  form.set("source", new Blob([Buffer.from(media.video)], { type: media.contentType }), `cl-${media.key}`);
+  form.set("source", new Blob([Buffer.from(await media.video())], { type: media.contentType }), `cl-${media.key}`);
   return createdSchema.parse(await uploadOnce(cfg, { path: accountPath(cfg, "advideos"), form })).id;
 }
 

@@ -45,10 +45,12 @@ async function sendVisual(scope: Scope, file: File): Promise<string | null> {
   return result.kind === "ok" ? null : `${file.name}: ${failureText(result)}`;
 }
 
+const unreadable = (file: File) => `${file.name} could not be read. Choose it again.`;
+
 async function sendEachInOrder(scope: Scope, files: readonly File[]): Promise<readonly string[]> {
   const problems: string[] = [];
   for (const file of files) {
-    const problem = await sendVisual(scope, file);
+    const problem = await sendVisual(scope, file).catch(() => unreadable(file));
     if (problem !== null) problems.push(problem);
   }
   return problems;
@@ -132,16 +134,29 @@ export function UploadVisual({ scope }: Readonly<{ scope: Scope }>) {
   );
 }
 
-export function UploadCover({ scope, assetId, label }: Readonly<{ scope: Scope; assetId: string; label: string }>) {
+export function UploadCover({
+  scope,
+  assetId,
+  label,
+  replace,
+}: Readonly<{ scope: Scope; assetId: string; label: string; replace: boolean }>) {
+  const verb = replace ? "Replace" : "Add";
   const send = async ([file]: readonly File[]) => {
     if (file === undefined) return [];
     const problem = tooBig(file, LIMITS.adCoverBytes);
     if (problem !== null) return [problem];
-    const body = await encoded(file);
+    const body = await encoded(file).catch(() => null);
+    if (body === null) return [unreadable(file)];
     const result = await sendJson({ url: `${base(scope)}/${assetId}/cover`, method: "POST", body });
     return result.kind === "ok" ? [] : [failureText(result)];
   };
   return (
-    <FilePicker label={`Add a cover for ${label}`} text="Add cover" accept={COVER_TYPES} multiple={false} send={send} />
+    <FilePicker
+      label={`${verb} the cover of ${label}`}
+      text={`${verb} cover`}
+      accept={COVER_TYPES}
+      multiple={false}
+      send={send}
+    />
   );
 }
