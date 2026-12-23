@@ -2,6 +2,7 @@ import type { ContactRecord } from "@citeladder/adapters/twenty";
 import { createLogger } from "@citeladder/core";
 import { cleanTablesFor, clientObjects, contactKeyer, schema, type CleanTables } from "@citeladder/db";
 import { testDatabaseUrl } from "@citeladder/db/testing";
+import { RAW_BATCH } from "@citeladder/ingest";
 import { and, eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -9,7 +10,7 @@ import { NO_CRM_SOCIAL, pullCrmSocial } from "../crm-social.ts";
 import { matchOrders } from "../match/job.ts";
 import { createDemoClient, runInline, TEST_CONTACT_SECRET, TEST_NOW, type DemoClient } from "../test-support.ts";
 import { refreshAds } from "./ads.ts";
-import { FULL_READ_HOURS } from "./raw-reads.ts";
+import { FULL_READ_HOURS, refreshStreams } from "./raw-reads.ts";
 import { refreshContacts, refreshOrders, refreshProducts, type RefreshScope } from "./shopify.ts";
 
 const adminUrl = testDatabaseUrl();
@@ -164,21 +165,46 @@ describe.skipIf(adminUrl === undefined)("warehouse refresh", () => {
     expect(await storedStatus("late-order")).toBeDefined();
   }, 120_000);
 
-  it("reads the same rows again after a refresh that failed on one of them", async () => {
+  it("reads the same rows again after a refresh that failed in a later batch", async () => {
     await refreshAll();
     const orders = raw("shopify_raw__stream_orders");
+    const added = RAW_BATCH + 1;
+    const savedMark = () =>
+      demo.database.db.select().from(schema.rawReads).where(eq(schema.rawReads.stream, "shopify_raw__stream_orders"));
+    const before = await savedMark();
     await demo.database.db.execute(sql`
       insert into ${orders} (_airbyte_raw_id, _airbyte_extracted_at, _airbyte_data)
-      select 'failing-' || part.id, now() + interval '1 day', row._airbyte_data || part.patch
-      from (select _airbyte_data from ${orders} limit 1) row,
-        (values ('1', '{"id": "retried-order"}'::jsonb), ('2', '{"id": "broken-order", "total_price": "x"}'::jsonb)) part (id, patch)`);
+      select 'failing-' || lpad(n::text, 5, '0'), now() + interval '1 day', row._airbyte_data
+        || jsonb_build_object('id', 'retried-' || n, 'total_price', case when n = ${added}::int then 'x' else '10.00' end)
+      from (select _airbyte_data from ${orders} limit 1) row, generate_series(1, ${added}::int) as n`);
     await expect(refreshOrders(scope)).rejects.toThrow();
+    expect(await storedStatus("retried-1")).toBeDefined();
+    expect(await savedMark()).toEqual(before);
+
     await demo.database.db.execute(
-      sql`update ${orders} set _airbyte_data = _airbyte_data || '{"total_price": "10.00"}'::jsonb where _airbyte_raw_id = 'failing-2'`,
+      sql`update ${orders} set _airbyte_data = _airbyte_data || '{"total_price": "10.00"}'::jsonb where _airbyte_data->>'total_price' = 'x'`,
     );
-    expect(await refreshOrders(scope)).toMatchObject({ rows: 2 });
-    expect(await storedStatus("retried-order")).toBeDefined();
-    expect(await storedStatus("broken-order")).toBeDefined();
+    expect(await refreshOrders(scope)).toMatchObject({ rows: added });
+    expect(await storedStatus(`retried-${added}`)).toBeDefined();
+  }, 120_000);
+
+  it("reads every record again when a lookup row lands after the refresh was planned", async () => {
+    const { db } = demo.database;
+    await refreshAll();
+    const append = (stream: string) =>
+      db.execute(sql`
+        insert into ${raw(stream)} (_airbyte_raw_id, _airbyte_extracted_at, _airbyte_data)
+        select 'planned', now() + interval '2 days', _airbyte_data from ${raw(stream)} limit 1`);
+    await append("shopify_raw__stream_products");
+    const [products] = await db.execute(sql`select count(*)::int as rows from ${raw("shopify_raw__stream_products")}`);
+    const lookup = { source: "shopify", stream: "inventory_items" };
+    const records = { source: "shopify", stream: "products" };
+    const read = await refreshStreams(scope, { records, lookups: [lookup] }, async (reader) => {
+      await append("shopify_raw__stream_inventory_items");
+      await reader.whole(lookup, () => Promise.resolve());
+      return reader.fresh(records, () => Promise.resolve());
+    });
+    expect(read).toMatchObject(z.object({ rows: z.number() }).parse(products));
   }, 120_000);
 
   it("applies a changed inventory cost or lost share to records that did not change", async () => {
@@ -192,7 +218,7 @@ describe.skipIf(adminUrl === undefined)("warehouse refresh", () => {
       .parse(recordSchema.parse(product).data);
     await db.execute(sql`
       insert into ${raw("shopify_raw__stream_inventory_items")} (_airbyte_raw_id, _airbyte_extracted_at, _airbyte_data)
-      values ('new-cost', now() + interval '1 day', ${JSON.stringify({ id: variants[0]?.inventory_item_id, cost: "77.00" })}::jsonb)`);
+      values ('new-cost', now() + interval '3 days', ${JSON.stringify({ id: variants[0]?.inventory_item_id, cost: "77.00" })}::jsonb)`);
     const shares = raw("google_ads_raw__stream_campaign");
     const [share] = await db.execute(sql`
       insert into ${shares} (_airbyte_raw_id, _airbyte_extracted_at, _airbyte_data)

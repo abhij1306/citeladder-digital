@@ -74,10 +74,15 @@ export async function refreshStreams(
     if (read.kind === "read") finished.push({ name, from, mark: read.mark });
     return read;
   };
-  const freshFrom = lookups.every(isIdle) ? records.from : RAW_START;
+  const lookupsUnchanged = () =>
+    lookups.every(isIdle) &&
+    finished.every(({ name, mark }) => {
+      const plan = lookups[group.lookups.indexOf(name)];
+      return plan === undefined || plan.from.rows === mark.rows;
+    });
   const result = await refresh({
     whole: (name, visit) => readFrom(name, RAW_START, visit),
-    fresh: (name, visit) => readFrom(name, freshFrom, visit),
+    fresh: (name, visit) => readFrom(name, lookupsUnchanged() ? records.from : RAW_START, visit),
   });
   await Promise.all(finished.map((read) => saveRead(scope, read)));
   return result;

@@ -130,7 +130,7 @@ describe.skipIf(adminUrl === undefined)("fixture ingestor", () => {
     expect(await rawChange(database.db, stream, RAW_START)).toBe("missing");
     await replaceRawStream(database.db, { ...stream, extractedAt: new Date("2026-12-01T00:00:00Z") }, []);
     const table = sql`${sql.identifier(`raw_${other}`)}.shopify_raw__stream_marks`;
-    const add = (id: string, at: string) =>
+    const add = ({ id, at }: { readonly id: string; readonly at: string }) =>
       database.db.execute(
         sql`insert into ${table} (_airbyte_raw_id, _airbyte_extracted_at, _airbyte_data) values (${id}, ${at}, '{}')`,
       );
@@ -144,14 +144,14 @@ describe.skipIf(adminUrl === undefined)("fixture ingestor", () => {
     };
 
     expect(await rawChange(database.db, stream, RAW_START)).toBe("none");
-    await add("b", "2026-12-01T00:00:00.000002Z");
+    await add({ id: "b", at: "2026-12-01T00:00:00.000002Z" });
     const first = await readAfter(RAW_START);
     expect(await rawChange(database.db, stream, first.mark)).toBe("none");
-    await add("c", "2026-12-01T00:00:00.000002Z");
+    await add({ id: "c", at: "2026-12-01T00:00:00.000002Z" });
     expect(await rawChange(database.db, stream, first.mark)).toBe("appended");
     const second = await readAfter(first.mark);
     expect(second).toMatchObject({ ids: ["c"], mark: { id: "c", rows: 2 } });
-    await add("a", "2026-12-01T00:00:00.000001Z");
+    await add({ id: "a", at: "2026-12-01T00:00:00.000001Z" });
     expect(await rawChange(database.db, stream, second.mark)).toBe("rewritten");
     await database.db.execute(sql`delete from ${table} where _airbyte_raw_id <> 'c'`);
     expect(await rawChange(database.db, stream, second.mark)).toBe("rewritten");
