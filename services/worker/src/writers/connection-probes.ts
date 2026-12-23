@@ -9,10 +9,11 @@ import { metaAdsHealth, metaAdsTargetFromEnv } from "@citeladder/adapters/meta-a
 import { n8n, n8nHttpFromEnv } from "@citeladder/adapters/n8n";
 import { postiz, postizHttpFromEnv } from "@citeladder/adapters/postiz";
 import { twenty, twentyHttpFromEnv } from "@citeladder/adapters/twenty";
-import { addDays, LIMITS, localDate, MARKETPLACE_CHANNELS, zonedMidnight } from "@citeladder/core";
+import { addDays, clientEnvName, LIMITS, localDate, MARKETPLACE_CHANNELS, zonedMidnight } from "@citeladder/core";
 import { cleanObject, contactKeyer, newestReportDay, REPORT_FORMATS, type Database } from "@citeladder/db";
 import { sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
+import { configured } from "../configured.ts";
 import type { EngineSettings } from "../engine-sources.ts";
 import type { ConnectionProbe, ConnectionTarget, ProbeResult } from "./connections.ts";
 
@@ -94,23 +95,13 @@ function notConfigured(variables: string): ProbeResult {
   return { kind: "not_configured", reason: `Not configured: set ${variables}` };
 }
 
-type Built<T> = { readonly kind: "built"; readonly value: T } | { readonly kind: "failed"; readonly reason: string };
-
-function build<T>(make: () => T): Built<T> {
-  try {
-    return { kind: "built", value: make() };
-  } catch (error) {
-    return { kind: "failed", reason: error instanceof Error ? error.message : String(error) };
-  }
-}
-
 async function withHttp(
   make: () => EngineHttp | null,
   input: { readonly variables: string; readonly check: (http: EngineHttp) => Promise<HealthResult> },
 ): Promise<ProbeResult> {
-  const http = build(make);
-  if (http.kind === "failed") return { kind: "down", reason: http.reason };
-  if (http.value === null) return notConfigured(input.variables);
+  const http = configured(make);
+  if (http.kind === "invalid") return { kind: "down", reason: http.reason };
+  if (http.kind === "not_configured") return notConfigured(input.variables);
   return input.check(http.value);
 }
 
@@ -119,29 +110,25 @@ function flipkartProbe(
   input: { readonly target: ConnectionTarget; readonly settings: EngineSettings },
 ): Promise<ProbeResult> {
   const { target, settings } = input;
-  const suffix = slugSuffix(target.clientId);
-  const credentials = build(() => flipkartCredentialsFromEnv(env, target.clientId));
-  if (credentials.kind === "failed") return Promise.resolve({ kind: "down", reason: credentials.reason });
-  if (credentials.value === null) {
-    return Promise.resolve(notConfigured(`FLIPKART_APP_ID_${suffix} and FLIPKART_CLIENT_SECRET_${suffix}`));
+  const named = (prefix: string) => clientEnvName(prefix, target.clientId);
+  const credentials = configured(() => flipkartCredentialsFromEnv(env, target.clientId));
+  if (credentials.kind === "invalid") return Promise.resolve({ kind: "down", reason: credentials.reason });
+  if (credentials.kind === "not_configured") {
+    return Promise.resolve(notConfigured(`${named("FLIPKART_APP_ID")} and ${named("FLIPKART_CLIENT_SECRET")}`));
   }
   return flipkartHealth(credentials.value, { settings, now: settings.now(), timeZone: target.timeZone });
-}
-
-function slugSuffix(clientId: string): string {
-  return clientId.toUpperCase().replaceAll("-", "_");
 }
 
 async function amazonSpProbe(
   env: NodeJS.ProcessEnv,
   input: { readonly target: ConnectionTarget; readonly settings: EngineSettings },
 ): Promise<ProbeResult> {
-  const credentials = build(() => amazonSpCredentialsFromEnv(env, input.target.clientId));
-  if (credentials.kind === "failed") return { kind: "down", reason: credentials.reason };
-  if (credentials.value === null) {
-    const suffix = slugSuffix(input.target.clientId);
+  const credentials = configured(() => amazonSpCredentialsFromEnv(env, input.target.clientId));
+  if (credentials.kind === "invalid") return { kind: "down", reason: credentials.reason };
+  if (credentials.kind === "not_configured") {
+    const named = (prefix: string) => clientEnvName(prefix, input.target.clientId);
     return notConfigured(
-      `AMAZON_SP_API_BASE, AMAZON_SP_CLIENT_ID, AMAZON_SP_CLIENT_SECRET and AMAZON_SP_REFRESH_TOKEN_${suffix}`,
+      `AMAZON_SP_API_BASE, AMAZON_SP_CLIENT_ID, AMAZON_SP_CLIENT_SECRET and ${named("AMAZON_SP_REFRESH_TOKEN")}`,
     );
   }
   try {
@@ -156,22 +143,20 @@ function amazonAdsProbe(
   env: NodeJS.ProcessEnv,
   input: { readonly target: ConnectionTarget; readonly settings: EngineSettings },
 ): Promise<ProbeResult> {
-  const suffix = slugSuffix(input.target.clientId);
-  const cfg = build(() =>
-    amazonAdsFromEnv(env, { clientSlug: input.target.clientId, settings: input.settings, ledger: memoryLedger() }),
-  );
-  if (cfg.kind === "failed") return Promise.resolve({ kind: "down", reason: cfg.reason });
-  if (cfg.value === null) {
+  const named = (prefix: string) => clientEnvName(prefix, input.target.clientId);
+  const cfg = configured(() => amazonAdsFromEnv(env, { clientSlug: input.target.clientId, settings: input.settings }));
+  if (cfg.kind === "invalid") return Promise.resolve({ kind: "down", reason: cfg.reason });
+  if (cfg.kind === "not_configured") {
     return Promise.resolve(
       notConfigured(
-        `AMAZON_ADS_API_BASE, AMAZON_ADS_CLIENT_ID, AMAZON_ADS_CLIENT_SECRET, AMAZON_ADS_REFRESH_TOKEN_${suffix} and AMAZON_ADS_PROFILE_ID_${suffix}`,
+        `AMAZON_ADS_API_BASE, AMAZON_ADS_CLIENT_ID, AMAZON_ADS_CLIENT_SECRET, ${named("AMAZON_ADS_REFRESH_TOKEN")} and ${named("AMAZON_ADS_PROFILE_ID")}`,
       ),
     );
   }
   if (cfg.value.profileId !== input.target.externalRef) {
     return Promise.resolve({
       kind: "down",
-      reason: `This connection is profile ${input.target.externalRef} but AMAZON_ADS_PROFILE_ID_${suffix} is ${cfg.value.profileId}`,
+      reason: `This connection is profile ${input.target.externalRef} but ${named("AMAZON_ADS_PROFILE_ID")} is ${cfg.value.profileId}`,
     });
   }
   return amazonAdsHealth(cfg.value);
@@ -183,7 +168,7 @@ export function connectionProbeFromEnv(
 ): ConnectionProbe {
   const { db, settings } = deps;
   return async (target) => {
-    const suffix = slugSuffix(target.clientId);
+    const named = (prefix: string) => clientEnvName(prefix, target.clientId);
     switch (target.kind) {
       case "listmonk":
         return withHttp(() => listmonkHttpFromEnv(env, settings), {
@@ -201,7 +186,7 @@ export function connectionProbeFromEnv(
         const account = chatwootAccount(env, target.clientId);
         if (account.kind === "invalid")
           return { kind: "down", reason: `${account.variable} is not a positive integer` };
-        if (account.kind === "unset") return notConfigured(`CHATWOOT_ACCOUNT_ID_${suffix}`);
+        if (account.kind === "unset") return notConfigured(named("CHATWOOT_ACCOUNT_ID"));
         return withHttp(() => chatwootHttpFromEnv(env, settings), {
           variables: "CHATWOOT_BASE_URL and CHATWOOT_API_TOKEN",
           check: (http) =>
@@ -210,7 +195,7 @@ export function connectionProbeFromEnv(
       }
       case "twenty":
         return withHttp(() => twentyHttpFromEnv(env, { clientSlug: target.clientId, settings }), {
-          variables: `TWENTY_BASE_URL and TWENTY_API_KEY_${suffix}`,
+          variables: `TWENTY_BASE_URL and ${named("TWENTY_API_KEY")}`,
           check: (http) => twenty.health({ http, contactKey: contactKeyer(deps.contactKeySecret, target.clientId) }),
         });
       case "n8n":
@@ -221,7 +206,7 @@ export function connectionProbeFromEnv(
         });
       case "postiz":
         return withHttp(() => postizHttpFromEnv(env, { clientSlug: target.clientId, settings }), {
-          variables: `POSTIZ_BASE_URL and POSTIZ_API_KEY_${suffix}`,
+          variables: `POSTIZ_BASE_URL and ${named("POSTIZ_API_KEY")}`,
           check: (http) => postiz.health({ http, now: settings.now }),
         });
       case "citeladder":
@@ -234,13 +219,13 @@ export function connectionProbeFromEnv(
       case "amazon_ads":
         return amazonAdsProbe(env, { target, settings });
       case "meta_ads": {
-        const meta = build(() => metaAdsTargetFromEnv(env, { clientSlug: target.clientId, settings }));
-        if (meta.kind === "failed") return { kind: "down", reason: meta.reason };
-        if (meta.value === null) {
-          if (blankToNull(env[`META_ACCESS_TOKEN_${suffix}`]) !== null) {
+        const meta = configured(() => metaAdsTargetFromEnv(env, { clientSlug: target.clientId, settings }));
+        if (meta.kind === "invalid") return { kind: "down", reason: meta.reason };
+        if (meta.kind === "not_configured") {
+          if (blankToNull(env[named("META_ACCESS_TOKEN")]) !== null) {
             return {
               kind: "down",
-              reason: `Set META_GRAPH_BASE_URL and META_AD_ACCOUNT_${suffix} for this Meta token`,
+              reason: `Set META_GRAPH_BASE_URL and ${named("META_AD_ACCOUNT")} for this Meta token`,
             };
           }
           return freshness(db, { target, kind: "meta_ads", now: settings.now() });
@@ -249,7 +234,7 @@ export function connectionProbeFromEnv(
         if (connected !== meta.value.adAccountId) {
           return {
             kind: "down",
-            reason: `This connection is act_${connected} but META_AD_ACCOUNT_${suffix} is act_${meta.value.adAccountId}`,
+            reason: `This connection is act_${connected} but ${named("META_AD_ACCOUNT")} is act_${meta.value.adAccountId}`,
           };
         }
         return metaAdsHealth({ ...meta.value, ledger: memoryLedger() });

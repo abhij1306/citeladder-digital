@@ -1,7 +1,6 @@
 import { scheduleWhatsappCampaign } from "@citeladder/adapters/chatwoot";
 import {
   addNegativeKeywords,
-  changeBids,
   pauseCampaign,
   setCampaignBudget,
   type AmazonAdsConfig,
@@ -14,6 +13,8 @@ import { LIMITS, type ExecutionInput, type Logger } from "@citeladder/core";
 import { cleanTablesFor, consentGate, contactKeyer, finishLaunch, type Database } from "@citeladder/db";
 import { z } from "zod";
 import { clientTimeZone } from "../clients.ts";
+import type { Unavailable } from "../configured.ts";
+import { changeBidsOnce } from "./bids.ts";
 import { launchAds } from "./launch.ts";
 import { amazonId, budgetRefs, metaId, planFor, type Plan } from "./plan.ts";
 import {
@@ -91,6 +92,13 @@ async function applyInOrderStopOnDrift(log: Step[], writes: readonly Write[]): P
 
 function refused(note: string): Outcome {
   return { kind: "aborted", outcome: "refused", note, steps: [] };
+}
+
+const META_MISSING = "Meta Ads is not connected for this client";
+const AMAZON_MISSING = "Amazon Ads is not connected for this client";
+
+function unavailable(label: string, target: Unavailable, missing: string): Outcome {
+  return refused(target.kind === "invalid" ? `${label} settings are invalid: ${target.reason}` : missing);
 }
 
 type Run = {
@@ -176,18 +184,6 @@ function amazonWrites(amazon: AmazonAdsConfig, run: Run, plan: AmazonPlan): Prom
             }),
         ],
       ]);
-    case "amazon_bids":
-      return applyInOrderStopOnDrift(run.log, [
-        [
-          `changeBids ${plan.campaignId}`,
-          () =>
-            changeBids(amazon, {
-              campaignId: plan.campaignId,
-              changePct: plan.changePct,
-              idempotencyKey: run.key("bids"),
-            }),
-        ],
-      ]);
     default: {
       const unreachable: never = plan;
       return unreachable;
@@ -195,7 +191,7 @@ function amazonWrites(amazon: AmazonAdsConfig, run: Run, plan: AmazonPlan): Prom
   }
 }
 
-type AmazonPlan = Extract<Plan, { kind: "amazon_budget" | "amazon_pause" | "amazon_negatives" | "amazon_bids" }>;
+type AmazonPlan = Extract<Plan, { kind: "amazon_budget" | "amazon_pause" | "amazon_negatives" }>;
 
 function unraisable(run: Run, plan: Extract<Plan, { kind: "meta_source" }>): Outcome | null {
   const to = run.baseline[plan.to] ?? null;
@@ -228,8 +224,9 @@ function metaSource(meta: MetaAdsConfig, run: Run, plan: Extract<Plan, { kind: "
 }
 
 async function flow(run: Run, plan: Extract<Plan, { kind: "n8n_flow" }>): Promise<Outcome> {
-  const target = run.targets.n8n;
-  if (target === null) return refused("n8n flows are not configured for this client");
+  const { n8n } = run.targets;
+  if (n8n.kind !== "ok") return unavailable("n8n", n8n, "n8n flows are not configured for this client");
+  const target = n8n.value;
   const created = await createFromTemplate(target.cfg, {
     template: plan.template,
     segmentId: plan.segmentId,
@@ -262,14 +259,14 @@ async function messaging(deps: ActionDeps, run: Run, plan: Extract<Ready, { kind
   });
   switch (input.engine) {
     case "listmonk": {
-      const listmonk = run.targets.listmonk;
-      if (listmonk === null) return refused("Listmonk is not configured");
+      const { listmonk } = run.targets;
+      if (listmonk.kind !== "ok") return unavailable("Listmonk", listmonk, "Listmonk is not configured");
       return applyInOrderStopOnDrift(run.log, [
         [
           `scheduleCampaign ${input.campaign_id}`,
           () =>
             scheduleCampaign(
-              listmonk,
+              listmonk.value,
               { campaignId: input.campaign_id, sendAt: new Date(input.send_at), idempotencyKey: run.key("schedule") },
               consent,
             ),
@@ -277,14 +274,15 @@ async function messaging(deps: ActionDeps, run: Run, plan: Extract<Ready, { kind
       ]);
     }
     case "chatwoot": {
-      const chatwoot = run.targets.chatwoot;
-      if (chatwoot === null) return refused("Chatwoot is not configured for this client");
+      const { chatwoot } = run.targets;
+      if (chatwoot.kind !== "ok")
+        return unavailable("Chatwoot", chatwoot, "Chatwoot is not configured for this client");
       return applyInOrderStopOnDrift(run.log, [
         [
           `scheduleWhatsappCampaign ${plan.segmentId}`,
           () =>
             scheduleWhatsappCampaign(
-              chatwoot,
+              chatwoot.value,
               {
                 inboxId: input.inbox_id,
                 labelId: input.label_id,
@@ -301,6 +299,22 @@ async function messaging(deps: ActionDeps, run: Run, plan: Extract<Ready, { kind
     }
     default: {
       const unreachable: never = input;
+      return unreachable;
+    }
+  }
+}
+
+async function sourceLowering(run: Run, plan: Extract<Plan, { kind: "meta_source" }>): Promise<Outcome> {
+  const { meta } = run.targets;
+  switch (meta.kind) {
+    case "ok":
+      return metaSource(meta.value, run, plan);
+    case "not_configured":
+      return { kind: "executed", steps: [] };
+    case "invalid":
+      return unavailable("Meta Ads", meta, META_MISSING);
+    default: {
+      const unreachable: never = meta;
       return unreachable;
     }
   }
@@ -340,48 +354,66 @@ export function beforeSendWindow(plan: Ready, now: Date): boolean {
 }
 
 async function automatic(deps: ActionDeps, run: Run, plan: Ready): Promise<Outcome | null> {
-  const meta = run.targets.meta;
+  const { meta, amazonAds: amazon, adAssets } = run.targets;
   switch (plan.kind) {
     case "meta_budget":
-      return meta === null
-        ? refused("Meta Ads is not connected for this client")
-        : shiftBudget(run, { plan, idOf: metaId, minDailyPaise: 1, write: (input) => applyBudget(meta, input) });
+      return meta.kind === "ok"
+        ? shiftBudget(run, { plan, idOf: metaId, minDailyPaise: 1, write: (input) => applyBudget(meta.value, input) })
+        : unavailable("Meta Ads", meta, META_MISSING);
     case "amazon_budget":
     case "amazon_pause":
     case "amazon_negatives":
+      return amazon.kind === "ok"
+        ? amazonWrites(amazon.value, run, plan)
+        : unavailable("Amazon Ads", amazon, AMAZON_MISSING);
     case "amazon_bids":
-      return run.targets.amazonAds === null
-        ? refused("Amazon Ads is not connected for this client")
-        : amazonWrites(run.targets.amazonAds, run, plan);
+      return amazon.kind === "ok"
+        ? applyInOrderStopOnDrift(run.log, [
+            [
+              `changeBids ${plan.campaignId}`,
+              () =>
+                changeBidsOnce(
+                  { db: deps.db, ref: { clientId: run.action.clientId, actionId: run.action.id }, now: deps.now },
+                  {
+                    amazon: amazon.value,
+                    campaignId: plan.campaignId,
+                    changePct: plan.changePct,
+                    idempotencyKey: run.key("bids"),
+                  },
+                ),
+            ],
+          ])
+        : unavailable("Amazon Ads", amazon, AMAZON_MISSING);
     case "meta_source":
-      return unraisable(run, plan) ?? (meta === null ? { kind: "executed", steps: [] } : metaSource(meta, run, plan));
+      return unraisable(run, plan) ?? sourceLowering(run, plan);
     case "meta_pause":
-      return meta === null
-        ? refused("Meta Ads is not connected for this client")
-        : applyInOrderStopOnDrift(
+      return meta.kind === "ok"
+        ? applyInOrderStopOnDrift(
             run.log,
             plan.adIds.map((adId) => [
               `pauseAd ${adId}`,
-              () => pauseAd(meta, { adId, idempotencyKey: run.key(`pause:${adId}`) }),
+              () => pauseAd(meta.value, { adId, idempotencyKey: run.key(`pause:${adId}`) }),
             ]),
-          );
+          )
+        : unavailable("Meta Ads", meta, META_MISSING);
     case "meta_retire":
-      return meta === null
-        ? refused("Meta Ads is not connected for this client")
-        : applyInOrderStopOnDrift(run.log, [
+      return meta.kind === "ok"
+        ? applyInOrderStopOnDrift(run.log, [
             [
               `retireCreative ${plan.creativeId}`,
-              () => retireCreative(meta, { creativeId: plan.creativeId, idempotencyKey: run.key("retire") }),
+              () => retireCreative(meta.value, { creativeId: plan.creativeId, idempotencyKey: run.key("retire") }),
             ],
-          ]);
+          ])
+        : unavailable("Meta Ads", meta, META_MISSING);
     case "meta_launch":
-      if (meta === null) return refused("Meta Ads is not connected for this client");
-      if (run.targets.adAssets === null) return refused("no asset store is configured for ad visuals");
+      if (meta.kind !== "ok") return unavailable("Meta Ads", meta, META_MISSING);
+      if (adAssets.kind !== "ok")
+        return unavailable("The ad asset store", adAssets, "no asset store is configured for ad visuals");
       return launchAds(
         {
           db: deps.db,
-          meta,
-          assets: run.targets.adAssets,
+          meta: meta.value,
+          assets: adAssets.value,
           clientId: run.action.clientId,
           actionId: run.action.id,
           key: run.key("launch"),

@@ -1,5 +1,5 @@
 import { gunzipSync } from "node:zlib";
-import { LIMITS } from "@citeladder/core";
+import { LIMITS, clientEnvName } from "@citeladder/core";
 import { z } from "zod";
 import { AMAZON_LWA_TOKEN_URL, lwaAccessToken, secureUrl } from "../amazon-sp/lwa.ts";
 import {
@@ -11,8 +11,8 @@ import {
   type Fetch,
   type HealthResult,
   type HttpSettings,
-  type IdempotencyLedger,
   type WriteResult,
+  parseSetting,
 } from "../kit/index.ts";
 import {
   campaignsPageSchema,
@@ -24,6 +24,8 @@ import {
   reportCreatedSchema,
   reportStatusSchema,
   targetsPageSchema,
+  type BidPlan,
+  type BidStep,
   type ReportKind,
 } from "./schemas.ts";
 
@@ -33,7 +35,6 @@ export type AmazonAdsConfig = {
   readonly http: EngineHttp;
   readonly download: Fetch;
   readonly profileId: string;
-  readonly ledger: IdempotencyLedger;
 };
 
 export type AdsCampaign = z.infer<typeof campaignsPageSchema>["campaigns"][number];
@@ -62,20 +63,16 @@ const REPORT_SPECS: Readonly<
 
 const adsIdText = z.string().regex(/^\d{1,30}$/);
 
-function envSuffix(slug: string): string {
-  return slug.toUpperCase().replaceAll("-", "_");
-}
-
 export function amazonAdsFromEnv(
   env: NodeJS.ProcessEnv,
-  input: { readonly clientSlug: string; readonly settings: HttpSettings; readonly ledger: IdempotencyLedger },
+  input: { readonly clientSlug: string; readonly settings: HttpSettings },
 ): AmazonAdsConfig | null {
-  const suffix = envSuffix(input.clientSlug);
+  const profileVariable = clientEnvName("AMAZON_ADS_PROFILE_ID", input.clientSlug);
   const apiBase = blankToNull(env["AMAZON_ADS_API_BASE"]);
   const clientId = blankToNull(env["AMAZON_ADS_CLIENT_ID"]);
   const clientSecret = blankToNull(env["AMAZON_ADS_CLIENT_SECRET"]);
-  const refreshToken = blankToNull(env[`AMAZON_ADS_REFRESH_TOKEN_${suffix}`]);
-  const profileId = blankToNull(env[`AMAZON_ADS_PROFILE_ID_${suffix}`]);
+  const refreshToken = blankToNull(env[clientEnvName("AMAZON_ADS_REFRESH_TOKEN", input.clientSlug)]);
+  const profileId = blankToNull(env[profileVariable]);
   if (apiBase === null || clientId === null || clientSecret === null || refreshToken === null || profileId === null) {
     return null;
   }
@@ -87,7 +84,7 @@ export function amazonAdsFromEnv(
     headers.set("authorization", `Bearer ${await token()}`);
     return settings.fetch(url, { ...init, headers });
   };
-  const scope = adsIdText.parse(profileId);
+  const scope = parseSetting(profileVariable, { schema: adsIdText, value: profileId });
   return {
     http: engineHttp(
       {
@@ -99,7 +96,6 @@ export function amazonAdsFromEnv(
     ),
     download: settings.fetch,
     profileId: scope,
-    ledger: input.ledger,
   };
 }
 
@@ -406,50 +402,96 @@ export async function addNegativeKeywords(cfg: AmazonAdsConfig, input: AddNegati
   return writeOutcome(refusal, campaign.campaignId);
 }
 
-export type ChangeBids = { readonly campaignId: string; readonly changePct: number; readonly idempotencyKey: string };
-
-function changedBid(bid: number, changePct: number): number {
-  return Math.max(LIMITS.amazonAdsMinBidPaise, Math.round((paiseOf(bid) * (100 + changePct)) / 100)) / 100;
+function changedPaise(bidPaise: number, changePct: number): number {
+  return Math.max(LIMITS.amazonAdsMinBidPaise, Math.round((bidPaise * (100 + changePct)) / 100));
 }
 
-export async function changeBids(cfg: AmazonAdsConfig, input: ChangeBids): Promise<WriteResult> {
-  if (await cfg.ledger.seen(input.idempotencyKey)) return { kind: "unchanged", ref: input.campaignId };
-  const campaign = await campaignOf(cfg, input.campaignId);
-  if (campaign === null)
-    return { kind: "drifted", note: `campaign ${input.campaignId} no longer exists in Amazon Ads` };
-  if (campaign.state !== "ENABLED") {
-    return { kind: "drifted", note: `campaign ${campaign.campaignId} is ${campaign.state}, expected ENABLED` };
+type LiveBid = { readonly id: string; readonly paise: number };
+
+async function enabledBids(cfg: AmazonAdsConfig, campaignId: string) {
+  const [keywords, targets] = await Promise.all([listKeywords(cfg, campaignId), listTargets(cfg, campaignId)]);
+  return {
+    keywords: keywords.flatMap((row): LiveBid[] =>
+      row.state === "ENABLED" && row.bid !== undefined ? [{ id: row.keywordId, paise: paiseOf(row.bid) }] : [],
+    ),
+    targets: targets.flatMap((row): LiveBid[] =>
+      row.state === "ENABLED" && row.bid !== undefined ? [{ id: row.targetId, paise: paiseOf(row.bid) }] : [],
+    ),
+  };
+}
+
+async function notEnabled(cfg: AmazonAdsConfig, campaignId: string): Promise<string | null> {
+  const campaign = await campaignOf(cfg, campaignId);
+  if (campaign === null) return `campaign ${campaignId} no longer exists in Amazon Ads`;
+  return campaign.state === "ENABLED" ? null : `campaign ${campaignId} is ${campaign.state}, expected ENABLED`;
+}
+
+export type BidPlanning =
+  { readonly kind: "planned"; readonly plan: BidPlan } | Extract<WriteResult, { kind: "drifted" | "refused" }>;
+
+export async function planBids(
+  cfg: AmazonAdsConfig,
+  input: { readonly campaignId: string; readonly changePct: number },
+): Promise<BidPlanning> {
+  const { campaignId, changePct } = input;
+  const drift = await notEnabled(cfg, campaignId);
+  if (drift !== null) return { kind: "drifted", note: drift };
+  const live = await enabledBids(cfg, campaignId);
+  if (live.keywords.length + live.targets.length === 0) {
+    return { kind: "refused", note: `campaign ${campaignId} has no enabled keyword or target with its own bid` };
   }
-  const [keywords, targets] = await Promise.all([
-    listKeywords(cfg, campaign.campaignId),
-    listTargets(cfg, campaign.campaignId),
-  ]);
-  const keywordBids = keywords.flatMap((row) =>
-    row.state === "ENABLED" && row.bid !== undefined
-      ? [{ keywordId: row.keywordId, bid: changedBid(row.bid, input.changePct) }]
-      : [],
-  );
-  const targetBids = targets.flatMap((row) =>
-    row.state === "ENABLED" && row.bid !== undefined
-      ? [{ targetId: row.targetId, bid: changedBid(row.bid, input.changePct) }]
-      : [],
-  );
-  if (keywordBids.length + targetBids.length === 0) {
+  if (live.keywords.length > LIMITS.amazonAdsWriteBatch || live.targets.length > LIMITS.amazonAdsWriteBatch) {
+    return { kind: "refused", note: `campaign ${campaignId} has more bids than one approved change covers` };
+  }
+  const step = (bid: LiveBid): BidStep => ({
+    id: bid.id,
+    from_paise: bid.paise,
+    to_paise: changedPaise(bid.paise, changePct),
+  });
+  return {
+    kind: "planned",
+    plan: { campaign_id: campaignId, keywords: live.keywords.map(step), targets: live.targets.map(step) },
+  };
+}
+
+type PendingBids =
+  { readonly kind: "pending"; readonly steps: readonly BidStep[] } | { readonly kind: "moved"; readonly note: string };
+
+function pendingBids(what: string, steps: readonly BidStep[], live: readonly LiveBid[]): PendingBids {
+  const current = new Map(live.map((bid) => [bid.id, bid.paise]));
+  const moved = steps.find((step) => {
+    const paise = current.get(step.id);
+    return paise !== step.from_paise && paise !== step.to_paise;
+  });
+  if (moved !== undefined) {
+    const paise = current.get(moved.id);
+    const found = paise === undefined ? "no longer has an enabled bid" : `bid is ${paise} paise`;
     return {
-      kind: "refused",
-      note: `campaign ${campaign.campaignId} has no enabled keyword or target with its own bid`,
+      kind: "moved",
+      note: `${what} ${moved.id} ${found}, expected ${moved.from_paise} or ${moved.to_paise} paise`,
     };
   }
-  if (keywordBids.length > LIMITS.amazonAdsWriteBatch || targetBids.length > LIMITS.amazonAdsWriteBatch) {
-    return { kind: "refused", note: `campaign ${campaign.campaignId} has more bids than one approved change covers` };
-  }
+  return { kind: "pending", steps: steps.filter((step) => current.get(step.id) !== step.to_paise) };
+}
+
+export type ApplyBids = { readonly plan: BidPlan; readonly idempotencyKey: string };
+
+export async function applyBids(cfg: AmazonAdsConfig, input: ApplyBids): Promise<WriteResult> {
+  const { plan } = input;
+  const drift = await notEnabled(cfg, plan.campaign_id);
+  if (drift !== null) return { kind: "drifted", note: drift };
+  const live = await enabledBids(cfg, plan.campaign_id);
+  const keywords = pendingBids("keyword", plan.keywords, live.keywords);
+  const targets = pendingBids("target", plan.targets, live.targets);
+  if (keywords.kind === "moved") return { kind: "drifted", note: keywords.note };
+  if (targets.kind === "moved") return { kind: "drifted", note: targets.note };
   const writes: MultiWrite[] = [
     {
       method: "PUT",
       path: "/sp/keywords",
       mediaType: MEDIA.keyword,
       key: "keywords",
-      items: keywordBids,
+      items: keywords.steps.map((step) => ({ keywordId: step.id, bid: step.to_paise / 100 })),
       idempotencyKey: `${input.idempotencyKey}:keywords`,
     },
     {
@@ -457,23 +499,15 @@ export async function changeBids(cfg: AmazonAdsConfig, input: ChangeBids): Promi
       path: "/sp/targets",
       mediaType: MEDIA.target,
       key: "targetingClauses",
-      items: targetBids,
+      items: targets.steps.map((step) => ({ targetId: step.id, bid: step.to_paise / 100 })),
       idempotencyKey: `${input.idempotencyKey}:targets`,
     },
   ];
-  const refusal = await writes
-    .filter((write) => write.items.length > 0)
-    .reduce<Promise<string | null>>(
-      async (previous, write) => (await previous) ?? (await writeOnce(cfg, write)),
-      Promise.resolve(null),
-    );
-  if (refusal === null) await cfg.ledger.record(input.idempotencyKey);
-  return writeOutcome(refusal, campaign.campaignId);
-}
-
-async function writeOnce(cfg: AmazonAdsConfig, write: MultiWrite): Promise<string | null> {
-  if (await cfg.ledger.seen(write.idempotencyKey)) return null;
-  const refusal = await multiWrite(cfg, write);
-  if (refusal === null) await cfg.ledger.record(write.idempotencyKey);
-  return refusal;
+  const needed = writes.filter((write) => write.items.length > 0);
+  if (needed.length === 0) return { kind: "unchanged", ref: plan.campaign_id };
+  const refusal = await needed.reduce<Promise<string | null>>(
+    async (previous, write) => (await previous) ?? (await multiWrite(cfg, write)),
+    Promise.resolve(null),
+  );
+  return writeOutcome(refusal, plan.campaign_id);
 }

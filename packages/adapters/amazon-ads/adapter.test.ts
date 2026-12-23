@@ -2,20 +2,20 @@ import { createLogger } from "@citeladder/core";
 import { createApp } from "@citeladder/mocks-server";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { memoryLedger } from "../kit/index.ts";
 import { NO_WAIT } from "../kit/testing.ts";
 import {
   addNegativeKeywords,
   amazonAdsFromEnv,
   amazonAdsHealth,
+  applyBids,
   campaignReport,
-  changeBids,
   keywordReport,
   listCampaigns,
   listKeywords,
   listNegativeKeywords,
   listTargets,
   pauseCampaign,
+  planBids,
   productReport,
   searchTermReport,
   setCampaignBudget,
@@ -54,7 +54,7 @@ async function setup(env: Readonly<Record<string, string>> = ENV, throttled: str
     logger: createLogger("amazon-ads-test", () => undefined),
     retry: NO_WAIT,
   };
-  const cfg = amazonAdsFromEnv(env, { clientSlug: "demo", settings, ledger: memoryLedger() });
+  const cfg = amazonAdsFromEnv(env, { clientSlug: "demo", settings });
   if (cfg === null) throw new Error("not configured");
   const writes = async () =>
     writeLogSchema.parse(await (await app.request("/_admin/log?prefix=/amazon-ads")).json()).writes;
@@ -64,23 +64,15 @@ async function setup(env: Readonly<Record<string, string>> = ENV, throttled: str
 describe("amazonAds adapter against the mock Ads API", () => {
   it("is not configured without a profile and refuses plain http off local hosts", () => {
     const settings = { fetch, logger: createLogger("t", () => undefined) };
-    expect(
-      amazonAdsFromEnv(
-        { ...ENV, AMAZON_ADS_PROFILE_ID_DEMO: "" },
-        { clientSlug: "demo", settings, ledger: memoryLedger() },
-      ),
-    ).toBeNull();
+    expect(amazonAdsFromEnv({ ...ENV, AMAZON_ADS_PROFILE_ID_DEMO: "" }, { clientSlug: "demo", settings })).toBeNull();
     expect(() =>
       amazonAdsFromEnv(
         { ...ENV, AMAZON_ADS_API_BASE: "http://advertising-api-eu.amazon.com" },
-        { clientSlug: "demo", settings, ledger: memoryLedger() },
+        { clientSlug: "demo", settings },
       ),
     ).toThrow("must use https");
     expect(() =>
-      amazonAdsFromEnv(
-        { ...ENV, AMAZON_ADS_LWA_URL: "http://lwa/auth/o2/token" },
-        { clientSlug: "demo", settings, ledger: memoryLedger() },
-      ),
+      amazonAdsFromEnv({ ...ENV, AMAZON_ADS_LWA_URL: "http://lwa/auth/o2/token" }, { clientSlug: "demo", settings }),
     ).toThrow("AMAZON_ADS_LWA_URL must use https");
   });
 
@@ -162,7 +154,7 @@ describe("amazonAds adapter against the mock Ads API", () => {
     expect(campaign?.budget.budget).toBe(450);
   });
 
-  it("pauses an enabled campaign once and changes enabled bids once per key", async () => {
+  it("pauses an enabled campaign once", async () => {
     const { cfg } = await setup();
     expect(await pauseCampaign(cfg, { campaignId: AC_BLANKET, idempotencyKey: "p1" })).toEqual({
       kind: "applied",
@@ -172,17 +164,43 @@ describe("amazonAds adapter against the mock Ads API", () => {
       kind: "unchanged",
       ref: AC_BLANKET,
     });
-    expect(await changeBids(cfg, { campaignId: AC_BLANKET, changePct: -20, idempotencyKey: "c0" })).toMatchObject({
-      kind: "drifted",
-    });
-    expect(await changeBids(cfg, { campaignId: KELP, changePct: -25, idempotencyKey: "c1" })).toEqual({
-      kind: "applied",
-      ref: KELP,
-    });
-    expect(await changeBids(cfg, { campaignId: KELP, changePct: -25, idempotencyKey: "c1" })).toEqual({
-      kind: "unchanged",
-      ref: KELP,
-    });
+  });
+
+  it("applies planned bids as absolute amounts, so applying the same plan again changes nothing", async () => {
+    const { cfg, writes } = await setup();
+    const planned = await planBids(cfg, { campaignId: KELP, changePct: -25 });
+    if (planned.kind !== "planned") throw new Error(planned.note);
+    expect(new Set(planned.plan.keywords.map((step) => [step.from_paise, step.to_paise].join(">")))).toEqual(
+      new Set(["1400>1050"]),
+    );
+    expect(planned.plan.targets).toEqual([]);
+    const input = { plan: planned.plan, idempotencyKey: "c1" };
+    expect(await applyBids(cfg, input)).toEqual({ kind: "applied", ref: KELP });
+    const written = await writes();
+    expect(await applyBids(cfg, input)).toEqual({ kind: "unchanged", ref: KELP });
+    expect(await writes()).toEqual(written);
     expect(new Set((await listKeywords(cfg, KELP)).map((row) => row.bid))).toEqual(new Set([10.5]));
+  });
+
+  it("writes no bid when one moved since the plan or the campaign was paused", async () => {
+    const { cfg, writes } = await setup();
+    const planned = await planBids(cfg, { campaignId: KELP, changePct: -25 });
+    if (planned.kind !== "planned") throw new Error(planned.note);
+    const [first] = planned.plan.keywords;
+    if (first === undefined) throw new Error("no keyword bid");
+    const byHand = { campaign_id: KELP, keywords: [{ ...first, to_paise: 1_700 }], targets: [] };
+    await applyBids(cfg, { plan: byHand, idempotencyKey: "hand" });
+    const before = await writes();
+    expect(await applyBids(cfg, { plan: planned.plan, idempotencyKey: "c1" })).toEqual({
+      kind: "drifted",
+      note: `keyword ${first.id} bid is 1700 paise, expected 1400 or 1050 paise`,
+    });
+    expect(await writes()).toEqual(before);
+    await pauseCampaign(cfg, { campaignId: KELP, idempotencyKey: "p1" });
+    expect(await planBids(cfg, { campaignId: KELP, changePct: -25 })).toMatchObject({ kind: "drifted" });
+    expect(await applyBids(cfg, { plan: planned.plan, idempotencyKey: "c1" })).toMatchObject({
+      kind: "drifted",
+      note: `campaign ${KELP} is PAUSED, expected ENABLED`,
+    });
   });
 });

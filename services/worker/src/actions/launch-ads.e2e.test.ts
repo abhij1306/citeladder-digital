@@ -22,6 +22,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { runJob } from "../jobs.ts";
 import { createDemoClient, demoDeps, inlineDeps, seedOnce, type DemoClient } from "../test-support.ts";
+import { configured } from "../configured.ts";
 import { NO_TARGETS, type ExecutionTargets } from "./targets.ts";
 
 const adminUrl = testDatabaseUrl();
@@ -52,8 +53,8 @@ describe.skipIf(adminUrl === undefined)("Launching an approved ad draft on Meta"
 
   const targets = (): ExecutionTargets => ({
     ...NO_TARGETS,
-    adAssets: localAssetStore(assetDir),
-    meta: {
+    adAssets: configured(() => localAssetStore(assetDir)),
+    meta: configured(() => ({
       http: engineHttp(
         { engine: "meta_ads", baseUrl: META, headers: { authorization: "Bearer test-token" } },
         {
@@ -71,7 +72,7 @@ describe.skipIf(adminUrl === undefined)("Launching an approved ad draft on Meta"
       adAccountId: "100000000001",
       pageId: "400000000001",
       ledger: memoryLedger(),
-    },
+    })),
   });
   const deps = () => inlineDeps({ ...demoDeps(demo), executionTargets: targets, now: () => clock });
   const sweep = () =>

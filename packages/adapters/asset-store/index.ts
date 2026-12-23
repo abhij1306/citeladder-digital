@@ -143,7 +143,12 @@ export function assetStoreFromEnv(env: NodeJS.ProcessEnv, fetch: Fetch): AssetSt
   const keyId = blankToNull(env["ASSET_S3_ACCESS_KEY_ID"]);
   if (bucket === null || keyId === null)
     return localAssetStore(blankToNull(env["ASSET_LOCAL_DIR"]) ?? DEFAULT_ASSET_DIR);
-  const s3 = s3EnvSchema.parse({ ...env, BACKUP_S3_PREFIX: blankToNull(env["BACKUP_S3_PREFIX"]) ?? undefined });
+  const parsed = s3EnvSchema.safeParse({ ...env, BACKUP_S3_PREFIX: blankToNull(env["BACKUP_S3_PREFIX"]) ?? undefined });
+  if (!parsed.success) {
+    const names = [...new Set(parsed.error.issues.map((issue) => issue.path.join(".")))];
+    throw new Error(`${names.join(", ")} missing or not valid`);
+  }
+  const s3 = parsed.data;
   return s3AssetStore({
     endpoint: parseBaseUrl("BACKUP_S3_ENDPOINT", s3.BACKUP_S3_ENDPOINT),
     bucket: s3.BACKUP_S3_BUCKET,

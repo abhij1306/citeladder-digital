@@ -56,6 +56,15 @@ export const multiStatusSchema = z.record(
   }),
 );
 
+const bidStepSchema = z.object({ id: adsId, from_paise: count, to_paise: count });
+export const bidPlanSchema = z.object({
+  campaign_id: adsId,
+  keywords: z.array(bidStepSchema),
+  targets: z.array(bidStepSchema),
+});
+export type BidStep = Readonly<z.infer<typeof bidStepSchema>>;
+export type BidPlan = Readonly<z.infer<typeof bidPlanSchema>>;
+
 export const reportCreatedSchema = z.object({ reportId: z.string().min(1), status: z.string() });
 
 export const reportStatusSchema = z.object({
