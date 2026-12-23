@@ -64,7 +64,9 @@ Clean tables are Drizzle definitions in `packages/db/src/clean-schema.ts`, gener
 
 `core.raw_reads` (migration 0014; client_id, stream, read_to_at, read_to_id, rows_read, read_from_start_at) marks how far `refresh` has read each raw stream. Streams are read in groups: records (orders, customers, products, Meta ad days, Google ad days) with the lookups they use (inventory costs; Meta campaigns, ads and creatives; Google campaign days). A group with no new rows is skipped. Otherwise its lookups are read in full, and its records from the mark, or from the start when a lookup changed. Google ad days are always read in full. A mark is saved only after its rows are written. A stream is read from the start when the number of rows up to the mark no longer matches `rows_read` (late, replaced or deleted rows) and once every 24 hours. To force that for a client, for example after a change to how records are mapped, run `delete from core.raw_reads where client_id = '<client>'`; the next refresh reads everything.
 
-`core.goals` (migration 0018; client_id, month, metric, value, set_by) holds one target per client, month and metric. Metrics, their unit, aim and sources are in `packages/core/src/goals.ts`; results are read from `v_home_kpis`, never stored.
+`core.goals` (migration 0018; client_id, month, metric, value, set_by) holds one target per client, month and metric. Metrics, their unit, aim and sources are in `packages/core/src/goals.ts`; results are read from `v_home_kpis` and `v_lead_kpis`, never stored.
+
+`core.client_reports` (migration 0023) holds one report per client and month: the summary the client reads, the work the marketer hid, and a snapshot of the numbers, finished work and next steps (`reportSnapshotSchema`). The PDF is drawn from the snapshot on each download, so a sent report and its copy keep the same numbers until a marketer refreshes them. `core.agency_profile` holds a single row: the agency's name, contact line and logo (PNG or JPEG, checked by its bytes).
 
 ### Directly connected accounts (core)
 
@@ -72,7 +74,7 @@ Clean tables are Drizzle definitions in `packages/db/src/clean-schema.ts`, gener
 
 `test_source` runs the platform's checks (sign-in, permissions, account, currency, time zone) and starts the first load when they pass. `pull_source` reads for up to `LIMITS.directPullSliceMs`, saves each page with its cursor in one transaction, and continues in a follow-up job; a lease keeps two pulls of one account apart. The first load covers `LIMITS.directBackfillDays`, newest ad days first. Later loads read Shopify records changed since the last one (looking back 3 days once a day) and the last 28 ad days again. Rows are appended to the same raw tables Airbyte fills, and an unchanged record is not written again, so `refresh` reads only what is new. A client's store or ad accounts listed in `AIRBYTE_CONNECTIONS` are never pulled directly.
 
-`core.plan_items` (migration 0021) holds the growth plan. An item is either an Action (`action_id`; title, status and result are read from the Action) or other work with its own title, status and written outcome; both can name the goal metric they help and carry a due date.
+`core.plan_items` (migration 0021) holds the growth plan. An item is either an Action (`action_id`; title, status and result are read from the Action) or other work with its own title, status and written outcome; both can name the goal metric they help and carry a due date. Finished other work also carries the day it was finished (`done_on`, migration 0023), which decides the report it appears in.
 
 ### Skills, competitor ads and ad drafts (core)
 

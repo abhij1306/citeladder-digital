@@ -78,6 +78,12 @@ function GoalCard({ goal }: Readonly<{ goal: GoalCardView }>) {
   );
 }
 
+const ONE_ROW = 4;
+
+function wideColumns(cards: number): string {
+  return cards > ONE_ROW ? "lg:grid-cols-3" : "lg:auto-cols-fr lg:grid-flow-col lg:grid-cols-none";
+}
+
 function MonthMenu({ path, view }: Readonly<{ path: string; view: GoalsView }>) {
   return (
     <Menu>
@@ -198,7 +204,7 @@ export default async function GoalsPage({ params, searchParams }: Readonly<PageP
           </EmptyState>
         </Card>
       ) : (
-        <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 lg:auto-cols-fr lg:grid-flow-col lg:grid-cols-none">
+        <div className={`grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 ${wideColumns(view.cards.length)}`}>
           {view.cards.map((goal) => (
             <GoalCard key={goal.metric} goal={goal} />
           ))}

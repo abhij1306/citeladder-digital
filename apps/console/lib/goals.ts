@@ -7,6 +7,7 @@ import {
   formatLocalDate,
   GOAL_METRIC_SPECS,
   GOAL_METRICS_BY_MODEL,
+  GOAL_SOURCES,
   goalPace,
   LIMITS,
   monthSchema,
@@ -187,10 +188,10 @@ export function goalFields(metrics: readonly GoalMetric[], targets: GoalValues):
   });
 }
 
-const SOURCE_NAMES = { orders: "Shopify order", spend: "spend data" } as const;
+export const SOURCE_NAMES = { orders: "Shopify order", leads: "lead", spend: "spend data" } as const;
 
 export function staleWarnings(metrics: readonly GoalMetric[], spans: SourceSpans): string[] {
-  const used = (["orders", "spend"] as const).filter((source) =>
+  const used = GOAL_SOURCES.filter((source) =>
     metrics.some((metric) => GOAL_METRIC_SPECS[metric].sources.includes(source)),
   );
   return used.flatMap((source) => {

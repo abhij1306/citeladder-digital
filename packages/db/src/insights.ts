@@ -159,17 +159,19 @@ export type RevenueTruthData = {
   readonly summary: CheckSummary | null;
 };
 
+type Days = Pick<PeriodRange, "from" | "to">;
+
 export type InsightQuery = {
   readonly clientId: string;
   readonly timeZone: string;
-  readonly period: PeriodRange;
+  readonly period: Days;
 };
 
 export function cleanObject(clientId: string, name: string): SQL {
   return sql`${sql.identifier(cleanSchemaName(clientId))}.${sql.identifier(name)}`;
 }
 
-export function viewCall(query: InsightQuery, name: string, range: PeriodRange): SQL {
+export function viewCall(query: InsightQuery, name: string, range: Days): SQL {
   const fn = cleanObject(query.clientId, name);
   return sql`${fn}(${range.from}::date, ${addDays(range.to, 1)}::date, ${query.timeZone})`;
 }
@@ -201,7 +203,7 @@ export async function adDataThrough(db: Database, clientId: string): Promise<str
   return first(rows, adDaySchema).through;
 }
 
-async function channelSummary(db: Database, query: InsightQuery): Promise<ChannelSummary[]> {
+export async function channelSummary(db: Database, query: InsightQuery): Promise<ChannelSummary[]> {
   const rows = await db.execute(sql`select * from ${viewCall(query, "v_channel_summary", query.period)}`);
   return rows.map((row) => channelSchema.parse(row));
 }
