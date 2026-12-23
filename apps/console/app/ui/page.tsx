@@ -367,7 +367,7 @@ export default function UiKitPage() {
             meta="1–30 Nov 2026 · 7-day click window"
             actions={
               <>
-                <Button>Share report</Button>
+                <Button>Reports</Button>
                 <Button variant="primary">Run checks now</Button>
               </>
             }

@@ -8,6 +8,7 @@ const SCREENS: readonly Screen[] = [
   { name: "home", path: `/c/${DEMO}`, title: "Home" },
   { name: "actions", path: `/c/${DEMO}/actions`, title: "Actions" },
   { name: "goals", path: `/c/${DEMO}/goals`, title: "Goals and plan" },
+  { name: "reports", path: `/c/${DEMO}/reports`, title: "Reports" },
   { name: "revenue", path: `/c/${DEMO}/revenue`, title: "Revenue truth" },
   { name: "products", path: `/c/${DEMO}/products`, title: "Products" },
   { name: "creatives", path: `/c/${DEMO}/creatives`, title: "Creatives" },

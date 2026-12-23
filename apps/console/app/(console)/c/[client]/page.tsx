@@ -32,7 +32,6 @@ import { SetupCard } from "@/components/sources/setup-card";
 import { requireUser } from "@/lib/auth/viewer";
 import { setupFor, type Setup } from "@/lib/source-view";
 import { NewCampaignMenu } from "./campaigns/campaign-actions";
-import { ShareReport } from "./share-report";
 import { RunSkillLink } from "@/components/run-skill-link";
 import { ChannelFilter } from "@/components/channel-filter";
 import { PeriodFilter } from "@/components/period-filter";
@@ -294,7 +293,11 @@ export default async function ClientHomePage({ params, searchParams }: Readonly<
                 <ChannelFilter path={`/c/${client.id}`} current={channel} channels={menu.channels} period={period} />
               ) : null}
               <RunSkillLink clientId={client.id} />
-              {data.hasOrders ? <ShareReport /> : null}
+              {data.hasOrders ? (
+                <Button asChild>
+                  <Link href={`/c/${client.id}/reports`}>Reports</Link>
+                </Button>
+              ) : null}
               <NewCampaignMenu
                 links={{ email: links.listmonk === null ? null : newCampaignUrl(links.listmonk), social: links.postiz }}
               />
