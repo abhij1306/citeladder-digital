@@ -156,6 +156,7 @@ test("every sidebar link opens its built screen and an unknown address is not fo
   expect(sections.map((section) => section.href)).toEqual([
     `/c/${demo.id}`,
     `/c/${demo.id}/actions`,
+    `/c/${demo.id}/goals`,
     `/c/${demo.id}/skills`,
     `/c/${demo.id}/revenue`,
     `/c/${demo.id}/products`,
@@ -175,7 +176,7 @@ test("every sidebar link opens its built screen and an unknown address is not fo
     await expect.poll(async () => section.label.startsWith(await heading.innerText())).toBe(true);
   }
 
-  await page.goto(`/c/${demo.id}/reports`);
+  await page.goto(`/c/${demo.id}/nowhere`);
   await expect(page.getByRole("heading", { level: 1, name: "Page not found" })).toBeVisible();
   await expect(page.locator('meta[name="robots"][content*="noindex"]').first()).toBeAttached();
   await expect(page.getByText("There is no page at this address")).toBeVisible();

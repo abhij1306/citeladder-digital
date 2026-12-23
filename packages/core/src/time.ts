@@ -127,6 +127,17 @@ function monthDates(month: string): { from: string; next: string } {
   return { from, next: utcDateString(next) };
 }
 
+export function monthDays(month: string): { readonly from: string; readonly to: string; readonly count: number } {
+  const { from, next } = monthDates(month);
+  const to = addDays(next, -1);
+  return { from, to, count: Number(to.slice(8)) };
+}
+
+export function addMonths(month: string, months: number): string {
+  const start = new Date(utcMidnight(`${monthSchema.parse(month)}-01`));
+  return utcDateString(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + months, 1)).slice(0, 7);
+}
+
 export function periodRange(period: Period, timeZone: string): PeriodRange {
   switch (period.kind) {
     case "month": {

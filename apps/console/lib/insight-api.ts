@@ -1,4 +1,4 @@
-import { clientSlugSchema, localDate } from "@citeladder/core";
+import { clientSlugSchema, localDate, type BusinessModel } from "@citeladder/core";
 import { activeClientById, type Database, type UserRow } from "@citeladder/db";
 import { NextResponse } from "next/server";
 import { authorize, problem, type Problem } from "./api";
@@ -8,7 +8,7 @@ import { insightWindow, periodQuerySchema, type InsightWindow } from "./insights
 export type ClientScope = {
   readonly db: Database;
   readonly user: UserRow;
-  readonly client: { readonly id: string; readonly timeZone: string };
+  readonly client: { readonly id: string; readonly timeZone: string; readonly businessModel: BusinessModel };
 };
 
 export type InsightScope = ClientScope & { readonly months: InsightWindow };
@@ -25,7 +25,10 @@ export async function clientRequest(slug: string): Promise<Scoped> {
   const db = database();
   const row = await activeClientById(db, client.data);
   if (row === undefined) return { kind: "denied", response: problem("not_found") };
-  return { kind: "allowed", scope: { db, user: auth.user, client: { id: row.id, timeZone: row.timezone } } };
+  return {
+    kind: "allowed",
+    scope: { db, user: auth.user, client: { id: row.id, timeZone: row.timezone, businessModel: row.businessModel } },
+  };
 }
 
 export async function insightResponse<T>(
