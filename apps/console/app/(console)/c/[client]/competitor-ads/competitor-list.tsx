@@ -7,7 +7,7 @@ import { useState, type FormEvent } from "react";
 import { googleAdsUrl, metaAdLibraryUrl, type Competitor } from "@/lib/competitor-links";
 import { failureText, sendJson } from "@/lib/send-json";
 
-const FIELDS = ["name", "facebookPage", "instagram", "website"] as const;
+const FIELDS = ["name", "facebookPage", "website", "instagram"] as const;
 type FieldName = (typeof FIELDS)[number];
 type Errors = Readonly<Partial<Record<FieldName, string>>>;
 
@@ -25,15 +25,17 @@ type View =
 
 function AdsLink({ href, label, name }: Readonly<{ href: string; label: string; name: string }>) {
   return (
-    <a
+    <Text
+      as="a"
+      variant="label"
       href={href}
       target="_blank"
       rel="noreferrer"
       aria-label={`${label} for ${name}`}
-      className="text-sm leading-5 font-medium underline underline-offset-2"
+      className="underline underline-offset-2"
     >
       {label}
-    </a>
+    </Text>
   );
 }
 
