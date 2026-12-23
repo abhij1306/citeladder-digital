@@ -22,6 +22,7 @@ import {
   Binoculars,
   Building2,
   Clapperboard,
+  FileText,
   Funnel,
   House,
   Image,
@@ -69,6 +70,7 @@ const groups: readonly { readonly label: string; readonly sections: readonly Sec
     label: "Plan",
     sections: [
       { kind: "page", path: "goals", label: "Goals and plan", icon: Target },
+      { kind: "page", path: "reports", label: "Reports", icon: FileText },
       { kind: "page", path: "skills", label: "Skills", icon: WandSparkles },
     ],
   },

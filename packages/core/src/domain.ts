@@ -50,6 +50,12 @@ export type ConnectionState = (typeof CONNECTION_STATES)[number];
 export const RUN_STATUSES = ["running", "ok", "failed", "budget_stopped"] as const;
 export type RunStatus = (typeof RUN_STATUSES)[number];
 
+export const ALERT_CHANNELS = ["email", "whatsapp"] as const;
+export type AlertChannel = (typeof ALERT_CHANNELS)[number];
+
+export const TEAM_MESSAGE_STATES = ["queued", "sending", "sent", "failed"] as const;
+export type TeamMessageState = (typeof TEAM_MESSAGE_STATES)[number];
+
 export const PRIORITIES = ["high", "medium", "low"] as const;
 export type Priority = (typeof PRIORITIES)[number];
 
