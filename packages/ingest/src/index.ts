@@ -8,6 +8,7 @@ export * from "./ingestor.ts";
 export * from "./raw.ts";
 export * from "./direct/access.ts";
 export * from "./direct/check.ts";
+export { readFormLeads } from "./direct/form-leads.ts";
 export * from "./direct/pull.ts";
 export { SourceAccessError } from "./direct/http.ts";
 export { metaCreativeContent, metaCreativeContentShape, type CreativeContent } from "./meta-creative.ts";

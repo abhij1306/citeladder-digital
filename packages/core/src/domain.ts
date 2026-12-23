@@ -131,6 +131,9 @@ export const SYSTEM_ACTOR = "system";
 
 export const AD_PLATFORMS = ["meta", "google"] as const;
 export type AdPlatform = (typeof AD_PLATFORMS)[number];
+export const SOURCE_OF_PLATFORM = { meta: "facebook_marketing", google: "google_ads" } as const satisfies Readonly<
+  Record<AdPlatform, string>
+>;
 
 export const PLATFORMS = ["meta", "google", "whatsapp", "email", "social"] as const;
 export type Platform = (typeof PLATFORMS)[number];

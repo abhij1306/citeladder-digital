@@ -1,5 +1,5 @@
 import { formatLocalDateTime, LIMITS } from "@citeladder/core";
-import { hasCrmLeads, leadImportHistory } from "@citeladder/db";
+import { hasCrmLeads, leadFormSetup, leadImportHistory } from "@citeladder/db";
 import {
   Badge,
   Card,
@@ -18,19 +18,24 @@ import {
   Text,
 } from "@citeladder/ui";
 import type { Metadata } from "next";
+import { requireUser } from "@/lib/auth/viewer";
 import { requireClientWith } from "@/lib/clients";
 import { database } from "@/lib/db";
 import { formatCount } from "@/lib/insights";
+import { leadFormStatus } from "@/lib/lead-forms";
 import { screenMeta } from "@/lib/screen-meta";
 import { LeadForm } from "./lead-form";
+import { LeadFormsCard } from "./lead-forms-card";
 
 export const metadata: Metadata = { title: "Import leads" };
 
 export default async function ImportLeadsPage({ params }: Readonly<PageProps<"/c/[client]/leads/import">>) {
   const client = await requireClientWith((await params).client, "leads");
-  const [imports, fromCrm] = await Promise.all([
+  const [imports, fromCrm, forms, viewer] = await Promise.all([
     leadImportHistory(database(), client.id),
     hasCrmLeads(database(), client.id),
+    leadFormSetup(database(), client.id),
+    requireUser(),
   ]);
   return (
     <PageFrame
@@ -57,6 +62,12 @@ export default async function ImportLeadsPage({ params }: Readonly<PageProps<"/c
           <LeadForm clientId={client.id} />
         </CardBody>
       </Card>
+      <LeadFormsCard
+        clientId={client.id}
+        enabled={forms.sync !== null}
+        canToggle={viewer.user.role === "admin"}
+        status={leadFormStatus(forms, client.timezone)}
+      />
       <Card aria-labelledby="import-history">
         <CardHeader
           titleId="import-history"

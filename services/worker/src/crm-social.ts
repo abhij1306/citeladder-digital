@@ -1,7 +1,7 @@
 import type { FlowStepDay, FlowSummary } from "@citeladder/adapters/n8n";
 import type { SocialPostRecord } from "@citeladder/adapters/postiz";
-import type { ContactRecord, CrmLeads, CrmRecord, SegmentRecord } from "@citeladder/adapters/twenty";
-import { describeError, inBatches, type Logger } from "@citeladder/core";
+import type { ContactRecord, CrmLeads, CrmRecord, FormLeadCounts, SegmentRecord } from "@citeladder/adapters/twenty";
+import { describeError, inBatches, type FormLead, type Logger } from "@citeladder/core";
 import type { CleanTables, Database } from "@citeladder/db";
 import { RAW_BATCH } from "@citeladder/ingest";
 import { notInArray, sql } from "drizzle-orm";
@@ -13,6 +13,7 @@ export type CrmSocialSource = {
   readonly social: ((since: Date) => AsyncIterable<SocialPostRecord>) | null;
   readonly flows: ((since: Date) => AsyncIterable<FlowRecord>) | null;
   readonly leads: (() => Promise<CrmLeads>) | null;
+  readonly formLeads: ((leads: readonly FormLead[]) => Promise<FormLeadCounts>) | null;
 };
 export type FlowListed = FlowSummary & { readonly kind: "flow" };
 export type FlowListing = { readonly kind: "flows"; readonly flows: readonly FlowSummary[] };
@@ -29,7 +30,13 @@ export type CrmSocialResult =
       readonly flowSteps: Outcome<number>;
     };
 
-export const NO_CRM_SOCIAL: CrmSocialSource = { contacts: null, social: null, flows: null, leads: null };
+export const NO_CRM_SOCIAL: CrmSocialSource = {
+  contacts: null,
+  social: null,
+  flows: null,
+  leads: null,
+  formLeads: null,
+};
 
 async function* replay<T>(items: Promise<readonly T[]>): AsyncGenerator<T> {
   for (const item of await items) yield item;

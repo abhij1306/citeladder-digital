@@ -83,7 +83,7 @@ A client's store or ad accounts listed in `AIRBYTE_CONNECTIONS` keep loading thr
 
 | Platform | What to request | Why |
 | --- | --- | --- |
-| Meta | Business Verification, then App Review for Advanced access to `ads_read` and `ads_management`, then Full access for the Marketing API (Meta asks for 500 successful calls in 15 days) | Without them the app reads only ad accounts your own business owns, slowly |
+| Meta | Business Verification, then App Review for Advanced access to `ads_read` and `ads_management`, then Full access for the Marketing API (Meta asks for 500 successful calls in 15 days) | Without them the app reads only ad accounts your own business owns, slowly. Lead forms also need `leads_retrieval`, `pages_show_list`, `pages_read_engagement` and `pages_manage_ads`, and lead access to the Page in Meta Business settings |
 | Google | Explorer or Basic access to the Google Ads API for one Google Cloud project (Basic needs brand verification). Developer tokens were retired on 2026-09-09 | A new project reads test accounts only |
 | Shopify | Nothing for an app made inside the client's own organization, apart from selecting protected customer data (email, phone). An app made as a Partner needs approval for `read_all_orders` | Without `read_all_orders` only the last 60 days load |
 

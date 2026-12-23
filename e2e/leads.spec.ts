@@ -85,6 +85,25 @@ test("a store client has no Leads screen and cannot receive leads", async ({ pag
   expect(refused.status()).toBe(404);
 });
 
+test("an admin turns lead forms on and off, and a store cannot", async ({ page }) => {
+  await signIn(page);
+  await page.goto(`${leads}/import`);
+  const card = page.getByRole("region", { name: "Meta and Google lead forms" });
+  const toggle = card.getByRole("switch");
+  await expect(toggle).not.toBeChecked();
+  await expect(card).toContainText("Connect Meta or Google Ads");
+  await toggle.click();
+  await expect(toggle).toBeEnabled();
+  await page.reload();
+  await expect(toggle).toBeChecked();
+  await toggle.click();
+  await expect(toggle).toBeEnabled();
+  await page.reload();
+  await expect(toggle).not.toBeChecked();
+  const refused = await page.request.patch("/api/c/demo_home_textiles/lead-forms", { data: { enabled: true } });
+  expect(refused.status()).toBe(404);
+});
+
 test("importing a CRM export asks about new stages, then shows what each lead cost", async ({ page }) => {
   await signIn(page);
   await page.goto(`${leads}/import`);
