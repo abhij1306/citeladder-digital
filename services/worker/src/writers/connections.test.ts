@@ -246,6 +246,7 @@ describe.skipIf(adminUrl === undefined)("check_connections writer", () => {
     const before = (await clientConnections(db, demo.clientId)).rows;
     const writers = writerSourcesFromEnv(envFor(demo.clientId), {
       db,
+      box: null,
       settings,
       contactKeySecret: "x".repeat(16),
       fixtureClient: (clientId) => clientId === demo.clientId,

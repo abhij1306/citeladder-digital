@@ -87,6 +87,7 @@ export const LIMITS = {
   listmonkSubscribersPerPage: 1_000,
   secretNameChars: 120,
   secretValueBytes: 8_192,
+  serviceKeyMinChars: 8,
   secretRotationDays: 90,
   consentKeysPerQuery: 10_000,
   skillRunSeconds: 600,

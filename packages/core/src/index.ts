@@ -25,5 +25,6 @@ export * from "./plan.ts";
 export * from "./reports.ts";
 export * from "./platform-tools.ts";
 export * from "./queue.ts";
+export * from "./service-keys.ts";
 export * from "./skills.ts";
 export * from "./time.ts";

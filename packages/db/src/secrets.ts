@@ -111,10 +111,10 @@ export function putSecret(db: Transactional, input: SecretWrite): Promise<Secret
       .from(secrets)
       .where(eq(secrets.name, name))
       .for("update");
-    if (stored !== undefined && sameValue(input.box, { name, sealed: stored.sealed, value: input.value })) {
-      return "unchanged";
+    if (stored !== undefined && input.overwrite === "imported_only") {
+      if (sameValue(input.box, { name, sealed: stored.sealed, value: input.value })) return "unchanged";
+      if (stored.setBy !== INSTALL_ACTOR) return "kept";
     }
-    if (stored !== undefined && input.overwrite === "imported_only" && stored.setBy !== INSTALL_ACTOR) return "kept";
     const [row] = await tx
       .insert(secrets)
       .values({ name, sealed, setBy: input.actor })

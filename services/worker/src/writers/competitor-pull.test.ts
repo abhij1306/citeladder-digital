@@ -64,7 +64,7 @@ describe.skipIf(adminUrl === undefined)("pull_competitor_ads writer", () => {
     const base = demoDeps(demo);
     const deps = {
       ...base,
-      writers: { ...base.writers, competitorPulls: adLibrarySources("test-token") },
+      writers: { ...base.writers, competitorPulls: () => Promise.resolve(adLibrarySources("test-token")) },
       now: () => NOW,
       enqueue: () => Promise.resolve(),
       followUp: () => Promise.resolve(),
@@ -147,7 +147,7 @@ describe.skipIf(adminUrl === undefined)("pull_competitor_ads writer", () => {
           return Promise.resolve({ angles: [], offer: null, product_category: null, hook: null });
         },
       },
-      writers: { ...base.writers, competitorPulls: [provider], saveCompetitorImage: image },
+      writers: { ...base.writers, competitorPulls: () => Promise.resolve([provider]), saveCompetitorImage: image },
       now: () => NOW,
       enqueue: () => Promise.resolve(),
       followUp: () => Promise.resolve(),

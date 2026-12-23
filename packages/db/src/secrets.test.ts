@@ -52,7 +52,8 @@ describe.skipIf(adminUrl === undefined)("stored secrets and the install admin", 
     const write = { box, actor: "cli", name: "LISTMONK_API_TOKEN", overwrite: "any" } as const;
     expect(await putSecret(database.db, { ...write, value: "first" })).toBe("created");
     expect(await putSecret(database.db, { ...write, value: "second" })).toBe("rotated");
-    expect(await putSecret(database.db, { ...write, value: "second" })).toBe("unchanged");
+    const imported = { ...write, value: "second", overwrite: "imported_only" } as const;
+    expect(await putSecret(database.db, imported)).toBe("unchanged");
     const [row] = await database.db.select().from(secrets).where(eq(secrets.name, "LISTMONK_API_TOKEN"));
     expect(row?.sealed).not.toContain("second");
     const audit = await database.db.select().from(auditLog).orderBy(desc(auditLog.id)).limit(2);

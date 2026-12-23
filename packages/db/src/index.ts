@@ -29,6 +29,7 @@ export * from "./action-board.ts";
 export * from "./action-decisions.ts";
 export * from "./settings-board.ts";
 export * from "./secrets.ts";
+export * from "./service-keys.ts";
 export * from "./contact-key.ts";
 export * from "./consent-gate.ts";
 export * from "./ad-drafts.ts";
