@@ -1,6 +1,6 @@
 import { Skeleton } from "@citeladder/ui";
 
-const SECTIONS = ["first", "second"];
+const SECTIONS = ["first", "second", "third"];
 
 export function SectionNavSkeleton() {
   return (

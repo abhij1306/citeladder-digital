@@ -9,6 +9,7 @@ import {
   createLogger,
   type ENGINE_WRITE_QUEUE,
   manualRunJobId,
+  type PAGE_AUDIT_QUEUE,
   QUEUE_PREFIX,
   SEND_TEAM_MESSAGES_JOB,
   SKILL_RUN_JOB,
@@ -107,7 +108,12 @@ export function queueCreativeBrief(queue: RunQueue, clientId: string): Promise<Q
 }
 
 export type WaitedJob = {
-  readonly queue: typeof AD_QUEUE | typeof AD_VISUAL_QUEUE | typeof ENGINE_WRITE_QUEUE | typeof CONNECTION_QUEUE;
+  readonly queue:
+    | typeof AD_QUEUE
+    | typeof AD_VISUAL_QUEUE
+    | typeof ENGINE_WRITE_QUEUE
+    | typeof CONNECTION_QUEUE
+    | typeof PAGE_AUDIT_QUEUE;
   readonly name: string;
   readonly data: unknown;
   readonly jobId: string;
