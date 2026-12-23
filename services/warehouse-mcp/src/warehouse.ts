@@ -106,7 +106,7 @@ function errorMessage(error: unknown): string {
 }
 
 function rowsWithin(rows: readonly Record<string, Cell>[], maxChars: number): number {
-  let used = 0;
+  let used = 1;
   const cut = rows.findIndex((row) => {
     used += JSON.stringify(row).length + 1;
     return used > maxChars;
