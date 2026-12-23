@@ -59,10 +59,10 @@ export function metaAdsTargetFromEnv(
   input: { readonly clientSlug: string; readonly settings: HttpSettings },
 ): MetaAdsTarget | null {
   const baseUrl = blankToNull(env["META_GRAPH_BASE_URL"]);
-  const token = blankToNull(env[clientEnvName("META_ACCESS_TOKEN", input.clientSlug)]);
-  const accountVariable = clientEnvName("META_AD_ACCOUNT", input.clientSlug);
+  const token = blankToNull(env[clientEnvName({ prefix: "META_ACCESS_TOKEN", clientSlug: input.clientSlug })]);
+  const accountVariable = clientEnvName({ prefix: "META_AD_ACCOUNT", clientSlug: input.clientSlug });
   const account = blankToNull(env[accountVariable]);
-  const page = blankToNull(env[clientEnvName("META_PAGE_ID", input.clientSlug)]);
+  const page = blankToNull(env[clientEnvName({ prefix: "META_PAGE_ID", clientSlug: input.clientSlug })]);
   if (baseUrl === null || token === null || account === null) return null;
   const http = engineHttp(
     {

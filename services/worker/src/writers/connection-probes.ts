@@ -110,7 +110,7 @@ function flipkartProbe(
   input: { readonly target: ConnectionTarget; readonly settings: EngineSettings },
 ): Promise<ProbeResult> {
   const { target, settings } = input;
-  const named = (prefix: string) => clientEnvName(prefix, target.clientId);
+  const named = (prefix: string) => clientEnvName({ prefix, clientSlug: target.clientId });
   const credentials = configured(() => flipkartCredentialsFromEnv(env, target.clientId));
   if (credentials.kind === "invalid") return Promise.resolve({ kind: "down", reason: credentials.reason });
   if (credentials.kind === "not_configured") {
@@ -126,7 +126,7 @@ async function amazonSpProbe(
   const credentials = configured(() => amazonSpCredentialsFromEnv(env, input.target.clientId));
   if (credentials.kind === "invalid") return { kind: "down", reason: credentials.reason };
   if (credentials.kind === "not_configured") {
-    const named = (prefix: string) => clientEnvName(prefix, input.target.clientId);
+    const named = (prefix: string) => clientEnvName({ prefix, clientSlug: input.target.clientId });
     return notConfigured(
       `AMAZON_SP_API_BASE, AMAZON_SP_CLIENT_ID, AMAZON_SP_CLIENT_SECRET and ${named("AMAZON_SP_REFRESH_TOKEN")}`,
     );
@@ -143,7 +143,7 @@ function amazonAdsProbe(
   env: NodeJS.ProcessEnv,
   input: { readonly target: ConnectionTarget; readonly settings: EngineSettings },
 ): Promise<ProbeResult> {
-  const named = (prefix: string) => clientEnvName(prefix, input.target.clientId);
+  const named = (prefix: string) => clientEnvName({ prefix, clientSlug: input.target.clientId });
   const cfg = configured(() => amazonAdsFromEnv(env, { clientSlug: input.target.clientId, settings: input.settings }));
   if (cfg.kind === "invalid") return Promise.resolve({ kind: "down", reason: cfg.reason });
   if (cfg.kind === "not_configured") {
@@ -168,7 +168,7 @@ export function connectionProbeFromEnv(
 ): ConnectionProbe {
   const { db, settings } = deps;
   return async (target) => {
-    const named = (prefix: string) => clientEnvName(prefix, target.clientId);
+    const named = (prefix: string) => clientEnvName({ prefix, clientSlug: target.clientId });
     switch (target.kind) {
       case "listmonk":
         return withHttp(() => listmonkHttpFromEnv(env, settings), {

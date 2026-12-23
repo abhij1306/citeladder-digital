@@ -67,11 +67,13 @@ export function amazonAdsFromEnv(
   env: NodeJS.ProcessEnv,
   input: { readonly clientSlug: string; readonly settings: HttpSettings },
 ): AmazonAdsConfig | null {
-  const profileVariable = clientEnvName("AMAZON_ADS_PROFILE_ID", input.clientSlug);
+  const profileVariable = clientEnvName({ prefix: "AMAZON_ADS_PROFILE_ID", clientSlug: input.clientSlug });
   const apiBase = blankToNull(env["AMAZON_ADS_API_BASE"]);
   const clientId = blankToNull(env["AMAZON_ADS_CLIENT_ID"]);
   const clientSecret = blankToNull(env["AMAZON_ADS_CLIENT_SECRET"]);
-  const refreshToken = blankToNull(env[clientEnvName("AMAZON_ADS_REFRESH_TOKEN", input.clientSlug)]);
+  const refreshToken = blankToNull(
+    env[clientEnvName({ prefix: "AMAZON_ADS_REFRESH_TOKEN", clientSlug: input.clientSlug })],
+  );
   const profileId = blankToNull(env[profileVariable]);
   if (apiBase === null || clientId === null || clientSecret === null || refreshToken === null || profileId === null) {
     return null;
@@ -402,7 +404,7 @@ export async function addNegativeKeywords(cfg: AmazonAdsConfig, input: AddNegati
   return writeOutcome(refusal, campaign.campaignId);
 }
 
-function changedPaise(bidPaise: number, changePct: number): number {
+function changedPaise({ bidPaise, changePct }: { readonly bidPaise: number; readonly changePct: number }): number {
   return Math.max(LIMITS.amazonAdsMinBidPaise, Math.round((bidPaise * (100 + changePct)) / 100));
 }
 
@@ -446,7 +448,7 @@ export async function planBids(
   const step = (bid: LiveBid): BidStep => ({
     id: bid.id,
     from_paise: bid.paise,
-    to_paise: changedPaise(bid.paise, changePct),
+    to_paise: changedPaise({ bidPaise: bid.paise, changePct }),
   });
   return {
     kind: "planned",

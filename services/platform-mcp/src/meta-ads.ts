@@ -49,8 +49,8 @@ function pageOf<T extends z.ZodType>(row: T) {
 }
 
 function connect(env: Settings, context: ConnectContext) {
-  const token = clientEnvName("META_ACCESS_TOKEN", context.clientId);
-  const account = clientEnvName("META_AD_ACCOUNT", context.clientId);
+  const token = clientEnvName({ prefix: "META_ACCESS_TOKEN", clientSlug: context.clientId });
+  const account = clientEnvName({ prefix: "META_AD_ACCOUNT", clientSlug: context.clientId });
   const settings = requireSettings({
     META_GRAPH_BASE_URL: env["META_GRAPH_BASE_URL"],
     [token]: env[token],

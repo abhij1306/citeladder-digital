@@ -44,8 +44,8 @@ type Row = z.infer<typeof rowSchema>;
 const streamSchema = z.array(z.object({ results: z.array(rowSchema).optional() }));
 
 function connect(env: Settings, context: ConnectContext) {
-  const customer = clientEnvName("GOOGLE_ADS_CUSTOMER_ID", context.clientId);
-  const refresh = clientEnvName("GOOGLE_ADS_REFRESH_TOKEN", context.clientId);
+  const customer = clientEnvName({ prefix: "GOOGLE_ADS_CUSTOMER_ID", clientSlug: context.clientId });
+  const refresh = clientEnvName({ prefix: "GOOGLE_ADS_REFRESH_TOKEN", clientSlug: context.clientId });
   const settings = requireSettings(
     {
       GOOGLE_ADS_DEVELOPER_TOKEN: env["GOOGLE_ADS_DEVELOPER_TOKEN"],

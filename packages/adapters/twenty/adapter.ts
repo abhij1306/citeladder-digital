@@ -62,7 +62,7 @@ export function twentyHttpFromEnv(
   input: { readonly clientSlug: string; readonly settings: HttpSettings },
 ): EngineHttp | null {
   const baseUrl = blankToNull(env["TWENTY_BASE_URL"]);
-  const key = blankToNull(env[clientEnvName("TWENTY_API_KEY", input.clientSlug)]);
+  const key = blankToNull(env[clientEnvName({ prefix: "TWENTY_API_KEY", clientSlug: input.clientSlug })]);
   if (baseUrl === null || key === null) return null;
   return engineHttp(
     {

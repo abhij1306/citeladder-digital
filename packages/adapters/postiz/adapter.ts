@@ -56,7 +56,7 @@ export function postizHttpFromEnv(
   input: { readonly clientSlug: string; readonly settings: HttpSettings },
 ): EngineHttp | null {
   const baseUrl = blankToNull(env["POSTIZ_BASE_URL"]);
-  const key = blankToNull(env[clientEnvName("POSTIZ_API_KEY", input.clientSlug)]);
+  const key = blankToNull(env[clientEnvName({ prefix: "POSTIZ_API_KEY", clientSlug: input.clientSlug })]);
   if (baseUrl === null || key === null) return null;
   const root = parseBaseUrl("POSTIZ_BASE_URL", baseUrl);
   return engineHttp(

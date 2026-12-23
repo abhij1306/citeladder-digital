@@ -55,7 +55,7 @@ export type ChatwootAccount =
   | { readonly kind: "invalid"; readonly variable: string };
 
 export function chatwootAccount(env: NodeJS.ProcessEnv, clientSlug: string): ChatwootAccount {
-  const variable = clientEnvName("CHATWOOT_ACCOUNT_ID", clientSlug);
+  const variable = clientEnvName({ prefix: "CHATWOOT_ACCOUNT_ID", clientSlug });
   const raw = blankToNull(env[variable]);
   if (raw === null) return { kind: "unset" };
   const parsed = accountIdSchema.safeParse(raw);
