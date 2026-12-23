@@ -135,6 +135,7 @@ test("a new client starts with no connections and adds one through the wizard", 
     await expect(dialog.getByRole("listitem").filter({ hasText: "Source" })).toHaveAttribute("aria-current", "step");
     await dialog.getByRole("radio", { name: "Google Ads" }).check();
     await dialog.getByRole("button", { name: "Next" }).click();
+    await dialog.getByRole("button", { name: "Use Airbyte" }).click();
     const account = dialog.getByLabel("Customer ID");
     await expect(account).toBeFocused();
     await dialog.getByRole("button", { name: "Next" }).click();
