@@ -30,6 +30,8 @@ Schedules run in Asia/Kolkata (`docs/02-data-model.md`, `docs/03-ai-layer.md`). 
 | `pull_citeladder` | Monday 05:00 | `visibility_weekly` (Home's AI answers row, `paid_vs_ai_answers`) |
 | `pull_ga4` | daily 04:30 | Visits by landing page, device and event (Landing pages screen) |
 | `check_connections` | hourly :35 and when a connection is added | Connections state, last good check and error |
+| `evaluate_alerts` | hourly :50, 08:50 to 21:50 | Alerts, and messages to the people listed for them |
+| `daily_summary` | daily 09:00 | The daily summary to the people listed for it |
 | `pull_competitor_ads` | daily 03:30 (needs the SearchApi key or `META_AD_LIBRARY_TOKEN`) | Competitor ads from SearchApi or the Meta Ad Library |
 | `update_segments` | hourly :45, after each refresh and engine pull, and when a segment rule is saved | Segment members and counts for rules on warehouse fields |
 | `attribute_flows` | after each refresh and engine pull | Flow orders and revenue (Flows screen) |
@@ -137,6 +139,15 @@ Agents read both through the platform MCP gateway (`https://mcp.<domain>/platfor
 
 - Listmonk sends through the SMTP server from install (`SMTP_*`). To change it, edit `.env` and re-run `sudo deploy/install.sh`. Add the connection with the client's list id.
 - Postiz: in `https://social.<domain>`, open the client's organisation and connect Instagram and Pinterest there (OAuth in the Postiz UI). Add the connection with the organisation id.
+
+### Alerts and the daily summary
+
+Alerts are raised for every client without any setup. Messages go out only to the people listed in `core.alert_recipients`, and only once a channel is set up:
+
+- **Email**: set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD` and `SMTP_FROM` in `/opt/citeladder-digital/.env`, then `sudo deploy/apps.sh up`. Port 465 uses TLS from the start; any other port must offer STARTTLS.
+- **WhatsApp**: use a WhatsApp Business number of your own on the Cloud API, not a client's. Create a template named `team_update` (category Utility) with three body variables, for example `{{1}}`, a new line, `{{2}}`, a new line, `Open: {{3}}`. They are the title, the details and the Console link. When Meta has approved it, set `ALERT_WHATSAPP_PHONE_ID` (and `ALERT_WHATSAPP_TEMPLATE` or `ALERT_WHATSAPP_LANGUAGE` if they are not `team_update` and `en`), seal the token under `WHATSAPP_ALERTS_TOKEN` like the other tokens, and set `META_GRAPH_BASE_URL`. Meta charges for each template message.
+
+Add only team members who agreed to get these messages.
 
 ### Agent runtime
 
