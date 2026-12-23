@@ -101,13 +101,13 @@ A client's store or ad accounts listed in `AIRBYTE_CONNECTIONS` keep loading thr
 
 1. In a Google Cloud project with Google Ads API access, create a service account, add its email as a user in the client's Google Ads account, and paste its key in the Connect Google Ads form.
 2. Airbyte only: fill the `google_*` values, run the same `airbyte:connect` command with `--source google_ads`, and update `AIRBYTE_CONNECTIONS` as for Shopify.
-3. Agents read Google Ads through the platform MCP gateway. In `.env`, once per install: `GOOGLE_ADS_DEVELOPER_TOKEN`, `GOOGLE_ADS_CLIENT_ID`, `GOOGLE_ADS_CLIENT_SECRET` (and `GOOGLE_ADS_LOGIN_CUSTOMER_ID` when access goes through a manager account); per client: `GOOGLE_ADS_CUSTOMER_ID_<SLUG>` and `GOOGLE_ADS_REFRESH_TOKEN_<SLUG>`. Run `sudo deploy/upgrade.sh` (it seals the tokens) or `sudo deploy/apps.sh up` after changing only the ids. Without them the Google Ads tools answer "not connected" for that client.
+3. Agents read Google Ads through the platform MCP gateway, which uses the account connected in the Console within a minute. Without one, set in `.env`, once per install: `GOOGLE_ADS_CLIENT_ID`, `GOOGLE_ADS_CLIENT_SECRET` (and `GOOGLE_ADS_LOGIN_CUSTOMER_ID` when access goes through a manager account); per client: `GOOGLE_ADS_CUSTOMER_ID_<SLUG>` and `GOOGLE_ADS_REFRESH_TOKEN_<SLUG>`. Run `sudo deploy/upgrade.sh` (it seals the tokens) or `sudo deploy/apps.sh up` after changing only the ids. Without them the Google Ads tools answer "not connected" for that client.
 
 ### Meta Ads (read, plus approved writes and launches)
 
 1. In Business Manager, create a system user with `ads_management` on the client's ad account and page, and keep its access token. The write scope is used only by `execute_action` and `launch_ads`.
 2. Airbyte only: fill `facebook_account_ids` (without `act_`) and `facebook_access_token`, then run the same `airbyte:connect` command with `--source facebook_marketing`.
-3. Worker writes: in `.env`, set
+3. Approved changes and launches use the account, token and page connected in the Console at once. For an account not connected there, set in `.env`
    - `META_GRAPH_BASE_URL=https://graph.facebook.com/v27.0` (once per install)
    - `META_ACCESS_TOKEN_<SLUG>` (sealed by `upgrade.sh`, or with `secrets.ts put`)
    - `META_AD_ACCOUNT_<SLUG>` (`act_<id>` or `<id>`)

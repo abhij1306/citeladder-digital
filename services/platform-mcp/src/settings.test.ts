@@ -1,5 +1,5 @@
 import { createLogger } from "@citeladder/core";
-import { putSecret, secretBox } from "@citeladder/db";
+import { createClient, putSecret, saveDirectSource, secretBox } from "@citeladder/db";
 import { createTestDatabase, testDatabaseUrl, type TestDatabase } from "@citeladder/db/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { cachedSettings, isGatewaySecretName, storedSecretsLoader } from "./settings.ts";
@@ -71,5 +71,36 @@ describe.skipIf(adminUrl === undefined)("stored platform tokens", () => {
     expect((await source())["GOOGLE_ADS_REFRESH_TOKEN_ACME"]).toBe("stored-refresh");
     clock = 2_000;
     expect((await source())["GOOGLE_ADS_REFRESH_TOKEN_ACME"]).toBe("rotated");
+  });
+
+  it("uses the account and token entered in the Console before the environment", async () => {
+    const clientId = `${database.prefix}_direct`;
+    const slug = clientId.toUpperCase();
+    await createClient(database.db, { client: { slug: clientId, name: "Direct" }, actor: "test" });
+    await saveDirectSource(database.db, {
+      box,
+      clientId,
+      actor: "admin@example.test",
+      credentials: {
+        source: "facebook_marketing",
+        auth: "token",
+        account: "act_200",
+        token: "console-token",
+        pageId: null,
+      },
+    });
+    const env = {
+      [`META_ACCESS_TOKEN_${slug}`]: "old",
+      [`META_AD_ACCOUNT_${slug}`]: "act_1",
+      [`META_PAGE_ID_${slug}`]: "9",
+    };
+    const load = storedSecretsLoader(database.db, { box, logger });
+    const settings = await cachedSettings({ env, load, ttlMs: 1_000, logger })();
+    expect(settings).toMatchObject({
+      [`META_ACCESS_TOKEN_${slug}`]: "console-token",
+      [`META_AD_ACCOUNT_${slug}`]: "act_200",
+      [`META_PAGE_ID_${slug}`]: "9",
+      META_GRAPH_BASE_URL: "https://graph.facebook.com/v27.0",
+    });
   });
 });

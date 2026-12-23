@@ -12,6 +12,7 @@ import {
   type N8nConfig,
 } from "@citeladder/adapters/n8n";
 import { clientEnvName } from "@citeladder/core";
+import { directAccounts, loadSecrets, withDirectAccounts, type Database, type SecretBox } from "@citeladder/db";
 import { z } from "zod";
 import { configured, NOT_CONFIGURED, type Configured } from "../configured.ts";
 
@@ -32,7 +33,7 @@ export type ExecutionTargets = {
 
 type TargetSettings = HttpSettings & { readonly now: () => Date };
 export type TargetScope = { readonly clientId: string; readonly timeZone: string };
-export type ExecutionTargetSource = (scope: TargetScope) => ExecutionTargets;
+export type ExecutionTargetSource = (scope: TargetScope) => ExecutionTargets | Promise<ExecutionTargets>;
 
 export const NO_TARGETS: ExecutionTargets = {
   meta: NOT_CONFIGURED,
@@ -102,8 +103,28 @@ function flowTarget(
     : { cfg: { http, clientSlug: clientId, timeZone, now: input.settings.now }, settings, credentials };
 }
 
-export function executionTargetsFromEnv(env: NodeJS.ProcessEnv, settings: TargetSettings): ExecutionTargetSource {
+export function connectedTargets(
+  db: Database,
+  input: { readonly env: NodeJS.ProcessEnv; readonly box: SecretBox | null; readonly settings: TargetSettings },
+): ExecutionTargetSource {
+  const { env, box, settings } = input;
   const ledger = memoryLedger();
+  return async (scope) => {
+    const accounts = box === null ? [] : await directAccounts(db, scope.clientId);
+    const secrets = box === null || accounts.length === 0 ? {} : (await loadSecrets(db, box)).values;
+    return executionTargetsFromEnv(
+      { NODE_ENV: env.NODE_ENV, ...withDirectAccounts(env, { accounts, secrets }) },
+      settings,
+      ledger,
+    )(scope);
+  };
+}
+
+export function executionTargetsFromEnv(
+  env: NodeJS.ProcessEnv,
+  settings: TargetSettings,
+  ledger = memoryLedger(),
+): (scope: TargetScope) => ExecutionTargets {
   return (scope) => {
     const clientSlug = scope.clientId;
     return {

@@ -1,7 +1,7 @@
 import type { DirectAuth, DirectSource } from "@citeladder/core";
 
 export type SourceField = {
-  readonly name: "clientId" | "clientSecret" | "token" | "managerId" | "key" | "refreshToken";
+  readonly name: "clientId" | "clientSecret" | "token" | "managerId" | "pageId" | "key" | "refreshToken";
   readonly label: string;
   readonly kind: "text" | "secret" | "file_text";
   readonly help?: string;
@@ -100,6 +100,13 @@ export const SOURCE_FORMS: Readonly<Record<DirectSource, SourceForm>> = {
             kind: "secret",
             help: "Choose a token that never expires",
             invalid: "Enter the system user token, without spaces.",
+          },
+          {
+            name: "pageId",
+            label: "Facebook page ID (optional)",
+            kind: "text",
+            help: "New ads launched from here run as this page",
+            invalid: "Enter the page ID as digits, or leave it empty.",
           },
         ],
         steps: [
