@@ -97,6 +97,21 @@ test.describe("Actions on the demo client", () => {
     await expect(page.getByRole("heading", { name: "No Actions in Approved, measuring" })).toBeVisible();
   });
 
+  test("opens a row and returns by its breadcrumb without reloading the document", async ({ page }) => {
+    await signIn(page);
+    await page.goto(`/c/${demo}/actions`, { waitUntil: "networkidle" });
+    const documents: string[] = [];
+    page.on("request", (request) => {
+      if (request.isNavigationRequest()) documents.push(request.url());
+    });
+    await tableRows(page, "To review").first().getByRole("link").click();
+    await expect(page.getByRole("region", { name: "Decision" })).toBeVisible();
+    await page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("link", { name: "Actions" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Actions" })).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`/c/${demo}/actions$`));
+    expect(documents).toEqual([]);
+  });
+
   test("shows the revenue-truth Action with its evidence, proposed change and decision", async ({ page }) => {
     await signIn(page);
     await page.goto(`/c/${demo}/actions/${await demoActionId(REVENUE_TRUTH)}`);
