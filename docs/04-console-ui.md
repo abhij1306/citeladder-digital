@@ -81,8 +81,8 @@ Empty, loading and error states for every screen, per the `design-head` skill: s
 | GET `/api/c/:client/revenue|products|creatives|campaigns|contacts` | Screen payloads | marketer |
 | POST `/api/c/:client/competitor-ads` | Add ad (multipart: capture fields + optional asset) → queue `tag_competitor_ad` | marketer |
 | POST `/api/c/:client/competitor-ads/:id/checks` | Re-check `{status: running|stopped}` | marketer |
+| POST `/api/c/:client/ad-drafts`; `/api/c/:client/ad-drafts/:id/(copy|assets|assets/:asset/cover|generate|items|submit)`; GET `…/:id/rsa` | New draft, write copy, upload or generate visuals, assemble ads, send for approval (`launch_ads`), RSA CSV | marketer |
 | POST `/api/c/:client/competitors`; PATCH `…/competitors/:id` | Add or edit a competitor `{name, facebookPage, instagram, website}`; `facebookPage` takes a page ID or an Ad Library page link | marketer |
-| POST `/api/c/:client/ad-drafts`; `/api/c/:client/ad-drafts/:id/(copy|assets|generate|items|submit)`; GET `…/:id/rsa` | New draft, write copy, upload or generate visuals, assemble ads, send for approval (`launch_ads`), RSA CSV | marketer |
 | POST `/api/c/:client/campaigns/:ref/(schedule|pause|test)` | Adapter writes | marketer |
 | PATCH `/api/c/:client/flows/:ref` | On/off, step params | marketer |
 | POST `/api/c/:client/segments` | Create segment in Twenty; optional ad audience sync | marketer |

@@ -44,6 +44,8 @@ export type AdAssetRow = {
   readonly prompt: string | null;
   readonly accepted: boolean;
   readonly discarded: boolean;
+  readonly fileName: string | null;
+  readonly hasCover: boolean;
 };
 
 export type AdItemRow = {
@@ -137,6 +139,8 @@ function assetRow(row: typeof adAssets.$inferSelect): AdAssetRow {
     prompt: row.prompt,
     accepted: row.acceptedAt !== null,
     discarded: row.discardedAt !== null,
+    fileName: row.fileName,
+    hasCover: row.coverRef !== null,
   };
 }
 
@@ -233,7 +237,14 @@ export async function failCopy(db: Database, input: DraftScope & { readonly reas
 }
 
 export type NewAdAsset =
-  | { readonly origin: "upload"; readonly id: string; readonly kind: AdAssetKind; readonly storageRef: string }
+  | {
+      readonly origin: "upload";
+      readonly id: string;
+      readonly kind: AdAssetKind;
+      readonly storageRef: string;
+      readonly fileName: string | null;
+      readonly coverRef: string | null;
+    }
   | {
       readonly origin: "generated";
       readonly id: string;
@@ -275,7 +286,12 @@ export function insertAdAssets(
         origin: asset.origin,
         createdBy: input.actor.id,
         ...(asset.origin === "upload"
-          ? { acceptedBy: input.actor.id, acceptedAt: sql`now()` }
+          ? {
+              acceptedBy: input.actor.id,
+              acceptedAt: sql`now()`,
+              fileName: asset.fileName,
+              coverRef: asset.coverRef,
+            }
           : {
               generatorKind: asset.generatorKind,
               model: asset.model,
@@ -348,15 +364,49 @@ export function decideAdAsset(
 
 export async function adAssetRef(
   db: Database,
-  input: DraftScope & { readonly assetId: string },
+  input: DraftScope & { readonly assetId: string; readonly part: "file" | "cover" },
 ): Promise<string | null> {
   const [row] = await db
-    .select({ ref: adAssets.storageRef })
+    .select({ ref: input.part === "file" ? adAssets.storageRef : adAssets.coverRef })
     .from(adAssets)
     .where(
       and(eq(adAssets.clientId, input.clientId), eq(adAssets.draftId, input.draftId), eq(adAssets.id, input.assetId)),
     );
   return row?.ref ?? null;
+}
+
+export function setAdAssetCover(
+  db: Database,
+  input: DraftScope & { readonly assetId: string; readonly coverRef: string; readonly actor: Actor },
+): Promise<"saved" | "not_found"> {
+  return db.transaction(async (tx) => {
+    const [draft] = await tx
+      .select({ id: adDrafts.id })
+      .from(adDrafts)
+      .where(and(ownDraft(input), eq(adDrafts.status, "draft")))
+      .for("update");
+    if (draft === undefined) return "not_found";
+    const rows = await tx
+      .update(adAssets)
+      .set({ coverRef: input.coverRef })
+      .where(
+        and(
+          eq(adAssets.clientId, input.clientId),
+          eq(adAssets.draftId, input.draftId),
+          eq(adAssets.id, input.assetId),
+          eq(adAssets.kind, "video"),
+        ),
+      )
+      .returning({ id: adAssets.id });
+    if (rows.length === 0) return "not_found";
+    await tx.insert(auditLog).values({
+      actor: input.actor.email,
+      verb: "ad_asset.cover",
+      target: `ad_asset:${input.clientId}:${input.assetId}`,
+      payload: { draft_id: input.draftId },
+    });
+    return "saved";
+  });
 }
 
 export type NewAdItem = {

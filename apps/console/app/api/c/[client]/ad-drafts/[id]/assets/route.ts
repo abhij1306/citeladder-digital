@@ -5,7 +5,7 @@ import { NextResponse } from "next/server";
 import { problem, readJson } from "@/lib/api";
 import { actorOf, draftRequest } from "@/lib/ad-draft-api";
 import { assetKind, uploadSchema } from "@/lib/ad-drafts";
-import { assetStore } from "@/lib/assets";
+import { assetStore, storeCover } from "@/lib/assets";
 
 export async function POST(request: Request, context: RouteContext<"/api/c/[client]/ad-drafts/[id]/assets">) {
   const scoped = await draftRequest(await context.params);
@@ -19,10 +19,14 @@ export async function POST(request: Request, context: RouteContext<"/api/c/[clie
   const contentType = body.data.content_type;
   const storageRef = adAssetKey({ clientId: client.id, assetId: id, contentType });
   await assetStore().put(storageRef, { body: new Uint8Array(Buffer.from(body.data.data, "base64")), contentType });
+  const { cover } = body.data;
+  const coverRef = cover === null ? null : await storeCover({ clientId: client.id, assetId: id, cover });
   const saved = await insertAdAssets(db, {
     ...scope,
     actor: actorOf(scoped.scope),
-    assets: [{ origin: "upload", id, kind: assetKind(contentType), storageRef }],
+    assets: [
+      { origin: "upload", id, kind: assetKind(contentType), storageRef, fileName: body.data.file_name, coverRef },
+    ],
   });
   if (saved !== "saved") return problem("conflict");
   return NextResponse.json({ id }, { status: 201 });
