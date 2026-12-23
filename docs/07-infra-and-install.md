@@ -49,10 +49,10 @@ On every pull request and push to `main`, after `detect` finds `pnpm-lock.yaml`,
 | Job | Runs |
 | --- | --- |
 | `security` | gitleaks over the full history, actionlint, `pnpm audit --prod --audit-level high` |
-| `static` | lint, typecheck, `check:policy` |
+| `static` | lint, typecheck (one program for all Node code, with the UI kit and Console beside it), `check:policy` |
 | `unit` | `pnpm test` (services: postgres, redis) |
 | `eval` | `pnpm eval` with FakeRuntime (service: postgres) |
-| `e2e` | Playwright Chromium (browsers cached by Playwright version), `db:migrate`, `db:seed`, `test:e2e` against the built Console (services: postgres, redis) |
+| `e2e` | Two jobs, each with its own postgres and redis: Playwright Chromium (browsers cached by Playwright version), `db:migrate`, `db:seed`, one Console build, then a shard of the read-only specs; the second job also runs `demo-writers` and `after-writers`. `scripts/ci-e2e.test.ts` checks that every test runs exactly once |
 | `deploy-lint` | `docker compose config` on every `deploy/compose.*.yaml`, shellcheck on `deploy/` and `scripts/` |
 
 Jobs that install the workspace share `.github/actions/setup` (pnpm, Node 22, pnpm store cache, `pnpm install --frozen-lockfile`). The job `checks` is the required status check: it runs `if: always()` after all of them and fails unless every one succeeded (or, with no lockfile, every one was skipped). Add a new CI job to its `needs` list. Nightly: build all images; run `install.sh` in a fresh Ubuntu container in non-interactive mode and smoke-test.
