@@ -57,6 +57,8 @@ Flow attribution matches by offer code or UTM within 7 days of a send day, not p
 - Real Postiz recordings for contract tests need a connected channel.
 - Postiz downloads Prisma from the npm registry each time its container starts (`pnpm dlx prisma db push` in the image). The apps host needs outbound access to `registry.npmjs.org`; behind a TLS-intercepting proxy the container restarts until it is unhealthy.
 - Client offboarding (delete schemas, engine data and backups older than 30 days) is a manual procedure. Archive marks the client inactive and turns off its checks; it deletes nothing.
+- Alert and summary sending has run only against test doubles. No email or WhatsApp message has reached a real inbox or phone yet. Send yourself a test after setup.
+- Alerts read Meta, Google and Shopify days. Marketplace sales and lead counts raise no alert yet; a lead generation client gets the spend, connection and Action rules.
 
 ## Build and test notes
 

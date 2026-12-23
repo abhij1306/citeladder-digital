@@ -65,6 +65,8 @@ Clean tables are Drizzle definitions in `packages/db/src/clean-schema.ts`, gener
 
 `core.goals` (migration 0018; client_id, month, metric, value, set_by) holds one target per client, month and metric. Metrics, their unit, aim and sources are in `packages/core/src/goals.ts`; results are read from `v_home_kpis`, never stored.
 
+Alerts (migration 0022, all in `core`): `alert_rules` (client_id, rule, enabled, threshold) keeps only what an admin changed from the defaults in `packages/core/src/alerts.ts`; `alerts` (rule, subject, title, detail, path) is the list of what was raised; `alert_recipients` (channel `email`|`whatsapp`, address, alerts, daily_summary) says who is told; `team_messages` (recipient, kind `alert`|`daily_summary`|`test`, ref, message, state, attempts, error) is the outbox, one row per recipient, kind and ref, so nobody gets the same message twice.
+
 ### Directly connected accounts (core)
 
 `core.direct_sources` (migration 0016; client_id, source `shopify`|`facebook_marketing`|`google_ads`, connection_id, auth, non-secret settings, credentials_set_at, last test as steps, pull state and note, lease) holds one account per platform and client. Credentials are sealed in `core.secrets` under the client's names (`SHOPIFY_CLIENT_SECRET_`, `SHOPIFY_ADMIN_TOKEN_`, `META_ACCESS_TOKEN_`, `GOOGLE_ADS_SERVICE_ACCOUNT_`, `GOOGLE_ADS_CLIENT_SECRET_`, `GOOGLE_ADS_REFRESH_TOKEN_` + `<SLUG>`). `core.source_cursors` keeps one resumable position per stream.
@@ -127,6 +129,9 @@ Clean migration 0007. `leads` (record_source `csv`, lead_ref) holds one row per 
 | `pull_engines` | hourly :20 | 2 days | Listmonk, Chatwoot, Twenty, n8n, Postiz via adapters |
 | `pull_citeladder` | Mon 05:00 | latest run + 3 weeks | Topic rates from the CiteLadder visibility API (`CITELADDER_API_BASE`, mock in dev) → `visibility_weekly` |
 | `check_connections` | hourly :35, and on save | — | Adapter health or warehouse freshness → `connections.state`, `last_error`, `last_sync_at` |
+| `evaluate_alerts` | hourly :50, 08:50 to 21:50 | 42 days | Rules in `packages/core/src/alerts.ts` over spend, Shopify orders, stock cover, connections and Actions → `alerts`, `team_messages`; the same problem is raised again after 3 days |
+| `daily_summary` | daily 09:00 | yesterday, 14-day averages | One message per recipient of the daily summary → `team_messages` |
+| `send_team_messages` | after the two jobs above, and on a test send | 24 hours | Sends the outbox by SMTP or the WhatsApp Cloud API. Only a clear temporary refusal is tried again (3 attempts); a send whose result is unknown is marked failed, never repeated |
 | `ingest_amazon_sp` | hourly :10 | orders 3 days (last updated), settlements 30 days (group start) | Each `amazon_sp` connection (external ref = seller id) through `@citeladder/adapters/amazon-sp` → `orders` (`channel = 'amazon'`), `order_lines`, `marketplace_fees`, `listings`, new ASINs into `product_channel_map` as `unmatched` |
 | `pull_competitor_ads` | daily 03:30 | 90 days | SearchApi (when `SEARCHAPI_API_KEY` is set), else Meta Ad Library (when `META_AD_LIBRARY_TOKEN` is set), then up to 50 new ads tagged → `competitor_ads`, `competitor_ad_checks` |
 | `update_segments` | hourly :45, after refresh and `pull_engines`, on rule save | — | Warehouse-field segment rules → `contacts.segments`, `segments` counts |

@@ -16,6 +16,8 @@ export const SCHEDULES: readonly Schedule[] = [
   { job: "update_segments", pattern: "45 * * * *" },
   { job: "actions_sweep", pattern: "*/5 * * * *" },
   { job: "ingest_amazon_sp", pattern: "10 * * * *" },
+  { job: "evaluate_alerts", pattern: "50 8-21 * * *" },
+  { job: "daily_summary", pattern: "0 9 * * *" },
 ];
 
 export type ScheduledCheck = { readonly checkKey: CheckKey; readonly scheduleCron: string };

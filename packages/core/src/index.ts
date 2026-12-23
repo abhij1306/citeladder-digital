@@ -2,6 +2,7 @@ export * from "./ad-drafts.ts";
 export * from "./agent-jobs.ts";
 export * from "./action.ts";
 export * from "./ai-domains.ts";
+export * from "./alerts.ts";
 export * from "./batches.ts";
 export * from "./checks.ts";
 export * from "./competitors.ts";
