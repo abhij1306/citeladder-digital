@@ -1,5 +1,5 @@
 import { engineHttp, isNotFound, parseBaseUrl, requestJson, type EngineHttp } from "@citeladder/adapters/kit";
-import { cappedRows, LIMITS } from "@citeladder/core";
+import { cappedRows, LIMITS, clientEnvName } from "@citeladder/core";
 import { z } from "zod";
 import { definePlatform, requireSettings, NoDataError, type ConnectContext } from "./host.ts";
 import type { Settings } from "./settings.ts";
@@ -28,7 +28,7 @@ const objectionsSchema = runHeader.extend({
 });
 
 function connect(env: Settings, context: ConnectContext) {
-  const project = `CITELADDER_PROJECT_ID_${context.clientId.toUpperCase()}`;
+  const project = clientEnvName("CITELADDER_PROJECT_ID", context.clientId);
   const settings = requireSettings({
     CITELADDER_API_BASE: env["CITELADDER_API_BASE"],
     CITELADDER_API_TOKEN: env["CITELADDER_API_TOKEN"],

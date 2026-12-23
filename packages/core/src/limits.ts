@@ -16,6 +16,7 @@ export const LIMITS = {
   measurementWindowDaysMax: 90,
   periodDaysMax: 400,
   sqlQueryChars: 10_000,
+  sqlResultChars: 100_000,
   clientNameChars: 120,
   emailBytes: 320,
   externalIdBytes: 128,

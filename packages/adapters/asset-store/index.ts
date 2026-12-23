@@ -2,8 +2,9 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { assetContentType, assetExtension, LIMITS, type AssetContentType } from "@citeladder/core";
+import { trimSlashes, type Fetch } from "@citeladder/core/http";
 import { z } from "zod";
-import { blankToNull, parseBaseUrl, trimSlashes, type Fetch } from "../kit/index.ts";
+import { blankToNull, parseBaseUrl } from "../kit/index.ts";
 import { amzDate, sha256Hex, signS3, type S3Credentials } from "./s3.ts";
 
 export { signS3 } from "./s3.ts";
@@ -142,7 +143,12 @@ export function assetStoreFromEnv(env: NodeJS.ProcessEnv, fetch: Fetch): AssetSt
   const keyId = blankToNull(env["ASSET_S3_ACCESS_KEY_ID"]);
   if (bucket === null || keyId === null)
     return localAssetStore(blankToNull(env["ASSET_LOCAL_DIR"]) ?? DEFAULT_ASSET_DIR);
-  const s3 = s3EnvSchema.parse({ ...env, BACKUP_S3_PREFIX: blankToNull(env["BACKUP_S3_PREFIX"]) ?? undefined });
+  const parsed = s3EnvSchema.safeParse({ ...env, BACKUP_S3_PREFIX: blankToNull(env["BACKUP_S3_PREFIX"]) ?? undefined });
+  if (!parsed.success) {
+    const names = [...new Set(parsed.error.issues.map((issue) => issue.path.join(".")))];
+    throw new Error(`${names.join(", ")} missing or not valid`);
+  }
+  const s3 = parsed.data;
   return s3AssetStore({
     endpoint: parseBaseUrl("BACKUP_S3_ENDPOINT", s3.BACKUP_S3_ENDPOINT),
     bucket: s3.BACKUP_S3_BUCKET,

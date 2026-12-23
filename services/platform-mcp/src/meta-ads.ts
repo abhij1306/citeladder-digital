@@ -1,6 +1,14 @@
 import { memoryLedger, requestJson } from "@citeladder/adapters/kit";
 import { accountPath, metaAdsTargetFromEnv, type MetaAdsConfig } from "@citeladder/adapters/meta-ads";
-import { cappedRows, dayBefore, LIMITS, toolRatio, windowSplitDate, type ToolWindow } from "@citeladder/core";
+import {
+  cappedRows,
+  dayBefore,
+  LIMITS,
+  toolRatio,
+  windowSplitDate,
+  type ToolWindow,
+  clientEnvName,
+} from "@citeladder/core";
 import { z } from "zod";
 import { byKey, definePlatform, readCapError, requireSettings, type ConnectContext } from "./host.ts";
 import type { Settings } from "./settings.ts";
@@ -41,9 +49,8 @@ function pageOf<T extends z.ZodType>(row: T) {
 }
 
 function connect(env: Settings, context: ConnectContext) {
-  const suffix = context.clientId.toUpperCase();
-  const token = `META_ACCESS_TOKEN_${suffix}`;
-  const account = `META_AD_ACCOUNT_${suffix}`;
+  const token = clientEnvName("META_ACCESS_TOKEN", context.clientId);
+  const account = clientEnvName("META_AD_ACCOUNT", context.clientId);
   const settings = requireSettings({
     META_GRAPH_BASE_URL: env["META_GRAPH_BASE_URL"],
     [token]: env[token],
@@ -155,13 +162,13 @@ export const metaAdsPlatform = definePlatform<MetaAdsConfig>({
 
     register("meta_ads.creative_insights", async (cfg, input) => {
       const split = windowSplitDate(input);
-      const [ads, creatives, rows, first, second] = await Promise.all([
+      const [ads, creatives, first, second] = await Promise.all([
         readEdge(cfg, { edge: "ads", query: [["fields", "id,creative"]], row: adSchema }),
         readEdge(cfg, { edge: "adcreatives", query: [["fields", "id,name,object_type"]], row: creativeSchema }),
-        insights(cfg, { level: "ad", ...whole(input) }),
         insights(cfg, { level: "ad", since: input.start_date, until: dayBefore(split) }),
         insights(cfg, { level: "ad", since: split, until: input.end_date }),
       ]);
+      const rows = [...first, ...second];
       const creativeOf = new Map(ads.map((ad) => [ad.id, ad.creative?.id ?? ""]));
       const group = (list: readonly Insight[]) => byKey(list, (row) => creativeOf.get(row.ad_id ?? "") ?? "");
       const [all, early, late] = [group(rows), group(first), group(second)];

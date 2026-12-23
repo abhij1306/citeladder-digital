@@ -15,6 +15,7 @@ import { metaPlatform, metaRoutes } from "./routes/meta.ts";
 import { shopifyPlatform, shopifyRoutes } from "./routes/shopify.ts";
 import { createStore, type MockStore } from "./store.ts";
 
+export { createStore };
 export type AppOptions = Partial<AdminOptions>;
 
 const DELIVERY_TIMEOUT_MS = 5_000;

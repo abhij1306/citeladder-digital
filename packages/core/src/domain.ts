@@ -4,6 +4,10 @@ export const CLIENT_SLUG_PATTERN = /^[a-z0-9_]{2,32}$/;
 export const clientSlugSchema = z.string().regex(CLIENT_SLUG_PATTERN, "client slug must match [a-z0-9_]{2,32}");
 export type ClientSlug = z.infer<typeof clientSlugSchema>;
 
+export function clientEnvName(prefix: string, clientSlug: string): string {
+  return `${prefix}_${clientSlug.toUpperCase().replaceAll("-", "_")}`;
+}
+
 export const DEFAULT_CURRENCY = "INR";
 export const DEMO_CLIENT_SLUG = "demo_home_textiles";
 export const DEMO_DATA_END = new Date("2026-12-01T00:00:00+05:30");

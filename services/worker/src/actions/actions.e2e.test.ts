@@ -10,6 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { runJob } from "../jobs.ts";
 import { createDemoClient, demoDeps, inlineDeps, seedOnce, type DemoClient } from "../test-support.ts";
+import { configured } from "../configured.ts";
 import { NO_TARGETS, type ExecutionTargets } from "./targets.ts";
 
 const adminUrl = testDatabaseUrl();
@@ -29,7 +30,7 @@ describe.skipIf(adminUrl === undefined)("Action execution and measurement on the
   const mocks = createApp();
   const targets: ExecutionTargets = {
     ...NO_TARGETS,
-    meta: {
+    meta: configured(() => ({
       http: engineHttp(
         { engine: "meta_ads", baseUrl: META, headers: { authorization: "Bearer test-token" } },
         {
@@ -44,7 +45,7 @@ describe.skipIf(adminUrl === undefined)("Action execution and measurement on the
       adAccountId: DEMO_ACCOUNT,
       pageId: null,
       ledger: memoryLedger(),
-    },
+    })),
   };
 
   const deps = () => inlineDeps({ ...demoDeps(demo), executionTargets: () => targets, now: () => clock });
@@ -491,6 +492,37 @@ describe.skipIf(adminUrl === undefined)("Action execution and measurement on the
       note: "ad 120000009999 no longer exists in Meta",
     });
     expect((await metaWrites()).filter((write) => write.method === "POST")).toEqual([]);
+  });
+
+  it("fails only the Action that needs a misconfigured engine, and says which setting to fix", async () => {
+    clock = new Date("2026-11-08T06:30:00Z");
+    const reason = "N8N_FLOW_SETTINGS_DEMO is not valid";
+    const misconfigured = inlineDeps({
+      ...demoDeps(demo),
+      executionTargets: () => ({ ...targets, n8n: { kind: "invalid", reason } }),
+      now: () => clock,
+    });
+    const run = async (actionId: string) =>
+      runJob(misconfigured, {
+        name: "execute_action",
+        id: "misconfigured",
+        payload: { clientId: demo.clientId, actionId },
+        retried: false,
+      });
+    const flow = await approved("lifecycle_gaps", {
+      ...(await scenarioAction("lifecycle_gaps", "lifecycle_gaps:create_flow:lapsed_12m")),
+      fingerprint: "lifecycle_gaps:create_flow:lapsed_12m:misconfigured",
+    });
+    expect(await run(flow)).toEqual({ aborted: "refused" });
+    expect((await state(flow)).events.find((event) => event.type === "execution_failed")?.payload).toMatchObject({
+      note: `n8n settings are invalid: ${reason}`,
+    });
+    const pause = await approved("creative_fatigue", {
+      ...(await scenarioAction("creative_fatigue", "creative_fatigue:retire_creative:meta:120000004004")),
+      fingerprint: "creative_fatigue:retire_creative:meta:120000004004:misconfigured",
+    });
+    await run(pause);
+    expect((await state(pause)).status).toBe("measuring");
   });
 
   it("never executes an Action through another client's job", async () => {

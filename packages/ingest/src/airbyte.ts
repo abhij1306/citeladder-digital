@@ -1,6 +1,13 @@
+import {
+  DEFAULT_RETRY,
+  fetchWithRetry,
+  HttpError,
+  trimSlashes,
+  type Fetch,
+  type RetryPolicy,
+} from "@citeladder/core/http";
 import { z } from "zod";
-import { DEFAULT_RETRY, fetchWithRetry, HttpError, type Fetch, type RetryPolicy } from "./http.ts";
-import { INGEST_TARGETS, type Ingestor } from "./ingestor.ts";
+import { INGEST_TARGETS } from "./ingestor.ts";
 
 export const airbyteConnectionsSchema = z.record(
   z.string(),
@@ -28,25 +35,12 @@ export type AirbyteSettings = {
   readonly clientSecret: string;
   readonly fetch: Fetch;
   readonly retry: RetryPolicy;
-  readonly pollMs: number;
-  readonly timeoutMs: number;
   readonly requestTimeoutMs: number;
 };
-
-export class AirbyteSyncError extends Error {
-  readonly job: AirbyteJob;
-
-  constructor(job: AirbyteJob) {
-    super(`Airbyte job ${job.jobId} ended ${job.status}`);
-    this.name = "AirbyteSyncError";
-    this.job = job;
-  }
-}
 
 export type AirbyteClient = {
   readonly triggerSync: (connectionId: string) => Promise<AirbyteJob>;
   readonly getJob: (jobId: string) => Promise<AirbyteJob>;
-  readonly waitForJob: (jobId: string) => Promise<AirbyteJob>;
   readonly getJson: (path: string) => Promise<unknown>;
   readonly sendJson: (path: string, method: "POST" | "PATCH", body: unknown) => Promise<unknown>;
 };
@@ -55,14 +49,8 @@ const TERMINAL = new Set<AirbyteJobStatus>(["failed", "succeeded", "cancelled"])
 const CONFLICT = 409;
 const ACTIVE_JOB_SCAN = 5;
 
-function withoutTrailingSlashes(url: string): string {
-  let end = url.length;
-  while (end > 0 && url.charAt(end - 1) === "/") end -= 1;
-  return url.slice(0, end);
-}
-
 export function createAirbyteClient(settings: AirbyteSettings): AirbyteClient {
-  const base = withoutTrailingSlashes(settings.apiBase);
+  const base = trimSlashes(settings.apiBase);
 
   async function call(path: string, init: RequestInit, conflictOk = false): Promise<Response> {
     const url = `${base}${path}`;
@@ -130,19 +118,6 @@ export function createAirbyteClient(settings: AirbyteSettings): AirbyteClient {
     return jobSchema.parse(await response.json());
   }
 
-  async function waitForJob(jobId: string): Promise<AirbyteJob> {
-    const deadline = Date.now() + settings.timeoutMs;
-    const poll = async (): Promise<AirbyteJob> => {
-      const job = await getJob(jobId);
-      if (TERMINAL.has(job.status)) return job;
-      if (Date.now() >= deadline)
-        throw new Error(`Airbyte job ${jobId} still ${job.status} after ${settings.timeoutMs} ms`);
-      await settings.retry.sleep(settings.pollMs);
-      return poll();
-    };
-    return poll();
-  }
-
   async function getJson(path: string): Promise<unknown> {
     const response = await authed(path);
     return response.json();
@@ -153,25 +128,7 @@ export function createAirbyteClient(settings: AirbyteSettings): AirbyteClient {
     return response.json();
   }
 
-  return { triggerSync, getJob, waitForJob, getJson, sendJson };
-}
-
-export function createAirbyteIngestor(client: AirbyteClient, connections: AirbyteConnections): Ingestor {
-  return {
-    ingest: async ({ clientId, target }) => {
-      const ids = connections[clientId]?.[target] ?? [];
-      if (ids.length === 0) return { kind: "skipped", reason: `no Airbyte connection for ${target}` };
-      const jobs = await Promise.all(
-        ids.map(async (connectionId) => {
-          const started = await client.triggerSync(connectionId);
-          const finished = await client.waitForJob(started.jobId);
-          if (finished.status !== "succeeded") throw new AirbyteSyncError(finished);
-          return finished.jobId;
-        }),
-      );
-      return { kind: "synced", jobIds: jobs };
-    },
-  };
+  return { triggerSync, getJob, getJson, sendJson };
 }
 
 export function airbyteSettings(
@@ -181,8 +138,6 @@ export function airbyteSettings(
     ...input,
     fetch: (url, init) => fetch(url, init),
     retry: DEFAULT_RETRY,
-    pollMs: 15_000,
-    timeoutMs: 3_600_000,
     requestTimeoutMs: 60_000,
   };
 }

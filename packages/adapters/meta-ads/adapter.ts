@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { LIMITS } from "@citeladder/core";
+import { LIMITS, clientEnvName } from "@citeladder/core";
 import { z } from "zod";
 import {
   blankToNull,
@@ -13,6 +13,7 @@ import {
   type HttpSettings,
   type IdempotencyLedger,
   type WriteResult,
+  parseSetting,
 } from "../kit/index.ts";
 
 export type MetaAdsConfig = {
@@ -53,18 +54,15 @@ function pageSchema<T extends z.ZodType>(row: T) {
   });
 }
 
-function envSuffix(slug: string): string {
-  return slug.toUpperCase().replaceAll("-", "_");
-}
-
 export function metaAdsTargetFromEnv(
   env: NodeJS.ProcessEnv,
   input: { readonly clientSlug: string; readonly settings: HttpSettings },
 ): MetaAdsTarget | null {
   const baseUrl = blankToNull(env["META_GRAPH_BASE_URL"]);
-  const token = blankToNull(env[`META_ACCESS_TOKEN_${envSuffix(input.clientSlug)}`]);
-  const account = blankToNull(env[`META_AD_ACCOUNT_${envSuffix(input.clientSlug)}`]);
-  const page = blankToNull(env[`META_PAGE_ID_${envSuffix(input.clientSlug)}`]);
+  const token = blankToNull(env[clientEnvName("META_ACCESS_TOKEN", input.clientSlug)]);
+  const accountVariable = clientEnvName("META_AD_ACCOUNT", input.clientSlug);
+  const account = blankToNull(env[accountVariable]);
+  const page = blankToNull(env[clientEnvName("META_PAGE_ID", input.clientSlug)]);
   if (baseUrl === null || token === null || account === null) return null;
   const http = engineHttp(
     {
@@ -76,7 +74,7 @@ export function metaAdsTargetFromEnv(
   );
   return {
     http,
-    adAccountId: numericId.parse(account.replace(/^act_/, "")),
+    adAccountId: parseSetting(accountVariable, { schema: numericId, value: account.replace(/^act_/, "") }),
     pageId: numericId.safeParse(page).data ?? null,
   };
 }

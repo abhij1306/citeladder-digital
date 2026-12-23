@@ -5,14 +5,20 @@ import { listFlows, n8n, n8nHttpFromEnv, type N8nConfig } from "@citeladder/adap
 import { postiz, postizHttpFromEnv } from "@citeladder/adapters/postiz";
 import { twenty, twentyHttpFromEnv } from "@citeladder/adapters/twenty";
 import { contactKeyer } from "@citeladder/db";
+import { configured, type Configured } from "./configured.ts";
 import type { CrmSocialSources, FlowRecord } from "./crm-social.ts";
 import type { MessagingSource, MessagingSources } from "./engines.ts";
 
 export type EngineSettings = HttpSettings & { readonly now: () => Date };
 
 export function messagingSourcesFromEnv(env: NodeJS.ProcessEnv, settings: EngineSettings): MessagingSources {
-  const listmonkHttp = listmonkHttpFromEnv(env, settings);
-  const chatwootHttp = chatwootHttpFromEnv(env, settings);
+  const email = configured(() => listmonkHttpFromEnv(env, settings));
+  const whatsapp = configured(() => chatwootHttpFromEnv(env, settings));
+  for (const [engine, target] of Object.entries({ listmonk: email, chatwoot: whatsapp })) {
+    if (target.kind === "invalid") {
+      settings.logger.warn("messaging engine skipped: invalid settings", { engine, reason: target.reason });
+    }
+  }
   const ledger = memoryLedger();
   return ({ clientId, timeZone }) => {
     const account = chatwootAccount(env, clientId);
@@ -22,45 +28,38 @@ export function messagingSourcesFromEnv(env: NodeJS.ProcessEnv, settings: Engine
         variable: account.variable,
       });
     }
-    const email: MessagingSource[] =
-      listmonkHttp === null
+    const emailSources: MessagingSource[] =
+      email.kind !== "ok"
         ? []
         : [
             {
               channel: "email",
               pull: (since) =>
-                listmonk.pull({ http: listmonkHttp, clientSlug: clientId, timeZone, now: settings.now, ledger }, since),
+                listmonk.pull({ http: email.value, clientSlug: clientId, timeZone, now: settings.now, ledger }, since),
             },
           ];
-    const whatsapp: MessagingSource[] =
-      chatwootHttp === null || account.kind !== "set"
+    const whatsappSources: MessagingSource[] =
+      whatsapp.kind !== "ok" || account.kind !== "set"
         ? []
         : [
             {
               channel: "whatsapp",
               pull: (since) =>
-                chatwoot.pull({ http: chatwootHttp, accountId: account.accountId, timeZone, now: settings.now }, since),
+                chatwoot.pull(
+                  { http: whatsapp.value, accountId: account.accountId, timeZone, now: settings.now },
+                  since,
+                ),
             },
           ];
-    return [...email, ...whatsapp];
+    return [...emailSources, ...whatsappSources];
   };
 }
 
-type Configured =
-  { readonly kind: "ok"; readonly http: EngineHttp } | { readonly kind: "invalid"; readonly error: unknown };
+type EngineTarget = Exclude<Configured<EngineHttp>, { kind: "not_configured" }>;
 
-function configured(build: () => EngineHttp | null): Configured | null {
-  try {
-    const http = build();
-    return http === null ? null : { kind: "ok", http };
-  } catch (error) {
-    return { kind: "invalid", error };
-  }
-}
-
-async function* withHttp<T>(target: Configured, pull: (http: EngineHttp) => AsyncIterable<T>): AsyncGenerator<T> {
-  if (target.kind === "invalid") throw target.error;
-  yield* pull(target.http);
+async function* withHttp<T>(target: EngineTarget, pull: (http: EngineHttp) => AsyncIterable<T>): AsyncGenerator<T> {
+  if (target.kind === "invalid") throw new Error(target.reason);
+  yield* pull(target.value);
 }
 
 async function* n8nRecords(cfg: N8nConfig, since: Date): AsyncGenerator<FlowRecord> {
@@ -79,15 +78,15 @@ export function crmSocialSourcesFromEnv(
     const contactKey = contactKeyer(settings.contactKeySecret, clientId);
     return {
       contacts:
-        twentyHttp === null
+        twentyHttp.kind === "not_configured"
           ? null
           : () => withHttp(twentyHttp, (http) => twenty.pull({ http, contactKey }, settings.now())),
       social:
-        postizHttp === null
+        postizHttp.kind === "not_configured"
           ? null
           : (since) => withHttp(postizHttp, (http) => postiz.pull({ http, now: settings.now }, since)),
       flows:
-        n8nHttp === null
+        n8nHttp.kind === "not_configured"
           ? null
           : (since) =>
               withHttp(n8nHttp, (http) =>

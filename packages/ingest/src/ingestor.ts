@@ -12,7 +12,6 @@ export type IngestRequest = { readonly clientId: string; readonly target: Ingest
 
 export type IngestResult =
   | { readonly kind: "loaded"; readonly streams: Readonly<Record<string, number>> }
-  | { readonly kind: "synced"; readonly jobIds: readonly string[] }
   | { readonly kind: "skipped"; readonly reason: string };
 
 export type Ingestor = {

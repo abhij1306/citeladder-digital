@@ -1,6 +1,6 @@
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { evidenceNumbers, unsourcedMentions } from "@citeladder/actions-mcp";
+import { evidenceNumbers, unsourcedMentions } from "@citeladder/core/numbers";
 import type { FakeScript, FakeSkillScriptSource } from "@citeladder/agent-runtime";
 import {
   CHECK_KEYS,

@@ -1,4 +1,4 @@
-import { localDate } from "@citeladder/core";
+import { localDate, clientEnvName } from "@citeladder/core";
 import { z } from "zod";
 import {
   blankToNull,
@@ -55,7 +55,7 @@ export type ChatwootAccount =
   | { readonly kind: "invalid"; readonly variable: string };
 
 export function chatwootAccount(env: NodeJS.ProcessEnv, clientSlug: string): ChatwootAccount {
-  const variable = `CHATWOOT_ACCOUNT_ID_${clientSlug.toUpperCase().replaceAll("-", "_")}`;
+  const variable = clientEnvName("CHATWOOT_ACCOUNT_ID", clientSlug);
   const raw = blankToNull(env[variable]);
   if (raw === null) return { kind: "unset" };
   const parsed = accountIdSchema.safeParse(raw);

@@ -8,8 +8,8 @@ import {
   runCheckInputSchema,
   runSkillInputSchema,
   runWriterInputSchema,
+  serverOfTool,
   type AgentRuntime,
-  type McpServerName,
   type RunCheckInput,
   type RunInput,
   type RunResult,
@@ -63,13 +63,6 @@ function newTally(): Tally {
 }
 
 const ALLOW = { type: "always_allow" as const };
-
-const TOOL_PREFIX_SERVER: Readonly<Record<string, McpServerName>> = { sql: "warehouse" };
-
-function serverOfTool(tool: string): string {
-  const prefix = tool.split(".")[0] ?? tool;
-  return TOOL_PREFIX_SERVER[prefix] ?? prefix;
-}
 
 function toolset(server: string, allowedTools: readonly string[] | undefined) {
   if (allowedTools === undefined) {

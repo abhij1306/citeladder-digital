@@ -3,7 +3,7 @@ export const CONVENTIONS = [
   "Timestamps (_at) are UTC; dates (date, week, first_seen) are already client-local days. Period functions take p_from inclusive and p_to exclusive in the client's time zone.",
   "contact_key and customer_key are SHA-256 hashes: count or join on them, never select them (they come back masked).",
   "Null means unknown (no source data), not zero. Keep it null; do not coalesce it to 0.",
-  "Aggregate in SQL (sum, group by over the window) and return totals before daily rows; results stop at the row cap.",
+  "Aggregate in SQL (sum, group by over the window) and return totals before daily rows; results stop at the row cap or the size cap.",
 ] as const;
 
 export const DESCRIPTIONS: Readonly<Record<string, string>> = {

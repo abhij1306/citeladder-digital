@@ -1,5 +1,12 @@
 import { LIMITS, type ConnectionKind, type Logger } from "@citeladder/core";
-import { DEFAULT_RETRY, fetchWithRetry, HttpError, type Fetch, type RetryPolicy } from "@citeladder/ingest";
+import {
+  DEFAULT_RETRY,
+  fetchWithRetry,
+  HttpError,
+  trimSlashes,
+  type Fetch,
+  type RetryPolicy,
+} from "@citeladder/core/http";
 import { z } from "zod";
 
 export { HttpError, type Fetch, type RetryPolicy };
@@ -53,12 +60,6 @@ export type EngineRequest<T> = {
   readonly mediaType?: string;
   readonly schema: z.ZodType<T>;
 };
-
-export function trimSlashes(url: string): string {
-  let end = url.length;
-  while (end > 0 && url.charAt(end - 1) === "/") end -= 1;
-  return url.slice(0, end);
-}
 
 export function engineHttp(
   target: Pick<EngineHttp, "engine" | "baseUrl" | "headers">,
@@ -178,6 +179,12 @@ export async function collect<T>(iterable: AsyncIterable<T>): Promise<T[]> {
 }
 
 const baseUrlSchema = z.url({ protocol: /^https?$/ });
+
+export function parseSetting<T>(name: string, setting: { readonly schema: z.ZodType<T>; readonly value: unknown }): T {
+  const parsed = setting.schema.safeParse(setting.value);
+  if (!parsed.success) throw new Error(`${name} is not valid`);
+  return parsed.data;
+}
 
 export function parseBaseUrl(name: string, value: string): string {
   const parsed = baseUrlSchema.safeParse(value);

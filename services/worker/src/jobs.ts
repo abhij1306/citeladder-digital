@@ -205,9 +205,6 @@ async function ingestFixture(deps: JobDeps, run: IngestRun): Promise<JobCounts> 
     case "loaded":
       await deps.enqueue("refresh", { clientId: run.clientId, after: run.id, rematchAll: false });
       return result.streams;
-    case "synced":
-      await deps.enqueue("refresh", { clientId: run.clientId, after: run.id, rematchAll: false });
-      return { airbyteJobs: result.jobIds.length };
     default: {
       const unreachable: never = result;
       return unreachable;

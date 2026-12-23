@@ -19,7 +19,7 @@ export function createWarehouseServer(warehouse: Warehouse, run: RunContext): Mc
   server.registerTool(
     "sql.query",
     {
-      description: `Run one read-only SELECT on this client's clean warehouse schema (c_${run.clientId}). Runs as the client's agent role, stops after the timeout and returns at most the row cap; truncated: true means aggregate more. Hashed keys come back masked.`,
+      description: `Run one read-only SELECT on this client's clean warehouse schema (c_${run.clientId}). Runs as the client's agent role, stops after the timeout and returns at most the row cap or ${LIMITS.sqlResultChars} characters of rows, whichever comes first; truncated: true means aggregate more or select fewer columns. Hashed keys come back masked.`,
       inputSchema: queryInput,
       annotations: { readOnlyHint: true },
     },

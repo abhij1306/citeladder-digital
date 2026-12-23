@@ -1,7 +1,7 @@
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { MCP_SERVER_NAMES } from "@citeladder/agent-runtime";
+import { MCP_SERVER_NAMES, serverOfTool } from "@citeladder/agent-runtime";
 import {
   AGENT_REQUESTS,
   CHECK_KEYS,
@@ -89,12 +89,6 @@ export type CheckDefinition = {
   readonly defaults: CheckDefaultsFile;
   readonly scenarios: readonly Scenario[];
 };
-
-export function serverOfTool(tool: string): string {
-  const prefix = tool.slice(0, tool.indexOf("."));
-  if (prefix === "sql") return "warehouse";
-  return prefix;
-}
 
 export async function readJson<T>(path: string, schema: z.ZodType<T>): Promise<T> {
   const parsed = schema.safeParse(JSON.parse(await readFile(path, "utf8")));

@@ -1,7 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { Fetch } from "@citeladder/adapters/kit";
-import { LIMITS, type Logger } from "@citeladder/core";
+import { LIMITS, type Logger, clientEnvName } from "@citeladder/core";
 
 export const SHOPIFY_HMAC_HEADER = "x-shopify-hmac-sha256";
 
@@ -23,7 +23,7 @@ type Verdict =
   | { readonly kind: "reject"; readonly status: 401 | 404 | 413; readonly reason: string; readonly client?: string };
 
 export function shopifySecretName(clientSlug: string): string {
-  return `SHOPIFY_CLIENT_SECRET_${clientSlug.toUpperCase()}`;
+  return clientEnvName("SHOPIFY_CLIENT_SECRET", clientSlug);
 }
 
 export function shopifyHmacValid(input: { readonly body: Buffer; readonly header: string; readonly secret: string }) {

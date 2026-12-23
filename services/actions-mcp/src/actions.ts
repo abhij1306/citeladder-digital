@@ -11,7 +11,7 @@ import {
 } from "@citeladder/core";
 import { pgErrorCode, pgErrorConstraint, schema, type Database } from "@citeladder/db";
 import { and, count, desc, eq, gte, inArray, sql } from "drizzle-orm";
-import { evidenceMoved, evidenceNumbers, numericValues, unsourcedMentions } from "./numbers.ts";
+import { evidenceMoved, evidenceNumbers, numericValues, unsourcedMentions } from "@citeladder/core/numbers";
 import type { RunContext } from "@citeladder/mcp-host";
 
 export const DECLINE_WINDOW_DAYS = 14;

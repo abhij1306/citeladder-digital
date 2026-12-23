@@ -33,7 +33,7 @@ The worker picks the runtime from `AGENT_RUNTIME=managed|fake` (default `fake` w
 
 | Tool (MCP) | Server | Scope |
 | --- | --- | --- |
-| `sql.query` | warehouse-mcp | Read-only on `c_<client>`; 30 s timeout; 5,000-row cap; every query logged with row count |
+| `sql.query` | warehouse-mcp | Read-only on `c_<client>`; 30 s timeout; 5,000-row cap and a `LIMITS.sqlResultChars` (100,000 characters) cap on the rows, whichever comes first (`truncated: true`; a first row over the size cap is an error); every query logged with row count |
 | `sql.schema` | warehouse-mcp | Table/column list with descriptions for `c_<client>` |
 | `google_ads.*` | platform-mcp gateway (Google Ads API) or mock | Read only; the run's customer id only |
 | `meta_ads.*` | platform-mcp gateway (Meta Graph API) or mock | Read only; the run's ad account only |
@@ -109,7 +109,7 @@ All live in `packages/agents/<check_key>/` with `instructions.md`, `tools.json`,
 3. Console: approve (optionally edit numeric proposal fields) / decline (reason required, chosen from a list + free text).
 4. `execute_action`:
    - `meta_mcp`: one-shot execution with write scope for exactly the approved change (adapter `metaAds.applyBudget` / `pauseAd`), result into `action_events`.
-   - `amazon_ads`: the same for Amazon campaigns (`amazon_ads:<campaign id>`): `addNegativeKeywords` (negative exact, only the missing terms), `changeBids` (enabled keyword and target bids of the campaign by `change_pct`, floor ₹1, once per key), `pauseCampaign`, `setCampaignBudget` (budget shift between two Amazon campaigns from the last sync's budgets). Each re-reads the campaign first and aborts `drifted` when it is gone, archived, paused (bids) or its budget moved.
+   - `amazon_ads`: the same for Amazon campaigns (`amazon_ads:<campaign id>`): `addNegativeKeywords` (negative exact, only the missing terms), `planBids` + `applyBids` (enabled keyword and target bids of the campaign by `change_pct`, floor ₹1: the first attempt stores each current and new bid as a `bids_planned` note, every attempt writes those same amounts, and a bid that is neither value aborts `drifted`), `pauseCampaign`, `setCampaignBudget` (budget shift between two Amazon campaigns from the last sync's budgets). Each re-reads the campaign first and aborts `drifted` when it is gone, archived, paused (bids) or its budget moved.
    - `listmonk` / `chatwoot` / `n8n_flow`: adapter call (schedule campaign, enable flow template).
    - `manual_*`: Action shows a task card with steps; worker detects completion from the next sync (budget changed, price matches) and marks `executed`.
    - `none`: marked executed when the marketer clicks "Done".

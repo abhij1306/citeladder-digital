@@ -91,8 +91,6 @@ export function fakeAirbyte(pageLimit = 100): FakeAirbyte {
       clientSecret: "secret",
       fetch: fetcher,
       retry: { attempts: 2, baseDelayMs: 1, sleep: () => Promise.resolve() },
-      pollMs: 0,
-      timeoutMs: 1_000,
       requestTimeoutMs: 1_000,
     }),
     calls,
