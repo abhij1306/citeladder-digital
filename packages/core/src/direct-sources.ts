@@ -177,3 +177,13 @@ export type DirectSourceJob = z.infer<typeof directSourceJobSchema>;
 export function testSourceJobId(job: DirectSourceJob & { readonly at: Date }): string {
   return [TEST_SOURCE_JOB, job.clientId, job.source, job.at.toISOString().replaceAll(/\D/g, "")].join("--");
 }
+
+export function credentialProblems(input: unknown): readonly string[] {
+  const parsed = directCredentialsSchema.safeParse(input);
+  if (parsed.success) return [];
+  const named = parsed.error.issues
+    .flatMap((issue) => (issue.code === "invalid_union" ? issue.errors : [[issue]]))
+    .map((branch) => branch.map((issue) => String(issue.path[0] ?? "")))
+    .find((fields) => !fields.includes("source") && !fields.includes("auth"));
+  return [...new Set(named ?? [])].filter((field) => field !== "");
+}

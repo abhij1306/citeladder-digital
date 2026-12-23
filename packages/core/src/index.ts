@@ -13,6 +13,7 @@ export * from "./domain.ts";
 export * from "./engine-writes.ts";
 export * from "./errors.ts";
 export * from "./format.ts";
+export * from "./goals.ts";
 export * from "./landing.ts";
 export * from "./leads.ts";
 export * from "./limits.ts";

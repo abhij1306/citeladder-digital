@@ -1,10 +1,14 @@
+import { LIMITS } from "@citeladder/core";
 import { z } from "zod";
-import { EngineHttpError } from "../kit/index.ts";
-import { accountPath, listEdge, numericId, postNode, readNode, type MetaAdsConfig } from "./adapter.ts";
+import { accountPath, createNodeOnce, listEdge, numericId, postNode, readNode, type MetaAdsConfig } from "./adapter.ts";
+import { placeVideo, uploadImage, type AdMedia, type AdVideo, type MediaRefs, type UploadedVideo } from "./media.ts";
+import { refusalOf } from "./refusals.ts";
 
 export type NewAd = {
   readonly key: string;
-  readonly image: Uint8Array;
+  readonly campaignId: string;
+  readonly adSetId: string;
+  readonly media: AdMedia;
   readonly primaryText: string;
   readonly headline: string;
   readonly description: string;
@@ -16,10 +20,9 @@ export type PlacedAd = { readonly key: string; readonly adId: string; readonly c
 export type Progress = { readonly ad: PlacedAd; readonly live: boolean };
 
 export type CreateAds = {
-  readonly campaignId: string;
-  readonly adSetId: string;
   readonly ads: readonly NewAd[];
   readonly idempotencyKey: string;
+  readonly onVideo: (video: UploadedVideo) => Promise<void>;
   readonly onProgress: (progress: Progress) => Promise<void>;
 };
 
@@ -32,6 +35,7 @@ export type CreateAdsResult =
       readonly live: readonly PlacedAd[];
       readonly paused: readonly PlacedAd[];
     }
+  | { readonly kind: "waiting"; readonly note: string }
   | { readonly kind: "drifted"; readonly note: string }
   | { readonly kind: "refused"; readonly note: string };
 
@@ -50,18 +54,10 @@ const placedSchema = z.object({
   creative: z.object({ id: numericId }),
 });
 const createdSchema = z.object({ id: numericId });
-const imageSchema = z.object({ images: z.record(z.string(), z.object({ hash: z.string().min(1) })) });
 const successSchema = z.object({ success: z.literal(true) });
 
 export function launchName(key: string): string {
   return `cl-${key}`;
-}
-
-function rejectedNote(error: unknown): string | null {
-  if (!(error instanceof EngineHttpError) || error.status < 400 || error.status >= 500 || error.status === 429) {
-    return null;
-  }
-  return `Meta answered ${error.status}: ${error.body.slice(0, 300)}`;
 }
 
 type Existing = ReadonlyMap<string, { readonly adId: string; readonly creativeId: string }>;
@@ -84,41 +80,67 @@ type Ctx = {
   readonly cfg: MetaAdsConfig;
   readonly input: CreateAds;
   readonly pageId: string;
-  readonly existing: Existing;
+  readonly existing: ReadonlyMap<string, Existing>;
+  readonly videos: ReadonlyMap<string, string>;
+  readonly hashes: Map<string, string>;
 };
 
-async function uploadImage(ctx: Ctx, ad: NewAd): Promise<string> {
-  const uploaded = imageSchema.parse(
-    await postNode(ctx.cfg, {
-      path: accountPath(ctx.cfg, "adimages"),
-      body: { bytes: Buffer.from(ad.image).toString("base64") },
-      idempotencyKey: `${ctx.input.idempotencyKey}:${ad.key}:image`,
-    }),
-  );
-  const [first] = Object.values(uploaded.images);
-  if (first === undefined) throw new Error(`Meta returned no image hash for ad ${ad.key}`);
-  return first.hash;
+async function hashOf(ctx: Ctx, input: { readonly key: string; readonly image: Uint8Array }): Promise<string> {
+  const known = ctx.hashes.get(input.key);
+  if (known !== undefined) return known;
+  const hash = await uploadImage(ctx.cfg, {
+    image: input.image,
+    idempotencyKey: `${ctx.input.idempotencyKey}:${input.key}:image`,
+  });
+  ctx.hashes.set(input.key, hash);
+  return hash;
+}
+
+async function mediaRefs(ctx: Ctx, media: AdMedia): Promise<MediaRefs> {
+  if (media.kind === "image") return { kind: "image", imageHash: await hashOf(ctx, media) };
+  const videoId = ctx.videos.get(media.key);
+  if (videoId === undefined) throw new Error(`video ${media.key} was not uploaded before its ad`);
+  return { kind: "video", videoId, coverHash: await hashOf(ctx, { key: media.key, image: media.cover }) };
+}
+
+function storySpec(ad: NewAd, refs: MediaRefs) {
+  const callToAction = { type: "SHOP_NOW", value: { link: ad.link } };
+  switch (refs.kind) {
+    case "image":
+      return {
+        link_data: {
+          image_hash: refs.imageHash,
+          link: ad.link,
+          message: ad.primaryText,
+          name: ad.headline,
+          description: ad.description,
+          call_to_action: callToAction,
+        },
+      };
+    case "video":
+      return {
+        video_data: {
+          video_id: refs.videoId,
+          image_hash: refs.coverHash,
+          message: ad.primaryText,
+          title: ad.headline,
+          link_description: ad.description,
+          call_to_action: callToAction,
+        },
+      };
+    default: {
+      const unreachable: never = refs;
+      return unreachable;
+    }
+  }
 }
 
 async function createCreative(ctx: Ctx, ad: NewAd): Promise<string> {
-  const imageHash = await uploadImage(ctx, ad);
+  const refs = await mediaRefs(ctx, ad.media);
   const created = createdSchema.parse(
-    await postNode(ctx.cfg, {
+    await createNodeOnce(ctx.cfg, {
       path: accountPath(ctx.cfg, "adcreatives"),
-      body: {
-        name: launchName(ad.key),
-        object_story_spec: {
-          page_id: ctx.pageId,
-          link_data: {
-            image_hash: imageHash,
-            link: ad.link,
-            message: ad.primaryText,
-            name: ad.headline,
-            description: ad.description,
-            call_to_action: { type: "SHOP_NOW", value: { link: ad.link } },
-          },
-        },
-      },
+      body: { name: launchName(ad.key), object_story_spec: { page_id: ctx.pageId, ...storySpec(ad, refs) } },
       idempotencyKey: `${ctx.input.idempotencyKey}:${ad.key}:creative`,
     }),
   );
@@ -128,15 +150,15 @@ async function createCreative(ctx: Ctx, ad: NewAd): Promise<string> {
 type Created = { readonly ad: PlacedAd; readonly fresh: boolean };
 
 async function createPausedAd(ctx: Ctx, ad: NewAd): Promise<Created> {
-  const known = ctx.existing.get(launchName(ad.key));
+  const known = ctx.existing.get(ad.adSetId)?.get(launchName(ad.key));
   if (known !== undefined) return { ad: { key: ad.key, ...known }, fresh: false };
   const creativeId = await createCreative(ctx, ad);
   const created = createdSchema.parse(
-    await postNode(ctx.cfg, {
+    await createNodeOnce(ctx.cfg, {
       path: accountPath(ctx.cfg, "ads"),
       body: {
         name: launchName(ad.key),
-        adset_id: ctx.input.adSetId,
+        adset_id: ad.adSetId,
         creative: { creative_id: creativeId },
         status: "PAUSED",
       },
@@ -149,7 +171,11 @@ async function createPausedAd(ctx: Ctx, ad: NewAd): Promise<Created> {
 type Placed = { readonly kind: "placed"; readonly ad: PlacedAd; readonly active: boolean };
 type Failed = { readonly kind: "failed"; readonly note: string; readonly left: PlacedAd | null };
 
-async function readBack(ctx: Ctx, placed: PlacedAd): Promise<Placed | Failed> {
+async function readBack(
+  ctx: Ctx,
+  input: { readonly placed: PlacedAd; readonly adSetId: string },
+): Promise<Placed | Failed> {
+  const { placed, adSetId } = input;
   const read = await readNode(ctx.cfg, {
     id: placed.adId,
     fields: "id,status,adset_id,creative",
@@ -157,7 +183,7 @@ async function readBack(ctx: Ctx, placed: PlacedAd): Promise<Placed | Failed> {
   });
   const failed = (note: string): Failed => ({ kind: "failed", note, left: placed });
   if (read === null) return failed(`ad ${placed.adId} did not read back from Meta`);
-  if (read.adset_id !== ctx.input.adSetId || read.creative.id !== placed.creativeId) {
+  if (read.adset_id !== adSetId || read.creative.id !== placed.creativeId) {
     return failed(`ad ${placed.adId} reads back in ad set ${read.adset_id} with creative ${read.creative.id}`);
   }
   if (read.status !== "PAUSED" && read.status !== "ACTIVE") {
@@ -170,9 +196,9 @@ async function guarded<T>(run: () => Promise<T>): Promise<{ readonly kind: "ok";
   try {
     return { kind: "ok", value: await run() };
   } catch (error) {
-    const note = rejectedNote(error);
-    if (note === null) throw error;
-    return { kind: "failed", note, left: null };
+    const refusal = refusalOf(error);
+    if (refusal.kind !== "rejected") throw error;
+    return { kind: "failed", note: refusal.note, left: null };
   }
 }
 
@@ -181,20 +207,77 @@ async function placePaused(ctx: Ctx, ad: NewAd): Promise<Placed | Failed> {
   if (created.kind === "failed") return created;
   const { ad: placed, fresh } = created.value;
   if (fresh) await ctx.input.onProgress({ ad: placed, live: false });
-  const read = await guarded(() => readBack(ctx, placed));
+  const read = await guarded(() => readBack(ctx, { placed, adSetId: ad.adSetId }));
   const result = read.kind === "failed" ? { ...read, left: placed } : read.value;
   if (!fresh && result.kind === "placed") await ctx.input.onProgress({ ad: placed, live: result.active });
   return result;
 }
 
-async function adSetDrift(cfg: MetaAdsConfig, input: CreateAds): Promise<string | null> {
-  const adSet = await readNode(cfg, { id: input.adSetId, fields: "id,campaign_id,status", schema: adSetSchema });
-  if (adSet === null) return `ad set ${input.adSetId} no longer exists in Meta`;
-  if (adSet.campaign_id !== input.campaignId) {
-    return `ad set ${input.adSetId} belongs to campaign ${adSet.campaign_id}, expected ${input.campaignId}`;
+type AdSetTarget = { readonly campaignId: string; readonly adSetId: string; readonly keys: readonly string[] };
+
+function targetsOf(ads: readonly NewAd[]): readonly AdSetTarget[] {
+  const targets = new Map<string, AdSetTarget>();
+  for (const { adSetId, campaignId, key } of ads) {
+    const id = `${campaignId}:${adSetId}`;
+    targets.set(id, { campaignId, adSetId, keys: [...(targets.get(id)?.keys ?? []), key] });
   }
-  if (adSet.status !== "ACTIVE" && adSet.status !== "PAUSED") return `ad set ${input.adSetId} is ${adSet.status}`;
+  return [...targets.values()];
+}
+
+async function adSetDrift(cfg: MetaAdsConfig, target: AdSetTarget): Promise<string | null> {
+  const adSet = await readNode(cfg, { id: target.adSetId, fields: "id,campaign_id,status", schema: adSetSchema });
+  if (adSet === null) return `ad set ${target.adSetId} no longer exists in Meta`;
+  if (adSet.campaign_id !== target.campaignId) {
+    return `ad set ${target.adSetId} belongs to campaign ${adSet.campaign_id}, expected ${target.campaignId}`;
+  }
+  if (adSet.status !== "ACTIVE" && adSet.status !== "PAUSED") return `ad set ${target.adSetId} is ${adSet.status}`;
   return null;
+}
+
+type Checked =
+  | { readonly kind: "clear"; readonly existing: ReadonlyMap<string, Existing> }
+  | { readonly kind: "drifted" | "refused"; readonly note: string };
+
+async function checkEveryAdSetInOrder(cfg: MetaAdsConfig, targets: readonly AdSetTarget[]): Promise<Checked> {
+  const existing = new Map<string, Existing>();
+  for (const target of targets) {
+    const drift = await adSetDrift(cfg, target);
+    if (drift !== null) return { kind: "drifted", note: drift };
+    const ads = await existingInAdSet(cfg, target.adSetId);
+    const added = target.keys.filter((key) => !ads.has(launchName(key))).length;
+    if (added > 0 && ads.size + added > LIMITS.metaAdsPerAdSet) {
+      return {
+        kind: "refused",
+        note: `ad set ${target.adSetId} has ${ads.size} ads; ${added} more goes over Meta's limit of ${LIMITS.metaAdsPerAdSet}`,
+      };
+    }
+    existing.set(target.adSetId, ads);
+  }
+  return { kind: "clear", existing };
+}
+
+type Videos =
+  | { readonly kind: "ready"; readonly ids: ReadonlyMap<string, string> }
+  | { readonly kind: "waiting" | "refused"; readonly note: string };
+
+async function placeEveryVideoInOrder(cfg: MetaAdsConfig, input: CreateAds, unplaced: readonly NewAd[]) {
+  const videos = new Map<string, AdVideo>();
+  for (const { media } of unplaced) if (media.kind === "video") videos.set(media.key, media);
+  const ids = new Map<string, string>();
+  for (const media of videos.values()) {
+    const placed = await guarded(() => placeVideo(cfg, { media, onUploaded: input.onVideo }));
+    if (placed.kind === "failed") return { kind: "refused", note: placed.note } satisfies Videos;
+    const state = placed.value;
+    if (state.kind === "processing") {
+      return { kind: "waiting", note: `Meta is still processing video ${state.videoId}` } satisfies Videos;
+    }
+    if (state.kind === "broken") {
+      const note = `Meta could not use video ${state.videoId} (${state.status}); export it again and re-upload it`;
+      return { kind: "refused", note } satisfies Videos;
+    }
+    ids.set(media.key, state.videoId);
+  }
+  return { kind: "ready", ids } satisfies Videos;
 }
 
 type Stop = { readonly key: string; readonly note: string };
@@ -243,11 +326,15 @@ async function activateAllInOrder(ctx: Ctx, placed: readonly Placed[]) {
   return { live, failed: null };
 }
 
-export async function createAds(cfg: MetaAdsConfig, input: CreateAds): Promise<CreateAdsResult> {
+async function launch(cfg: MetaAdsConfig, input: CreateAds): Promise<CreateAdsResult> {
   if (cfg.pageId === null) return { kind: "refused", note: "no Facebook page is set for this client's ads" };
-  const drift = await adSetDrift(cfg, input);
-  if (drift !== null) return { kind: "drifted", note: drift };
-  const ctx: Ctx = { cfg, input, pageId: cfg.pageId, existing: await existingInAdSet(cfg, input.adSetId) };
+  const checked = await checkEveryAdSetInOrder(cfg, targetsOf(input.ads));
+  if (checked.kind !== "clear") return checked;
+  const { existing } = checked;
+  const unplaced = input.ads.filter((ad) => existing.get(ad.adSetId)?.has(launchName(ad.key)) !== true);
+  const videos = await placeEveryVideoInOrder(cfg, input, unplaced);
+  if (videos.kind !== "ready") return videos;
+  const ctx: Ctx = { cfg, input, pageId: cfg.pageId, existing, videos: videos.ids, hashes: new Map() };
   const created = await placeAllPausedInOrder(ctx);
   if (created.failed !== null) {
     const live = created.placed.filter((entry) => entry.active).map((entry) => entry.ad);
@@ -256,7 +343,7 @@ export async function createAds(cfg: MetaAdsConfig, input: CreateAds): Promise<C
   }
   const activated = await activateAllInOrder(ctx, created.placed);
   cfg.http.logger.info("meta ads launched", {
-    adSetId: input.adSetId,
+    adSets: checked.existing.size,
     requested: input.ads.length,
     live: activated.live.length,
   });
@@ -269,4 +356,14 @@ export async function createAds(cfg: MetaAdsConfig, input: CreateAds): Promise<C
     live: activated.live,
     paused: created.placed.filter((entry) => !liveKeys.has(entry.ad.key)).map((entry) => entry.ad),
   };
+}
+
+export async function createAds(cfg: MetaAdsConfig, input: CreateAds): Promise<CreateAdsResult> {
+  try {
+    return await launch(cfg, input);
+  } catch (error) {
+    const refusal = refusalOf(error);
+    if (refusal.kind !== "throttled") throw error;
+    return { kind: "waiting", note: `Meta asked to slow down. ${refusal.note}` };
+  }
 }

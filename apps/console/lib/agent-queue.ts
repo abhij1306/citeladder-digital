@@ -105,7 +105,7 @@ export function queueCreativeBrief(queue: RunQueue, clientId: string): Promise<Q
 }
 
 export type WaitedJob = {
-  readonly queue: typeof AD_QUEUE | typeof ENGINE_WRITE_QUEUE;
+  readonly queue: typeof AD_QUEUE | typeof ENGINE_WRITE_QUEUE | typeof CONNECTION_QUEUE;
   readonly name: string;
   readonly data: unknown;
   readonly jobId: string;

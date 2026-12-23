@@ -53,17 +53,28 @@ export function formText(form: FormData, name: string): string {
   return typeof value === "string" ? value : "";
 }
 
+function base64File(maxBytes: number) {
+  return z
+    .string()
+    .min(4)
+    .regex(/^[A-Za-z0-9+/]+={0,2}$/)
+    .refine((data) => data.length % 4 === 0)
+    .refine((data) => base64Bytes(data) > 0 && base64Bytes(data) <= maxBytes);
+}
+
+export const coverSchema = z
+  .object({ content_type: z.enum(["image/jpeg", "image/png"]), data: base64File(LIMITS.adCoverBytes) })
+  .strict();
+
 export const uploadSchema = z
   .object({
     content_type: z.string().refine((value): value is AssetContentType => assetExtension(value) !== null),
-    data: z
-      .string()
-      .min(4)
-      .regex(/^[A-Za-z0-9+/]+={0,2}$/)
-      .refine((data) => data.length % 4 === 0)
-      .refine((data) => base64Bytes(data) > 0 && base64Bytes(data) <= LIMITS.adAssetBytes),
+    data: base64File(LIMITS.adAssetBytes),
+    file_name: z.string().trim().min(1).max(LIMITS.adFileNameChars),
+    cover: coverSchema.nullable(),
   })
-  .strict();
+  .strict()
+  .refine((upload) => upload.cover === null || upload.content_type.startsWith("video/"), { path: ["cover"] });
 
 export const generateSchema = z
   .object({
