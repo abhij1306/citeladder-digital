@@ -120,20 +120,20 @@ const CYCLE_SHARE: ReadonlyMap<number, number> = new Map([
 const QUALIFIED_STAGES: readonly LeadStage[] = ["won", "opportunity", "qualified", "won", "lost"];
 const OPEN_STAGES: readonly LeadStage[] = ["contacted", "lost", "contacted", "new"];
 
-function daysFrom(from: string, to: string): Day[] {
-  return Array.from({ length: daysInSpan({ from, to }) }, (_, offset) => {
-    const date = addDays(from, offset);
+function daysOf(span: { readonly from: string; readonly to: string }): Day[] {
+  return Array.from({ length: daysInSpan(span) }, (_, offset) => {
+    const date = addDays(span.from, offset);
     const sinceStart = (Date.parse(date) - Date.parse(CYCLE_START)) / (24 * HOUR_MS);
     const cycle = Math.floor(sinceStart / CYCLE_DAYS);
     return { date, cycle, position: sinceStart - cycle * CYCLE_DAYS };
   });
 }
 
-function spread(total: number, step: number, steps: number): number {
+function spread({ total, step, steps }: { readonly total: number; readonly step: number; readonly steps: number }) {
   return Math.floor(((step + 1) * total) / steps) - Math.floor((step * total) / steps);
 }
 
-function inCycle(total: number, cycle: number): number {
+function inCycle({ total, cycle }: { readonly total: number; readonly cycle: number }): number {
   return Math.round(total * (CYCLE_SHARE.get(cycle) ?? 1));
 }
 
@@ -145,13 +145,13 @@ function outcome(input: { readonly qualified: boolean; readonly order: number; r
 }
 
 function leadsOf(source: Source, day: Day): Lead[] {
-  const total = inCycle(source.leads, day.cycle);
+  const total = inCycle({ total: source.leads, cycle: day.cycle });
   const newest = day.cycle === NEWEST_CYCLE;
-  const due = Math.round(inCycle(source.qualified, day.cycle) * (newest ? NEWEST_QUALIFIED_SHARE : 1));
+  const due = Math.round(inCycle({ total: source.qualified, cycle: day.cycle }) * (newest ? NEWEST_QUALIFIED_SHARE : 1));
   const first = Math.floor((day.position * total) / CYCLE_DAYS);
-  return Array.from({ length: spread(total, day.position, CYCLE_DAYS) }, (_, index) => {
+  return Array.from({ length: spread({ total, step: day.position, steps: CYCLE_DAYS }) }, (_, index) => {
     const order = first + index;
-    const qualified = spread(due, order, total) === 1;
+    const qualified = spread({ total: due, step: order, steps: total }) === 1;
     const qualifiedOrder = Math.floor((order * due) / total);
     const stage = outcome({ qualified, order: qualified ? qualifiedOrder : order, newest });
     const createdAt = new Date(Date.parse(`${day.date}T10:00:00+05:30`) + (order % 9) * HOUR_MS);
@@ -172,7 +172,8 @@ function leadsOf(source: Source, day: Day): Lead[] {
 }
 
 function adDay(ad: Ad, day: Day): CleanTables["adDaily"]["$inferInsert"] {
-  const claimed = spread(inCycle(ad.claimed, day.cycle), day.position, CYCLE_DAYS);
+  const total = inCycle({ total: ad.claimed, cycle: day.cycle });
+  const claimed = spread({ total, step: day.position, steps: CYCLE_DAYS });
   return {
     platform: ad.platform,
     campaignId: ad.campaignId,
@@ -223,7 +224,7 @@ async function seedConnections(db: Database, clientId: string): Promise<void> {
 
 export async function seedDemoLeads(db: Database, clientId: string): Promise<{ readonly leads: number }> {
   const tables = cleanTablesFor(clientId);
-  const days = daysFrom(FIRST_DAY, LAST_DAY);
+  const days = daysOf({ from: FIRST_DAY, to: LAST_DAY });
   const ads = SOURCES.flatMap((source) => (source.ad === null ? [] : [source.ad]));
   await seedConnections(db, clientId);
   return db.transaction(async (tx) => {
