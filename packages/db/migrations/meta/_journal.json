@@ -113,6 +113,13 @@
       "when": 1798041374878,
       "tag": "0015_business_model",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1798042197121,
+      "tag": "0016_direct_sources",
+      "breakpoints": true
     }
   ]
 }
