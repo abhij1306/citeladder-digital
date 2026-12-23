@@ -4,6 +4,7 @@ import {
   normalizeAccount,
   parseServiceAccountKey,
   SECRET_PREFIXES,
+  SHOPIFY_WEBHOOK_SECRET_PREFIX,
   type DirectSource,
   type Logger,
 } from "@citeladder/core";
@@ -126,6 +127,8 @@ export async function loadAccess(
     if (value === null) throw missing();
     return value;
   };
+  const shopifyAppSecret = () =>
+    read(SECRET_PREFIXES.shopifyClientSecret).catch(() => read(SHOPIFY_WEBHOOK_SECRET_PREFIX));
   const account = normalizeAccount(row.source, row.account);
   if (account === null) throw new SourceAccessError(`${row.account} is not a ${SOURCE_NAMES[row.source]} account`);
   const appId = () => {
@@ -139,7 +142,7 @@ export async function loadAccess(
         shop: account,
         login:
           row.auth === "app"
-            ? { kind: "app", clientId: appId(), clientSecret: await read(SECRET_PREFIXES.shopifyClientSecret) }
+            ? { kind: "app", clientId: appId(), clientSecret: await shopifyAppSecret() }
             : { kind: "token", token: await read(SECRET_PREFIXES.shopifyToken) },
       };
     case "facebook_marketing":

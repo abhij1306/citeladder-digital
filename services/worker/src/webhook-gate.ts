@@ -1,7 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { Fetch } from "@citeladder/adapters/kit";
-import { LIMITS, SECRET_PREFIXES, type Logger, clientEnvName } from "@citeladder/core";
+import { LIMITS, SECRET_PREFIXES, SHOPIFY_WEBHOOK_SECRET_PREFIX, type Logger, clientEnvName } from "@citeladder/core";
 
 export const SHOPIFY_HMAC_HEADER = "x-shopify-hmac-sha256";
 
@@ -23,12 +23,13 @@ type Verdict =
   | { readonly kind: "reject"; readonly status: 401 | 404 | 413; readonly reason: string; readonly client?: string };
 
 export function shopifySecretName(clientSlug: string): string {
-  return clientEnvName({ prefix: "SHOPIFY_CLIENT_SECRET", clientSlug });
+  return clientEnvName({ prefix: SHOPIFY_WEBHOOK_SECRET_PREFIX, clientSlug });
 }
 
 async function signingSecret(deps: WebhookGateDeps, clientSlug: string): Promise<string | null> {
   const own = await deps.secret(shopifySecretName(clientSlug));
-  return own ?? deps.secret(clientEnvName({ prefix: SECRET_PREFIXES.shopifyClientSecret, clientSlug }));
+  if (own !== null && own !== "") return own;
+  return deps.secret(clientEnvName({ prefix: SECRET_PREFIXES.shopifyClientSecret, clientSlug }));
 }
 
 export function shopifyHmacValid(input: { readonly body: Buffer; readonly header: string; readonly secret: string }) {

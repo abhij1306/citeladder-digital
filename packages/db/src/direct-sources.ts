@@ -163,7 +163,7 @@ export function saveDirectSource(
       const name = clientEnvName({ prefix, clientSlug: clientId });
       await putSecret(tx, { box: input.box, name, value, actor, overwrite: "any" });
     }
-    const kept = new Set<string>(parts.map((part) => part.prefix));
+    const kept = new Set<string>([...parts.map((part) => part.prefix), SECRET_PREFIXES.shopifyClientSecret]);
     for (const prefix of SOURCE_SECRET_PREFIXES[source].filter((entry) => !kept.has(entry))) {
       await deleteSecret(tx, { name: clientEnvName({ prefix, clientSlug: clientId }), actor });
     }

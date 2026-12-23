@@ -5,6 +5,7 @@ import { z } from "zod";
 import { sourceBasesFromEnv } from "./access.ts";
 import { dayPull, newestWindow, planDays } from "./days.ts";
 import { hideSecrets, SourceTooLargeError, type SourceHttp } from "./http.ts";
+import { metaClient, metaStreams } from "./meta.ts";
 import { planChanges, shopifyClient, shopifyStreams } from "./shopify.ts";
 
 const NOW = new Date("2026-12-04T06:30:00Z");
@@ -140,6 +141,66 @@ describe("Shopify changes", () => {
       line_items: lines.map((entry) => expect.objectContaining({ id: entry.id })),
     });
     expect(slept[0]).toBe(4_000);
+  });
+});
+
+describe("Meta campaigns that are not in the list", () => {
+  const insight = {
+    campaign_id: "77",
+    campaign_name: "Diwali",
+    adset_id: "8",
+    ad_id: "9",
+    date_start: "2026-12-03",
+    date_stop: "2026-12-03",
+    spend: "10.50",
+  };
+  const streamsWith = (campaign: () => Response) => {
+    const asked: string[] = [];
+    const http: SourceHttp = {
+      fetch: (url) => {
+        const { pathname } = new URL(url);
+        asked.push(pathname);
+        if (pathname.endsWith("/insights")) return Promise.resolve(Response.json({ data: [insight] }));
+        if (!pathname.endsWith("/campaigns")) return Promise.resolve(campaign());
+        return Promise.resolve(Response.json({ data: [{ id: "77", name: "Diwali", effective_status: "ACTIVE" }] }));
+      },
+      retry: { attempts: 1, baseDelayMs: 1, sleep: () => Promise.resolve() },
+      logger: createLogger("test", () => undefined),
+      timeoutMs: 5_000,
+    };
+    const client = metaClient(
+      { source: "facebook_marketing", accountId: "1", token: "EAAB-token" },
+      { http, bases: sourceBasesFromEnv({ META_GRAPH_BASE_URL: "http://meta.test/v27.0" }) },
+    );
+    const streams = metaStreams(client, { accountId: "1", today: "2026-12-04" });
+    const named = (name: string) => {
+      const stream = streams.find((entry) => entry.name === name);
+      if (stream === undefined) throw new Error(`no ${name} stream`);
+      return stream;
+    };
+    return { asked, campaigns: named("campaigns"), insights: named("ads_insights") };
+  };
+  const refusal = (error: { readonly code: number; readonly error_subcode?: number }, status: number) => () =>
+    Response.json({ error: { message: "refused", ...error } }, { status });
+
+  it("marks a campaign as deleted only when Meta says that it does not exist", async () => {
+    const { insights } = streamsWith(refusal({ code: 100, error_subcode: 33 }, 400));
+    const page = await insights.page(insights.begin(null));
+    expect(page.pulled[0]?.records[0]?.data).toMatchObject({ name: "Diwali", effective_status: "DELETED" });
+  });
+
+  it("stops the load on a temporary error instead of ending the campaign", async () => {
+    const { insights } = streamsWith(refusal({ code: 2 }, 500));
+    await expect(insights.page(insights.begin(null))).rejects.toThrow();
+  });
+
+  it("does not read listed campaigns again when a later part continues the load", async () => {
+    const first = streamsWith(refusal({ code: 2 }, 500));
+    const listed = await first.campaigns.page(first.campaigns.begin(null));
+    const later = streamsWith(refusal({ code: 2 }, 500));
+    later.campaigns.resume(listed.state);
+    await later.insights.page(later.insights.begin(null));
+    expect(later.asked).toEqual(["/v27.0/act_1/insights"]);
   });
 });
 

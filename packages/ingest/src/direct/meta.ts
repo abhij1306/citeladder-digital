@@ -6,10 +6,11 @@ import {
   hideSecrets,
   SourceAccessError,
   SourceBusyError,
+  SourceMissingError,
   SourceTooLargeError,
   type SourceHttp,
 } from "./http.ts";
-import { definePull, smaller, type PulledRecords, type StreamPull } from "./stream.ts";
+import { definePull, smaller, type StreamPull } from "./stream.ts";
 
 const PLATFORM = "Meta";
 const MINUTE_MS = 60_000;
@@ -18,6 +19,8 @@ const BUSY_CODES = new Set([4, 17, 32, 613]);
 const BUSY_RANGE = { from: 80_000, to: 80_014 } as const;
 const ACCESS_CODES = new Set([10, 102, 190]);
 const PERMISSION_RANGE = { from: 200, to: 299 } as const;
+const MISSING_CODE = 100;
+const MISSING_SUBCODE = 33;
 const TOO_MUCH_SUBCODE = 1_487_534;
 const TOO_MUCH_TEXT = /reduce the amount of data/i;
 const INSIGHT_DAYS = 14;
@@ -90,6 +93,7 @@ export function metaClient(
       if (ACCESS_CODES.has(code) || within(code, PERMISSION_RANGE) || answer.status === 401) {
         throw new SourceAccessError(`Meta refused access: ${reason}`);
       }
+      if (code === MISSING_CODE && subcode === MISSING_SUBCODE) throw new SourceMissingError(reason);
       throw new Error(`Meta refused the request: ${reason}`);
     },
   };
@@ -155,38 +159,30 @@ function nextOf(page: { readonly paging?: z.infer<typeof paging> }): string | nu
 }
 
 const listState = z.object({ after: z.string().nullable(), size: z.number().int().positive() });
+type ListState = z.infer<typeof listState>;
+const campaignListState = listState.extend({ listed: z.array(z.string()).default([]) });
+const firstPage = (): ListState => ({ after: null, size: ENTITY_PAGE });
 
-function listPull<T>(input: {
-  readonly name: string;
+type ListInput<T> = {
   readonly client: MetaClient;
   readonly path: string;
   readonly query: Readonly<Record<string, string>>;
   readonly row: z.ZodType<T>;
-  readonly records: (rows: readonly T[]) => readonly PulledRecords[];
-}): StreamPull {
-  return definePull({
-    name: input.name,
-    state: listState,
-    begin: () => ({ after: null, size: ENTITY_PAGE }),
-    page: async (state) => {
-      try {
-        const { data } = await input.client.get({
-          path: input.path,
-          query: {
-            ...input.query,
-            limit: String(state.size),
-            ...(state.after === null ? {} : { after: state.after }),
-          },
-          schema: listOf(input.row),
-        });
-        const after = nextOf(data);
-        return { pulled: input.records(data.data), state: { ...state, after }, done: after === null };
-      } catch (error) {
-        if (!(error instanceof SourceTooLargeError) || state.size === 1) throw error;
-        return { pulled: [], state: { ...state, size: smaller(state.size) }, done: false };
-      }
-    },
-  });
+};
+
+async function listPage<T>(input: ListInput<T>, { after, size }: ListState) {
+  try {
+    const { data } = await input.client.get({
+      path: input.path,
+      query: { ...input.query, limit: String(size), ...(after === null ? {} : { after }) },
+      schema: listOf(input.row),
+    });
+    const next = nextOf(data);
+    return { rows: data.data, state: { after: next, size }, done: next === null };
+  } catch (error) {
+    if (!(error instanceof SourceTooLargeError) || size === 1) throw error;
+    return { rows: [], state: { after, size: smaller(size) }, done: false };
+  }
 }
 
 function latest<T extends { readonly id: string }>(rows: readonly T[]) {
@@ -202,7 +198,7 @@ async function campaignById(client: MetaClient, row: z.infer<typeof insightSchem
     const path = `/${row.campaign_id}`;
     return (await client.get({ path, query: { fields: CAMPAIGN_FIELDS }, schema: campaignSchema })).data;
   } catch (error) {
-    if (error instanceof SourceBusyError || error instanceof SourceAccessError) throw error;
+    if (!(error instanceof SourceMissingError)) throw error;
     const { campaign_id: id, campaign_name: name } = row;
     return { id, name, objective: null, effective_status: "DELETED", daily_budget: null };
   }
@@ -221,39 +217,57 @@ export function metaStreams(
     for (const id of missing.keys()) known.add(id);
     return found;
   };
+  const campaignList: ListInput<Campaign> = {
+    client,
+    path: edge("campaigns"),
+    query: { fields: CAMPAIGN_FIELDS, effective_status: JSON.stringify(CAMPAIGN_STATUSES) },
+    row: campaignSchema,
+  };
+  const adList: ListInput<z.infer<typeof adSchema>> = {
+    client,
+    path: edge("ads"),
+    query: {
+      fields: "id,campaign_id,adset_id,name,effective_status,creative{id,name,object_type,url_tags,thumbnail_url}",
+      effective_status: JSON.stringify(AD_STATUSES),
+    },
+    row: adSchema,
+  };
   return [
-    listPull({
+    definePull({
       name: "campaigns",
-      client,
-      path: edge("campaigns"),
-      query: {
-        fields: CAMPAIGN_FIELDS,
-        effective_status: JSON.stringify(CAMPAIGN_STATUSES),
+      state: campaignListState,
+      begin: () => ({ ...firstPage(), listed: [] }),
+      resume: ({ listed }) => {
+        for (const campaignId of listed) known.add(campaignId);
       },
-      row: campaignSchema,
-      records: (rows) => {
-        for (const row of rows) known.add(row.id);
-        return [{ stream: "campaigns", records: latest(rows) }];
+      page: async ({ listed, ...at }) => {
+        const { rows, state, done } = await listPage(campaignList, at);
+        const found = rows.map((row) => row.id);
+        for (const campaignId of found) known.add(campaignId);
+        return {
+          pulled: [{ stream: "campaigns", records: latest(rows) }],
+          state: { ...state, listed: [...listed, ...found] },
+          done,
+        };
       },
     }),
-    listPull({
+    definePull({
       name: "ads",
-      client,
-      path: edge("ads"),
-      query: {
-        fields: "id,campaign_id,adset_id,name,effective_status,creative{id,name,object_type,url_tags,thumbnail_url}",
-        effective_status: JSON.stringify(AD_STATUSES),
+      state: listState,
+      begin: firstPage,
+      page: async (at) => {
+        const { rows, state, done } = await listPage(adList, at);
+        const creatives = rows.flatMap((ad) => (ad.creative === null ? [] : [ad.creative]));
+        const ads = rows.map((ad) => ({ ...ad, creative: ad.creative === null ? null : { id: ad.creative.id } }));
+        return {
+          pulled: [
+            { stream: "ad_creatives", records: latest(creatives) },
+            { stream: "ads", records: latest(ads) },
+          ],
+          state,
+          done,
+        };
       },
-      row: adSchema,
-      records: (rows) => [
-        { stream: "ad_creatives", records: latest(rows.flatMap((ad) => (ad.creative === null ? [] : [ad.creative]))) },
-        {
-          stream: "ads",
-          records: latest(
-            rows.map((ad) => ({ ...ad, creative: ad.creative === null ? null : { id: ad.creative.id } })),
-          ),
-        },
-      ],
     }),
     dayPull({
       name: "ads_insights",

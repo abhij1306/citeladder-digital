@@ -151,6 +151,7 @@ export async function pullSource(
   if (deps.direct === null || row === null || refusal !== null) return { skipped: refusal ?? "not connected" };
   const refresh = (after: string) => deps.enqueue("refresh", { clientId, after, rematchAll: false });
   let saved = 0;
+  const refreshSaved = () => (saved > 0 ? refresh([run.id, "partial", randomUUID()].join("-")) : Promise.resolve());
   const { access } = deps.direct;
   try {
     const outcome = await pullDirectSource(access, {
@@ -162,7 +163,10 @@ export async function pullSource(
         saved += added;
       },
     });
-    if (outcome.kind === "skipped") return { skipped: outcome.reason };
+    if (outcome.kind === "skipped") {
+      await refreshSaved();
+      return { skipped: outcome.reason };
+    }
     if (outcome.added > 0 || run.retried) await refresh(run.id);
     saved = 0;
     if (outcome.kind === "done") {
@@ -175,7 +179,7 @@ export async function pullSource(
     await deps.followUp(pullFollowUp({ ...job, part: job.part + 1 }, outcome.waitMs));
     return { added: outcome.added, next: job.part + 1 };
   } catch (error) {
-    if (saved > 0) await refresh([run.id, "partial", randomUUID()].join("-"));
+    await refreshSaved();
     const refused = error instanceof SourceAccessError;
     if (refused || run.retried) await recordState(deps, row, { error: describeError(error), syncedAt: null });
     throw refused ? new UnrecoverableError(describeError(error)) : error;

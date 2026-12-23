@@ -86,6 +86,7 @@ async function pullStream(
   const { lease, stream, runId, deadline } = input;
   const cursor = await loadCursor(deps.db, { ...lease, stream: stream.name });
   const resumed = cursor !== null && cursor.runId === runId;
+  if (resumed) stream.resume(cursor.state);
   if (resumed && cursor.done) return true;
   let state = resumed ? cursor.state : stream.begin(cursor?.state ?? null);
   while (Date.now() < deadline) {

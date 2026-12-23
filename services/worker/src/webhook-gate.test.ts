@@ -75,6 +75,11 @@ describe("shopify webhook gate", () => {
     expect((await post({})).status).toBe(200);
     secrets = new Map([
       [connected, SECRET],
+      [shopifySecretName("demo_home_textiles"), ""],
+    ]);
+    expect((await post({})).status).toBe(200);
+    secrets = new Map([
+      [connected, SECRET],
       [shopifySecretName("demo_home_textiles"), "another-secret"],
     ]);
     expect((await post({})).status).toBe(401);

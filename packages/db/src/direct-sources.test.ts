@@ -116,6 +116,7 @@ describe.skipIf(adminUrl === undefined)("directly connected accounts", () => {
     await releaseLease(database.db, { ...ref(), holder: "c" }, { kind: "more", note: null, waitMs: 0 });
     const run = await lease("old");
     await save(tokenLogin("acme.myshopify.com"));
+    expect(await stored()).toEqual(["SHOPIFY_ADMIN_TOKEN", "SHOPIFY_DIRECT_CLIENT_SECRET"]);
     expect(await holdsLease(database.db, { ...ref(), holder: "old" })).toBe(false);
     expect(await releaseLease(database.db, { ...ref(), holder: "old" }, { kind: "more", note: null, waitMs: 0 })).toBe(
       false,

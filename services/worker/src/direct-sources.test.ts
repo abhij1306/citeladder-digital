@@ -1,10 +1,19 @@
 import { generateKeyPairSync } from "node:crypto";
-import { createLogger, directCredentialsSchema, type DirectSource } from "@citeladder/core";
+import {
+  clientEnvName,
+  createLogger,
+  directCredentialsSchema,
+  SECRET_PREFIXES,
+  SHOPIFY_WEBHOOK_SECRET_PREFIX,
+  type DirectSource,
+} from "@citeladder/core";
 import {
   cleanObject,
   createClient,
+  deleteSecret,
   directSource,
   loadSecrets,
+  putSecret,
   removeDirectSource,
   saveDirectSource,
   schema,
@@ -389,6 +398,51 @@ describe.skipIf(adminUrl === undefined)("accounts connected in the Console", () 
     await expect(pull(failing, { clientId, source: "shopify", id: "partial" })).rejects.toThrow(UnrecoverableError);
     expect(await countRaw(database.db, clientId, { source: "shopify", stream: "products" })).toBeGreaterThan(0);
     expect(refreshed).toEqual(["refresh"]);
+  });
+
+  it("shows the pages it saved when the account is disconnected during the load", async () => {
+    const clientId = await newClient("unplugged");
+    await connect(clientId, SHOPIFY);
+    const worker = deps({ inline: false });
+    await test(worker, { clientId, source: "shopify" });
+    const refreshed: string[] = [];
+    const app = createApp(store);
+    const unplugged: JobDeps = {
+      ...worker,
+      enqueue: (name) => {
+        refreshed.push(name);
+        return Promise.resolve();
+      },
+      direct: worker.direct && {
+        ...worker.direct,
+        access: {
+          ...worker.direct.access,
+          http: {
+            ...worker.direct.access.http,
+            fetch: async (url, init) => {
+              if (String(init?.body).includes("query Orders")) {
+                await removeDirectSource(database.db, { clientId, source: "shopify", actor: "admin@agency.test" });
+              }
+              return app.request(url, init);
+            },
+          },
+        },
+      },
+    };
+    await expect(pull(unplugged, { clientId, source: "shopify", id: "unplugged" })).resolves.toHaveProperty("skipped");
+    expect(await countRaw(database.db, clientId, { source: "shopify", stream: "products" })).toBeGreaterThan(0);
+    expect(refreshed).toEqual(["refresh"]);
+  });
+
+  it("still loads a Shopify app that was saved under the webhook secret's name", async () => {
+    const clientId = await newClient("earlier");
+    await connect(clientId, SHOPIFY);
+    const actor = "admin@agency.test";
+    const direct = clientEnvName({ prefix: SECRET_PREFIXES.shopifyClientSecret, clientSlug: clientId });
+    const name = clientEnvName({ prefix: SHOPIFY_WEBHOOK_SECRET_PREFIX, clientSlug: clientId });
+    await deleteSecret(database.db, { name: direct, actor });
+    await putSecret(database.db, { box, name, value: SHOPIFY.clientSecret, actor, overwrite: "any" });
+    await expect(test(deps({ inline: false }), { clientId, source: "shopify" })).resolves.toEqual({ test: "passed" });
   });
 
   it("keeps the spend and the name of a campaign deleted in Meta", async () => {

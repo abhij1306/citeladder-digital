@@ -151,6 +151,8 @@ export const directSettingsSchema = z.object({
 });
 export type DirectSettings = z.infer<typeof directSettingsSchema>;
 
+export const SHOPIFY_WEBHOOK_SECRET_PREFIX = "SHOPIFY_CLIENT_SECRET";
+
 export const SECRET_PREFIXES = {
   shopifyClientSecret: "SHOPIFY_DIRECT_CLIENT_SECRET",
   shopifyToken: "SHOPIFY_ADMIN_TOKEN",
