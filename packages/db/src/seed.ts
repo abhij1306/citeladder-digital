@@ -1,4 +1,4 @@
-import { DEMO_CLIENT_SLUG, LIMITS, SYSTEM_ACTOR } from "@citeladder/core";
+import { DEMO_CLIENT_SLUG, DEMO_LEAD_CLIENT_SLUG, LIMITS, SYSTEM_ACTOR, type BusinessModel } from "@citeladder/core";
 import { z } from "zod";
 import { ClientExistsError, createClient } from "./clients.ts";
 import type { Database } from "./connection.ts";
@@ -6,10 +6,14 @@ import { users } from "./schema.ts";
 
 export type SeedSettings = {
   readonly admin: { readonly email: string; readonly name: string };
-  readonly demoClient: { readonly slug: string; readonly name: string };
+  readonly demoClients: readonly DemoClientSeed[];
 };
+type DemoClientSeed = { readonly slug: string; readonly name: string; readonly businessModel: BusinessModel };
 
-const DEMO_CLIENT_NAME = "Demo Home Textiles";
+const DEMO_CLIENTS: readonly DemoClientSeed[] = [
+  { slug: DEMO_CLIENT_SLUG, name: "Demo Home Textiles", businessModel: "ecommerce" },
+  { slug: DEMO_LEAD_CLIENT_SLUG, name: "Demo Kitchen Studio", businessModel: "lead_gen" },
+];
 
 export const seedEnvSchema = z
   .object({
@@ -22,10 +26,10 @@ export const seedEnvSchema = z
   })
   .transform((env): SeedSettings => ({
     admin: { email: env.SEED_ADMIN_EMAIL, name: env.SEED_ADMIN_NAME },
-    demoClient: { slug: DEMO_CLIENT_SLUG, name: DEMO_CLIENT_NAME },
+    demoClients: DEMO_CLIENTS,
   }));
 
-export type SeedResult = { readonly adminCreated: boolean; readonly demoClientCreated: boolean };
+export type SeedResult = { readonly adminCreated: boolean; readonly demoClientsCreated: number };
 
 async function seedAdmin(db: Database, settings: SeedSettings): Promise<boolean> {
   const inserted = await db
@@ -36,7 +40,7 @@ async function seedAdmin(db: Database, settings: SeedSettings): Promise<boolean>
   return inserted.length > 0;
 }
 
-async function seedDemoClient(db: Database, client: SeedSettings["demoClient"]): Promise<boolean> {
+async function seedDemoClient(db: Database, client: DemoClientSeed): Promise<boolean> {
   try {
     await createClient(db, { client, actor: SYSTEM_ACTOR });
     return true;
@@ -47,9 +51,9 @@ async function seedDemoClient(db: Database, client: SeedSettings["demoClient"]):
 }
 
 export async function seed(db: Database, settings: SeedSettings): Promise<SeedResult> {
-  const [adminCreated, demoClientCreated] = await Promise.all([
+  const [adminCreated, demoClients] = await Promise.all([
     seedAdmin(db, settings),
-    seedDemoClient(db, settings.demoClient),
+    Promise.all(settings.demoClients.map((client) => seedDemoClient(db, client))),
   ]);
-  return { adminCreated, demoClientCreated };
+  return { adminCreated, demoClientsCreated: demoClients.filter(Boolean).length };
 }

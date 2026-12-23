@@ -1,5 +1,5 @@
 import type { FakeScript, FakeScriptSource } from "@citeladder/agent-runtime";
-import type { CheckKey } from "@citeladder/core";
+import { DEMO_CLIENT_SLUG, DEMO_LEAD_CLIENT_SLUG, type CheckKey } from "@citeladder/core";
 import { z } from "zod";
 import { installedChecks, loadCheck, type CheckDefinition, type Scenario } from "./catalog.ts";
 
@@ -18,6 +18,11 @@ export const DEMO_FINGERPRINTS: readonly string[] = [
   "incrementality_plan:test_plan:meta_ads",
 ];
 
+export const DEMO_LEAD_FINGERPRINTS: readonly string[] = [
+  "lead_truth:investigate:meta:120000001001",
+  "lead_truth:budget_shift:meta:120000001002>google:5000001001",
+];
+
 export type Catalog = ReadonlyMap<CheckKey, CheckDefinition>;
 
 export async function loadCatalog(): Promise<Catalog> {
@@ -27,7 +32,7 @@ export async function loadCatalog(): Promise<Catalog> {
 }
 
 const fingerprinted = z.object({ fingerprint: z.string() });
-const demoSet = new Set(DEMO_FINGERPRINTS);
+const demoSet = new Set([...DEMO_FINGERPRINTS, ...DEMO_LEAD_FINGERPRINTS]);
 
 function scenarioOf(check: CheckDefinition, kind: Scenario["kind"]): Scenario | undefined {
   return check.scenarios.find((scenario) => scenario.kind === kind);
@@ -45,11 +50,17 @@ function isDemoAction(action: Record<string, unknown>): boolean {
   return parsed.success && demoSet.has(parsed.data.fingerprint);
 }
 
-export function catalogFakeScripts(catalog: Catalog, isDemoClient: (clientId: string) => boolean): FakeScriptSource {
+export type DemoRun = { readonly clientId: string; readonly checkKey: CheckKey };
+
+export function isDemoRun({ clientId, checkKey }: DemoRun): boolean {
+  return clientId === DEMO_CLIENT_SLUG || (clientId === DEMO_LEAD_CLIENT_SLUG && checkKey === "lead_truth");
+}
+
+export function catalogFakeScripts(catalog: Catalog, isDemo: (run: DemoRun) => boolean): FakeScriptSource {
   return (input) => {
     const check = catalog.get(input.checkKey);
     if (check === undefined) return undefined;
-    const demo = isDemoClient(input.clientId);
+    const demo = isDemo(input);
     const scenario = scenarioOf(check, demo ? "positive" : "negative");
     if (scenario === undefined) return undefined;
     const script = scriptFrom(scenario, demo ? isDemoAction : () => false);

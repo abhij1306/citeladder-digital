@@ -6,12 +6,20 @@ import { createFakeRuntime, rulesTagger } from "@citeladder/agent-runtime";
 import {
   catalogFakeScripts,
   catalogSkillScripts,
+  isDemoRun,
   loadCatalog,
   loadSkillCatalog,
   MEASUREMENT_QUERIES_DIR,
   skillRows,
 } from "@citeladder/agents";
-import { createLogger, DEMO_CLIENT_SLUG, DEMO_DATA_END, inrPerUsdFromEnv, type AirbyteSource } from "@citeladder/core";
+import {
+  createLogger,
+  DEMO_CLIENT_SLUG,
+  DEMO_DATA_END,
+  DEMO_LEAD_CLIENT_SLUG,
+  inrPerUsdFromEnv,
+  type AirbyteSource,
+} from "@citeladder/core";
 import { connect, databaseUrlFromEnv, schema, syncSkills } from "@citeladder/db";
 import { createFixtureIngestor } from "@citeladder/ingest";
 import { listenMcp } from "@citeladder/mcp-host";
@@ -30,7 +38,8 @@ import type { AgentDeps } from "../agents/run.ts";
 import { NO_CRM_SOCIAL } from "../crm-social.ts";
 import { seedDemoCompetitors } from "../demo/competitors.ts";
 import { seedDemoCreators } from "../demo/creators.ts";
-import { seedDemoGoals } from "../demo/goals.ts";
+import { DEMO_GOALS, DEMO_LEAD_GOALS, seedDemoGoals } from "../demo/goals.ts";
+import { seedDemoLeads } from "../demo/leads.ts";
 import { seedDemoPlan } from "../demo/plan.ts";
 import { seedDemoMarketplaces } from "../demo/marketplaces.ts";
 import { seedDemoPageAudits } from "../demo/page-audits.ts";
@@ -123,7 +132,7 @@ async function localAgents(closers: Closers, mocksOrigin: string): Promise<Agent
   return {
     runtime: createFakeRuntime({
       secret: runSecret,
-      scripts: catalogFakeScripts(catalog, (clientId) => clientId === DEMO_CLIENT_SLUG),
+      scripts: catalogFakeScripts(catalog, isDemoRun),
       skillScripts: catalogSkillScripts(skills, (clientId) => clientId === DEMO_CLIENT_SLUG),
     }),
     catalog,
@@ -231,7 +240,7 @@ async function runDemoSkill(deps: JobDeps, runId: string) {
   logger.info("demo skill run finished", { clientId: DEMO_CLIENT_SLUG, ...counts });
 }
 
-function runSeedJobs(deps: JobDeps, names: readonly JobName[]): Promise<unknown> {
+function runSeedJobs(deps: JobDeps, names: readonly JobName[], clientId = DEMO_CLIENT_SLUG): Promise<unknown> {
   return names.reduce<Promise<unknown>>(
     (previous, name) =>
       previous
@@ -239,7 +248,7 @@ function runSeedJobs(deps: JobDeps, names: readonly JobName[]): Promise<unknown>
           runJob(DEMO_CLOCK_JOBS.has(name) ? { ...deps, now: () => DEMO_DATA_END } : deps, {
             name,
             id: `${name}-seed`,
-            payload: { clientId: DEMO_CLIENT_SLUG },
+            payload: { clientId },
             retried: false,
           }),
         )
@@ -277,7 +286,7 @@ async function seedDemo(deps: JobDeps) {
   const stores = { db, assets: assetStoreFromEnv(process.env, fetch) };
   const competitors = await seedDemoCompetitors(stores, { clientId: DEMO_CLIENT_SLUG, data: demoCompetitorData() });
   const creators = await seedDemoCreators(stores, { clientId: DEMO_CLIENT_SLUG, now: deps.now() });
-  const goals = await seedDemoGoals(db, DEMO_CLIENT_SLUG);
+  const goals = await seedDemoGoals(db, { clientId: DEMO_CLIENT_SLUG, goals: DEMO_GOALS });
   const plan = await seedDemoPlan(db, DEMO_CLIENT_SLUG);
   const pageTests = await seedDemoPageTests(db, DEMO_CLIENT_SLUG);
   const pageAudits = await seedDemoPageAudits(db, DEMO_CLIENT_SLUG);
@@ -293,6 +302,13 @@ async function seedDemo(deps: JobDeps) {
   });
 }
 
+async function seedLeadDemo(deps: JobDeps) {
+  const counts = await seedDemoLeads(db, DEMO_LEAD_CLIENT_SLUG);
+  await runSeedJobs(deps, CHECK_JOBS, DEMO_LEAD_CLIENT_SLUG);
+  const goals = await seedDemoGoals(db, { clientId: DEMO_LEAD_CLIENT_SLUG, goals: DEMO_LEAD_GOALS });
+  logger.info("lead generation demo client loaded", { clientId: DEMO_LEAD_CLIENT_SLUG, goals, ...counts });
+}
+
 const closers: Closers = [];
 try {
   const mocksOrigin = await listenMocks(closers);
@@ -303,6 +319,7 @@ try {
     await sweepDemo(deps);
   } else {
     await seedDemo(deps);
+    await seedLeadDemo(deps);
   }
 } catch (error) {
   logger.error("demo seed failed", { error: error instanceof Error ? error.message : String(error) });

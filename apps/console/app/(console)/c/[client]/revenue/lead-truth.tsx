@@ -26,6 +26,7 @@ import { UnmatchedLeads } from "@/components/unmatched-leads";
 import { database } from "@/lib/db";
 import { adDataNote, insightWindow } from "@/lib/insights";
 import { leadTruthView, type LeadTruthView } from "@/lib/leads";
+import { screenMeta } from "@/lib/screen-meta";
 
 function ClaimsTable({ view }: Readonly<{ view: LeadTruthView }>) {
   return (
@@ -95,11 +96,12 @@ export async function LeadTruth({ client, period }: LeadTruthProps) {
         <PageHeader
           title="Revenue truth"
           crumbs={[{ label: client.name, href: `/c/${client.id}` }, { label: "Insights" }]}
-          meta={
+          meta={screenMeta(
+            client,
             data.hasLeads
               ? `${window.label} · by the day each lead came in${adDataNote(adsThrough, window)}`
-              : undefined
-          }
+              : undefined,
+          )}
           actions={
             data.hasLeads ? <PeriodFilter path={`/c/${client.id}/revenue`} window={window} today={today} /> : undefined
           }
