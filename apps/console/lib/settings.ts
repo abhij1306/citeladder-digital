@@ -27,6 +27,7 @@ export const CHECK_INFO: Readonly<Record<CheckKey, CheckInfo>> = {
   competitor_ads: { name: "Competitor ads", reads: "Competitor ad library, creative results" },
   marketplace_ads: { name: "Marketplace ads", reads: "Amazon ads, search terms, fees, stock cover" },
   stock_cover: { name: "Stock cover", reads: "Shopify and marketplace stock, sales by channel" },
+  lead_truth: { name: "Lead truth", reads: "Ad platforms, the client's own lead records" },
 };
 
 export type ConnectionInfo = {

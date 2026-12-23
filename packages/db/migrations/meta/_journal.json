@@ -197,6 +197,13 @@
       "when": 1798049570340,
       "tag": "0027_runway_videos",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1798050452570,
+      "tag": "0028_lead_truth_check",
+      "breakpoints": true
     }
   ]
 }

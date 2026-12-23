@@ -22,6 +22,8 @@ const LOWER_IS_BETTER: ReadonlySet<string> = new Set([
   "open_feed_issues",
   "search_term_waste",
   "campaign_acos",
+  "campaign_cost_per_lead",
+  "lead_claim_ratio",
 ]);
 
 export type Judgement = {
@@ -112,6 +114,7 @@ export async function measureAction(deps: ActionDeps, ref: ActionRef): Promise<C
 
 const GUARDRAIL_QUERIES: ReadonlyMap<string, string> = new Map([
   ["cpa_paise", "campaign_cpa"],
+  ["cost_per_lead_paise", "campaign_cost_per_lead"],
   ["spend_paise", "campaign_spend"],
   ["spend", "campaign_spend"],
 ]);

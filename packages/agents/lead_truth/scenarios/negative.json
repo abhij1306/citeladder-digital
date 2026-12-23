@@ -1,0 +1,41 @@
+{
+  "kind": "negative",
+  "description": "Claims match the client's records within 10%, and the campaigns differ by less than twice in cost per qualified lead",
+  "as_of": "2026-12-01",
+  "fixture": [
+    "insert into campaigns (platform, campaign_id, name, status, daily_budget_paise) values ('meta', '120000001001', 'Kitchen lead form', 'ACTIVE', 250000), ('meta', '120000001002', 'Wardrobe landing page', 'ACTIVE', 150000), ('google', '5000001001', 'Search: modular kitchen', 'ENABLED', 100000)",
+    "insert into ad_daily (platform, campaign_id, ad_id, date, spend_paise, impressions, clicks, platform_orders, platform_revenue_paise, platform_leads) select 'meta', '120000001001', '120000001001-ad', date '2026-10-19' + g, 250000, 9000, 120, 0, 0, case when g <= 4 then 3 else 2 end from generate_series(1, 28) g",
+    "insert into ad_daily (platform, campaign_id, ad_id, date, spend_paise, impressions, clicks, platform_orders, platform_revenue_paise, platform_leads) select 'meta', '120000001002', '120000001002-ad', date '2026-10-19' + g, 150000, 6000, 70, 0, 0, case when g <= 3 then 2 else 1 end from generate_series(1, 28) g",
+    "insert into ad_daily (platform, campaign_id, ad_id, date, spend_paise, impressions, clicks, platform_orders, platform_revenue_paise) select 'google', '5000001001', '5000001001-ad', date '2026-10-19' + g, 100000, 1300, 60, case when g <= 22 then 1 else 0 end, 0 from generate_series(1, 28) g",
+    "insert into leads (record_source, lead_ref, created_at, stage, qualified) select 'csv', 'a-' || g, timestamptz '2026-10-20 06:00:00+00' + ((g - 1) % 28) * interval '1 day', case when g <= 14 then 'qualified' else 'contacted' end, g <= 14 from generate_series(1, 56) g",
+    "insert into lead_attribution (record_source, lead_ref, method, channel, platform, campaign_id, origin) select record_source, lead_ref, 'campaign_id', 'meta_ads', 'meta', '120000001001', 'other' from leads where lead_ref like 'a-%'",
+    "insert into leads (record_source, lead_ref, created_at, stage, qualified) select 'csv', 'b-' || g, timestamptz '2026-10-20 06:00:00+00' + ((g - 1) % 28) * interval '1 day', case when g <= 12 then 'qualified' else 'contacted' end, g <= 12 from generate_series(1, 30) g",
+    "insert into lead_attribution (record_source, lead_ref, method, channel, platform, campaign_id, origin) select record_source, lead_ref, 'campaign_id', 'meta_ads', 'meta', '120000001002', 'other' from leads where lead_ref like 'b-%'",
+    "insert into leads (record_source, lead_ref, created_at, stage, qualified) select 'csv', 'g-' || g, timestamptz '2026-10-20 06:00:00+00' + ((g - 1) % 28) * interval '1 day', case when g <= 12 then 'qualified' else 'contacted' end, g <= 12 from generate_series(1, 20) g",
+    "insert into lead_attribution (record_source, lead_ref, method, channel, platform, campaign_id, origin) select record_source, lead_ref, 'campaign_id', 'google_ads', 'google', '5000001001', 'other' from leads where lead_ref like 'g-%'"
+  ],
+  "calls": [
+    {
+      "server": "actions",
+      "tool": "actions.list_open",
+      "arguments": {
+        "check": "lead_truth"
+      },
+      "expect": {
+        "count": 0
+      }
+    },
+    {
+      "server": "warehouse",
+      "tool": "sql.query",
+      "arguments": {
+        "sql": "select platform || ':' || campaign_id as campaign, name, status, spend_paise, round(claimed_leads) as claimed_leads, leads, qualified, round(100 * (claimed_leads::numeric / nullif(leads, 0) - 1)) as claim_excess_pct, cost_per_lead_paise, cost_per_qualified_lead_paise from v_lead_campaigns(date '2026-12-01' - 14 - 28, date '2026-12-01' - 14, 'Asia/Kolkata') where platform in ('meta', 'google') and spend_paise > 0 order by spend_paise desc"
+      },
+      "expect": {
+        "row_count": 3
+      }
+    }
+  ],
+  "actions": [],
+  "expected_fingerprints": []
+}

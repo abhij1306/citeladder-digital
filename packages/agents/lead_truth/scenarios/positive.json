@@ -1,0 +1,187 @@
+{
+  "kind": "positive",
+  "description": "A Meta lead form claims 50% more leads than the client recorded, and a second Meta campaign pays three times as much per qualified lead as a Google campaign that is capped by its budget",
+  "as_of": "2026-12-01",
+  "fixture": [
+    "insert into campaigns (platform, campaign_id, name, status, daily_budget_paise) values ('meta', '120000001001', 'Kitchen lead form', 'ACTIVE', 250000), ('meta', '120000001002', 'Wardrobe landing page', 'ACTIVE', 150000), ('google', '5000001001', 'Search: modular kitchen', 'ENABLED', 100000)",
+    "insert into ad_daily (platform, campaign_id, ad_id, date, spend_paise, impressions, clicks, platform_orders, platform_revenue_paise, platform_leads) select 'meta', '120000001001', '120000001001-ad', date '2026-10-19' + g, 250000, 9000, 120, 0, 0, case when g <= 4 then 3 else 2 end from generate_series(1, 28) g",
+    "insert into ad_daily (platform, campaign_id, ad_id, date, spend_paise, impressions, clicks, platform_orders, platform_revenue_paise, platform_leads) select 'meta', '120000001002', '120000001002-ad', date '2026-10-19' + g, 150000, 6000, 70, 0, 0, case when g <= 3 then 2 else 1 end from generate_series(1, 28) g",
+    "insert into ad_daily (platform, campaign_id, ad_id, date, spend_paise, impressions, clicks, platform_orders, platform_revenue_paise) select 'google', '5000001001', '5000001001-ad', date '2026-10-19' + g, 100000, 1300, 60, case when g <= 22 then 1 else 0 end, 0 from generate_series(1, 28) g",
+    "insert into leads (record_source, lead_ref, created_at, stage, qualified) select 'csv', 'a-' || g, timestamptz '2026-10-20 06:00:00+00' + ((g - 1) % 28) * interval '1 day', case when g <= 14 then 'qualified' else 'contacted' end, g <= 14 from generate_series(1, 40) g",
+    "insert into lead_attribution (record_source, lead_ref, method, channel, platform, campaign_id, origin) select record_source, lead_ref, 'campaign_id', 'meta_ads', 'meta', '120000001001', 'other' from leads where lead_ref like 'a-%'",
+    "insert into leads (record_source, lead_ref, created_at, stage, qualified) select 'csv', 'b-' || g, timestamptz '2026-10-20 06:00:00+00' + ((g - 1) % 28) * interval '1 day', case when g <= 6 then 'qualified' else 'contacted' end, g <= 6 from generate_series(1, 30) g",
+    "insert into lead_attribution (record_source, lead_ref, method, channel, platform, campaign_id, origin) select record_source, lead_ref, 'campaign_id', 'meta_ads', 'meta', '120000001002', 'other' from leads where lead_ref like 'b-%'",
+    "insert into leads (record_source, lead_ref, created_at, stage, qualified) select 'csv', 'g-' || g, timestamptz '2026-10-20 06:00:00+00' + ((g - 1) % 28) * interval '1 day', case when g <= 12 then 'qualified' else 'contacted' end, g <= 12 from generate_series(1, 20) g",
+    "insert into lead_attribution (record_source, lead_ref, method, channel, platform, campaign_id, origin) select record_source, lead_ref, 'campaign_id', 'google_ads', 'google', '5000001001', 'other' from leads where lead_ref like 'g-%'"
+  ],
+  "calls": [
+    {
+      "server": "actions",
+      "tool": "actions.list_open",
+      "arguments": {
+        "check": "lead_truth"
+      },
+      "expect": {
+        "count": 0
+      }
+    },
+    {
+      "server": "warehouse",
+      "tool": "sql.query",
+      "arguments": {
+        "sql": "select platform || ':' || campaign_id as campaign, name, status, spend_paise, round(claimed_leads) as claimed_leads, leads, qualified, round(100 * (claimed_leads::numeric / nullif(leads, 0) - 1)) as claim_excess_pct, cost_per_lead_paise, cost_per_qualified_lead_paise from v_lead_campaigns(date '2026-12-01' - 14 - 28, date '2026-12-01' - 14, 'Asia/Kolkata') where platform in ('meta', 'google') and spend_paise > 0 order by spend_paise desc"
+      },
+      "expect": {
+        "row_count": 3
+      }
+    },
+    {
+      "server": "google_ads",
+      "tool": "google_ads.impression_share",
+      "arguments": {
+        "start_date": "2026-11-17",
+        "end_date": "2026-11-30",
+        "campaign_id": "5000001001"
+      }
+    }
+  ],
+  "actions": [
+    {
+      "title": "Find the leads Meta claims for Kitchen lead form",
+      "priority": "high",
+      "est_impact_paise_month": null,
+      "impact_kind": "protects_spend",
+      "confidence": "medium",
+      "finding": "Meta claims 60 leads for Kitchen lead form in 28 days; the client's records hold 40 matched to it (50% more claimed than recorded).",
+      "reasoning": [
+        "A lead that never reaches the client's records is paid for and never called.",
+        "Claims and records can also differ through duplicates, delays or leads entered without a source, so a person should look before anything changes."
+      ],
+      "evidence": [
+        {
+          "source": "sql",
+          "query": "select platform || ':' || campaign_id as campaign, name, status, spend_paise, round(claimed_leads) as claimed_leads, leads, qualified, round(100 * (claimed_leads::numeric / nullif(leads, 0) - 1)) as claim_excess_pct, cost_per_lead_paise, cost_per_qualified_lead_paise from v_lead_campaigns(date '2026-12-01' - 14 - 28, date '2026-12-01' - 14, 'Asia/Kolkata') where platform in ('meta', 'google') and spend_paise > 0 order by spend_paise desc",
+          "rows": 3,
+          "snapshot": [
+            {
+              "campaign": "meta:120000001001",
+              "name": "Kitchen lead form",
+              "status": "ACTIVE",
+              "spend_paise": "7000000",
+              "claimed_leads": 60,
+              "leads": "40",
+              "qualified": "14",
+              "claim_excess_pct": "50",
+              "cost_per_lead_paise": "175000",
+              "cost_per_qualified_lead_paise": "500000"
+            }
+          ]
+        }
+      ],
+      "proposal": {
+        "type": "investigate",
+        "executor": "none",
+        "brief": "Send a test lead through the Kitchen lead form and check that it reaches the CRM. Then compare the form's lead list with the CRM for the same dates, look for leads entered without a source and for duplicates, and check which conversions Meta counts as leads."
+      },
+      "measurement": {
+        "window_days": 28,
+        "metric": "claimed_per_recorded_lead",
+        "query_id": "lead_claim_ratio",
+        "params": {
+          "campaigns": ["meta:120000001001"]
+        }
+      },
+      "fingerprint": "lead_truth:investigate:meta:120000001001"
+    },
+    {
+      "title": "Move ₹9,000 from Wardrobe landing page to Search: modular kitchen",
+      "priority": "high",
+      "est_impact_paise_month": null,
+      "impact_kind": "revenue",
+      "confidence": "medium",
+      "finding": "A qualified lead costs ₹7,000 on Wardrobe landing page (6 qualified) and ₹2,333 on Search: modular kitchen (12 qualified), which loses 22% of impressions to budget.",
+      "reasoning": [
+        "Leads that qualify, not leads that arrive, decide where the next rupee earns more.",
+        "The Google campaign is capped by budget, so extra budget can be spent.",
+        "Cost per lead is measured because newer leads have not had time to qualify.",
+        "The amount is 20% of the source's monthly spend, small enough to reverse."
+      ],
+      "evidence": [
+        {
+          "source": "sql",
+          "query": "select platform || ':' || campaign_id as campaign, name, status, spend_paise, round(claimed_leads) as claimed_leads, leads, qualified, round(100 * (claimed_leads::numeric / nullif(leads, 0) - 1)) as claim_excess_pct, cost_per_lead_paise, cost_per_qualified_lead_paise from v_lead_campaigns(date '2026-12-01' - 14 - 28, date '2026-12-01' - 14, 'Asia/Kolkata') where platform in ('meta', 'google') and spend_paise > 0 order by spend_paise desc",
+          "rows": 3,
+          "snapshot": [
+            {
+              "campaign": "meta:120000001002",
+              "name": "Wardrobe landing page",
+              "status": "ACTIVE",
+              "spend_paise": "4200000",
+              "claimed_leads": 31,
+              "leads": "30",
+              "qualified": "6",
+              "claim_excess_pct": "3",
+              "cost_per_lead_paise": "140000",
+              "cost_per_qualified_lead_paise": "700000"
+            },
+            {
+              "campaign": "google:5000001001",
+              "name": "Search: modular kitchen",
+              "status": "ENABLED",
+              "spend_paise": "2800000",
+              "claimed_leads": 22,
+              "leads": "20",
+              "qualified": "12",
+              "claim_excess_pct": "10",
+              "cost_per_lead_paise": "140000",
+              "cost_per_qualified_lead_paise": "233333"
+            }
+          ]
+        },
+        {
+          "source": "google_ads",
+          "call": "google_ads.impression_share",
+          "result": {
+            "window": {
+              "start_date": "2026-11-17",
+              "end_date": "2026-11-30"
+            },
+            "campaigns": [
+              {
+                "campaign_id": "5000001001",
+                "lost_budget": 0.2179,
+                "days_measured": 14
+              }
+            ]
+          }
+        }
+      ],
+      "proposal": {
+        "type": "budget_shift",
+        "executor": "manual_google",
+        "from": "meta:120000001002",
+        "to": "google:5000001001",
+        "amount_paise_month": 900000
+      },
+      "measurement": {
+        "window_days": 28,
+        "metric": "cost_per_lead_paise",
+        "query_id": "campaign_cost_per_lead",
+        "params": {
+          "campaigns": ["meta:120000001002", "google:5000001001"]
+        },
+        "guardrail": {
+          "metric": "cost_per_lead_paise",
+          "campaign": "google:5000001001",
+          "op": ">",
+          "value": 210000
+        }
+      },
+      "fingerprint": "lead_truth:budget_shift:meta:120000001002>google:5000001001"
+    }
+  ],
+  "expected_fingerprints": [
+    "lead_truth:investigate:meta:120000001001",
+    "lead_truth:budget_shift:meta:120000001002>google:5000001001"
+  ]
+}

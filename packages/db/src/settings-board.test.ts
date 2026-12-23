@@ -1,4 +1,4 @@
-import { CHECK_KEYS } from "@citeladder/core";
+import { CHECKS_FOR } from "@citeladder/core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createClient } from "./clients.ts";
 import { actions, agentRuns } from "./schema.ts";
@@ -99,7 +99,7 @@ describe.skipIf(adminUrl === undefined)("connections and agents board", () => {
       since: daysAgo(30),
       todayFrom: new Date("2026-12-03T18:30:00Z"),
     });
-    expect(board.agents).toHaveLength(CHECK_KEYS.length);
+    expect(board.agents).toHaveLength(CHECKS_FOR.ecommerce.length);
     const revenue = board.agents.find((row) => row.checkKey === "revenue_truth");
     expect(revenue).toMatchObject({ enabled: true, scheduleCron: "0 6 * * 1", actions: 4, accepted: 2 });
     expect(revenue?.costUsdMicros).toBe(420_000);
