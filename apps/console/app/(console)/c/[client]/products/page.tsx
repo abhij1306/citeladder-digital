@@ -29,6 +29,7 @@ import { productsView, type ProductRowView, type ProductsView } from "@/lib/prod
 import { CostUpload } from "./cost-upload";
 import { RunSkillLink } from "@/components/run-skill-link";
 import { ChannelFilter } from "@/components/channel-filter";
+import { PeriodFilter } from "@/components/period-filter";
 import { channelScope } from "@/lib/channel-scope";
 import { ChannelProductsTable } from "@/components/channel-products";
 import {
@@ -185,10 +186,8 @@ export default async function ProductsPage({ params, searchParams }: Readonly<Pa
   const client = await requireClient(slug);
   const period = single(query["period"]);
   const channel = channelParam(single(query["channel"]));
-  const months = insightWindow(period, {
-    today: localDate(new Date(), client.timezone),
-    timeZone: client.timezone,
-  });
+  const today = localDate(new Date(), client.timezone);
+  const months = insightWindow(period, { today, timeZone: client.timezone });
   const scope = { clientId: client.id, timeZone: client.timezone, period: months.period };
   const [products, menu] = await Promise.all([
     loadProducts(scope, channel),
@@ -212,7 +211,14 @@ export default async function ProductsPage({ params, searchParams }: Readonly<Pa
           meta={meta === undefined ? undefined : `${meta}${sample}`}
           actions={
             <>
-              <RunSkillLink clientId={client.id} />
+              {products.kind === "marketplace" || products.hasProducts ? (
+                <PeriodFilter
+                  path={`/c/${client.id}/products`}
+                  window={months}
+                  today={today}
+                  query={{ channel: single(query["channel"]) }}
+                />
+              ) : null}
               {menu.channels.length > 1 ? (
                 <ChannelFilter
                   path={`/c/${client.id}/products`}
@@ -221,6 +227,7 @@ export default async function ProductsPage({ params, searchParams }: Readonly<Pa
                   period={period}
                 />
               ) : null}
+              <RunSkillLink clientId={client.id} />
               {products.hasProducts ? <CostUpload clientId={client.id} /> : null}
             </>
           }

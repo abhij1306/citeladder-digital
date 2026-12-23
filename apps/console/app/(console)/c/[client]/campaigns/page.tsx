@@ -5,12 +5,14 @@ import { Button, Card, EmptyState, PageFrame, PageHeader } from "@citeladder/ui"
 import type { Metadata } from "next";
 import Link from "next/link";
 import { engineLinks } from "@/lib/engine-links";
-import { boardView, monthWindow, weekWindow } from "@/lib/campaigns";
+import { boardView, weekWindow } from "@/lib/campaigns";
 import { requireClient } from "@/lib/clients";
+import { insightWindow } from "@/lib/insights";
 import { database } from "@/lib/db";
 import { single } from "@/lib/search-params";
 import { CampaignBoard } from "./campaign-board";
 import { NewCampaignMenu } from "./campaign-actions";
+import { PeriodFilter } from "@/components/period-filter";
 import { RunSkillLink } from "@/components/run-skill-link";
 
 export const metadata: Metadata = { title: "Campaigns" };
@@ -20,16 +22,16 @@ export default async function CampaignsPage({ params, searchParams }: Readonly<P
   const client = await requireClient(slug);
   const scope = { today: localDate(new Date(), client.timezone), timeZone: client.timezone };
   const week = weekWindow(single(query["week"]), scope);
-  const month = monthWindow(single(query["month"]), scope);
+  const month = insightWindow(single(query["period"]), scope);
   const links = engineLinks(process.env);
   const board = await campaignBoard(database(), {
     clientId: client.id,
     timeZone: client.timezone,
-    period: month.range,
+    period: month.period,
     week: week.range,
   });
   const view = boardView(board, { week: week.range, timeZone: client.timezone, links });
-  const weekHref = (from: string) => `?${new URLSearchParams({ week: from, month: month.range.from.slice(0, 7) })}`;
+  const weekHref = (from: string) => `?${new URLSearchParams({ week: from, period: month.param })}`;
   const empty = !board.hasHistory;
   return (
     <PageFrame
@@ -40,6 +42,14 @@ export default async function CampaignsPage({ params, searchParams }: Readonly<P
           meta={client.id === DEMO_CLIENT_SLUG ? "Sample data" : undefined}
           actions={
             <>
+              {empty ? null : (
+                <PeriodFilter
+                  path={`/c/${client.id}/campaigns`}
+                  window={month}
+                  today={scope.today}
+                  query={{ week: single(query["week"]) }}
+                />
+              )}
               <RunSkillLink clientId={client.id} />
               <NewCampaignMenu
                 links={{ email: links.listmonk === null ? null : newCampaignUrl(links.listmonk), social: links.postiz }}
