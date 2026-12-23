@@ -1,6 +1,8 @@
 import { createHash } from "node:crypto";
+import { createLogger, LIMITS } from "@citeladder/core";
 import { describe, expect, it } from "vitest";
-import { collect, loadScenarios, replayHttp } from "../kit/testing.ts";
+import { engineHttp } from "../kit/index.ts";
+import { collect, loadScenarios, NO_WAIT, replay, replayHttp } from "../kit/testing.ts";
 import { createSegment, twenty, twentyHttpFromEnv, updateConsent, type TwentyConfig } from "./adapter.ts";
 import { matches, segmentRule } from "./filters.ts";
 import { personRecordUrl, segmentViewUrl } from "./links.ts";
@@ -106,6 +108,30 @@ describe("Twenty adapter contract", () => {
     const records = await collect(twenty.pull(cfg, new Date()));
     expect(records.filter((record) => record.kind === "contact")).toHaveLength(4);
     expect(replay.unused()).toEqual([]);
+  });
+
+  it("fails instead of returning a partial list when people run past the page cap", async () => {
+    const fresh = scenario("pull_paged").filter((exchange) => !exchange.path.startsWith("/rest/people"));
+    const metadata = replay(BASE, fresh);
+    const cfg: TwentyConfig = {
+      http: engineHttp(
+        { engine: "twenty", baseUrl: BASE, headers: {} },
+        {
+          fetch: (input, init) =>
+            input.includes("/rest/people")
+              ? Promise.resolve(
+                  Response.json({ data: { people: [] }, pageInfo: { hasNextPage: true, endCursor: "next" } }),
+                )
+              : metadata.fetch(input, init),
+          logger: createLogger("adapter-test", () => undefined),
+          retry: NO_WAIT,
+        },
+      ),
+      contactKey: hashed,
+    };
+    await expect(collect(twenty.pull(cfg, new Date()))).rejects.toThrow(
+      `Twenty returned more than ${LIMITS.engineListPages} pages`,
+    );
   });
 
   it("creates the consent fields in a fresh workspace before reading people", async () => {

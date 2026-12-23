@@ -92,6 +92,7 @@ async function* cursorPages<T>(
     if (next === null) return;
     cursor = next;
   }
+  throw new Error(`Twenty returned more than ${LIMITS.engineListPages} pages`);
 }
 
 async function personObject(cfg: TwentyConfig): Promise<TwentyObject> {
