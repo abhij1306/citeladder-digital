@@ -55,6 +55,8 @@ export type EngineRequest<T> = {
   readonly path: string;
   readonly query?: readonly (readonly [string, string])[];
   readonly body?: unknown;
+  readonly form?: FormData;
+  readonly timeoutMs?: number;
   readonly idempotencyKey?: string;
   readonly once?: true;
   readonly mediaType?: string;
@@ -111,10 +113,11 @@ export async function requestJson<T>(http: EngineHttp, request: EngineRequest<T>
     method: request.method,
     headers: requestHeaders(http, request),
     ...(request.body === undefined ? {} : { body: JSON.stringify(request.body) }),
+    ...(request.form === undefined ? {} : { body: request.form }),
   };
   const started = Date.now();
   const timed: Fetch = (input, options) =>
-    http.fetch(input, { ...options, signal: AbortSignal.timeout(http.timeoutMs) });
+    http.fetch(input, { ...options, signal: AbortSignal.timeout(request.timeoutMs ?? http.timeoutMs) });
   const retry = request.once === true ? { ...http.retry, attempts: 1 } : http.retry;
   const response = await fetchWithRetry(timed, { url, init }, retry);
   const fields = { engine: http.engine, method: request.method, path: request.path, status: response.status };

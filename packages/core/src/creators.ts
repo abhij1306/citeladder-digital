@@ -33,8 +33,10 @@ export const DELIVERABLE_NAMES: Readonly<Record<DeliverableKind, string>> = {
   photo: "Photo",
 };
 
-export const CREATOR_HANDLE_PATTERN = /^[A-Za-z0-9._-]{1,64}$/;
-export const CREATOR_CODE_PATTERN = /^[A-Z0-9][A-Z0-9_-]{1,31}$/;
+export const CREATOR_HANDLE_PATTERN = new RegExp(`^[A-Za-z0-9._-]{1,${LIMITS.creatorHandleChars}}$`);
+export const CREATOR_CODE_PATTERN = new RegExp(
+  `^[A-Z0-9][A-Z0-9_-]{${LIMITS.creatorCodeCharsMin - 1},${LIMITS.creatorCodeCharsMax - 1}}$`,
+);
 
 export function normalCode(code: string): string {
   return code.trim().toUpperCase();
@@ -52,7 +54,9 @@ export const creatorContactSchema = z
     phone: z
       .string()
       .trim()
-      .regex(/^\+?\d[\d -]{5,18}\d$/)
+      .min(LIMITS.creatorPhoneCharsMin)
+      .max(LIMITS.creatorPhoneCharsMax)
+      .regex(/^\+?\d[\d -]*\d$/)
       .nullable(),
   })
   .strict()
@@ -99,6 +103,7 @@ export const bookingTermsSchema = z
   })
   .strict();
 export type BookingTerms = z.infer<typeof bookingTermsSchema>;
+export const bookingRequestSchema = bookingTermsSchema.extend({ creator_id: z.uuid() });
 
 export const newDeliverableSchema = z.object({ kind: z.enum(DELIVERABLE_KINDS), due_on: localDateSchema }).strict();
 export type NewDeliverable = z.infer<typeof newDeliverableSchema>;

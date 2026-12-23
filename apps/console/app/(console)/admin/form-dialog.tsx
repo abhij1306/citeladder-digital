@@ -32,6 +32,7 @@ export type FormDialogProps = {
   readonly url: string;
   readonly schema: z.ZodType;
   readonly fields: readonly FieldSpec[];
+  readonly next?: (values: FormData) => string;
 };
 
 type Errors = Readonly<Record<string, string>>;
@@ -68,7 +69,8 @@ function FormBody({ props, done }: Readonly<{ props: FormDialogProps; done: () =
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = event.currentTarget;
-    const parsed = props.schema.safeParse(Object.fromEntries(new FormData(form)));
+    const values = new FormData(form);
+    const parsed = props.schema.safeParse(Object.fromEntries(values));
     if (!parsed.success) {
       show(
         form,
@@ -86,6 +88,7 @@ function FormBody({ props, done }: Readonly<{ props: FormDialogProps; done: () =
     switch (result.kind) {
       case "ok":
         done();
+        if (props.next !== undefined) router.push(props.next(values));
         router.refresh();
         return;
       case "rejected": {

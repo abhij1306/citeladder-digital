@@ -1,4 +1,4 @@
-import { createLogger } from "@citeladder/core";
+import { createLogger, LIMITS } from "@citeladder/core";
 import { createApp } from "@citeladder/mocks-server";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -6,6 +6,7 @@ import { engineHttp, memoryLedger } from "../kit/index.ts";
 import { NO_WAIT } from "../kit/testing.ts";
 import type { MetaAdsConfig } from "./adapter.ts";
 import { createAds, launchName, type NewAd, type Progress } from "./create-ads.ts";
+import type { UploadedVideo } from "./media.ts";
 
 const BASE = "http://mocks.test/meta/v27.0";
 const ACCOUNT = "100000000001";
@@ -18,7 +19,14 @@ const writeLogSchema = z.object({
 });
 const statusSchema = z.object({ status: z.string() });
 
-type Fail = { readonly path: string; readonly when: (body: string) => boolean };
+type Fail = {
+  readonly path: string;
+  readonly when: (body: string) => boolean;
+  readonly answer?: (pass: () => Promise<Response>) => Promise<Response>;
+};
+
+const REJECTED = { error: { message: "Invalid parameter", type: "OAuthException", code: 100 } };
+const THROTTLED = { error: { message: "User request limit reached", type: "OAuthException", code: 17 } };
 
 async function setup(input: { readonly pageId?: string | null; readonly fail?: Fail } = {}) {
   const app = createApp();
@@ -30,12 +38,8 @@ async function setup(input: { readonly pageId?: string | null; readonly fail?: F
         const body = typeof init?.body === "string" ? init.body : "";
         const fail = input.fail;
         if (fail !== undefined && init?.method === "POST" && url.endsWith(fail.path) && fail.when(body)) {
-          return Promise.resolve(
-            Response.json(
-              { error: { message: "Invalid parameter", type: "OAuthException", code: 100 } },
-              { status: 400 },
-            ),
-          );
+          const pass = () => Promise.resolve(app.request(url, init));
+          return fail.answer?.(pass) ?? Promise.resolve(Response.json(REJECTED, { status: 400 }));
         }
         return Promise.resolve(app.request(url, init));
       },
@@ -57,10 +61,14 @@ async function setup(input: { readonly pageId?: string | null; readonly fail?: F
   return { cfg, writes, status };
 }
 
+const bytes = (text: string) => new TextEncoder().encode(text);
+
 function ad(key: string): NewAd {
   return {
     key,
-    image: new TextEncoder().encode(`image for ${key}`),
+    campaignId: CAMPAIGN,
+    adSetId: AD_SET,
+    media: { kind: "image", key: `asset-${key}`, image: bytes(`image for ${key}`) },
     primaryText: `Primary text ${key}`,
     headline: `Headline ${key}`,
     description: `Description ${key}`,
@@ -68,12 +76,30 @@ function ad(key: string): NewAd {
   };
 }
 
+const video =
+  (content: string, uploadedId: string | null = null) =>
+  (same: NewAd): NewAd => ({
+    ...same,
+    media: {
+      kind: "video",
+      key: `video-${content}`,
+      video: bytes(content),
+      contentType: "video/mp4",
+      cover: bytes("cover"),
+      uploadedId,
+    },
+  });
+
 const progress: string[] = [];
 
-const batch = (keys: readonly string[]) => ({
-  campaignId: CAMPAIGN,
-  adSetId: AD_SET,
-  ads: keys.map(ad),
+const uploads: string[] = [];
+
+const batch = (keys: readonly string[], change: (ad: NewAd) => NewAd = (same) => same) => ({
+  ads: keys.map(ad).map(change),
+  onVideo: ({ mediaKey, videoId }: UploadedVideo) => {
+    uploads.push(`${mediaKey} ${videoId}`);
+    return Promise.resolve();
+  },
   idempotencyKey: "action:1:launch",
   onProgress: ({ ad: placed, live }: Progress) => {
     progress.push(`${placed.key} ${live ? "live" : "paused"}`);
@@ -175,13 +201,124 @@ describe("Meta createAds contract (mock Marketing API v27.0)", () => {
 
   it("aborts before writing when the ad set drifted, and refuses without a Facebook page", async () => {
     const { cfg, writes } = await setup();
-    expect(await createAds(cfg, { ...batch(["e1"]), adSetId: "120000999999" })).toMatchObject({ kind: "drifted" });
-    expect(await createAds(cfg, { ...batch(["e1"]), campaignId: "120000000002" })).toMatchObject({
+    expect(
+      await createAds(
+        cfg,
+        batch(["e1"], (same) => ({ ...same, adSetId: "120000999999" })),
+      ),
+    ).toMatchObject({ kind: "drifted" });
+    expect(
+      await createAds(
+        cfg,
+        batch(["e1"], (same) => ({ ...same, campaignId: "120000000002" })),
+      ),
+    ).toMatchObject({
       kind: "drifted",
       note: expect.stringContaining("belongs to campaign 120000000001"),
     });
     const noPage = await setup({ pageId: null });
     expect(await createAds(noPage.cfg, batch(["e1"]))).toMatchObject({ kind: "refused" });
     expect(await writes()).toEqual([]);
+  });
+
+  it("does not create an ad twice when Meta made it but the answer was lost", async () => {
+    let lost = 0;
+    const { cfg, writes } = await setup({
+      fail: {
+        path: "/ads",
+        when: () => lost === 0,
+        answer: async (pass) => {
+          lost += 1;
+          await pass();
+          return Response.json({ error: { message: "Service temporarily unavailable", code: 2 } }, { status: 503 });
+        },
+      },
+    });
+    await expect(createAds(cfg, batch(["g1"]))).rejects.toThrow("HTTP 503");
+    expect(await createAds(cfg, batch(["g1"]))).toMatchObject({ kind: "launched" });
+    expect((await writes()).filter((write) => write.path.endsWith("/ads"))).toHaveLength(1);
+  });
+
+  it("waits instead of failing when Meta throttles the account, then finishes with no duplicates", async () => {
+    let calls = 0;
+    const { cfg, writes } = await setup({
+      fail: {
+        path: "/ads",
+        when: () => {
+          calls += 1;
+          return calls === 2;
+        },
+        answer: () => Promise.resolve(Response.json(THROTTLED, { status: 400 })),
+      },
+    });
+    expect(await createAds(cfg, batch(["h1", "h2"]))).toMatchObject({
+      kind: "waiting",
+      note: expect.stringContaining("Meta asked to slow down"),
+    });
+    const done = await createAds(cfg, batch(["h1", "h2"]));
+    expect(done.kind === "launched" ? done.live.map((placed) => placed.key) : done).toEqual(["h1", "h2"]);
+    expect((await writes()).filter((write) => write.path.endsWith("/ads"))).toHaveLength(2);
+  });
+
+  it("checks every ad set before the first write, including Meta's limit of ads per ad set", async () => {
+    const { cfg, writes } = await setup();
+    const mixed = batch(["i1", "i2"], (same) => (same.key === "i2" ? { ...same, adSetId: "120000999999" } : same));
+    expect(await createAds(cfg, mixed)).toMatchObject({ kind: "drifted" });
+    const crowd = batch(Array.from({ length: LIMITS.metaAdsPerAdSet }, (_, index) => `crowd${index}`));
+    expect(await createAds(cfg, crowd)).toMatchObject({
+      kind: "refused",
+      note: expect.stringContaining("over Meta's limit of 50"),
+    });
+    expect(await writes()).toEqual([]);
+  });
+
+  it("uploads each video once with its cover, waits until Meta has processed it, then creates the ads", async () => {
+    const { cfg, writes } = await setup();
+    uploads.length = 0;
+    const result = await createAds(cfg, batch(["j1", "j2"], video("clip")));
+    expect(result.kind).toBe("launched");
+    expect(uploads).toHaveLength(1);
+    const log = await writes();
+    expect(log.map((write) => write.path.split("/").at(-1)?.replace(/^\d+$/, "<id>"))).toEqual([
+      "advideos",
+      "adimages",
+      "adcreatives",
+      "ads",
+      "adcreatives",
+      "ads",
+      "<id>",
+      "<id>",
+    ]);
+    expect(log[2]?.body).toMatchObject({
+      object_story_spec: {
+        video_data: {
+          video_id: uploads[0]?.split(" ")[1],
+          title: "Headline j1",
+          call_to_action: { value: { link: ad("j1").link } },
+        },
+      },
+    });
+  });
+
+  it("keeps a slow video for the next attempt and creates no ad until it is ready", async () => {
+    const { cfg, writes } = await setup();
+    uploads.length = 0;
+    expect(await createAds(cfg, batch(["k1"], video("slow")))).toMatchObject({
+      kind: "waiting",
+      note: expect.stringContaining("still processing"),
+    });
+    const uploadedId = uploads[0]?.split(" ")[1] ?? "";
+    expect(await writes()).toHaveLength(1);
+    expect(await createAds(cfg, batch(["k1"], video("slow", uploadedId)))).toMatchObject({ kind: "launched" });
+    expect((await writes()).filter((write) => write.path.endsWith("/advideos"))).toHaveLength(1);
+  });
+
+  it("refuses a video Meta cannot use before any ad exists", async () => {
+    const { cfg, writes } = await setup();
+    expect(await createAds(cfg, batch(["l1"], video("broken")))).toMatchObject({
+      kind: "refused",
+      note: expect.stringContaining("export it again"),
+    });
+    expect((await writes()).map((write) => write.path.split("/").at(-1))).toEqual(["advideos"]);
   });
 });

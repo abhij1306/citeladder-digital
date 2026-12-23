@@ -20,6 +20,7 @@ import {
 import type { LucideIcon } from "lucide-react";
 import {
   Binoculars,
+  Clapperboard,
   House,
   Image,
   Megaphone,
@@ -30,6 +31,7 @@ import {
   Store,
   UserPlus,
   Sparkles,
+  Target,
   Users,
   WandSparkles,
   Workflow,
@@ -61,7 +63,13 @@ type Section =
   | { readonly kind: "external"; readonly href: string; readonly label: string; readonly icon: LucideIcon };
 
 const groups: readonly { readonly label: string; readonly sections: readonly Section[] }[] = [
-  { label: "Plan", sections: [{ kind: "page", path: "skills", label: "Skills", icon: WandSparkles }] },
+  {
+    label: "Plan",
+    sections: [
+      { kind: "page", path: "goals", label: "Goals and plan", icon: Target },
+      { kind: "page", path: "skills", label: "Skills", icon: WandSparkles },
+    ],
+  },
   {
     label: "Insights",
     sections: [
@@ -80,6 +88,7 @@ const groups: readonly { readonly label: string; readonly sections: readonly Sec
       { kind: "page", path: "campaigns", label: "Campaigns", icon: Megaphone },
       { kind: "page", path: "flows", label: "Flows", icon: Workflow },
       { kind: "page", path: "contacts", label: "Contacts and segments", icon: Users },
+      { kind: "page", path: "creators", label: "Creators", icon: Clapperboard },
     ],
   },
   { label: "Settings", sections: [{ kind: "page", path: "settings", label: "Connections and agents", icon: Plug }] },

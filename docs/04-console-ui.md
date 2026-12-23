@@ -35,7 +35,7 @@
 
 ## Shell
 
-- Left sidebar (232 px, an owner ruling that overrides the 248 px `sidebar-width` token, collapses to icon rail under 1280 px): client switcher (top), Home, Actions (count), **Plan**: Skills; **Insights**: Revenue truth, Products, Marketplaces, Leads, Creatives, Competitor ads, AI visibility (deep link to CiteLadder); **Run**: Campaigns, Flows, Contacts and segments; **Settings**: Connections and agents. Lead generation clients see Leads instead of Products and Marketplaces; ecommerce clients do not see Leads.
+- Left sidebar (232 px, an owner ruling that overrides the 248 px `sidebar-width` token, collapses to icon rail under 1280 px): client switcher (top), Home, Actions (count), **Plan**: Skills; **Insights**: Revenue truth, Products, Marketplaces, Leads, Creatives, Competitor ads, AI visibility (deep link to CiteLadder); **Run**: Campaigns, Flows, Contacts and segments, Creators; **Settings**: Connections and agents. Lead generation clients see Leads instead of Products and Marketplaces; ecommerce clients do not see Leads.
 - Top bar 56 px: breadcrumbs, page title (20/28 regular display face), page actions identical on every tab of a page.
 - Dates: Home, Revenue truth, Products, Marketplaces, Leads, Campaigns and Flows take `?period=` (`yesterday`, `7d`, `30d`, `this_month` or `YYYY-MM`; default the last full month) from one `PeriodFilter` menu in the page header. Presets end yesterday in the client's timezone and compare with the same number of days before (`this_month` with the same days last month, up to its last day). The sidebar and client switcher carry the choice between these screens. When ad data ends before the period does, the header says how far it reaches, by the platform with live campaigns that is furthest behind.
 - Client switcher scopes every page and API call (`/c/[client]/...`). Last client remembered per user.
@@ -49,6 +49,7 @@ This table fixes each screen's content (facts, columns, labels); demo numbers ar
 | `/c/[client]` | KPI row (attributed revenue, spend, return, new contacts); "AI found this week" card (top 3 Actions); By channel table; Running now; Segments | `v_home_kpis`, `v_channel_summary`, actions, segments |
 | `/c/[client]/actions` | Tabs: To review, Approved and measuring, Verified, Declined; KPI row; ranked table | actions |
 | `/c/[client]/actions/[id]` | AI finding, evidence table + sources, reasoning list, proposed change, measurement, decision (note, Approve / Edit amounts / Decline), timeline of events | actions, action_events |
+| `/c/[client]/goals` | Month menu (six months back to three ahead) and Set goals; a card per goal (result, target, expected by now, where the month is heading, verdict); the growth plan (Actions with their status and measured result, and other work with a result the marketer writes; goal it helps, due date, overdue mark); earlier months against their goals. Opens on the current month, or the newest month with data | goals, plan_items, actions, `v_home_kpis` |
 | `/c/[client]/revenue` | AI summary; KPIs; claimed vs matched bars per channel; by-channel table (over-claim badge); orders with no campaign | `v_revenue_truth` |
 | `/c/[client]/products` | AI summary; KPIs; products by margin after ads with "AI says" badge; cost sheet upload | `v_product_margin` |
 | `/c/[client]/creatives` | AI summary; briefs from competitor gaps (when open); creative cards with 14-day CTR bars, status Fresh/Tiring/Tired, spend, AI note; "Draft a creative brief" | `v_creative_health`, actions |
@@ -57,6 +58,8 @@ This table fixes each screen's content (facts, columns, labels); demo numbers ar
 | `/c/[client]/campaigns` | Tabs by channel with counts; week calendar; campaigns table; actions: schedule, pause, send test (adapters); "Open in Listmonk/Postiz" deep links | campaigns, messaging_daily, social_posts |
 | `/c/[client]/flows/[id]` | Steps with counts; results by step; step settings (wait times, offer values editable); on/off; "Open in n8n" | flow_steps_daily + n8n adapter |
 | `/c/[client]/contacts` | KPIs; segments table with AI notes; contacts table (hashed IDs shown as "Customer 10482"; plain details fetched on demand from Twenty for admins only) | contacts, segments |
+| `/c/[client]/creators` | KPIs (creator cost, orders and sales with a code, return from codes); Needs attention (late work, approvals, ad rights ending); campaigns table; creators table with sealed contact details (admins open them, each view is recorded); Add creator, New campaign. Code sales are always labelled as the countable part, not the whole effect | creators, creator_campaigns, creator_bookings, `creatorSales` |
+| `/c/[client]/creators/[campaign]` | KPIs; brief; booked creators (code, fee, products sent, payment, code sales) with notes when the same orders are counted elsewhere; deliverables (due, status, ad rights) with a drawer to upload or link content, approve after the ad label check, request changes, mark as posted and record usage rights with proof and expiry | creator_deliverables |
 | `/c/[client]/skills` | Skill cards (title, description, last run, Run with an inputs dialog), daily cap reason when Run is disabled, run history (Skill, Inputs, Run by, Started, Status, Cost) | skills, skill_runs |
 | `/c/[client]/skills/runs/[run]` | Reading page: status, inputs, answer, cost, run time, findings, evidence, Actions raised, caveats; queued/running live line, failed and budget-stopped notice with Retry; Export (copy Markdown, download Markdown, save as PDF through print) | skill_runs, actions |
 | `/c/[client]/settings` | Data connections with state; agents table (schedule, last run, Actions 30 d, accepted, on/off); add connection wizard | connections, checks, agent_runs |
@@ -73,14 +76,16 @@ Empty, loading and error states for every screen, per the `design-head` skill: s
 | GET `/api/c/:client/home?period=` | Home payload | marketer |
 | GET `/api/c/:client/actions?status=` | List + counts | marketer |
 | GET `/api/actions/:id` | Action + events | marketer |
+| POST `/api/c/:client/goals` | Set or clear a month's goals `{month, targets}` | marketer |
+| POST `/api/c/:client/plan`; PATCH `/api/c/:client/plan/:item` | Add an Action or other work to the growth plan; edit or remove it | marketer |
 | POST `/api/actions/:id/approve` | `{note?, edits?}` → enqueue execution | marketer |
 | POST `/api/actions/:id/decline` | `{reason, note?}` | marketer |
 | POST `/api/actions/:id/done` | Mark manual/none executor done | marketer |
 | GET `/api/c/:client/revenue|products|creatives|campaigns|contacts` | Screen payloads | marketer |
 | POST `/api/c/:client/competitor-ads` | Add ad (multipart: capture fields + optional asset) → queue `tag_competitor_ad` | marketer |
 | POST `/api/c/:client/competitor-ads/:id/checks` | Re-check `{status: running|stopped}` | marketer |
+| POST `/api/c/:client/ad-drafts`; `/api/c/:client/ad-drafts/:id/(copy|assets|assets/:asset/cover|generate|items|submit)`; GET `…/:id/rsa` | New draft, write copy, upload or generate visuals, assemble ads, send for approval (`launch_ads`), RSA CSV | marketer |
 | POST `/api/c/:client/competitors`; PATCH `…/competitors/:id` | Add or edit a competitor `{name, facebookPage, instagram, website}`; `facebookPage` takes a page ID or an Ad Library page link | marketer |
-| POST `/api/c/:client/ad-drafts`; `/api/c/:client/ad-drafts/:id/(copy|assets|generate|items|submit)`; GET `…/:id/rsa` | New draft, write copy, upload or generate visuals, assemble ads, send for approval (`launch_ads`), RSA CSV | marketer |
 | POST `/api/c/:client/campaigns/:ref/(schedule|pause|test)` | Adapter writes | marketer |
 | PATCH `/api/c/:client/flows/:ref` | On/off, step params | marketer |
 | POST `/api/c/:client/segments` | Create segment in Twenty; optional ad audience sync | marketer |
@@ -104,4 +109,4 @@ Real buttons, links and labelled inputs; keyboard reachable; visible focus ring;
 ## Leads (lead generation clients)
 
 - Leads: figures for leads, cost per lead, cost per qualified lead and cost per customer; then the leads by stage, the leads with no channel by origin, and one table by channel and one by campaign with spend, claimed leads, leads, qualified, customers, revenue and the three costs. Costs cover only channels whose spend is known. No change against the previous period is shown, because recent leads are still moving.
-- Import leads: one CSV file. A stage word it does not know becomes a question on the same form, and the answer is kept. A bad row rejects the whole file with the reason per row. Past imports list who, when and what changed.
+- Import leads: one CSV file. A stage word it does not know becomes a question on the same form, and the answer is kept. A bad row rejects the whole file with the reason per row. So does any lead ID that looks like a phone number, even in a file of plain serial numbers: a 10-digit CRM record ID starting with 6 to 9 cannot be told apart from a mobile number, and phone numbers are never stored. Past imports list who, when and what changed.

@@ -29,7 +29,7 @@ Schedules run in Asia/Kolkata (`docs/02-data-model.md`, `docs/03-ai-layer.md`). 
 | `pull_engines` | hourly :20 | Listmonk, Chatwoot, Twenty, n8n and Postiz stats |
 | `pull_citeladder` | Monday 05:00 | `visibility_weekly` (Home's AI answers row, `paid_vs_ai_answers`) |
 | `check_connections` | hourly :35 and when a connection is added | Connections state, last good check and error |
-| `pull_competitor_ads` | daily 03:30 (needs `META_AD_LIBRARY_TOKEN`) | Competitor ads from Meta Ad Library |
+| `pull_competitor_ads` | daily 03:30 (needs `SEARCHAPI_API_KEY` or `META_AD_LIBRARY_TOKEN`) | Competitor ads from SearchApi or the Meta Ad Library |
 | `update_segments` | hourly :45, after each refresh and engine pull, and when a segment rule is saved | Segment members and counts for rules on warehouse fields |
 | `attribute_flows` | after each refresh and engine pull | Flow orders and revenue (Flows screen) |
 | `actions_sweep` | every 5 minutes | Action execution and measurement |
@@ -70,12 +70,24 @@ Archive a client from the row menu in Admin. Offboarding rules (delete schemas, 
 
 ## Connect real accounts
 
-Each connection has two parts. The credential goes where the engine or worker reads it: Airbyte, `core.secrets`, or the engine's own UI. The record goes in Console → client → Connections and agents → **Add connection** (admins only), which shows the source, the account reference and the access level. The worker checks the connection right after it is saved and every hour: Healthy, Needs attention (the error shows on hover) or Off (settings missing; the hover names the variables to set). Shopify, Google Ads, GA4 and WhatsApp show Healthy once fresh data reaches the warehouse.
+**Shopify, Meta Ads and Google Ads** are connected in the Console by an admin. A new client opens on the **Connect accounts** list, which also shows on Connections and agents until the store and one ad account have loaded. Press Connect, follow the steps in the form, and choose **Save and test**. The result lists each check: sign-in, permissions, account, currency (INR only) and time zone. When it passes, up to 400 days load in the background, newest ad days first, and nothing restarts. Manage shows progress, the last error and the date the credentials were set, and lets an admin test again, replace the credentials or disconnect. Credentials are sealed in `core.secrets` and are never shown again. The worker must be running, and it checks each connection every hour.
+
+A client's store or ad accounts listed in `AIRBYTE_CONNECTIONS` keep loading through Airbyte, and a direct test says so. The Airbyte steps below are only for installs that use it: choose **Use Airbyte** in Add connection to record such an account.
+
+**Other sources** have two parts. The credential goes where the engine or worker reads it: `core.secrets` or the engine's own UI. The record goes in Connections and agents → **Add connection** (admins only). The worker checks it right after it is saved and every hour: Healthy, Needs attention (the error shows on hover) or Off (settings missing; the hover names the variables to set). GA4 and WhatsApp show Healthy once fresh data reaches the warehouse.
+
+### Approvals to request early
+
+| Platform | What to request | Why |
+| --- | --- | --- |
+| Meta | Business Verification, then App Review for Advanced access to `ads_read` and `ads_management`, then Full access for the Marketing API (Meta asks for 500 successful calls in 15 days) | Without them the app reads only ad accounts your own business owns, slowly |
+| Google | Explorer or Basic access to the Google Ads API for one Google Cloud project (Basic needs brand verification). Developer tokens were retired on 2026-09-09 | A new project reads test accounts only |
+| Shopify | Nothing for an app made inside the client's own organization, apart from selecting protected customer data (email, phone). An app made as a Partner needs approval for `read_all_orders` | Without `read_all_orders` only the last 60 days load |
 
 ### Shopify
 
-1. In the store admin, create a custom app with read access to orders, products, customers and inventory. Keep the Admin API access token.
-2. Airbyte: fill `shopify_shop` and `shopify_api_password` in a copy of `deploy/airbyte/templates/values.example.json`, kept outside the repository. Then, as in `deploy/airbyte/README.md` step 3:
+1. In the client's own Shopify organization, create an app in the Dev Dashboard and follow the steps in the Connect Shopify form.
+2. Airbyte only: fill `shopify_shop` and `shopify_api_password` in a copy of `deploy/airbyte/templates/values.example.json`, kept outside the repository. Then, as in `deploy/airbyte/README.md` step 3:
 
    ```sh
    set -a; . /opt/citeladder-digital/.env; set +a
@@ -84,28 +96,26 @@ Each connection has two parts. The credential goes where the engine or worker re
 
    Replace `AIRBYTE_CONNECTIONS` in `.env` with the value it prints, set `INGEST_MODE=airbyte` and run `sudo deploy/apps.sh up`.
 3. Flows: create a Shopify credential in n8n (`https://flows.<domain>`) and register Shopify webhooks to the flow's `https://flows.<domain>/webhook/...` path. That path bypasses Access, so the worker checks each webhook's `X-Shopify-Hmac-Sha256` first and refuses it (401) unless it matches. Seal the Shopify app's client secret (the key that signs its webhooks) once per client: `printf '%s' '<client secret>' | sudo deploy/apps.sh exec worker node src/bin/secrets.ts put SHOPIFY_CLIENT_SECRET_<SLUG>`. Put the n8n credential ids in `N8N_FLOW_CREDENTIALS_<SLUG>` (JSON with `shopify`, `chatwoot`, `listmonk`, `meta`) and the flow settings in `N8N_FLOW_SETTINGS_<SLUG>`. Approved `create_flow` Actions are refused until both are set.
-4. Connections → Add connection → Shopify, with the shop domain.
 
 ### Google Ads (read only)
 
-1. You need a Google Ads developer token, an OAuth client (id and secret) and a refresh token for a user with access to the client's account. Keep the customer id without dashes.
-2. Airbyte: fill the `google_*` values, run the same `airbyte:connect` command with `--source google_ads`, and update `AIRBYTE_CONNECTIONS` as for Shopify.
-3. Agents read Google Ads through the platform MCP gateway. In `.env`, once per install: `GOOGLE_ADS_DEVELOPER_TOKEN`, `GOOGLE_ADS_CLIENT_ID`, `GOOGLE_ADS_CLIENT_SECRET` (and `GOOGLE_ADS_LOGIN_CUSTOMER_ID` when access goes through a manager account); per client: `GOOGLE_ADS_CUSTOMER_ID_<SLUG>` and `GOOGLE_ADS_REFRESH_TOKEN_<SLUG>`. Run `sudo deploy/upgrade.sh` (it seals the tokens) or `sudo deploy/apps.sh up` after changing only the ids. Without them the Google Ads tools answer "not connected" for that client.
-4. Connections → Add connection → Google Ads, with the customer id.
+1. In a Google Cloud project with Google Ads API access, create a service account, add its email as a user in the client's Google Ads account, and paste its key in the Connect Google Ads form.
+2. Airbyte only: fill the `google_*` values, run the same `airbyte:connect` command with `--source google_ads`, and update `AIRBYTE_CONNECTIONS` as for Shopify.
+3. Agents read Google Ads through the platform MCP gateway, which uses the account connected in the Console within a minute. Without one, set in `.env`, once per install: `GOOGLE_ADS_CLIENT_ID`, `GOOGLE_ADS_CLIENT_SECRET` (and `GOOGLE_ADS_LOGIN_CUSTOMER_ID` when access goes through a manager account); per client: `GOOGLE_ADS_CUSTOMER_ID_<SLUG>` and `GOOGLE_ADS_REFRESH_TOKEN_<SLUG>`. Run `sudo deploy/upgrade.sh` (it seals the tokens) or `sudo deploy/apps.sh up` after changing only the ids. Without them the Google Ads tools answer "not connected" for that client.
 
 ### Meta Ads (read, plus approved writes and launches)
 
 1. In Business Manager, create a system user with `ads_management` on the client's ad account and page, and keep its access token. The write scope is used only by `execute_action` and `launch_ads`.
-2. Airbyte: fill `facebook_account_ids` (without `act_`) and `facebook_access_token`, then run the same `airbyte:connect` command with `--source facebook_marketing`.
-3. Worker writes: in `.env`, set
+2. Airbyte only: fill `facebook_account_ids` (without `act_`) and `facebook_access_token`, then run the same `airbyte:connect` command with `--source facebook_marketing`.
+3. Approved changes and launches use the account, token and page connected in the Console at once. For an account not connected there, set in `.env`
    - `META_GRAPH_BASE_URL=https://graph.facebook.com/v27.0` (once per install)
    - `META_ACCESS_TOKEN_<SLUG>` (sealed by `upgrade.sh`, or with `secrets.ts put`)
    - `META_AD_ACCOUNT_<SLUG>` (`act_<id>` or `<id>`)
    - `META_PAGE_ID_<SLUG>` (the page new ads run as; launches are refused without it)
 
    `META_GRAPH_BASE_URL` goes to the worker directly. The account and page ids reach it through `client-settings.env` (see "Per-client settings"). Run `sudo deploy/apps.sh up` after setting them.
-4. Competitor ads (install level): `META_AD_LIBRARY_TOKEN` from an identity-verified Meta app, optionally `META_AD_LIBRARY_COUNTRIES`.
-5. Connections → Add connection → Meta Ads, with the ad account id.
+4. Competitor ads (install level): `META_AD_LIBRARY_TOKEN` from an identity-verified Meta app, optionally `META_AD_LIBRARY_COUNTRIES`. This feed has ordinary ads only if they reached the EU, the UK or Brazil. For ads that run only in India, set `SEARCHAPI_API_KEY` in `.env` and run `sudo deploy/upgrade.sh`, which seals it; `SEARCHAPI_COUNTRY` defaults to `IN`. SearchApi is a paid service that collects from Meta's public Ad Library, and Meta's terms restrict automated collection without its permission, so check that you accept this before turning it on. To turn it off, set `SEARCHAPI_ENABLED=false` in `.env` and run `sudo deploy/apps.sh up`; clearing the key alone does not, because the sealed copy stays in use.
+   Each competitor needs a page ID (Competitor ads, Competitors, Edit). One competitor uses 1 to 3 requests a day.
 
 Every Meta write re-reads current state first, and stops with a note when the budget or status has drifted since approval.
 
@@ -147,7 +157,7 @@ Platform and engine tokens are sealed in `core.secrets` with `APP_ENCRYPTION_KEY
 
    A value put this way is not overwritten by later `upgrade.sh` imports from `.env`. `upgrade.sh` and `install.sh` import every token name the worker stores (`META`, `GOOGLE_ADS`, `SHOPIFY`, `GA4`, `LISTMONK`, `CHATWOOT`, `N8N`, `TWENTY`, `POSTIZ`, `WHATSAPP` and `CITELADDER`). Also update or delete the old line in `.env` so the two do not disagree.
    The media generator credential (for Higgsfield, the sign-in token) is never kept in `.env`. Rotate it with `printf '%s' '<new token>' | sudo deploy/apps.sh exec worker node src/bin/media-generator.ts token`. The next generation uses it; no restart is needed. When the provider's sign-in expires, sign in again and pipe the new token the same way.
-3. For tokens Airbyte uses (Shopify, Google, Meta), update `values.json` and re-run `airbyte:connect` for that source. The re-run updates the existing source.
+3. For an account connected in the Console, use Manage → Replace credentials. For tokens Airbyte uses (Shopify, Google, Meta), update `values.json` and re-run `airbyte:connect` for that source. The re-run updates the existing source.
 4. Engine credentials (Chatwoot WhatsApp token, n8n credentials, Postiz channels) are rotated in the engine's own UI.
 5. Revoke the old token. Check the next run of the worker job that uses it in the logs.
 

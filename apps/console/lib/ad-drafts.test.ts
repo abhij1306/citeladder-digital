@@ -74,10 +74,14 @@ describe("ad draft views", () => {
     expect(newDraftSchema.safeParse(draft).success).toBe(true);
     expect(newDraftSchema.safeParse({ ...draft, campaign_ref: "google:1" }).success).toBe(false);
     expect(newDraftSchema.safeParse({ ...draft, ad_set_id: "act_2" }).success).toBe(false);
-    expect(uploadSchema.safeParse({ content_type: "image/png", data: "iVBORw0K" }).success).toBe(true);
-    expect(uploadSchema.safeParse({ content_type: "text/html", data: "iVBORw0K" }).success).toBe(false);
-    expect(uploadSchema.safeParse({ content_type: "image/png", data: "A" }).success).toBe(false);
-    expect(uploadSchema.safeParse({ content_type: "image/png", data: "iVBORw0" }).success).toBe(false);
+    const upload = { content_type: "image/png", data: "iVBORw0K", file_name: "quilt.png", cover: null };
+    const cover = { content_type: "image/jpeg", data: "iVBORw0K" };
+    expect(uploadSchema.safeParse(upload).success).toBe(true);
+    expect(uploadSchema.safeParse({ ...upload, content_type: "text/html" }).success).toBe(false);
+    expect(uploadSchema.safeParse({ ...upload, data: "A" }).success).toBe(false);
+    expect(uploadSchema.safeParse({ ...upload, data: "iVBORw0" }).success).toBe(false);
+    expect(uploadSchema.safeParse({ ...upload, cover }).success).toBe(false);
+    expect(uploadSchema.safeParse({ ...upload, content_type: "video/mp4", cover }).success).toBe(true);
   });
 
   it("counts decoded bytes without the padding", () => {

@@ -70,6 +70,9 @@ const unsetInProduction = new Map<string, string>([
   ["worker:WEBHOOK_GATE_PORT", "defaults to the port the Caddy flows site sends /webhook/* to"],
   ["console:META_GRAPH_BASE_URL", "the Console imports only manualSource from competitor-ads"],
   ["console:META_AD_LIBRARY_COUNTRIES", "the Console imports only manualSource from competitor-ads"],
+  ["console:SEARCHAPI_ENABLED", "the Console imports only manualSource from competitor-ads"],
+  ["console:SEARCHAPI_API_BASE", "the Console imports only manualSource from competitor-ads"],
+  ["console:SEARCHAPI_COUNTRY", "the Console imports only manualSource from competitor-ads"],
   ["console:INGEST_MODE", "the Console uses only the HTTP retry helpers of ingest, through the adapter kit"],
   ["console:AIRBYTE_API_BASE", "the Console uses only the HTTP retry helpers of ingest, through the adapter kit"],
   ["console:AIRBYTE_CLIENT_ID", "the Console uses only the HTTP retry helpers of ingest, through the adapter kit"],
@@ -247,7 +250,7 @@ describe.skipIf(!dockerAvailable)("production compose", () => {
         .sort();
     expect(holders("MCP_RUN_TOKEN_SECRET")).toEqual(["actions-mcp", "platform-mcp", "warehouse-mcp", "worker"]);
     expect(holders("ANTHROPIC_API_KEY")).toEqual(["worker"]);
-    expect(holders("APP_ENCRYPTION_KEY")).toEqual(["platform-mcp", "worker"]);
+    expect(holders("APP_ENCRYPTION_KEY")).toEqual(["console", "platform-mcp", "worker"]);
     expect(holders("CONTACT_KEY_SECRET")).toEqual(["worker"]);
     expect(holders("CREATOR_CONTACT_KEY")).toEqual(["console"]);
     expect(holders("BACKUP_S3_SECRET_ACCESS_KEY")).toEqual([]);

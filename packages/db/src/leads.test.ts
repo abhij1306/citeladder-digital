@@ -240,10 +240,19 @@ describe.skipIf(adminUrl === undefined)("leads", () => {
     expect(rows[0]).toEqual({ origin: "organic" });
   });
 
-  it("accepts long serial numbers as lead IDs even when one looks like a mobile number", async () => {
-    const csv = `${HEADER}\n210945678901,2026-06-01,New\n210945678902,2026-06-01,New\n9876500001,2026-06-01,New`;
+  it("accepts long serial numbers as lead IDs", async () => {
+    const csv = `${HEADER}\n210945678901,2026-06-01,New\n210945678902,2026-06-01,New\n4876500001,2026-06-01,New`;
     expect(await upload(csv)).toMatchObject({ kind: "imported", added: 3 });
   });
+
+  it.each(["9876500001", "919876500001", "09876500001", "p:+919876500001", "(+91) 987 650-0001", "+14155550100"])(
+    "refuses a file of serial numbers when one lead ID, %s, looks like a phone number",
+    async (ref) => {
+      const csv = `${HEADER}\n210945678903,2026-06-01,New\n210945678904,2026-06-01,New\n${ref},2026-06-01,New`;
+      expect(await upload(csv)).toMatchObject({ kind: "rejected" });
+      expect(await lead("210945678903")).toBeUndefined();
+    },
+  );
 
   it("updates known leads: dates a change it saw, keeps a lost lead qualified and drops the value of a lost sale", async () => {
     const next = `${HEADER},Lead Source\nL1,2026-11-01 00:10,Qualified,Facebook Ads\nL2,2026-11-02 14:30,Lost,Google Ads\nL3,2026-11-03,Lost,Facebook`;
@@ -286,12 +295,12 @@ describe.skipIf(adminUrl === undefined)("leads", () => {
     [
       "one phone number among CRM lead IDs",
       `${HEADER}\nX1,2026-11-01,New\nX2,2026-11-01,New\n9876543210,2026-11-01,New`,
-      "The lead ID column holds phone numbers. Use the CRM's own record ID so no contact details are stored.",
+      "The lead ID column holds numbers that look like phone numbers. Use the CRM's own record ID so no contact details are stored.",
     ],
     [
       "phone numbers as lead IDs",
       `${HEADER}\n+91 98765 43210,2026-11-01,New`,
-      "The lead ID column holds phone numbers. Use the CRM's own record ID so no contact details are stored.",
+      "The lead ID column holds numbers that look like phone numbers. Use the CRM's own record ID so no contact details are stored.",
     ],
   ])("rejects the whole file for %s and stores nothing", async (_, csv, reason) => {
     const result = await upload(csv);

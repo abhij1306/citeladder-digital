@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { competitorProfileSchema, facebookPageIdFrom, instagramHandleFrom } from "./competitors.ts";
+import { adLibraryIdFrom, competitorProfileSchema, facebookPageIdFrom, instagramHandleFrom } from "./competitors.ts";
 
 describe("competitor profile", () => {
   it.each([
@@ -22,6 +22,12 @@ describe("competitor profile", () => {
     ["rival linen", null],
   ])("reads the Instagram handle in %s", (text, handle) => {
     expect(instagramHandleFrom(text)).toBe(handle);
+  });
+
+  it("reads an ad's library id only from Ad Library links", () => {
+    expect(adLibraryIdFrom("https://www.facebook.com/ads/library/?id=790000000001")).toBe("790000000001");
+    expect(adLibraryIdFrom("https://www.facebook.com/profile.php?id=790000000001")).toBeNull();
+    expect(adLibraryIdFrom("https://example.com/ads/library/?id=790000000001")).toBeNull();
   });
 
   it("needs only a name and keeps the site's origin", () => {

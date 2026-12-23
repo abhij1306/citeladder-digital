@@ -7,6 +7,7 @@ const FLOW = encodeURIComponent("abandoned_checkout:checkout_no_order_7d");
 const SCREENS: readonly Screen[] = [
   { name: "home", path: `/c/${DEMO}`, title: "Home" },
   { name: "actions", path: `/c/${DEMO}/actions`, title: "Actions" },
+  { name: "goals", path: `/c/${DEMO}/goals`, title: "Goals and plan" },
   { name: "revenue", path: `/c/${DEMO}/revenue`, title: "Revenue truth" },
   { name: "products", path: `/c/${DEMO}/products`, title: "Products" },
   { name: "creatives", path: `/c/${DEMO}/creatives`, title: "Creatives" },
@@ -16,6 +17,7 @@ const SCREENS: readonly Screen[] = [
   { name: "flows", path: `/c/${DEMO}/flows`, title: "Flows" },
   { name: "flow", path: `/c/${DEMO}/flows/${FLOW}`, title: "Abandoned checkout" },
   { name: "contacts", path: `/c/${DEMO}/contacts`, title: "Contacts and segments" },
+  { name: "creators", path: `/c/${DEMO}/creators`, title: "Creators" },
   { name: "settings", path: `/c/${DEMO}/settings`, title: "Connections and agents" },
   { name: "admin", path: "/admin", title: "Admin" },
 ];
@@ -28,6 +30,16 @@ async function actionDetail(): Promise<Screen> {
   const row = rows[0];
   if (row === undefined) throw new Error("the demo revenue-truth Action is missing: run pnpm db:seed");
   return { name: "action-detail", path: `/c/${DEMO}/actions/${row.id}`, title: row.title };
+}
+
+async function creatorCampaign(): Promise<Screen> {
+  const rows = await withSql(
+    (sql) => sql<{ id: string }[]>`
+      select id::text from core.creator_campaigns where client_id = ${DEMO} and name = 'Festive bedroom makeover'`,
+  );
+  const row = rows[0];
+  if (row === undefined) throw new Error("the demo creator campaign is missing: run pnpm db:seed");
+  return { name: "creator-campaign", path: `/c/${DEMO}/creators/${row.id}`, title: "Festive bedroom makeover" };
 }
 
 test.describe("tables wider than their card", () => {
@@ -57,7 +69,7 @@ for (const theme of SHOT_THEMES) {
       test("every screen renders with no axe violations and no sideways scroll", async ({ page }) => {
         test.setTimeout(180_000);
         await signIn(page);
-        for (const screen of [...SCREENS, await actionDetail()]) {
+        for (const screen of [...SCREENS, await actionDetail(), await creatorCampaign()]) {
           await test.step(screen.name, () => checkScreen(page, { screen, theme, ...size }));
         }
       });

@@ -56,20 +56,21 @@ Do these in order. The details for each step are in `operator-guide.md`.
 2. **Trigger the nightly workflow once by hand** on GitHub: Actions → nightly → Run workflow, or `gh workflow run nightly`. It confirms that images build and `install.sh` passes on the current `main` before the first scheduled run at 20:30 UTC (02:00 IST).
 3. **Turn on the real agent runtime.** Set `ANTHROPIC_API_KEY` in `.env` and re-run `sudo deploy/install.sh`. `apps.sh up` alone keeps the `AGENT_RUNTIME=fake` written by an install without a key. The re-run switches to `managed`, and with a tunnel it points `ACTIONS_MCP_URL`, `WAREHOUSE_MCP_URL` and `PLATFORM_MCP_URL` at `https://mcp.<domain>/...`. Then run the live eval for checks and skills once (see `eval-report.md`); only the ad writers have run live so far.
 4. **Add each client** in Admin → Add a client, then bootstrap that client's engine containers (operator guide, "Add a client"). Client ids are lowercase letters, digits and underscores (2 to 32 characters) in both the Console and the engine bootstrap.
-5. **Connect real accounts** for each client: Shopify, Google Ads and Meta through Airbyte; Meta writes, WhatsApp through Chatwoot, GA4 and CiteLadder through MCP; Instagram and Pinterest in Postiz. Record each one in Connections → Add connection.
+5. **Connect real accounts** for each client: Shopify, Google Ads and Meta in the Console (operator guide; request the platform approvals listed there early); Meta writes, WhatsApp through Chatwoot, GA4 and CiteLadder through MCP; Instagram and Pinterest in Postiz. Record each one in Connections → Add connection.
 6. **Install-level and per-client settings** in `/opt/citeladder-digital/.env`, applied with `sudo deploy/apps.sh up`, or with `sudo deploy/upgrade.sh` for tokens. `apps.sh` copies the per-client settings (`META_AD_ACCOUNT_<SLUG>`, `META_PAGE_ID_<SLUG>`, `N8N_FLOW_*_<SLUG>`, `CHATWOOT_ACCOUNT_ID_<SLUG>`) to `client-settings.env`, which only the worker loads:
 
    | Setting | Needed for | Default |
    | --- | --- | --- |
-   | `META_ACCESS_TOKEN_<SLUG>`, `META_AD_ACCOUNT_<SLUG>`, `META_PAGE_ID_<SLUG>` | Approved Meta Actions (budget, pause, retire) and `launch_ads`. A launch is refused without the page id | unset: Meta writes refused |
+   | `META_ACCESS_TOKEN_<SLUG>`, `META_AD_ACCOUNT_<SLUG>`, `META_PAGE_ID_<SLUG>` (not needed for an account connected in the Console) | Approved Meta Actions (budget, pause, retire) and `launch_ads`. A launch is refused without the page id | unset: Meta writes refused |
    | `META_GRAPH_BASE_URL` | Meta writes and the Ad Library. Set it to `https://graph.facebook.com/v27.0` | unset: Meta writes and the Ad Library are off |
    | `META_AD_LIBRARY_TOKEN`, `META_AD_LIBRARY_COUNTRIES` | Competitor ads from the Meta Ad Library. The token comes from an identity-verified Meta app | off |
+   | `SEARCHAPI_API_KEY`, `SEARCHAPI_COUNTRY`, `SEARCHAPI_ENABLED` | Competitor ads that run in one country, such as India, from SearchApi (paid). Replaces the Meta Ad Library feed while set. Read the terms note in the operator guide first | off, country `IN` |
    | `N8N_FLOW_SETTINGS_<SLUG>`, `N8N_FLOW_CREDENTIALS_<SLUG>` | Approved `create_flow` Actions (JSON: the n8n flow settings, and the n8n credential ids for shopify, chatwoot, listmonk and meta) | unset: refused |
    | `INR_PER_USD` | Turns skill-run cost into paise for the per-client daily skill cap | 90 |
    | `ASSET_S3_ACCESS_KEY_ID`, `ASSET_S3_SECRET_ACCESS_KEY` | Competitor-ad and ad-draft assets in the backup bucket under `<BACKUP_S3_PREFIX>-assets/`, with a key scoped to that prefix | local volume `competitor-assets` |
    | Media generator | Generate visuals on ad drafts: pipe the credential into `sudo deploy/apps.sh exec worker node src/bin/media-generator.ts set '<json>' --token-stdin` (`show`, `off`, `token` to rotate). The credential is sealed in `core.secrets` only; do not put it in `.env` | `none` (Upload only) |
    | `SHOPIFY_CLIENT_SECRET_<SLUG>` | Flow webhooks: the Shopify app's client secret, which signs webhooks. Without it every webhook for that client is refused | unset: webhooks refused |
-   | Google Ads: `GOOGLE_ADS_DEVELOPER_TOKEN`, `GOOGLE_ADS_CLIENT_ID`, `GOOGLE_ADS_CLIENT_SECRET`, per client `GOOGLE_ADS_CUSTOMER_ID_<SLUG>` and `GOOGLE_ADS_REFRESH_TOKEN_<SLUG>`. GA4: `GA4_CLIENT_ID`, `GA4_CLIENT_SECRET`, `GA4_PROPERTY_ID_<SLUG>`, `GA4_REFRESH_TOKEN_<SLUG>`. CiteLadder: `CITELADDER_API_BASE`, `CITELADDER_API_TOKEN`, `CITELADDER_PROJECT_ID_<SLUG>` | Platform reads by agents through the gateway (Meta uses the Meta row above) | unset: that platform's tools answer "not connected" for the client |
+   | Google Ads (not needed for an account connected in the Console): `GOOGLE_ADS_CLIENT_ID`, `GOOGLE_ADS_CLIENT_SECRET`, per client `GOOGLE_ADS_CUSTOMER_ID_<SLUG>` and `GOOGLE_ADS_REFRESH_TOKEN_<SLUG>`. GA4: `GA4_CLIENT_ID`, `GA4_CLIENT_SECRET`, `GA4_PROPERTY_ID_<SLUG>`, `GA4_REFRESH_TOKEN_<SLUG>`. CiteLadder: `CITELADDER_API_BASE`, `CITELADDER_API_TOKEN`, `CITELADDER_PROJECT_ID_<SLUG>` | Platform reads by agents through the gateway (Meta uses the Meta row above) | unset: that platform's tools answer "not connected" for the client |
    | `INGEST_MODE=airbyte` and `AIRBYTE_*` | Real ingestion (`deploy/airbyte/README.md`) | `fixture` |
    | `EXTRA_CA_FILE` | Image builds behind a TLS-intercepting proxy. Keep the CA file inside the checkout: a path outside it only works if compose is allowed to read that path at build time | empty |
 
@@ -127,7 +128,7 @@ The full list is in [`known-limits.md`](known-limits.md). The main items:
 - Checks and skills have not run against a live model (no public MCP URLs in the build); instructions are untuned. Ad writers pass live.
 - The platform MCP gateway, direct pulls and the Airbyte path have run only against mock or recorded APIs. Connect one test client per platform and approve one Action per channel before real clients.
 - Nothing writes segment AI notes; GA4 has no reader for `ai_referrals_daily` yet.
-- Deferred features: contact search, report export, generator settings screen, job history page, per-skill on/off switch, video ads, editing a launch while in review.
+- Deferred features: contact search, report export, generator settings screen, job history page, per-skill on/off switch, editing a launch while in review.
 - Marketplaces (Amazon, Flipkart, quick commerce) shipped as M7; the operator should start the Amazon SP-API and Ads API registrations early.
 
 ## 6. Mocks used during the build, and what to switch to
@@ -136,9 +137,9 @@ Tests and the demo use the test mock server (`docs/06-mocks-and-fixtures.md`). S
 
 | Mocked | Mock | Switch to real |
 | --- | --- | --- |
-| Shopify orders, products, customers, inventory | Demo seed only (`pnpm db:seed`); `INGEST_MODE=fixture` runs no ingestion | Airbyte Shopify source per client, then `INGEST_MODE=airbyte` |
-| Google Ads reports | `/google-ads/...`, `/mcp/google-ads` | Airbyte Google Ads source; gateway settings `GOOGLE_ADS_*` (operator guide) |
-| Meta insights, budget, pause, ad creation, audiences | `/meta/v27.0/...`, `/mcp/meta-ads` | Airbyte Facebook Marketing source; `META_GRAPH_BASE_URL=https://graph.facebook.com/v27.0`, per-client `META_*_<SLUG>` (also read by the gateway) |
+| Shopify orders, products, customers, inventory | `/shopify/admin/...` and the demo seed | Connect the store in the Console, or Airbyte with `INGEST_MODE=airbyte` |
+| Google Ads reports | `/google-ads/...`, `/mcp/google-ads` | Connect the account in the Console, or Airbyte; gateway settings `GOOGLE_ADS_*` (operator guide) |
+| Meta insights, budget, pause, ad creation, audiences | `/meta/v27.0/...`, `/mcp/meta-ads` | Connect the account in the Console, or Airbyte; `META_GRAPH_BASE_URL=https://graph.facebook.com/v27.0`, per-client `META_*_<SLUG>` (also read by the gateway) |
 | Meta Ad Library | `/meta/v27.0/ads_archive` (seed only) | `META_AD_LIBRARY_TOKEN` |
 | WhatsApp Cloud API | Not mocked (sends go through Chatwoot) | WhatsApp Cloud inbox in each client's Chatwoot account |
 | GA4 | `/ga4/...`, `/mcp/ga4` | Gateway settings `GA4_*` |

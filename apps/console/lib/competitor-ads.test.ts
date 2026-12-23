@@ -28,6 +28,7 @@ function board(asOf: string): CompetitorAdsBoard {
       adUrl: ad.adUrl,
       asset: "image",
       tags: { ...ad.tags, angles: [...ad.tags.angles] },
+      taggingDone: true,
       checks: data.checks
         .filter((check) => check.adId === ad.id)
         .map((check) => ({ at: new Date(check.checkedAt), status: check.status }))
@@ -72,10 +73,17 @@ describe("competitor ads brief", () => {
       ...first,
       lastSeenActive: null,
       tags: { angles: [], offer: null, product_category: null, hook: null },
+      taggingDone: false,
     };
     const view = competitorAdsView({ ...base, ads: [untagged, ...rest] }, scope);
     const shown = view.ads.find((ad) => ad.id === first.id);
-    expect(shown).toMatchObject({ days: { kind: "absent", reason: "not_measured" }, longRunner: false, tagged: false });
+    expect(shown).toMatchObject({
+      days: { kind: "absent", reason: "not_measured" },
+      longRunner: false,
+      angleText: "Not tagged yet",
+    });
+    const done = competitorAdsView({ ...base, ads: [{ ...untagged, taggingDone: true }] }, scope);
+    expect(done.ads[0]?.angleText).toBe("No angle found");
     expect(view.brief.longRunners).toHaveLength(7);
     expect(view.brief.sharedAngles).toEqual([]);
   });

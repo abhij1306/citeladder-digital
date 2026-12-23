@@ -113,7 +113,9 @@ jobs:
         shard: [1, 2, 3]
     env:
       CONSOLE_BASE_URL: http://localhost:3000
+      CREATOR_CONTACT_KEY: dev-only-creator-contact-key
       E2E_SEEDED: "1"
+      APP_ENCRYPTION_KEY: e2e-only-app-encryption-key
       NEXT_TELEMETRY_DISABLED: "1"
     services:
       postgres:

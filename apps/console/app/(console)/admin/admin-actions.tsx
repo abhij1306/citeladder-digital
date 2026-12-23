@@ -22,6 +22,7 @@ import {
 import { MoreHorizontal } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
+import { formText } from "@/lib/form-text";
 import { failureText, sendJson } from "@/lib/send-json";
 import { FormDialog } from "./form-dialog";
 
@@ -32,6 +33,7 @@ export function AddClientDialog() {
       title="Add a client"
       submit="Add client"
       url="/api/admin/clients"
+      next={(values) => `/c/${formText(values, "slug")}`}
       schema={newClientSchema}
       fields={[
         {
