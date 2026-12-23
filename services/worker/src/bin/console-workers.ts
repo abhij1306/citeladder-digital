@@ -7,6 +7,7 @@ import { directDepsFromEnv } from "@citeladder/ingest";
 import { z } from "zod";
 import { adJobDepsFromEnv, createAdVisualWorker, createAdWorker } from "../ads/worker.ts";
 import { createEngineWriteWorker, engineWriteDepsFromEnv } from "../engine-writes/worker.ts";
+import { createPageAuditWorker } from "../page-audits/worker.ts";
 import { boxFromEnv, withStoredSecrets } from "../secret-env.ts";
 import { createE2eDirectWorkers } from "./e2e-direct-worker.ts";
 
@@ -39,6 +40,7 @@ const workers = [
   }),
   createAdWorker(settings, adJobDeps),
   createAdVisualWorker(settings, adJobDeps),
+  createPageAuditWorker(settings, { db: connection.db, logger, now }),
   createEngineWriteWorker(
     settings,
     engineWriteDepsFromEnv(connection.db, {
