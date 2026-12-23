@@ -10,6 +10,7 @@ export type SubmitResult =
   | { readonly kind: "submitted"; readonly actionId: string }
   | { readonly kind: "not_found" }
   | { readonly kind: "empty" }
+  | { readonly kind: "ad_set_full" }
   | { readonly kind: "unlaunchable" };
 
 type Tx = Parameters<Parameters<Database["transaction"]>[0]>[0];
@@ -31,8 +32,37 @@ function adsWord(count: number): string {
   return count === 1 ? "1 assembled ad" : `${count} assembled ads`;
 }
 
-function launchTitle(count: number): string {
-  return count === 1 ? "Launch 1 ad on Meta" : `Launch ${count} ads on Meta`;
+function launchTitle({ count, adSets }: { readonly count: number; readonly adSets: number }): string {
+  if (count === 1) return "Launch 1 ad on Meta";
+  return adSets === 1 ? `Launch ${count} ads on Meta` : `Launch ${count} ads in ${adSets} ad sets on Meta`;
+}
+
+type AdSetLaunch = Extract<Proposal, { type: "launch_ads" }>["ad_sets"][number];
+type Placed = {
+  readonly id: string;
+  readonly campaignRef: string;
+  readonly adSetRef: string;
+  readonly adSetName: string | null;
+};
+
+function byAdSet(items: readonly Placed[]): AdSetLaunch[] {
+  const adSets = new Map<string, AdSetLaunch>();
+  for (const { id, campaignRef, adSetRef, adSetName } of items) {
+    const key = `${campaignRef} ${adSetRef}`;
+    const known = adSets.get(key);
+    adSets.set(key, {
+      campaign: campaignRef,
+      ad_set: adSetRef,
+      name: known?.name ?? adSetName,
+      items: [...(known?.items ?? []), id],
+    });
+  }
+  return [...adSets.values()];
+}
+
+function whereTo(adSets: readonly AdSetLaunch[]): string {
+  const [only] = adSets;
+  return only === undefined || adSets.length > 1 ? `into ${adSets.length} ad sets` : `into ad set ${only.ad_set}`;
 }
 
 export function submitAdDraft(db: Database, input: DraftScope & { readonly actor: Actor }): Promise<SubmitResult> {
@@ -46,6 +76,9 @@ export function submitAdDraft(db: Database, input: DraftScope & { readonly actor
     const items = await tx
       .select({
         id: adDraftItems.id,
+        campaignRef: adDraftItems.campaignRef,
+        adSetRef: adDraftItems.adSetRef,
+        adSetName: adDraftItems.adSetName,
         launchable: sql<boolean>`(${adAssets.kind} = 'image' or ${adAssets.coverRef} is not null) and ${adAssets.acceptedAt} is not null and ${adAssets.discardedAt} is null`,
       })
       .from(adDraftItems)
@@ -55,30 +88,31 @@ export function submitAdDraft(db: Database, input: DraftScope & { readonly actor
       .limit(LIMITS.adDraftItems);
     if (items.length === 0) return { kind: "empty" };
     if (items.some((item) => !item.launchable)) return { kind: "unlaunchable" };
+    const adSets = byAdSet(items);
+    if (adSets.some((adSet) => adSet.items.length > LIMITS.metaAdsPerAdSet)) return { kind: "ad_set_full" };
+    const campaigns = [...new Set(adSets.map((adSet) => adSet.campaign))];
     const proposal: Proposal = {
       type: "launch_ads",
       executor: "meta_mcp",
       draft_id: draft.id,
-      campaign: draft.campaignRef,
-      ad_set: draft.adSetRef,
-      items: items.map((item) => item.id),
+      ad_sets: adSets,
     };
     const [row] = await tx
       .insert(actions)
       .values({
         clientId: input.clientId,
         checkKey: await briefCheck(tx, { clientId: input.clientId, briefActionId: draft.briefActionId }),
-        title: launchTitle(items.length),
+        title: launchTitle({ count: items.length, adSets: adSets.length }),
         priority: "medium",
         estImpactPaiseMonth: null,
         impactKind: "revenue",
         confidence: "medium",
-        finding: `${adsWord(items.length)} from an ad draft ${items.length === 1 ? "goes" : "go"} into ad set ${draft.adSetRef}: created paused, read back, then activated.`,
+        finding: `${adsWord(items.length)} from an ad draft ${items.length === 1 ? "goes" : "go"} ${whereTo(adSets)}: created paused, read back, then activated.`,
         evidence: [
           {
             source: "meta_ads",
             call: "ad_draft",
-            result: { draft_id: draft.id, ads: items.length, campaign: draft.campaignRef, ad_set: draft.adSetRef },
+            result: { draft_id: draft.id, ads: items.length, ad_sets: adSets.length, campaigns: campaigns.length },
           },
         ],
         reasoning: [
@@ -90,7 +124,7 @@ export function submitAdDraft(db: Database, input: DraftScope & { readonly actor
           window_days: LIMITS.adLaunchMeasureDays,
           metric: "matched_revenue",
           query_id: "matched_rev_by_campaign",
-          params: { campaigns: [draft.campaignRef] },
+          params: { campaigns },
         },
         fingerprint: `launch_ads:${draft.id}`,
       })
@@ -124,6 +158,8 @@ export type LaunchItem = {
   readonly storageRef: string;
   readonly coverRef: string | null;
   readonly platformVideoId: string | null;
+  readonly fileName: string | null;
+  readonly platformAdId: string | null;
   readonly primaryText: string;
   readonly headline: string;
   readonly description: string;
@@ -157,6 +193,8 @@ export async function launchBatch(
       storageRef: adAssets.storageRef,
       coverRef: adAssets.coverRef,
       platformVideoId: adAssets.platformVideoId,
+      fileName: adAssets.fileName,
+      platformAdId: adDraftItems.platformAdId,
       primaryText: adDraftItems.primaryText,
       headline: adDraftItems.headline,
       description: adDraftItems.description,

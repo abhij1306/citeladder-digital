@@ -17,7 +17,7 @@ import {
   type GenerationUsage,
   type MediaGeneratorConfig,
 } from "@citeladder/core";
-import type { AdDraftDetail, AdDraftSummary } from "@citeladder/db";
+import type { AdDraftDetail, AdDraftSummary, DraftCampaign } from "@citeladder/db";
 import { z } from "zod";
 import { formatCount } from "./insights";
 
@@ -118,6 +118,8 @@ export function generatorView(config: MediaGeneratorConfig, usage: GenerationUsa
 
 export type ItemView = {
   readonly id: string;
+  readonly campaign: string;
+  readonly adSet: string;
   readonly assetId: string;
   readonly primaryText: string;
   readonly headline: string;
@@ -130,9 +132,14 @@ export type ItemView = {
   readonly metaAdId: string | null;
 };
 
-export function itemViews(draft: AdDraftDetail): readonly ItemView[] {
+export function itemViews(
+  draft: Pick<AdDraftDetail, "items">,
+  campaigns: readonly Pick<DraftCampaign, "ref" | "name">[],
+): readonly ItemView[] {
   return draft.items.map((item) => ({
     id: item.id,
+    campaign: campaigns.find((campaign) => campaign.ref === item.campaignRef)?.name ?? item.campaignRef,
+    adSet: item.adSetName ?? item.adSetRef.replace(/^meta:/, "Ad set "),
     assetId: item.assetId,
     primaryText: item.primaryText,
     headline: item.headline,

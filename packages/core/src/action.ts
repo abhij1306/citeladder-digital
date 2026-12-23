@@ -146,13 +146,25 @@ export const proposalSchema = z.discriminatedUnion("type", [
     type: z.literal("launch_ads"),
     executor: z.literal("meta_mcp"),
     draft_id: z.uuid(),
-    campaign: metaRefSchema,
-    ad_set: metaRefSchema,
-    items: z
-      .array(z.uuid())
+    ad_sets: z
+      .array(
+        z.object({
+          campaign: metaRefSchema,
+          ad_set: metaRefSchema,
+          name: text(LIMITS.adSetNameChars).nullable(),
+          items: z.array(z.uuid()).min(1).max(LIMITS.metaAdsPerAdSet),
+        }),
+      )
       .min(1)
       .max(LIMITS.adDraftItems)
-      .refine((items) => new Set(items).size === items.length, "items must not repeat"),
+      .refine((adSets) => {
+        const items = adSets.flatMap((adSet) => adSet.items);
+        return new Set(items).size === items.length && items.length <= LIMITS.adDraftItems;
+      }, `items must not repeat, and a launch holds at most ${LIMITS.adDraftItems}`)
+      .refine(
+        (adSets) => new Set(adSets.map((adSet) => adSet.ad_set)).size === adSets.length,
+        "each ad set is listed once",
+      ),
   }),
 ]);
 

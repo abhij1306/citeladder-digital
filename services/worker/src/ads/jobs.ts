@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { adAssetKey, type AssetStore } from "@citeladder/adapters/asset-store";
 import type { Fetch } from "@citeladder/adapters/kit";
 import { mediaGenerator } from "@citeladder/adapters/media-generator";
+import type { MetaAdsConfig } from "@citeladder/adapters/meta-ads";
 import type { AdWriter, AdWriterInput } from "@citeladder/agent-runtime";
 import {
   checkPrompt,
@@ -28,12 +29,14 @@ import {
   type Database,
 } from "@citeladder/db";
 import { eq } from "drizzle-orm";
+import type { Configured } from "../configured.ts";
 
 export type AdJobDeps = {
   readonly db: Database;
   readonly writer: AdWriter;
   readonly store: AssetStore;
   readonly secret: (name: string) => Promise<string | null>;
+  readonly meta: (clientId: string) => Configured<MetaAdsConfig>;
   readonly fetch: Fetch;
   readonly logger: Logger;
   readonly now: () => Date;

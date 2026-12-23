@@ -65,7 +65,7 @@ Clean tables are Drizzle definitions in `packages/db/src/clean-schema.ts`, gener
 
 `core.goals` (migration 0018; client_id, month, metric, value, set_by) holds one target per client, month and metric. Metrics, their unit, aim and sources are in `packages/core/src/goals.ts`; results are read from `v_home_kpis`, never stored.
 
-Alerts (migration 0022, all in `core`): `alert_rules` (client_id, rule, enabled, threshold) keeps only what an admin changed from the defaults in `packages/core/src/alerts.ts`; `alerts` (rule, subject, title, detail, path) is the list of what was raised; `alert_recipients` (channel `email`|`whatsapp`, address, alerts, daily_summary) says who is told; `team_messages` (recipient, kind `alert`|`daily_summary`|`test`, ref, message, state, attempts, error) is the outbox, one row per recipient, kind and ref, so nobody gets the same message twice.
+Alerts (migration 0023, all in `core`): `alert_rules` (client_id, rule, enabled, threshold) keeps only what an admin changed from the defaults in `packages/core/src/alerts.ts`; `alerts` (rule, subject, title, detail, path) is the list of what was raised; `alert_recipients` (channel `email`|`whatsapp`, address, alerts, daily_summary) says who is told; `team_messages` (recipient, kind `alert`|`daily_summary`|`test`, ref, message, state, attempts, error) is the outbox, one row per recipient, kind and ref, so nobody gets the same message twice.
 
 ### Directly connected accounts (core)
 
@@ -85,7 +85,9 @@ Ad drafts (migration 0008, all in `core`, scoped by `client_id` with composite F
 
 Migration 0019 adds to `ad_assets`: `file_name` (as uploaded), `cover_ref` (a video's cover image, an asset key) and `platform_video_id` (the uploaded Meta video, reused on retry); the last two are null for images.
 
-Migration 0009 adds `ad_drafts.launch_action_id` (composite FK to `actions(client_id, id)`; a CHECK requires it once the draft leaves `draft`). "Send for approval" (`submitAdDraft`, `POST /api/c/:client/ad-drafts/:id/submit`) creates one `to_review` Action with proposal `launch_ads` (`draft_id`, `campaign`, `ad_set`, `items` 1–50 item ids), fingerprint `launch_ads:<draft id>`, the brief Action's check (else `creative_fatigue`) and measurement `matched_rev_by_campaign` on the draft's campaign over `LIMITS.adLaunchMeasureDays` (14), and moves the draft to `in_review`; drafts with an unaccepted visual, or a video with no cover image, are refused. While launching, each ad's `platform_ad_id` and `ad_status` are written as Meta confirms them; the draft becomes `launched` when every ad is live, goes back to `draft` when the launch stops or fails, and becomes `declined` when the Action is declined.
+Migration 0022 gives every row of `ad_draft_items` its own `campaign_ref`, `ad_set_ref` and `ad_set_name` (null until Meta confirms the ad set), filled from the draft for older rows, and rewrites older `launch_ads` proposals to `ad_sets`.
+
+Migration 0009 adds `ad_drafts.launch_action_id` (composite FK to `actions(client_id, id)`; a CHECK requires it once the draft leaves `draft`). "Send for approval" (`submitAdDraft`, `POST /api/c/:client/ad-drafts/:id/submit`) creates one `to_review` Action with proposal `launch_ads` (`draft_id`, `ad_sets`: one entry per ad set with `campaign`, `ad_set`, `name` and its `items`; at most 50 ads in an ad set and 100 in a launch), fingerprint `launch_ads:<draft id>`, the brief Action's check (else `creative_fatigue`) and measurement `matched_rev_by_campaign` on the launch's campaigns over `LIMITS.adLaunchMeasureDays` (14), and moves the draft to `in_review`; drafts with an unaccepted visual, or a video with no cover image, are refused. While launching, each ad's `platform_ad_id` and `ad_status` are written as Meta confirms them; the draft becomes `launched` when every ad is live, goes back to `draft` when the launch stops or fails, and becomes `declined` when the Action is declined.
 
 ### Creators (core)
 
