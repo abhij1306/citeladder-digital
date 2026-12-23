@@ -23,4 +23,8 @@ export const {
   marketplaceFees,
   reportImports,
   searchTermDaily,
+  leads,
+  leadAttribution,
+  leadStageMap,
+  leadImports,
 } = cleanTables(CLEAN_TEMPLATE_SCHEMA);

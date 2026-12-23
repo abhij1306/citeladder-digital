@@ -13,7 +13,7 @@ import {
   type Logger,
 } from "@citeladder/core";
 import type { AdTagger } from "@citeladder/agent-runtime";
-import { cleanTablesFor, contactKeyer, type CleanTables, type Database } from "@citeladder/db";
+import { cleanTablesFor, contactKeyer, matchLeads, type CleanTables, type Database } from "@citeladder/db";
 import {
   INGEST_TARGETS,
   type AirbyteSyncs,
@@ -310,7 +310,9 @@ async function pullEngines(deps: JobDeps, run: ClientRun): Promise<JobCounts> {
 }
 
 async function matchThenStartChecks(deps: JobDeps, run: ClientRun): Promise<JobCounts> {
-  const matched = await matchOrders(deps.db, cleanTablesFor(run.clientId), {
+  const tables = cleanTablesFor(run.clientId);
+  const leads = await matchLeads(deps.db, run.clientId);
+  const matched = await matchOrders(deps.db, tables, {
     lookbackDays: MATCH_LOOKBACK_DAYS,
     now: deps.now(),
     all: run.rematchAll,
@@ -327,7 +329,7 @@ async function matchThenStartChecks(deps: JobDeps, run: ClientRun): Promise<JobC
       }),
     ),
   );
-  return { ...matched, firstChecks: first.length };
+  return { ...matched, leads, firstChecks: first.length };
 }
 
 async function runCheck(deps: JobDeps, payload: AgentRunPayload): Promise<JobCounts> {

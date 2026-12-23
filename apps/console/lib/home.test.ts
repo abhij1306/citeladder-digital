@@ -79,7 +79,7 @@ describe("Home view", () => {
     expect(months).toMatchObject({
       label: "1–30 Nov 2026",
       comparison: "1–30 Nov 2026 · vs Oct",
-      monthName: "November",
+      name: "November",
       previousName: "October",
       latest: true,
     });
