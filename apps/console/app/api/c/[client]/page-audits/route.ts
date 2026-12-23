@@ -7,7 +7,10 @@ import { audit } from "@/lib/audit";
 import { clientRequest } from "@/lib/insight-api";
 
 const AUDIT_WAIT_MS = 20_000;
-const NO_QUEUE = "The job queue did not answer. Try again in a minute.";
+const NOT_RUN = {
+  unavailable: "The job queue did not answer. Try again in a minute.",
+  job_failed: "The check stopped before it finished. Try again in a minute.",
+} as const;
 
 export async function POST(request: Request, context: RouteContext<"/api/c/[client]/page-audits">) {
   const scoped = await clientRequest((await context.params).client);
@@ -36,7 +39,7 @@ export async function POST(request: Request, context: RouteContext<"/api/c/[clie
     AUDIT_WAIT_MS,
   );
   if (answer.kind === "unavailable" || answer.kind === "job_failed") {
-    await failPageAudit(db, { clientId: client.id, auditId, error: NO_QUEUE, now: new Date() });
+    await failPageAudit(db, { clientId: client.id, auditId, error: NOT_RUN[answer.kind], now: new Date() });
     return problem("unavailable");
   }
   return NextResponse.json(started, { status: 201 });

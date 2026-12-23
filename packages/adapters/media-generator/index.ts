@@ -1,34 +1,26 @@
-import { assetExtension, LIMITS, type AssetContentType, type ConnectedGenerator } from "@citeladder/core";
-import { trimSlashes, type Fetch } from "@citeladder/core/http";
+import { assetExtension, type AssetContentType, type ConnectedGenerator } from "@citeladder/core";
+import { trimSlashes } from "@citeladder/core/http";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { z } from "zod";
+import {
+  candidateOf,
+  GeneratorError,
+  type Candidate,
+  type GenerateRequest,
+  type GeneratorDeps,
+  type MediaGenerator,
+} from "./candidate.ts";
+import { runwayGenerator } from "./runway.ts";
 
-export type Candidate = { readonly body: Uint8Array; readonly contentType: AssetContentType };
-export type GenerateRequest = { readonly prompt: string; readonly count: number };
-
-export type MediaGenerator = {
-  readonly kind: ConnectedGenerator["kind"];
-  readonly model: string;
-  readonly generate: (request: GenerateRequest) => Promise<readonly Candidate[]>;
-};
-
-export class GeneratorError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "GeneratorError";
-  }
-}
+export { GeneratorError, type Candidate, type GeneratorDeps, type MediaGenerator } from "./candidate.ts";
+export { RUNWAY_POLL_MS, RUNWAY_WAIT_MS } from "./runway.ts";
 
 export const GENERATE_TIMEOUT_MS = 120_000;
 
 const contentTypeSchema = z.string().refine((value): value is AssetContentType => assetExtension(value) !== null);
 
 function decode(data: string, contentType: AssetContentType): Candidate {
-  const body = new Uint8Array(Buffer.from(data, "base64"));
-  if (body.byteLength === 0 || body.byteLength > LIMITS.adAssetBytes) {
-    throw new GeneratorError(`the generator returned an asset of ${body.byteLength} bytes`);
-  }
-  return { body, contentType };
+  return candidateOf(new Uint8Array(Buffer.from(data, "base64")), contentType);
 }
 
 function enough(candidates: readonly Candidate[], request: GenerateRequest): readonly Candidate[] {
@@ -104,14 +96,14 @@ function mcpGenerator(config: Extract<ConnectedGenerator, { kind: "mcp" }>, deps
   };
 }
 
-export type GeneratorDeps = { readonly secret: string; readonly fetch: Fetch };
-
 export function mediaGenerator(config: ConnectedGenerator, deps: GeneratorDeps): MediaGenerator {
   switch (config.kind) {
     case "api":
       return apiGenerator(config, deps);
     case "mcp":
       return mcpGenerator(config, deps);
+    case "runway":
+      return runwayGenerator(config, deps);
     default: {
       const unreachable: never = config;
       return unreachable;

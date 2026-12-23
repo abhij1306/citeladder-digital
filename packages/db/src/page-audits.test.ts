@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createClient } from "./clients.ts";
 import {
   addClientSite,
+  auditableSites,
   failPageAudit,
   finishPageAudit,
   listClientSites,
@@ -37,10 +38,10 @@ describe.skipIf(adminUrl === undefined)("page audits", () => {
   let clientId: string;
   let other: string;
   let userId: string;
-  const start = (url: string, client = clientId, now = NOW) =>
+  const start = ({ url, client = clientId, now = NOW }: { url: string; client?: string; now?: Date }) =>
     startPageAudit(database.db, { clientId: client, url, userId, now });
   const started = async (now = NOW) => {
-    const result = await start("https://www.shop.example/p", clientId, now);
+    const result = await start({ url: "https://www.shop.example/p", now });
     if (result.kind !== "started") throw new Error(result.kind);
     return { clientId, auditId: result.auditId };
   };
@@ -64,10 +65,10 @@ describe.skipIf(adminUrl === undefined)("page audits", () => {
   afterAll(() => database.close());
 
   it("audits only the client's own sites", async () => {
-    expect(await start("https://rival.example/")).toEqual({ kind: "unknown_site", host: "rival.example" });
-    expect(await start("https://shop.example.evil.example/")).toMatchObject({ kind: "unknown_site" });
-    expect(await start("https://blog.shop.example/")).toMatchObject({ kind: "unknown_site" });
-    expect(await start("https://shop.example/", other)).toMatchObject({ kind: "unknown_site" });
+    expect(await start({ url: "https://rival.example/" })).toEqual({ kind: "competitor" });
+    expect(await start({ url: "https://shop.example.evil.example/" })).toMatchObject({ kind: "unknown_site" });
+    expect(await start({ url: "https://blog.shop.example/" })).toMatchObject({ kind: "unknown_site" });
+    expect(await start({ url: "https://shop.example/", client: other })).toMatchObject({ kind: "unknown_site" });
   });
 
   it("refuses a competitor's site and keeps the list short", async () => {
@@ -81,6 +82,17 @@ describe.skipIf(adminUrl === undefined)("page audits", () => {
     expect(await removeClientSite(database.db, { clientId, host: "s0.example" })).toBe(false);
     expect(await removeClientSite(database.db, { clientId: other, host: "s0.example" })).toBe(true);
     expect(await listClientSites(database.db, other)).toHaveLength(LIMITS.clientSites - 1);
+  });
+
+  it("stops checking a saved site once it is a competitor's", async () => {
+    const host = "turned.example";
+    expect(await addClientSite(database.db, { clientId, host })).toBe("added");
+    expect(await auditableSites(database.db, clientId)).toContain(host);
+    await database.db
+      .insert(competitors)
+      .values({ clientId, name: "Turned", website: `https://${host}`, source: "manual" });
+    expect(await start({ url: `https://${host}/` })).toEqual({ kind: "competitor" });
+    expect(await auditableSites(database.db, clientId)).toEqual(["shop.example"]);
   });
 
   it("stores the result once, for its own client", async () => {
@@ -112,9 +124,11 @@ describe.skipIf(adminUrl === undefined)("page audits", () => {
   it("limits how many pages one client checks in an hour, also at the same moment", async () => {
     const tomorrow = later(1_440);
     const results = await Promise.all(
-      Array.from({ length: LIMITS.pageAuditsPerHour + 2 }, () => start("https://shop.example/", clientId, tomorrow)),
+      Array.from({ length: LIMITS.pageAuditsPerHour + 2 }, () =>
+        start({ url: "https://shop.example/", now: tomorrow }),
+      ),
     );
     expect(results.filter((result) => result.kind === "started")).toHaveLength(LIMITS.pageAuditsPerHour);
-    expect((await start("https://shop.example/", clientId, later(1_501))).kind).toBe("started");
+    expect((await start({ url: "https://shop.example/", now: later(1_501) })).kind).toBe("started");
   });
 });

@@ -48,9 +48,13 @@ export type WriterRunRecord = Pick<
   readonly error: string | null;
 };
 
+export const PROMPT_MEDIA = ["image", "video", "video_from_picture"] as const;
+export type PromptMedium = (typeof PROMPT_MEDIA)[number];
+export type PromptWriterInput = AdWriterInput & { readonly note: string | null; readonly medium: PromptMedium };
+
 export type AdWriter = {
   readonly writeCopy: (input: AdWriterInput) => Promise<CopyVariants>;
-  readonly writePrompt: (input: AdWriterInput & { readonly note: string | null }) => Promise<string>;
+  readonly writePrompt: (input: PromptWriterInput) => Promise<string>;
   readonly writeScript: (input: ScriptWriterInput) => Promise<CreatorScript>;
 };
 
@@ -172,7 +176,8 @@ const COPY_RULES = [
 ].join("\n");
 
 const PROMPT_RULES = [
-  "Write one image generation prompt for a Meta ad from the brief and product facts. Describe the scene, light and product. No real people's faces or likeness, no brands or logos, no copyrighted characters, no text in the image.",
+  "Write one generation prompt for a Meta ad from the brief and product facts. Describe the scene, light and product. No real people's faces or likeness, no brands or logos, no copyrighted characters, no text in the picture.",
+  "When medium is image, describe one still photo. When it is video, describe one continuous vertical shot of a few seconds: the scene, what moves and how the camera moves. When it is video_from_picture, the video starts from a photo the marketer chose and you cannot see it: describe only the movement, camera and light, and keep the product exactly as it is in the photo.",
   `Keep the prompt under ${LIMITS.adPromptChars - LIMITS.adPromptChars / 5} characters; it is refused above ${LIMITS.adPromptChars}.`,
 ].join("\n");
 
@@ -327,7 +332,7 @@ export function createAdWriter(runtime: AgentRuntime, options: AdWriterOptions =
         clientId: input.clientId,
         task: "ad_prompt",
         instructions: PROMPT_RULES,
-        input: { brief: input.brief, product: input.product, direction: input.note },
+        input: { brief: input.brief, product: input.product, direction: input.note, medium: input.medium },
         outputSchema: PROMPT_SCHEMA,
       });
       const parsed = promptSchema.safeParse(raw);

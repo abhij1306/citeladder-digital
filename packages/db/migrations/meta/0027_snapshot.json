@@ -1,5 +1,5 @@
 {
-  "id": "92f1ae13-21df-4a54-864f-456267f5b8c2",
+  "id": "b551b8c0-5e21-4468-9a1a-d44b34dd1bbc",
   "prevId": "03522c32-fa4e-428e-ace1-b368431bb446",
   "version": "7",
   "dialect": "postgresql",
@@ -660,7 +660,7 @@
         },
         "ad_assets_origin_fields": {
           "name": "ad_assets_origin_fields",
-          "value": "(\"origin\" = 'upload' and \"generator_kind\" is null and \"prompt\" is null and \"cost_paise\" = 0) or (\"origin\" = 'generated' and \"generator_kind\" in ('mcp', 'api') and \"model\" is not null and \"prompt\" is not null and \"cost_paise\" >= 0)"
+          "value": "(\"origin\" = 'upload' and \"generator_kind\" is null and \"prompt\" is null and \"cost_paise\" = 0) or (\"origin\" = 'generated' and \"generator_kind\" in ('mcp', 'api', 'runway') and \"model\" is not null and \"prompt\" is not null and \"cost_paise\" >= 0)"
         },
         "ad_assets_accepted": {
           "name": "ad_assets_accepted",
@@ -1010,6 +1010,24 @@
           "primaryKey": false,
           "notNull": false
         },
+        "visual_request_id": {
+          "name": "visual_request_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "visual_requested_at": {
+          "name": "visual_requested_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "visual_error": {
+          "name": "visual_error",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_by": {
           "name": "created_by",
           "type": "uuid",
@@ -1164,6 +1182,18 @@
         "ad_drafts_copy_error": {
           "name": "ad_drafts_copy_error",
           "value": "(\"copy_state\" = 'failed') = (\"copy_error\" is not null)"
+        },
+        "ad_drafts_visual_request": {
+          "name": "ad_drafts_visual_request",
+          "value": "(\"visual_request_id\" is null) = (\"visual_requested_at\" is null)"
+        },
+        "ad_drafts_visual_error": {
+          "name": "ad_drafts_visual_error",
+          "value": "\"visual_error\" is null or \"visual_request_id\" is null"
+        },
+        "ad_drafts_visual_error_bytes": {
+          "name": "ad_drafts_visual_error_bytes",
+          "value": "octet_length(\"visual_error\") <= 2048"
         },
         "ad_drafts_copy_error_bytes": {
           "name": "ad_drafts_copy_error_bytes",
@@ -1740,66 +1770,6 @@
         "client_reports_month_first_day": {
           "name": "client_reports_month_first_day",
           "value": "extract(day from \"month\") = 1"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "core.client_sites": {
-      "name": "client_sites",
-      "schema": "core",
-      "columns": {
-        "client_id": {
-          "name": "client_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "host": {
-          "name": "host",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "client_sites_client_id_clients_id_fk": {
-          "name": "client_sites_client_id_clients_id_fk",
-          "tableFrom": "client_sites",
-          "tableTo": "clients",
-          "schemaTo": "core",
-          "columnsFrom": [
-            "client_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "client_sites_client_id_host_pk": {
-          "name": "client_sites_client_id_host_pk",
-          "columns": [
-            "client_id",
-            "host"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "client_sites_host": {
-          "name": "client_sites_host",
-          "value": "\"host\" ~ '^[a-z0-9.-]{4,253}$'"
         }
       },
       "isRLSEnabled": false
@@ -2813,6 +2783,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "seconds": {
+          "name": "seconds",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
+        },
         "secret_ref": {
           "name": "secret_ref",
           "type": "text",
@@ -2867,267 +2843,15 @@
         },
         "media_generator_kind": {
           "name": "media_generator_kind",
-          "value": "\"kind\" in ('none', 'mcp', 'api')"
+          "value": "\"kind\" in ('none', 'mcp', 'api', 'runway')"
         },
         "media_generator_connected": {
           "name": "media_generator_connected",
-          "value": "\"kind\" = 'none' or (\"endpoint\" is not null and \"model\" is not null and \"secret_ref\" is not null and (\"kind\" <> 'mcp' or \"tool\" is not null))"
+          "value": "\"kind\" = 'none' or (\"endpoint\" is not null and \"model\" is not null and \"secret_ref\" is not null and (\"kind\" <> 'mcp' or \"tool\" is not null) and (\"kind\" = 'runway') = (\"seconds\" is not null))"
         },
         "media_generator_caps": {
           "name": "media_generator_caps",
           "value": "\"monthly_count_cap\" >= 0 and \"monthly_paise_cap\" >= 0 and \"cost_per_generation_paise\" >= 0"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "core.page_audits": {
-      "name": "page_audits",
-      "schema": "core",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "client_id": {
-          "name": "client_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "url": {
-          "name": "url",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'running'"
-        },
-        "error": {
-          "name": "error",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "report": {
-          "name": "report",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "requested_by": {
-          "name": "requested_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "finished_at": {
-          "name": "finished_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "page_audits_client_created": {
-          "name": "page_audits_client_created",
-          "columns": [
-            {
-              "expression": "client_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": false,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "page_audits_client_id_clients_id_fk": {
-          "name": "page_audits_client_id_clients_id_fk",
-          "tableFrom": "page_audits",
-          "tableTo": "clients",
-          "schemaTo": "core",
-          "columnsFrom": [
-            "client_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "page_audits_requested_by_users_id_fk": {
-          "name": "page_audits_requested_by_users_id_fk",
-          "tableFrom": "page_audits",
-          "tableTo": "users",
-          "schemaTo": "core",
-          "columnsFrom": [
-            "requested_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "page_audits_client_id": {
-          "name": "page_audits_client_id",
-          "nullsNotDistinct": false,
-          "columns": [
-            "client_id",
-            "id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "page_audits_status": {
-          "name": "page_audits_status",
-          "value": "\"status\" in ('running', 'done', 'failed')"
-        },
-        "page_audits_url_length": {
-          "name": "page_audits_url_length",
-          "value": "char_length(\"url\") <= 2048"
-        },
-        "page_audits_finished": {
-          "name": "page_audits_finished",
-          "value": "(\"status\" = 'done') = (\"report\" is not null) and (\"status\" = 'failed') = (\"error\" is not null) and (\"status\" = 'running') = (\"finished_at\" is null)"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "core.page_findings": {
-      "name": "page_findings",
-      "schema": "core",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "client_id": {
-          "name": "client_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "audit_id": {
-          "name": "audit_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "position": {
-          "name": "position",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "key": {
-          "name": "key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "area": {
-          "name": "area",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "severity": {
-          "name": "severity",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "problem": {
-          "name": "problem",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "evidence": {
-          "name": "evidence",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "fix": {
-          "name": "fix",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "page_findings_client_id_audit_id_page_audits_client_id_id_fk": {
-          "name": "page_findings_client_id_audit_id_page_audits_client_id_id_fk",
-          "tableFrom": "page_findings",
-          "tableTo": "page_audits",
-          "schemaTo": "core",
-          "columnsFrom": [
-            "client_id",
-            "audit_id"
-          ],
-          "columnsTo": [
-            "client_id",
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "page_findings_audit_key": {
-          "name": "page_findings_audit_key",
-          "nullsNotDistinct": false,
-          "columns": [
-            "audit_id",
-            "key"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "page_findings_area": {
-          "name": "page_findings_area",
-          "value": "\"area\" in ('message', 'trust', 'speed', 'mobile', 'forms')"
-        },
-        "page_findings_severity": {
-          "name": "page_findings_severity",
-          "value": "\"severity\" in ('high', 'medium', 'low')"
         }
       },
       "isRLSEnabled": false

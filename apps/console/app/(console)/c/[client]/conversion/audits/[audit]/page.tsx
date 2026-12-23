@@ -7,10 +7,16 @@ import { z } from "zod";
 import { LiveRefresh } from "@/components/live-refresh";
 import { requireClient } from "@/lib/clients";
 import { database } from "@/lib/db";
-import { AREA_LABELS, byArea, checkedOn, measuredLines, pagePath, SEVERITY_LOOK } from "@/lib/page-audits";
+import { AREA_LABELS, byArea, checkedOn, measuredLines, pagePath, partlyRead, SEVERITY_LOOK } from "@/lib/page-audits";
 import { CheckPage } from "../check-page";
 
 export const metadata: Metadata = { title: "Page check" };
+
+const STATUS_TEXT: Readonly<Record<PageAuditRow["status"], string>> = {
+  running: "Checking the page.",
+  done: "The check is done. The result is below.",
+  failed: "The page was not checked.",
+};
 
 function Finding({ finding }: Readonly<{ finding: PageFindingRow }>) {
   const look = SEVERITY_LOOK[finding.severity];
@@ -65,7 +71,16 @@ function ReportCard({ report }: Readonly<{ report: NonNullable<PageAuditRow["rep
   );
 }
 
-function Findings({ findings }: Readonly<{ findings: readonly PageFindingRow[] }>) {
+function Findings({ findings, partial }: Readonly<{ findings: readonly PageFindingRow[]; partial: boolean }>) {
+  if (findings.length === 0 && partial) {
+    return (
+      <Card>
+        <EmptyState title="Only part of the page was checked">
+          The parts that could be read had no problems. The rest is listed below, so check it by hand.
+        </EmptyState>
+      </Card>
+    );
+  }
   if (findings.length === 0) {
     return (
       <Card>
@@ -95,7 +110,7 @@ export default async function PageAuditPage({ params }: Readonly<PageProps<"/c/[
   const stored = await pageAuditById(database(), { clientId: client.id, auditId: auditId.data, now: new Date() });
   if (stored === undefined) notFound();
   const { audit, findings } = stored;
-  const checked = `${pagePath(audit.url)} · Checked ${checkedOn(audit.createdAt, client.timezone)}`;
+  const checked = `Checked ${checkedOn(audit.createdAt, client.timezone)}`;
   return (
     <PageFrame
       header={
@@ -110,6 +125,10 @@ export default async function PageAuditPage({ params }: Readonly<PageProps<"/c/[
         />
       }
     >
+      <Text as="p" className="m-0 break-all">
+        {pagePath(audit.url)}
+      </Text>
+      <output className="sr-only">{STATUS_TEXT[audit.status]}</output>
       {audit.status === "running" ? (
         <Card>
           <EmptyState title="Checking the page">This takes up to 20 seconds. The result appears here.</EmptyState>
@@ -121,7 +140,7 @@ export default async function PageAuditPage({ params }: Readonly<PageProps<"/c/[
           <EmptyState title="The page was not checked">{audit.error}</EmptyState>
         </Card>
       ) : null}
-      {audit.status === "done" ? <Findings findings={findings} /> : null}
+      {audit.status === "done" ? <Findings findings={findings} partial={partlyRead(audit.report)} /> : null}
       {audit.report === null ? null : <ReportCard report={audit.report} />}
       {audit.status === "running" ? null : (
         <Card aria-labelledby="check-again">

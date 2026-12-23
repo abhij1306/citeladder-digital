@@ -15,6 +15,8 @@ const BLOCKING_SCRIPTS = 3;
 const IMAGES_WORTH_LAZY = 8;
 const LONG_FORM_FIELDS = 5;
 const SCRIPT_DRAWN_CHARS = 200;
+const NAMES_SHOWN = 3;
+const NAME_CHARS = 80;
 
 const VAGUE_HEADLINE =
   /^(welcome( to .{1,60})?|home( ?page)?|hello|our (products|services|company)|about( us)?|untitled|new page|landing page|page title)[.!]?$/i;
@@ -38,11 +40,17 @@ type Context = {
   readonly facts: PageFacts;
   readonly lead: boolean;
   readonly fields: readonly FormField[];
+  readonly longestForm: number;
 };
 type Rule = (context: Context) => PageFinding | null;
 
 const kilobytes = (bytes: number) => `${Math.round(bytes / 1_000).toLocaleString("en-IN")} KB`;
 const inform = (value: string) => `"${quote(value)}"`;
+const informSome = (values: readonly string[]) => {
+  const shown = values.slice(0, NAMES_SHOWN).map((value) => `"${quote(value, NAME_CHARS)}"`);
+  const rest = values.length - shown.length;
+  return rest > 0 ? `${shown.join(", ")} and ${rest} more` : shown.join(", ");
+};
 const hasContactLink = (facts: PageFacts) => facts.links.some((link) => CONTACT_LINK.test(link.href));
 
 const messageRules: readonly Rule[] = [
@@ -55,8 +63,8 @@ const messageRules: readonly Rule[] = [
           problem: "The page has no main headline.",
           evidence:
             facts.title === null
-              ? "No main heading (h1) and no page title were found."
-              : `No main heading (h1) was found. The page title is ${inform(facts.title)}.`,
+              ? "No visible main heading (h1) and no page title were found."
+              : `No visible main heading (h1) was found. The page title is ${inform(facts.title)}.`,
           fix: "Add one headline that says what is offered and who it is for, in the words of the ad that leads here.",
         }
       : null,
@@ -88,7 +96,7 @@ const messageRules: readonly Rule[] = [
     if (labels.some((label) => action.test(label))) return null;
     if (lead && (fields.length > 0 || hasContactLink(facts))) return null;
     if (!lead && !facts.productPage) return null;
-    const seen = facts.buttons.slice(0, 3).map(inform).join(", ");
+    const seen = informSome(facts.buttons);
     return {
       key: "no_action",
       area: "message",
@@ -271,14 +279,14 @@ const mobileRules: readonly Rule[] = [
 ];
 
 const formRules: readonly Rule[] = [
-  ({ fields }) =>
-    fields.length > LONG_FORM_FIELDS
+  ({ longestForm }) =>
+    longestForm > LONG_FORM_FIELDS
       ? {
           key: "long_form",
           area: "forms",
           severity: "medium",
           problem: "The form asks for a lot before the visitor gets anything.",
-          evidence: `The longest form has ${fields.length} fields.`,
+          evidence: `The longest form has ${longestForm} fields.`,
           fix: "Ask only for what the first call needs, such as name and phone. Ask the rest later.",
         }
       : null,
@@ -293,7 +301,7 @@ const formRules: readonly Rule[] = [
           area: "forms",
           severity: "medium",
           problem: "Phones show the wrong keyboard for some fields.",
-          evidence: `Plain text fields are used for ${wrong.map((field) => inform(field.name)).join(", ")}.`,
+          evidence: `Plain text fields are used for ${informSome(wrong.map((field) => field.name))}.`,
           fix: "Use the tel type for phone numbers and the email type for email addresses.",
         };
   },
@@ -359,13 +367,18 @@ function skipped(facts: PageFacts): ReadonlyMap<FindingArea, string> {
       ["forms", SCRIPT_DRAWN],
     ]);
   }
-  return facts.forms.length === 0 ? new Map([["forms", "The page has no form."]]) : new Map();
+  return facts.forms.length === 0 ? new Map([["forms", "The page shows no form."]]) : new Map();
 }
 
 export function auditPage(page: FetchedPage, businessModel: BusinessModel): PageAuditResult {
   const facts = pageFacts(page.html);
-  const longest = facts.forms.toSorted((left, right) => right.fields.length - left.fields.length)[0];
-  const context: Context = { page, facts, lead: businessModel === "lead_gen", fields: longest?.fields ?? [] };
+  const context: Context = {
+    page,
+    facts,
+    lead: businessModel === "lead_gen",
+    fields: facts.forms.flatMap((form) => form.fields),
+    longestForm: facts.forms.reduce((most, form) => Math.max(most, form.fields.length), 0),
+  };
   const skip = skipped(facts);
   const findings = FINDING_AREAS.filter((area) => !skip.has(area)).flatMap((area) =>
     RULES[area].flatMap((rule) => rule(context) ?? []),

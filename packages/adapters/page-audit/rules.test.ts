@@ -80,10 +80,55 @@ describe("auditPage", () => {
     });
   });
 
+  it("keeps evidence short when a page has many long names", () => {
+    const long = "phone ".repeat(60);
+    const fields = `<label><input name="${long}"></label>`.repeat(5);
+    const buttons = `<button>${long}</button>`.repeat(5);
+    const { findings } = auditPage(page(`<h1>Quilt</h1><form>${fields}</form>`), "lead_gen");
+    const product = auditPage(page(`<meta property="og:type" content="product"><h1>Quilt</h1>${buttons}`), "ecommerce");
+    const seen = [...findings, ...product.findings].map((finding) => pageFindingSchema.parse(finding));
+    expect(seen.find((finding) => finding.key === "wrong_keyboard")?.evidence).toMatch(/ and 2 more\.$/);
+    expect(seen.find((finding) => finding.key === "no_action")?.evidence).toMatch(/ and 2 more\.$/);
+  });
+
+  it("skips a hidden headline, button and form", () => {
+    const html =
+      '<h1 hidden>Welcome</h1><div style="display: none"><button>Submit</button><form><input name="a"></form></div>';
+    const { findings, report } = auditPage(page(`${html}<h1>Cotton quilt</h1>`), "lead_gen");
+    expect(findings.map((finding) => finding.key)).not.toContain("vague_headline");
+    expect(report.notChecked).toEqual([{ area: "forms", reason: "The page shows no form." }]);
+  });
+
+  it("still counts text behind a closed section as said", () => {
+    const product = '<meta property="og:type" content="product"><h1>Quilt</h1>';
+    expect(keys(`${product}<div hidden>Returns within 7 days</div>`)).not.toContain("no_returns");
+  });
+
+  it("checks the fields of every form", () => {
+    const good = '<form><label><input name="a"></label><label><input name="b"></label></form>';
+    const found = keys(`<h1>Quilt</h1>${good}<form><input name="email"></form>`);
+    expect(found).toEqual(expect.arrayContaining(["wrong_keyboard", "unlabelled_fields"]));
+  });
+
+  it("reads deeply nested buttons around a long text once", () => {
+    const depth = LIMITS.pageAuditDepth - 10;
+    const text = "long text ".repeat(200_000);
+    const html = `${'<div role="button">'.repeat(depth)}${text}${"</div>".repeat(depth)}`;
+    const began = performance.now();
+    auditPage(page(`<h1>Quilt</h1>${html}`), "ecommerce");
+    expect(performance.now() - began).toBeLessThan(3_000);
+  });
+
+  it("does not count an empty aria label as a label", () => {
+    expect(
+      keys('<h1>Quilt</h1><form><input name="a" aria-label=""><input name="b" aria-labelledby=" "></form>'),
+    ).toContain("unlabelled_fields");
+  });
+
   it("ignores search boxes and hidden fields", () => {
     const search = '<form><input type="search" name="q"></form><form><input type="hidden" name="phone"></form>';
     const { report } = auditPage(page(GOOD_PRODUCT.replace("</body>", `${search}</body>`)), "ecommerce");
-    expect(report.notChecked).toEqual([{ area: "forms", reason: "The page has no form." }]);
+    expect(report.notChecked).toEqual([{ area: "forms", reason: "The page shows no form." }]);
   });
 
   it("says it could not read a page drawn by scripts instead of listing false problems", () => {

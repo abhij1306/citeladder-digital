@@ -1,4 +1,11 @@
-import { auditableUrl, LIMITS, siteHost, type FindingSeverity, type PageAuditResult } from "@citeladder/core";
+import {
+  auditableUrl,
+  LIMITS,
+  pageReportSchema,
+  siteHost,
+  type FindingSeverity,
+  type PageAuditResult,
+} from "@citeladder/core";
 import { and, asc, count, desc, eq, gt, inArray, isNotNull, sql } from "drizzle-orm";
 import type { Database } from "./connection.ts";
 import { clientSites, competitors, pageAudits, pageFindings } from "./schema.ts";
@@ -25,8 +32,27 @@ export async function listClientSites(db: Database, clientId: string): Promise<r
   return rows.map((row) => row.host);
 }
 
-const sameSite = (left: string, right: string) =>
+const sameSite = ({ left, right }: { readonly left: string; readonly right: string }) =>
   left === right || left.endsWith(`.${right}`) || right.endsWith(`.${left}`);
+
+async function competitorSites(db: Database | Tx, clientId: string): Promise<readonly string[]> {
+  const rows = await db
+    .select({ website: competitors.website })
+    .from(competitors)
+    .where(and(eq(competitors.clientId, clientId), isNotNull(competitors.website)));
+  return rows.flatMap(({ website }) => {
+    const url = auditableUrl(website ?? "");
+    return url === null ? [] : [siteHost(url.hostname)];
+  });
+}
+
+const isCompetitor = (rivals: readonly string[], host: string) =>
+  rivals.some((rival) => sameSite({ left: rival, right: host }));
+
+export async function auditableSites(db: Database, clientId: string): Promise<readonly string[]> {
+  const [sites, rivals] = await Promise.all([listClientSites(db, clientId), competitorSites(db, clientId)]);
+  return sites.filter((host) => !isCompetitor(rivals, host));
+}
 
 export type AddSiteResult = "added" | "competitor" | "full";
 
@@ -37,15 +63,7 @@ export function addClientSite(
   const { clientId, host } = input;
   return db.transaction(async (tx) => {
     await lockSites(tx, clientId);
-    const rivals = await tx
-      .select({ website: competitors.website })
-      .from(competitors)
-      .where(and(eq(competitors.clientId, clientId), isNotNull(competitors.website)));
-    const rival = rivals.some(({ website }) => {
-      const url = auditableUrl(website ?? "");
-      return url !== null && sameSite(siteHost(url.hostname), host);
-    });
-    if (rival) return "competitor";
+    if (isCompetitor(await competitorSites(tx, clientId), host)) return "competitor";
     const known = await tx
       .select({ host: clientSites.host })
       .from(clientSites)
@@ -71,6 +89,7 @@ export async function removeClientSite(
 export type StartAuditResult =
   | { readonly kind: "started"; readonly auditId: string }
   | { readonly kind: "unknown_site"; readonly host: string }
+  | { readonly kind: "competitor" }
   | { readonly kind: "too_many" };
 
 export function startPageAudit(
@@ -81,6 +100,7 @@ export function startPageAudit(
   const host = siteHost(new URL(url).hostname);
   return db.transaction(async (tx) => {
     await lockSites(tx, clientId);
+    if (isCompetitor(await competitorSites(tx, clientId), host)) return { kind: "competitor" };
     const [site] = await tx
       .select({ host: clientSites.host })
       .from(clientSites)
@@ -143,7 +163,8 @@ export async function failPageAudit(
 
 function current(audit: PageAuditRow, now: Date): PageAuditRow {
   const stale = now.getTime() - audit.createdAt.getTime() > LIMITS.pageAuditStaleMinutes * 60_000;
-  return audit.status === "running" && stale ? { ...audit, status: "failed", error: STOPPED } : audit;
+  const read = { ...audit, report: pageReportSchema.nullable().parse(audit.report) };
+  return read.status === "running" && stale ? { ...read, status: "failed", error: STOPPED } : read;
 }
 
 export async function listPageAudits(
@@ -161,9 +182,12 @@ export async function listPageAudits(
     .select({ auditId: pageFindings.auditId, severity: pageFindings.severity, findings: count() })
     .from(pageFindings)
     .where(
-      inArray(
-        pageFindings.auditId,
-        audits.map((audit) => audit.id),
+      and(
+        eq(pageFindings.clientId, input.clientId),
+        inArray(
+          pageFindings.auditId,
+          audits.map((audit) => audit.id),
+        ),
       ),
     )
     .groupBy(pageFindings.auditId, pageFindings.severity);
@@ -189,7 +213,7 @@ export async function pageAuditById(
   const findings = await db
     .select()
     .from(pageFindings)
-    .where(eq(pageFindings.auditId, audit.id))
+    .where(and(eq(pageFindings.clientId, input.clientId), eq(pageFindings.auditId, audit.id)))
     .orderBy(asc(pageFindings.position));
   return { audit: current(audit, input.now), findings };
 }

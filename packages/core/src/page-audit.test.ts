@@ -23,6 +23,7 @@ describe("auditableUrl", () => {
     "http://redis/",
     "http://console.internal/",
     `https://shop.example/${"a".repeat(2_100)}`,
+    `https://shop.example/${"é".repeat(400)}`,
   ])("refuses %s", (typed) => {
     expect(auditableUrl(typed)).toBeNull();
   });

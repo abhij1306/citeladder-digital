@@ -98,6 +98,18 @@ test("a checked page lists what was seen and what to change", async ({ page }) =
   await expect(page.getByRole("main")).not.toContainText("98765");
 });
 
+test("a check that cannot start says why and keeps the keyboard in the form", async ({ page }) => {
+  await signIn(page);
+  await page.goto(audits);
+  await page.route("**/page-audits", (route) => route.fulfill({ json: { kind: "too_many" } }));
+  const form = page.getByRole("region", { name: "Check a page" });
+  await form.getByLabel("Page address").fill("https://shop.example.test/offer");
+  await form.getByRole("button", { name: "Check page" }).click();
+  await expect(form.getByRole("alert")).toContainText("hourly limit of page checks");
+  await expect(form.getByRole("button", { name: "Check page" })).toBeFocused();
+  await expect(form.getByLabel("Page address")).not.toHaveAttribute("aria-invalid", "true");
+});
+
 test("only the client's own public pages can be checked", async ({ page }) => {
   const host = `e2e-${Date.now().toString(36)}.example.test`;
   await signIn(page);

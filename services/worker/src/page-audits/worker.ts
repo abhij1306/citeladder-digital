@@ -8,9 +8,9 @@ import {
 } from "@citeladder/core";
 import {
   activeClientById,
+  auditableSites,
   failPageAudit,
   finishPageAudit,
-  listClientSites,
   runningPageAudit,
   type Database,
 } from "@citeladder/db";
@@ -30,7 +30,7 @@ export async function runPageAudit(deps: PageAuditDeps, ref: PageAuditPayload): 
   const [audit, client, sites] = await Promise.all([
     runningPageAudit(deps.db, ref),
     activeClientById(deps.db, ref.clientId),
-    listClientSites(deps.db, ref.clientId),
+    auditableSites(deps.db, ref.clientId),
   ]);
   if (audit === undefined || client === undefined) return;
   try {

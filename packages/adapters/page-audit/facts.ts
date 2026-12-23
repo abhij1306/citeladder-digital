@@ -31,6 +31,7 @@ const UNSEEN: ReadonlySet<string> = new Set(["script", "style", "noscript", "tem
 const JOINED: ReadonlySet<string> = new Set(["b", "strong", "em", "i", "span", "sup", "sub", "small", "u", "bdi"]);
 const FIELDS: ReadonlySet<string> = new Set(["input", "select", "textarea"]);
 const NOT_TYPED: ReadonlySet<string> = new Set(["hidden", "submit", "button", "image", "reset"]);
+const TEXT_READ_CHARS = 2_000;
 const SEARCH_NAMES = /^(q|s|search|query)$/i;
 
 class ShallowHandler extends DomHandler {
@@ -49,19 +50,57 @@ function orNull(value: string | undefined): string | null {
   return clean === "" ? null : clean;
 }
 
-export function quote(value: string): string {
+export function quote(value: string, max: number = LIMITS.pageQuoteChars): string {
   const clean = cleanText(value.replace(/[\p{Cc}\p{Cf}]/gu, " "));
-  return clean.length > LIMITS.pageQuoteChars ? `${clean.slice(0, LIMITS.pageQuoteChars - 1)}…` : clean;
+  return clean.length > max ? `${clean.slice(0, max - 1)}…` : clean;
 }
 
-function textOf(node: AnyNode): string {
-  if (isText(node)) return node.data;
-  if (!hasChildren(node) || (isTag(node) && UNSEEN.has(node.name))) return "";
-  const text = node.children.map(textOf).join("");
-  return isTag(node) && !JOINED.has(node.name) ? ` ${text} ` : text;
+function isHidden(node: Element): boolean {
+  const { hidden, inert, style, open } = node.attribs;
+  if (hidden !== undefined || inert !== undefined) return true;
+  return /display\s*:\s*none/i.test(style ?? "") || (node.name === "dialog" && open === undefined);
 }
 
-const seenText = (node: AnyNode) => cleanText(textOf(node));
+type Reading = {
+  readonly text: string;
+  readonly elements: readonly Element[];
+  readonly textOf: (node: Element) => string;
+};
+
+function readText(root: AnyNode, passOver: (node: Element) => boolean): Reading {
+  const parts: string[] = [];
+  const spans = new Map<Element, { readonly start: number; readonly end: number }>();
+  let length = 0;
+  const put = (part: string): void => {
+    parts.push(part);
+    length += part.length;
+  };
+  const visitTag = (node: Element): void => {
+    if (UNSEEN.has(node.name) || passOver(node)) return;
+    const gap = JOINED.has(node.name) ? "" : " ";
+    const start = length;
+    spans.set(node, { start, end: start });
+    put(gap);
+    node.children.forEach(visit);
+    put(gap);
+    spans.set(node, { start, end: length });
+  };
+  const visit = (node: AnyNode): void => {
+    if (isText(node)) put(node.data);
+    else if (isTag(node)) visitTag(node);
+    else if (hasChildren(node)) node.children.forEach(visit);
+  };
+  visit(root);
+  const text = parts.join("");
+  return {
+    text,
+    elements: [...spans.keys()],
+    textOf: (node) => {
+      const { start, end } = spans.get(node) ?? { start: 0, end: 0 };
+      return cleanText(text.slice(start, Math.min(end, start + TEXT_READ_CHARS)));
+    },
+  };
+}
 
 function rawText(node: Element): string {
   return node.children.map((child) => (isText(child) ? child.data : "")).join("");
@@ -98,8 +137,8 @@ function looksLikeButton(node: Element): boolean {
   return node.name === "a" && /btn|button/i.test(node.attribs["class"] ?? "");
 }
 
-function buttonText(node: Element): string {
-  return seenText(node) || cleanText(node.attribs["value"] ?? node.attribs["aria-label"] ?? "");
+function buttonText(node: Element, seen: Reading): string {
+  return seen.textOf(node) || cleanText(node.attribs["value"] ?? node.attribs["aria-label"] ?? "");
 }
 
 function fieldOf(node: Element, labels: ReadonlySet<string>): FormField {
@@ -108,16 +147,23 @@ function fieldOf(node: Element, labels: ReadonlySet<string>): FormField {
     name: name ?? id ?? "",
     type: node.name === "input" ? inputType(node) : node.name,
     labelled:
-      node.attribs["aria-label"] !== undefined ||
-      node.attribs["aria-labelledby"] !== undefined ||
+      cleanText(node.attribs["aria-label"] ?? "") !== "" ||
+      cleanText(node.attribs["aria-labelledby"] ?? "") !== "" ||
       (id !== undefined && labels.has(id)) ||
       within(node, "label"),
     autocomplete: orNull(node.attribs["autocomplete"]),
   };
 }
 
-function formOf(form: Element, labels: ReadonlySet<string>): readonly PageForm[] {
-  const inside = elementsOf(form);
+type FormContext = {
+  readonly labels: ReadonlySet<string>;
+  readonly seen: Reading;
+  readonly shown: ReadonlySet<Element>;
+};
+
+function formOf(form: Element, { labels, seen, shown }: FormContext): readonly PageForm[] {
+  if (within(form, "form")) return [];
+  const inside = elementsOf(form).filter((node) => shown.has(node));
   const fields = inside
     .filter((node) => FIELDS.has(node.name))
     .map((node) => fieldOf(node, labels))
@@ -126,7 +172,7 @@ function formOf(form: Element, labels: ReadonlySet<string>): readonly PageForm[]
     fields.length === 1 && fields.some((field) => field.type === "search" || SEARCH_NAMES.test(field.name));
   if (fields.length === 0 || search) return [];
   const button = inside.find(isSubmit);
-  return [{ fields, button: button === undefined ? null : orNull(buttonText(button)) }];
+  return [{ fields, button: button === undefined ? null : orNull(buttonText(button, seen)) }];
 }
 
 function holdsUpPage(node: Element): boolean {
@@ -154,20 +200,24 @@ export function pageFacts(html: string): PageFacts {
     .join("\n");
   const labels = new Set(all("label").map((node) => node.attribs["for"] ?? ""));
   const title = all("title").find((node) => !within(node, "svg"));
-  const [headline] = all("h1");
+  const seen = readText(handler.root, isHidden);
+  const shown = new Set(seen.elements);
+  const headline = seen.elements.find((node) => node.name === "h1");
   const images = all("img");
   return {
     title: title === undefined ? null : orNull(rawText(title)),
-    headline: headline === undefined ? null : orNull(seenText(headline)),
-    text: seenText(handler.root),
-    buttons: elements
+    headline: headline === undefined ? null : orNull(seen.textOf(headline)),
+    text: cleanText(readText(handler.root, () => false).text),
+    buttons: seen.elements
       .filter(looksLikeButton)
-      .map(buttonText)
+      .map((node) => buttonText(node, seen))
       .filter((text) => text !== ""),
-    links: all("a")
-      .filter((node) => node.attribs["href"] !== undefined)
-      .map((node) => ({ href: (node.attribs["href"] ?? "").trim(), text: seenText(node) })),
-    forms: all("form").flatMap((form) => formOf(form, labels)),
+    links: seen.elements
+      .filter((node) => node.name === "a" && node.attribs["href"] !== undefined)
+      .map((node) => ({ href: (node.attribs["href"] ?? "").trim(), text: seen.textOf(node) })),
+    forms: seen.elements
+      .filter((node) => node.name === "form")
+      .flatMap((form) => formOf(form, { labels, seen, shown })),
     viewport: orNull(meta("name", "viewport")),
     blockingScripts: scripts.filter(holdsUpPage).map((node) => node.attribs["src"] ?? ""),
     scripts: scripts.filter((node) => node.attribs["src"] !== undefined).length,

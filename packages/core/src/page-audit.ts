@@ -28,13 +28,13 @@ export function siteHost(host: string): string {
 export function auditableUrl(value: string): URL | null {
   const typed = value.trim();
   const address = /^[a-z][a-z0-9+.-]*:/i.test(typed) ? typed : `https://${typed}`;
-  if (typed === "" || address.length > LIMITS.pageUrlChars || !URL.canParse(address)) return null;
+  if (typed === "" || !URL.canParse(address)) return null;
   const url = new URL(address);
   if (url.protocol !== "https:" && url.protocol !== "http:") return null;
   if (url.username !== "" || url.password !== "" || url.port !== "") return null;
   if (!isPublicHostName(url.hostname)) return null;
   url.hash = "";
-  return url;
+  return url.href.length > LIMITS.pageUrlChars ? null : url;
 }
 
 function transformed<T>(read: (value: string) => T | null) {

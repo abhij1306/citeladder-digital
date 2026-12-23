@@ -19,10 +19,15 @@ export const SEVERITY_LOOK: Readonly<Record<FindingSeverity, { readonly tone: Ba
 
 export type AuditLook = { readonly tone: BadgeTone; readonly text: string };
 
-export function auditLook(audit: Pick<PageAuditRow, "status">, counts: FindingCounts): AuditLook {
+export function partlyRead(report: PageAuditRow["report"]): boolean {
+  return report?.notChecked.some((entry) => entry.area !== "forms") ?? false;
+}
+
+export function auditLook(audit: Pick<PageAuditRow, "status" | "report">, counts: FindingCounts): AuditLook {
   if (audit.status === "running") return { tone: "info", text: "Checking" };
   if (audit.status === "failed") return { tone: "warning", text: "Not checked" };
   if (counts.high > 0) return { tone: "negative", text: `${counts.high} to fix first` };
+  if (partlyRead(audit.report)) return { tone: "warning", text: "Partly checked" };
   const clean = counts.medium + counts.low === 0;
   return clean ? { tone: "positive", text: "No problems found" } : { tone: "neutral", text: "Nothing urgent" };
 }

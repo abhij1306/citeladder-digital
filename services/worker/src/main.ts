@@ -6,7 +6,7 @@ import { directDepsFromEnv, syncTrackingFromEnv } from "@citeladder/ingest";
 import { and, eq, sql } from "drizzle-orm";
 import { connectedTargets } from "./actions/targets.ts";
 import { teamSendersFromEnv } from "./alerts/senders.ts";
-import { adJobDepsFromEnv, createAdWorker, storedSecretReader } from "./ads/worker.ts";
+import { adJobDepsFromEnv, createAdVisualWorker, createAdWorker, storedSecretReader } from "./ads/worker.ts";
 import { configFromEnv } from "./config.ts";
 import { createEngineWriteWorker, engineWriteDepsFromEnv } from "./engine-writes/worker.ts";
 import { crmSocialSourcesFromEnv, messagingSourcesFromEnv } from "./engine-sources.ts";
@@ -99,8 +99,10 @@ const workers = createWorkers(
   },
   queues,
 );
+const adJobDeps = adJobDepsFromEnv(connection.db, { env: engineEnv, logger, runtime });
 const consoleWorkers = [
-  createAdWorker(settings, adJobDepsFromEnv(connection.db, { env: engineEnv, logger, runtime })),
+  createAdWorker(settings, adJobDeps),
+  createAdVisualWorker(settings, adJobDeps),
   createPageAuditWorker(settings, { db: connection.db, logger, now: () => new Date() }),
   createEngineWriteWorker(
     settings,

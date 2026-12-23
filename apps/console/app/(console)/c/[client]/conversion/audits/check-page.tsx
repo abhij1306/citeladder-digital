@@ -3,7 +3,8 @@
 import { auditUrlSchema } from "@citeladder/core";
 import { Button, Field, Text } from "@citeladder/ui";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
+import { flushSync } from "react-dom";
 import { z } from "zod";
 import { failureText, postJson, requestJson } from "@/lib/send-json";
 
@@ -17,6 +18,7 @@ const SITE_REFUSED = {
 const startedSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("started"), auditId: z.uuid() }),
   z.object({ kind: z.literal("unknown_site"), host: z.string() }),
+  z.object({ kind: z.literal("competitor") }),
   z.object({ kind: z.literal("too_many") }),
 ]);
 const siteSchema = z.object({ result: z.enum(["added", "competitor", "full"]) });
@@ -25,7 +27,9 @@ type Ask = { readonly url: string; readonly host: string };
 
 export function CheckPage({ clientId, url: initial = "" }: Readonly<{ clientId: string; url?: string }>) {
   const router = useRouter();
+  const submitRef = useRef<HTMLButtonElement>(null);
   const [busy, setBusy] = useState(false);
+  const [invalid, setInvalid] = useState(false);
   const [error, setError] = useState<string | undefined>();
   const [ask, setAsk] = useState<Ask | undefined>();
 
@@ -42,6 +46,9 @@ export function CheckPage({ clientId, url: initial = "" }: Readonly<{ clientId: 
       case "unknown_site":
         setAsk({ url, host: sent.data.host });
         return;
+      case "competitor":
+        setError(SITE_REFUSED.competitor);
+        return;
       case "too_many":
         setError(TOO_MANY);
         return;
@@ -56,16 +63,18 @@ export function CheckPage({ clientId, url: initial = "" }: Readonly<{ clientId: 
     setBusy(true);
     setError(undefined);
     await work();
-    setBusy(false);
+    flushSync(() => setBusy(false));
+    if (document.activeElement === document.body) submitRef.current?.focus();
   };
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setAsk(undefined);
     const url = auditUrlSchema.safeParse(new FormData(event.currentTarget).get("url"));
+    setInvalid(!url.success);
     if (url.success) void run(() => start(url.data));
     else {
-      setError(NOT_PUBLIC);
+      setError(undefined);
       event.currentTarget.querySelector<HTMLElement>('[name="url"]')?.focus();
     }
   };
@@ -94,13 +103,18 @@ export function CheckPage({ clientId, url: initial = "" }: Readonly<{ clientId: 
             autoComplete="off"
             defaultValue={initial}
             help="Reads the public page once. Nothing on the site changes."
-            error={error}
+            error={invalid ? NOT_PUBLIC : undefined}
           />
         </div>
-        <Button type="submit" variant="primary" disabled={busy} className="sm:mt-6">
+        <Button ref={submitRef} type="submit" variant="primary" disabled={busy} className="sm:mt-6">
           {busy ? "Checking" : "Check page"}
         </Button>
       </form>
+      {error === undefined ? null : (
+        <Text as="p" role="alert" className="m-0 text-negative">
+          {error}
+        </Text>
+      )}
       {ask === undefined ? null : (
         <div role="alert" className="flex flex-wrap items-center gap-3">
           <Text as="p" className="m-0">
