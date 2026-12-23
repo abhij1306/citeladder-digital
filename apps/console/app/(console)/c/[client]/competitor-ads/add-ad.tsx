@@ -51,7 +51,7 @@ type Outcome =
   | { readonly kind: "failed" };
 
 const ADDED: Readonly<Record<Extract<Outcome, { kind: "added" }>["tagging"], string>> = {
-  queued: "Ad added. Claude is tagging its angle, offer and hook; the tags show on its card in a minute or two.",
+  queued: "Ad added. AI is tagging its angle, offer and hook; the tags show on its card in a minute or two.",
   unconfirmed: "Ad added. The tagging request was not confirmed; if the card stays untagged, the Monday check tags it.",
   unavailable: "Ad added. Tagging is unavailable right now, so the Monday check tags it before it reads the library.",
   no_copy: "Ad added. It has no copy text, so it stays untagged until copy is added.",
@@ -199,7 +199,7 @@ export function AddAd({ clientId, competitors }: Readonly<{ clientId: string; co
       </DialogTrigger>
       <DialogContent
         title="Add a competitor ad"
-        description="Claude tags the angle, offer and hook from the copy. The ad and its asset stay private to Cube27."
+        description="AI tags the angle, offer and hook from the copy. The ad and its asset stay private to your team."
       >
         <AddAdForm clientId={clientId} competitors={competitors} />
       </DialogContent>

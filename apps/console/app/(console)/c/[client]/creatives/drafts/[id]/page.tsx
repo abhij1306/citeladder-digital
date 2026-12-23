@@ -89,14 +89,14 @@ function CopyBody({ draft }: Readonly<{ draft: AdDraftDetail }>) {
     case "none":
       return (
         <Text tone="secondary">
-          No copy yet. Claude writes 3 to 5 variants each of primary text, headline and description.
+          No copy yet. AI writes 3 to 5 variants each of primary text, headline and description.
         </Text>
       );
     case "writing":
       return (
         <Text as="p" role="status" className="m-0 flex items-center gap-2">
           <span aria-hidden className="size-2 animate-pulse rounded-full bg-accent motion-reduce:animate-none" />
-          {"Claude is writing the copy. Reload the page in a minute."}
+          {"The copy is being written. Reload the page in a minute."}
         </Text>
       );
     case "failed":

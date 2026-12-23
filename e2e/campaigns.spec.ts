@@ -5,6 +5,7 @@ import { expect, test, type Page } from "@playwright/test";
 const shots = "test-results/screens/M4";
 const demo = "demo_home_textiles";
 const board = `/c/${demo}/campaigns?week=2026-11-30&month=2026-11`;
+const WEEK_CARD = /^(This week|Week)$/;
 
 async function signIn(page: Page) {
   await page.goto("/");
@@ -26,7 +27,7 @@ test.describe.configure({ mode: "serial" });
 test.describe("campaigns on the demo client", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  test("shows channel tabs, this week's calendar and November numbers", async ({ page }) => {
+  test("shows channel tabs, a week's calendar and November numbers", async ({ page }) => {
     await signIn(page);
     await page.goto(board);
     await expect(page.getByRole("heading", { level: 1, name: "Campaigns" })).toBeVisible();
@@ -34,7 +35,7 @@ test.describe("campaigns on the demo client", () => {
     const tabs = page.getByRole("tablist", { name: "Channels" });
     await expect(tabs.getByRole("tab")).toHaveText(["All (12)", "Ads (6)", "Email (3)", "WhatsApp (2)", "Social (1)"]);
 
-    const week = page.getByRole("region", { name: "This week" });
+    const week = page.getByRole("region", { name: WEEK_CARD });
     await expect(week).toContainText("30 Nov – 6 Dec 2026");
     const days = week.getByRole("listitem");
     await expect(days).toHaveCount(7);
@@ -81,7 +82,7 @@ test.describe("campaigns on the demo client", () => {
     }).toPass();
     const table = page.getByRole("region", { name: "Email campaigns" });
     await expect(table.getByRole("row")).toHaveCount(4);
-    await expect(page.getByRole("region", { name: "This week" })).not.toContainText("WhatsApp");
+    await expect(page.getByRole("region", { name: WEEK_CARD })).not.toContainText("WhatsApp");
 
     await page.getByRole("button", { name: "More for Baby gift sets launch" }).click();
     const menu = page.getByRole("menu");

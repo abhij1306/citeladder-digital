@@ -131,7 +131,7 @@ test.describe("Ad drafts on the demo client", () => {
     await fetch(`${mocks}/_admin/scenario/default`, { method: "POST" });
   });
 
-  test("a draft gets Claude copy, an uploaded visual and a paused ad with no Generate control", async ({ page }) => {
+  test("a draft gets AI copy, an uploaded visual and a paused ad with no Generate control", async ({ page }) => {
     await signIn(page);
     await page.goto(`/c/${demo}/creatives`);
     await page.getByRole("button", { name: "New ad draft" }).click();
@@ -149,7 +149,7 @@ test.describe("Ad drafts on the demo client", () => {
     await expect(page.getByRole("button", { name: "Generate" })).toHaveCount(0);
     await expect(page.getByLabel("Direction for the prompt")).toHaveCount(0);
 
-    await page.getByRole("button", { name: "Write copy with Claude" }).click();
+    await page.getByRole("button", { name: "Write copy with AI" }).click();
     for (const field of ["Primary text", "Headline", "Description"]) {
       await expect(page.getByRole("region", { name: field, exact: true }).getByRole("listitem")).toHaveCount(3);
     }
