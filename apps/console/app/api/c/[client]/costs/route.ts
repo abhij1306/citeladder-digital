@@ -1,6 +1,7 @@
-import { productCosts, schema, writeProductCosts, type Database } from "@citeladder/db";
+import { productCosts, writeProductCosts, type Database } from "@citeladder/db";
 import { NextResponse } from "next/server";
 import { readJson } from "@/lib/api";
+import { audit } from "@/lib/audit";
 import {
   costTemplate,
   costUploadSchema,
@@ -43,7 +44,7 @@ export async function POST(request: Request, context: RouteContext<"/api/c/[clie
   if (body.kind === "denied") return body.response;
   const { db, client, user } = scoped.scope;
   const result = await saveSheet(db, { clientId: client.id, sheet: parseCostSheet(body.data.csv) });
-  await db.insert(schema.auditLog).values({
+  await audit(db, {
     actor: user.email,
     verb: "product_costs.upload",
     target: `client:${client.id}`,

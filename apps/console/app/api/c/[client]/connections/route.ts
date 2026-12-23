@@ -2,9 +2,10 @@ import { addConnection } from "@citeladder/db";
 import { NextResponse } from "next/server";
 import { connectionQueue, queueConnectionCheck } from "@/lib/agent-queue";
 import { authorize, problem, readJson } from "@/lib/api";
+import { audit } from "@/lib/audit";
 import { database } from "@/lib/db";
 import { CONNECTION_INFO, connectionRequestSchema } from "@/lib/settings";
-import { audit, routeClient } from "@/lib/settings-api";
+import { routeClient } from "@/lib/settings-api";
 
 export async function POST(request: Request, context: RouteContext<"/api/c/[client]/connections">) {
   const auth = await authorize("admin");
@@ -22,7 +23,7 @@ export async function POST(request: Request, context: RouteContext<"/api/c/[clie
     scopes: info.scopes,
   });
   if (added === "exists") return problem("conflict", ["externalRef"]);
-  await audit({
+  await audit(database(), {
     actor: auth.user.email,
     verb: "connection.create",
     target: `connection:${client.id}:${body.data.kind}`,

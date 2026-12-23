@@ -1,7 +1,8 @@
 import { LIMITS } from "@citeladder/core";
-import { importReport, reportUploadSchema, schema } from "@citeladder/db";
+import { importReport, reportUploadSchema } from "@citeladder/db";
 import { NextResponse } from "next/server";
 import { problem, readJson } from "@/lib/api";
+import { audit } from "@/lib/audit";
 import { clientRequest } from "@/lib/insight-api";
 import type { ReportResult } from "@/lib/report-upload";
 
@@ -30,7 +31,7 @@ export async function POST(request: Request, context: RouteContext<"/api/c/[clie
           rowsRejected: imported.rowsRejected,
           rejections: [...imported.rejections],
         };
-  await db.insert(schema.auditLog).values({
+  await audit(db, {
     actor: user.email,
     verb: "report_imports.upload",
     target: `client:${client.id}`,

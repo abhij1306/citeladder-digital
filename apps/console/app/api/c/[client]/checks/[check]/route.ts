@@ -3,9 +3,10 @@ import { setCheckEnabled } from "@citeladder/db";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { authorize, problem, readJson } from "@/lib/api";
+import { audit } from "@/lib/audit";
 import { database } from "@/lib/db";
 import { checkChangeSchema } from "@/lib/settings";
-import { audit, routeClient } from "@/lib/settings-api";
+import { routeClient } from "@/lib/settings-api";
 
 const checkKeySchema = z.enum(CHECK_KEYS);
 
@@ -20,7 +21,7 @@ export async function PATCH(request: Request, context: RouteContext<"/api/c/[cli
   if (body.kind === "denied") return body.response;
   const change = { clientId: client.id, checkKey: checkKey.data, enabled: body.data.enabled };
   if (!(await setCheckEnabled(database(), change))) return problem("not_found");
-  await audit({
+  await audit(database(), {
     actor: auth.user.email,
     verb: "check.enabled",
     target: `check:${client.id}:${checkKey.data}`,
