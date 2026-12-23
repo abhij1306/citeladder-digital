@@ -19,6 +19,7 @@ export * from "./insights.ts";
 export * from "./conversion.ts";
 export * from "./goals.ts";
 export * from "./plan.ts";
+export * from "./page-tests.ts";
 export * from "./reports.ts";
 export * from "./agency.ts";
 export * from "./contact-board.ts";

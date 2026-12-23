@@ -33,6 +33,7 @@ import { seedDemoCreators } from "../demo/creators.ts";
 import { seedDemoGoals } from "../demo/goals.ts";
 import { seedDemoPlan } from "../demo/plan.ts";
 import { seedDemoMarketplaces } from "../demo/marketplaces.ts";
+import { seedDemoPageTests } from "../demo/page-tests.ts";
 import { MISSING_CLIENT, runJob, type JobDeps, type JobName, type WriterSources } from "../jobs.ts";
 import { NO_PROBE } from "../writers/connections.ts";
 import { ga4ConnectFromEnv } from "../writers/sources.ts";
@@ -277,6 +278,7 @@ async function seedDemo(deps: JobDeps) {
   const creators = await seedDemoCreators(stores, { clientId: DEMO_CLIENT_SLUG, now: deps.now() });
   const goals = await seedDemoGoals(db, DEMO_CLIENT_SLUG);
   const plan = await seedDemoPlan(db, DEMO_CLIENT_SLUG);
+  const pageTests = await seedDemoPageTests(db, DEMO_CLIENT_SLUG);
   logger.info("demo client data and agent runs loaded", {
     clientId: DEMO_CLIENT_SLUG,
     goals,
@@ -284,6 +286,7 @@ async function seedDemo(deps: JobDeps) {
     ...competitors,
     ...creators,
     marketplaceOrders: marketplaces.orders,
+    pageTests,
   });
 }
 
