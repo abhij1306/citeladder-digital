@@ -53,7 +53,7 @@ const copy: Record<Verb, VerbCopy> = {
 async function sendChange(url: string, body: unknown, verb: Verb): Promise<Sent> {
   const sent = await sendWrite({ url, method: "POST", body });
   if (sent.kind === "outcome") return outcomeText(sent.outcome);
-  return sent.kind === "rejected" && sent.fields.length > 0
+  return sent.kind === "rejected" && sent.code === "invalid" && sent.fields.length > 0
     ? { kind: "field", text: copy[verb].invalid }
     : { kind: "waiting", text: writeFailureText(sent) };
 }
