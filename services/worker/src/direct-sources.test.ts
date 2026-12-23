@@ -17,7 +17,9 @@ import {
   removeDirectSource,
   saveDirectSource,
   schema,
+  publicSealingKey,
   secretBox,
+  secretSealer,
 } from "@citeladder/db";
 import { createTestDatabase, testDatabaseUrl, type TestDatabase } from "@citeladder/db/testing";
 import { countRaw, directDepsFromEnv, type AirbyteSyncs } from "@citeladder/ingest";
@@ -30,7 +32,9 @@ import { runJob, type FollowUp, type JobDeps } from "./jobs.ts";
 import { demoDeps, inlineDeps, runInline, TEST_NOW } from "./test-support.ts";
 
 const adminUrl = testDatabaseUrl();
-const box = secretBox("test-only-app-encryption-key-0123456789");
+const KEY = "test-only-app-encryption-key-0123456789";
+const box = secretBox(KEY);
+const consoleSealer = secretSealer(publicSealingKey(KEY));
 const { privateKey } = generateKeyPairSync("rsa", {
   modulusLength: 2048,
   privateKeyEncoding: { type: "pkcs8", format: "pem" },
@@ -109,7 +113,12 @@ describe.skipIf(adminUrl === undefined)("accounts connected in the Console", () 
   }
 
   const connect = (clientId: string, input: unknown) =>
-    saveDirectSource(database.db, { box, clientId, credentials: credentials(input), actor: "admin@agency.test" });
+    saveDirectSource(database.db, {
+      box: consoleSealer,
+      clientId,
+      credentials: credentials(input),
+      actor: "admin@agency.test",
+    });
   const test = (worker: JobDeps, input: { readonly clientId: string; readonly source: DirectSource }) =>
     runJob(worker, { name: "test_source", id: `test-${input.source}`, payload: input, retried: false });
   const pull = (
@@ -442,6 +451,19 @@ describe.skipIf(adminUrl === undefined)("accounts connected in the Console", () 
     const name = clientEnvName({ prefix: SHOPIFY_WEBHOOK_SECRET_PREFIX, clientSlug: clientId });
     await deleteSecret(database.db, { name: direct, actor });
     await putSecret(database.db, { box, name, value: SHOPIFY.clientSecret, actor, overwrite: "any" });
+    await expect(test(deps({ inline: false }), { clientId, source: "shopify" })).resolves.toEqual({ test: "passed" });
+  });
+
+  it("names the fix when a saved credential was sealed for another key, and saving it again works", async () => {
+    const clientId = await newClient("mismatch");
+    await connect(clientId, SHOPIFY);
+    const name = clientEnvName({ prefix: SECRET_PREFIXES.shopifyClientSecret, clientSlug: clientId });
+    const stale = secretSealer(publicSealingKey(`${KEY}-other`));
+    await putSecret(database.db, { box: stale, name, value: "x", actor: "admin@agency.test", overwrite: "any" });
+    await test(deps({ inline: false }), { clientId, source: "shopify" });
+    const row = await directSource(database.db, { clientId, source: "shopify" });
+    expect(JSON.stringify(row)).toContain("Run deploy/upgrade.sh on the server");
+    await connect(clientId, SHOPIFY);
     await expect(test(deps({ inline: false }), { clientId, source: "shopify" })).resolves.toEqual({ test: "passed" });
   });
 

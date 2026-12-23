@@ -2,7 +2,8 @@ import { sql } from "drizzle-orm";
 import postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createClient } from "./clients.ts";
-import { putSecret, secretBox } from "./secrets.ts";
+import { secretBox } from "./sealing.ts";
+import { putSecret } from "./secrets.ts";
 import { createTestDatabase, pgErrorCode, testDatabaseUrl, type TestDatabase } from "./test-database.ts";
 import { ensureWarehouseReader, WAREHOUSE_READER_ROLE } from "./warehouse-reader.ts";
 

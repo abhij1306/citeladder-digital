@@ -73,6 +73,15 @@ metabase_warehouse_settings() {
   env_set "$env_file" METABASE_WAREHOUSE_PASSWORD "$(env_get "$env_file" WAREHOUSE_READER_PASSWORD)"
 }
 
+public_sealing_key() {
+  local env_file="$1" version public
+  version="$(env_get "$env_file" APP_VERSION)"
+  public="$(APP_ENCRYPTION_KEY="$(env_get "$env_file" APP_ENCRYPTION_KEY)" docker run --rm --network none \
+    --env APP_ENCRYPTION_KEY "citeladder/db:${version:-local}" node src/bin/sealing-key.ts)" || return 1
+  [[ "$public" =~ ^[A-Za-z0-9_-]{43}$ ]] || return 1
+  env_set "$env_file" SECRETS_PUBLIC_KEY "$public"
+}
+
 store_platform_tokens() {
   local root="$1" env_file="$2" sealed changed
   [[ ",$(env_get "$env_file" COMPOSE_PROFILES)," == *,worker,* ]] || return 0

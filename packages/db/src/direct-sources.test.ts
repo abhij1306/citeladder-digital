@@ -14,7 +14,8 @@ import {
   takeLease,
 } from "./direct-sources.ts";
 import { auditLog, connections, secrets } from "./schema.ts";
-import { loadSecret, putSecret, secretBox } from "./secrets.ts";
+import { secretBox } from "./sealing.ts";
+import { loadSecret, putSecret } from "./secrets.ts";
 import { createTestDatabase, testDatabaseUrl, type TestDatabase } from "./test-database.ts";
 
 const adminUrl = testDatabaseUrl();

@@ -28,7 +28,8 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
-import { adAssets, clients, core, SEALED_PREFIX, users } from "./schema.ts";
+import { adAssets, clients, core, users } from "./schema.ts";
+import { SEALED_PREFIX } from "./sealing.ts";
 import { literal, matches, maxBytes, nonNegative, oneOf } from "./sql-checks.ts";
 
 const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
