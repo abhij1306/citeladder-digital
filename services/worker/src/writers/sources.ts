@@ -1,4 +1,5 @@
 import { amazonSpCredentialsFromEnv, openAmazonSp } from "@citeladder/adapters/amazon-sp";
+import { assetStoreFromEnv } from "@citeladder/adapters/asset-store";
 import { citeladderHttpFromEnv, visibilityRun } from "@citeladder/adapters/citeladder";
 import { competitorAdSourcesFromEnv } from "@citeladder/adapters/competitor-ads";
 import type { EngineHttp } from "@citeladder/adapters/kit";
@@ -7,6 +8,7 @@ import type { EngineSettings } from "../engine-sources.ts";
 import type { WriterSources } from "../jobs.ts";
 import { connectionProbeFromEnv } from "./connection-probes.ts";
 import type { AmazonSpConnect } from "./amazon-sp.ts";
+import { competitorImageSaver } from "./competitor-images.ts";
 import type { ConnectionProbe } from "./connections.ts";
 import type { VisibilityReader } from "./visibility.ts";
 
@@ -50,6 +52,10 @@ export function writerSourcesFromEnv(
     connectionProbe: skippingFixtures(connectionProbeFromEnv(env, deps), deps.fixtureClient),
     citeladder: citeladderReader(env, deps.settings),
     competitorPulls: competitorAdSourcesFromEnv(env, deps.settings).pulls,
+    saveCompetitorImage: competitorImageSaver({
+      store: assetStoreFromEnv(env, deps.settings.fetch),
+      fetch: deps.settings.fetch,
+    }),
     amazonSp: amazonSpConnectFromEnv(env, deps.settings),
   };
 }

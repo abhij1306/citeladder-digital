@@ -4,8 +4,8 @@ import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { NO_WAIT } from "../kit/testing.ts";
 import { competitorAdSourcesFromEnv } from "./index.ts";
-import { META_AD_LIBRARY_FIELDS, NO_AD_LIBRARY_TOKEN, NO_PAGE_ID } from "./meta-ad-library.ts";
-import { LICENSED_PROVIDER_OFF, type CompetitorRef, type PullSource } from "./source.ts";
+import { META_AD_LIBRARY_FIELDS, NO_AD_LIBRARY_TOKEN } from "./meta-ad-library.ts";
+import { NO_PAGE_ID, type CompetitorRef, type PullSource } from "./source.ts";
 
 const ORIGIN = "http://mocks.test";
 const NOW = new Date("2026-11-30T06:00:00Z");
@@ -52,22 +52,29 @@ describe("Meta Ad Library adapter contract (mock ads_archive, Graph v27.0)", () 
     expect(result).toEqual({
       kind: "pulled",
       copyDropped: 0,
+      coverage: "partial",
       ads: [
         {
           externalRef: "780000000001",
           platform: "facebook",
+          format: null,
           startDate: "2026-10-01",
           lastSeenActive: "2026-11-30",
           status: "running",
           copyText: "Sleep cooler this winter: breathable percale bed cover sets, rated by 12,000 homes.",
+          landingUrl: null,
+          imageUrl: null,
         },
         {
           externalRef: "780000000002",
           platform: "instagram",
+          format: null,
           startDate: "2026-09-02",
           lastSeenActive: "2026-09-20",
           status: "stopped",
           copyText: "Festive gifting boxes with hand-block cushion covers.",
+          landingUrl: null,
+          imageUrl: null,
         },
       ],
     });
@@ -89,7 +96,7 @@ describe("Meta Ad Library adapter contract (mock ads_archive, Graph v27.0)", () 
     const result = await meta.pull(RIVAL, WINDOW);
     expect(result.kind === "pulled" ? result.ads.map((ad) => ad.externalRef) : []).toEqual(["780000000003"]);
     const eu = await setup({ ...configured, META_AD_LIBRARY_COUNTRIES: "DE" }).meta.pull(RIVAL, WINDOW);
-    expect(eu).toEqual({ kind: "pulled", ads: [], copyDropped: 0 });
+    expect(eu).toEqual({ kind: "pulled", ads: [], copyDropped: 0, coverage: "partial" });
   });
 
   it("still returns ads that started before the window but delivered inside it", async () => {
@@ -128,11 +135,8 @@ describe("Meta Ad Library adapter contract (mock ads_archive, Graph v27.0)", () 
     expect(anonymous.status).toBe(401);
   });
 
-  it("keeps the licensed provider as a disabled stub and parses manual captures", async () => {
+  it("parses manual captures", () => {
     const { sources } = setup(configured);
-    const provider = sources.pulls.find((source) => source.kind === "provider");
-    expect(provider?.state).toEqual({ kind: "disabled", reason: LICENSED_PROVIDER_OFF });
-    expect(await provider?.pull(RIVAL, WINDOW)).toEqual({ kind: "skipped", reason: LICENSED_PROVIDER_OFF });
     const capture = {
       competitorId: "1f0c6a2e-7a4b-4c1d-9e2f-3a4b5c6d7e8f",
       adUrl: "https://www.facebook.com/ads/library/?id=1",

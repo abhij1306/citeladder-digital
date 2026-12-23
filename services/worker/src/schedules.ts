@@ -62,7 +62,7 @@ export type ScheduleSync = { readonly scheduled: number; readonly rejected: read
 
 export async function syncSchedules(queues: Queues, clients: readonly ScheduledClient[]): Promise<ScheduleSync> {
   const wanted = clients.flatMap(wantedFor);
-  const keep = new Set(wanted.map((entry) => entry.id));
+  const keep = new Set(wanted.map((entry) => `${queueFor(queues, entry.job).name}:${entry.id}`));
   const upserts = await Promise.allSettled(
     wanted.map((entry) =>
       queueFor(queues, entry.job).upsertJobScheduler(
@@ -77,7 +77,9 @@ export async function syncSchedules(queues: Queues, clients: readonly ScheduledC
   );
   await Promise.all(
     existing.flatMap(({ queue, schedulers }) =>
-      schedulers.flatMap((scheduler) => (keep.has(scheduler.key) ? [] : [queue.removeJobScheduler(scheduler.key)])),
+      schedulers.flatMap((scheduler) =>
+        keep.has(`${queue.name}:${scheduler.key}`) ? [] : [queue.removeJobScheduler(scheduler.key)],
+      ),
     ),
   );
   const rejected = wanted.flatMap((entry, index) =>
