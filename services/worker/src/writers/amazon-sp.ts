@@ -14,7 +14,7 @@ import {
   type SpOrderStatus,
   type SpSettlement,
 } from "@citeladder/adapters/amazon-sp";
-import { DEFAULT_CURRENCY, LIMITS, type ListingStatus } from "@citeladder/core";
+import { DEFAULT_CURRENCY, inBatches, LIMITS, type ListingStatus } from "@citeladder/core";
 import { cleanTablesFor, connectionRefs, type Database } from "@citeladder/db";
 import { createHash } from "node:crypto";
 import { and, eq, inArray, lt, sql } from "drizzle-orm";
@@ -382,58 +382,56 @@ async function ingestSeller(
   );
   const tables = cleanTablesFor(clientId);
   const written = await deps.db.transaction(async (tx) => {
-    const added =
-      asins.size === 0
-        ? []
-        : await tx
-            .insert(tables.productChannelMap)
-            .values(
-              [...asins].map((asin) => ({
-                channel: CHANNEL,
-                channelProductId: asin,
-                productId: null,
-                matchStatus: "unmatched" as const,
-              })),
-            )
-            .onConflictDoNothing()
-            .returning({ asin: tables.productChannelMap.channelProductId });
-    const upserted =
-      orderRows.length === 0
-        ? []
-        : await tx
-            .insert(tables.orders)
-            .values(orderRows)
-            .onConflictDoUpdate({
-              target: tables.orders.orderId,
-              set: {
-                totalPaise: sql`excluded.total_paise`,
-                currency: sql`excluded.currency`,
-                financialStatus: sql`excluded.financial_status`,
-                cancelledAt: sql`coalesce(${tables.orders.cancelledAt}, excluded.cancelled_at)`,
-                regionState: sql`excluded.region_state`,
-              },
-              setWhere: sql`${tables.orders.channel} = 'amazon'`,
-            })
-            .returning({ orderId: tables.orders.orderId });
+    const added = await inBatches([...asins], (batch) =>
+      tx
+        .insert(tables.productChannelMap)
+        .values(
+          batch.map((asin) => ({
+            channel: CHANNEL,
+            channelProductId: asin,
+            productId: null,
+            matchStatus: "unmatched" as const,
+          })),
+        )
+        .onConflictDoNothing()
+        .returning({ asin: tables.productChannelMap.channelProductId }),
+    );
+    const upserted = await inBatches(orderRows, (batch) =>
+      tx
+        .insert(tables.orders)
+        .values(batch)
+        .onConflictDoUpdate({
+          target: tables.orders.orderId,
+          set: {
+            totalPaise: sql`excluded.total_paise`,
+            currency: sql`excluded.currency`,
+            financialStatus: sql`excluded.financial_status`,
+            cancelledAt: sql`coalesce(${tables.orders.cancelledAt}, excluded.cancelled_at)`,
+            regionState: sql`excluded.region_state`,
+          },
+          setWhere: sql`${tables.orders.channel} = 'amazon'`,
+        })
+        .returning({ orderId: tables.orders.orderId }),
+    );
     const amazonIds = new Set(upserted.map((row) => row.orderId));
     const foreign = new Set(orderRows.map((row) => row.orderId).filter((id) => !amazonIds.has(id)));
     const lines = allLines.filter((line) => !foreign.has(line.orderId));
     const fees = feeCandidates.map((fee) =>
       fee.orderId !== null && foreign.has(fee.orderId) ? { ...fee, orderId: null, lineNo: null } : fee,
     );
-    if (lines.length > 0) {
-      await tx
+    await inBatches(lines, (batch) =>
+      tx
         .insert(tables.orderLines)
-        .values(lines)
+        .values(batch)
         .onConflictDoUpdate({
           target: [tables.orderLines.orderId, tables.orderLines.lineNo],
           set: { productId: sql`excluded.product_id`, qty: sql`excluded.qty`, pricePaise: sql`excluded.price_paise` },
-        });
-    }
-    if (fees.length > 0) {
-      await tx
+        }),
+    );
+    await inBatches(fees, (batch) =>
+      tx
         .insert(tables.marketplaceFees)
-        .values(fees)
+        .values(batch)
         .onConflictDoUpdate({
           target: tables.marketplaceFees.feeId,
           set: {
@@ -448,12 +446,12 @@ async function ingestSeller(
             adDeductionPaise: sql`excluded.ad_deduction_paise`,
             taxOnFeesPaise: sql`excluded.tax_on_fees_paise`,
           },
-        });
-    }
-    if (listed.rows.length > 0) {
-      await tx
+        }),
+    );
+    await inBatches(listed.rows, (batch) =>
+      tx
         .insert(tables.listings)
-        .values(listed.rows)
+        .values(batch)
         .onConflictDoUpdate({
           target: [tables.listings.channel, tables.listings.productId],
           set: {
@@ -468,8 +466,8 @@ async function ingestSeller(
             imageCount: sql`excluded.image_count`,
             observedAt: sql`excluded.observed_at`,
           },
-        });
-    }
+        }),
+    );
     return { added: added.length, lines, fees };
   });
   const { lines, fees } = written;
