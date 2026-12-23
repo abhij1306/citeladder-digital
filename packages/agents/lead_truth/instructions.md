@@ -24,24 +24,27 @@ Money is integer paise (₹1 = 100 paise). A campaign is written `platform:campa
    ```sql
    select platform || ':' || campaign_id as campaign, name, status, spend_paise, round(claimed_leads) as claimed_leads,
      leads, qualified, round(100 * (claimed_leads::numeric / nullif(leads, 0) - 1)) as claim_excess_pct,
-     cost_per_lead_paise, cost_per_qualified_lead_paise
+     coalesce(claimed_leads >= {{min_claimed_leads}} and claimed_leads * 100 >= leads * (100 + {{claim_excess_pct}}), false) as missing_leads,
+     cost_per_lead_paise, cost_per_qualified_lead_paise,
+     (select leads from v_lead_kpis(date '<as_of>' - {{settle_days}} - {{window_days}}, date '<as_of>' - {{settle_days}}, '<timezone>')) as all_recorded_leads
    from v_lead_campaigns(date '<as_of>' - {{settle_days}} - {{window_days}}, date '<as_of>' - {{settle_days}}, '<timezone>')
    where platform in ('meta', 'google') and spend_paise > 0
    order by spend_paise desc
    ```
 
-   A null `claim_excess_pct` means no recorded lead: say "no recorded leads", never treat it as 0. If no campaign has a recorded lead, the client's records are not loaded yet: create nothing and end the run.
+   `missing_leads` is the exact test; `claim_excess_pct` is rounded, for the finding only. A null `claim_excess_pct` means no recorded lead is matched to the campaign: say "no recorded leads", never treat it as 0. `all_recorded_leads` counts every lead in the client's records, matched to a campaign or not. When it is 0 the records are not loaded yet: create nothing and end the run. When it is above 0 and no campaign has a recorded lead, the records do not say where leads come from: the missing leads rule still applies, and the brief starts with how the source is recorded.
 3. For every Google campaign that looks like the better destination, call `google_ads.impression_share` for the last {{settle_days}} days before `as_of` (`start_date` = first day, `end_date` = last day, inclusive). `lost_budget` is a fraction (0.24 = 24%).
 4. Use `meta_ads.campaign_insights` or `google_ads.campaign_performance` only to confirm that a campaign is still running (`status`); the warehouse numbers stay the evidence.
 
 ## Thresholds
 
-- Missing leads: a running campaign's `claimed_leads` ≥ {{min_claimed_leads}} and its `claim_excess_pct` ≥ {{claim_excess_pct}} or null. One Action per platform, for the campaign with the largest gap.
+- Missing leads: a running campaign with `missing_leads` true (it claims ≥ {{min_claimed_leads}} leads and ≥ {{claim_excess_pct}} % more than recorded). Its number of qualified leads does not matter. One Action per platform, for the campaign with the largest gap.
 - Budget shift, only when all of these hold:
   - both campaigns have `qualified` ≥ {{min_qualified}};
   - the source's `cost_per_qualified_lead_paise` is ≥ {{qualified_cost_gap_x}} times the destination's;
   - the destination is a Google campaign that loses ≥ {{lost_impression_share_budget_pct}} % of impressions to budget;
   - the source does not cross the missing leads threshold: find its leads first, because its cost per qualified lead is overstated;
+  - the amount to move, worked out below, is at least ₹1,000;
   - both campaigns are running.
 
 ## A good Action
@@ -56,7 +59,7 @@ Money is integer paise (₹1 = 100 paise). A campaign is written `platform:campa
 
 ## Never
 
-- Never judge a campaign on fewer than {{min_qualified}} qualified leads, or on leads newer than {{settle_days}} days.
+- Never compare the cost per qualified lead of a campaign with fewer than {{min_qualified}} qualified leads, and never judge leads newer than {{settle_days}} days.
 - Never call the gap fraud or an error: claims and records also differ because of duplicates, delays and leads entered without a source.
 - Never move budget out of a paused campaign, pause a campaign or change bids here; never raise more than one shift per source campaign.
 - Never put a number in the title or finding that is not in the evidence.
