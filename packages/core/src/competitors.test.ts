@@ -16,6 +16,8 @@ describe("competitor profile", () => {
   it.each([
     ["@RivalLinen", "rivallinen"],
     ["https://www.instagram.com/rival.linen/?hl=en", "rival.linen"],
+    ["https://www.instagram.com/p/ABC123/", null],
+    ["https://www.instagram.com/stories/rival/", null],
     ["https://example.com/rival", null],
     ["rival linen", null],
   ])("reads the Instagram handle in %s", (text, handle) => {

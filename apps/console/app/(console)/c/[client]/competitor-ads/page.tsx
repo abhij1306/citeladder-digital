@@ -153,7 +153,7 @@ export default async function CompetitorAdsPage({ params }: Readonly<PageProps<"
           <EmptyState title={hasCompetitors ? "No competitor ads yet" : "No competitors yet"}>
             {hasCompetitors
               ? "Open a brand's live ads from Competitors, then save the ones worth keeping with Add ad. Ads that keep running for weeks become this page's weekly brief."
-              : "Add the brands this client competes with. Each one then links to its live Meta and Google ads."}
+              : "Add the brands this client competes with. Each one then links to its live ads."}
           </EmptyState>
         </Card>
       )}

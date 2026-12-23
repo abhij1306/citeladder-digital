@@ -122,7 +122,9 @@ export function facebookPageIdFrom(text: string): string | null {
 export function instagramHandleFrom(text: string): string | null {
   const url = text.includes("/") ? urlFrom(text) : null;
   if (text.includes("/") && (url === null || !INSTAGRAM_HOST.test(url.hostname))) return null;
-  const handle = (url?.pathname.split("/")[1] ?? text).replace(/^@/, "").toLowerCase();
+  const path = url === null ? [text] : url.pathname.split("/").filter((part) => part !== "");
+  if (path.length !== 1) return null;
+  const handle = (path[0] ?? "").replace(/^@/, "").toLowerCase();
   return IG_HANDLE_PATTERN.test(handle) ? handle : null;
 }
 

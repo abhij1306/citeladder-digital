@@ -1,8 +1,9 @@
 import {
   CHECK_DEFAULTS,
-  CHECK_KEYS,
+  CHECKS_FOR,
   clientSlugSchema,
   newClientSchema,
+  type BusinessModel,
   type ClientSlug,
   type NewClient,
 } from "@citeladder/core";
@@ -43,8 +44,8 @@ export class UnknownClientError extends Error {
   }
 }
 
-function defaultChecks(clientId: string): (typeof checks.$inferInsert)[] {
-  return CHECK_KEYS.map((checkKey) => ({
+function defaultChecks(clientId: string, businessModel: BusinessModel): (typeof checks.$inferInsert)[] {
+  return CHECKS_FOR[businessModel].map((checkKey) => ({
     clientId,
     checkKey,
     scheduleCron: CHECK_DEFAULTS[checkKey].scheduleCron,
@@ -91,7 +92,7 @@ export async function createClient(db: Database, input: { client: NewClient; act
   await db.transaction(async (tx) => {
     const inserted = await tx
       .insert(clients)
-      .values({ id: client.slug, name: client.name, timezone: client.timezone })
+      .values({ id: client.slug, name: client.name, timezone: client.timezone, businessModel: client.businessModel })
       .onConflictDoNothing()
       .returning({ id: clients.id });
     if (inserted.length === 0) throw new ClientExistsError(client.slug);
@@ -104,12 +105,12 @@ export async function createClient(db: Database, input: { client: NewClient; act
     await tx.execute(sql`grant select on all tables in schema ${clean} to ${role}`);
     await tx.execute(sql`alter default privileges in schema ${clean} grant select on tables to ${role}`);
     await applyCleanSchema(tx, client.slug);
-    await tx.insert(checks).values(defaultChecks(client.slug));
+    await tx.insert(checks).values(defaultChecks(client.slug, client.businessModel));
     await tx.insert(auditLog).values({
       actor: input.actor,
       verb: "client.create",
       target: `client:${client.slug}`,
-      payload: { name: client.name, timezone: client.timezone },
+      payload: { name: client.name, timezone: client.timezone, businessModel: client.businessModel },
     });
   });
   return objects;

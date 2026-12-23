@@ -57,6 +57,11 @@ function CompetitorRow({ competitor, onEdit }: Readonly<{ competitor: Competitor
   );
 }
 
+function textOf(data: FormData, field: FieldName): string {
+  const value = data.get(field);
+  return typeof value === "string" ? value : "";
+}
+
 type FormProps = Readonly<{
   clientId: string;
   competitor: Competitor | null;
@@ -74,7 +79,7 @@ function CompetitorForm({ clientId, competitor, backLabel, onBack, onSaved }: Fo
     event.preventDefault();
     const form = event.currentTarget;
     const data = new FormData(form);
-    const body = Object.fromEntries(FIELDS.map((field) => [field, String(data.get(field) ?? "")]));
+    const body = Object.fromEntries(FIELDS.map((field) => [field, textOf(data, field)]));
     setBusy(true);
     const sent = await sendJson({
       url: competitor === null ? `/api/c/${clientId}/competitors` : `/api/c/${clientId}/competitors/${competitor.id}`,
@@ -84,7 +89,7 @@ function CompetitorForm({ clientId, competitor, backLabel, onBack, onSaved }: Fo
     setBusy(false);
     if (sent.kind === "ok") {
       router.refresh();
-      onSaved(String(data.get("name")).trim());
+      onSaved(textOf(data, "name").trim());
       return;
     }
     const rejected = sent.kind === "rejected" ? FIELDS.filter((field) => sent.fields.includes(field)) : [];
