@@ -12,6 +12,7 @@ export * as schema from "./schema.ts";
 export * from "./seed.ts";
 export * from "./users.ts";
 export * from "./campaign-board.ts";
+export * from "./client-overview.ts";
 export * from "./insights.ts";
 export * from "./goals.ts";
 export * from "./plan.ts";

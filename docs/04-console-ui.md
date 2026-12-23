@@ -35,9 +35,9 @@
 
 ## Shell
 
-- Left sidebar (232 px, an owner ruling that overrides the 248 px `sidebar-width` token, collapses to icon rail under 1280 px): client switcher (top), Home, Actions (count), **Plan**: Skills; **Insights**: Revenue truth, Products, Marketplaces, Creatives, Competitor ads, AI visibility (deep link to CiteLadder); **Run**: Campaigns, Flows, Contacts and segments, Creators; **Settings**: Connections and agents.
+- Left sidebar (232 px, an owner ruling that overrides the 248 px `sidebar-width` token, collapses to icon rail under 1280 px): client switcher (top), Home, Actions (count), **Plan**: Goals and plan, Skills; **Insights**: Revenue truth, Products, Marketplaces, Creatives, Competitor ads, AI visibility (deep link to CiteLadder); **Run**: Campaigns, Flows, Contacts and segments, Creators; **Settings**: Connections and agents; then All clients and, for admins, Admin.
 - Top bar 56 px: breadcrumbs, page title (20/28 regular display face), page actions identical on every tab of a page.
-- Dates: Home, Revenue truth, Products, Marketplaces, Campaigns and Flows take `?period=` (`yesterday`, `7d`, `30d`, `this_month` or `YYYY-MM`; default the last full month) from one `PeriodFilter` menu in the page header. Presets end yesterday in the client's timezone and compare with the same number of days before (`this_month` with the same days last month, up to its last day). The sidebar and client switcher carry the choice between these screens. When ad data ends before the period does, the header says how far it reaches, by the platform with live campaigns that is furthest behind.
+- Dates: All clients, Home, Revenue truth, Products, Marketplaces, Campaigns and Flows take `?period=` (`yesterday`, `7d`, `30d`, `this_month` or `YYYY-MM`; default the last full month) from one `PeriodFilter` menu in the page header. Presets end yesterday in the client's timezone and compare with the same number of days before (`this_month` with the same days last month, up to its last day). The sidebar and client switcher carry the choice between these screens. When ad data ends before the period does, the header says how far it reaches, by the platform with live campaigns that is furthest behind.
 - Client switcher scopes every page and API call (`/c/[client]/...`). Last client remembered per user.
 
 ## Screens
@@ -46,6 +46,7 @@ This table fixes each screen's content (facts, columns, labels); demo numbers ar
 
 | Route | Content | Data |
 | --- | --- | --- |
+| `/clients` | Every active client in one table, those that need attention first: status (connection down, no orders yet, high-priority Actions, nothing urgent), attributed revenue or leads with change, spend, return or cost per lead, open Actions, last day of ad data | `v_home_kpis`, `v_lead_kpis`, `ad_daily`, connections, actions |
 | `/c/[client]` | KPI row (attributed revenue, spend, return, new contacts); "AI found this week" card (top 3 Actions); By channel table; Running now; Segments | `v_home_kpis`, `v_channel_summary`, actions, segments |
 | `/c/[client]/actions` | Tabs: To review, Approved and measuring, Verified, Declined; KPI row; ranked table | actions |
 | `/c/[client]/actions/[id]` | AI finding, evidence table + sources, reasoning list, proposed change, measurement, decision (note, Approve / Edit amounts / Decline), timeline of events | actions, action_events |
