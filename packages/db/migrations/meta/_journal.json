@@ -134,6 +134,13 @@
       "when": 1798044184973,
       "tag": "0018_client_goals",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798044444221,
+      "tag": "0019_ad_videos",
+      "breakpoints": true
     }
   ]
 }

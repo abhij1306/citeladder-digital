@@ -555,6 +555,7 @@ const NOTE_TITLES: Readonly<Record<string, string>> = {
   execution_started: "Execution started",
   execution_error: "An execution attempt failed and will be retried",
   bids_planned: "New bids worked out",
+  launch_waiting: "Waiting for Meta; the launch continues within two hours",
   guardrail_breach: "Guardrail breached; a revert Action was raised",
 };
 

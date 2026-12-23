@@ -31,11 +31,20 @@ export type EngineContact = { readonly id: string; readonly name: string; readon
 
 export type AdImage = { readonly hash: string; readonly bytes: number };
 
+export type AdVideo = {
+  readonly id: string;
+  readonly name: string;
+  readonly bytes: number;
+  readonly outcome: "ready" | "error";
+  readonly readsLeft: number;
+};
+
 export type MockState = {
   readonly data: MockDataset;
   readonly webhooks: readonly ShopifyWebhook[];
   readonly engineContacts: readonly EngineContact[];
   readonly adImages: readonly AdImage[];
+  readonly adVideos: readonly AdVideo[];
 };
 
 export type StoreOptions = {
@@ -124,7 +133,7 @@ export function createStore(options: StoreOptions = {}): MockStore {
     faults = scenario.faults;
     writes = [];
     counter = FIRST_ID;
-    state = { data: source(), webhooks: [], engineContacts: [], adImages: [] };
+    state = { data: source(), webhooks: [], engineContacts: [], adImages: [], adVideos: [] };
     return state;
   };
 

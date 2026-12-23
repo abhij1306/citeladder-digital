@@ -46,7 +46,7 @@ export function submitAdDraft(db: Database, input: DraftScope & { readonly actor
     const items = await tx
       .select({
         id: adDraftItems.id,
-        launchable: sql<boolean>`${adAssets.kind} = 'image' and ${adAssets.acceptedAt} is not null and ${adAssets.discardedAt} is null`,
+        launchable: sql<boolean>`(${adAssets.kind} = 'image' or ${adAssets.coverRef} is not null) and ${adAssets.acceptedAt} is not null and ${adAssets.discardedAt} is null`,
       })
       .from(adDraftItems)
       .innerJoin(adAssets, and(eq(adAssets.clientId, adDraftItems.clientId), eq(adAssets.id, adDraftItems.assetId)))
@@ -119,8 +119,11 @@ export function submitAdDraft(db: Database, input: DraftScope & { readonly actor
 
 export type LaunchItem = {
   readonly id: string;
+  readonly assetId: string;
   readonly assetKind: AdAssetKind;
   readonly storageRef: string;
+  readonly coverRef: string | null;
+  readonly platformVideoId: string | null;
   readonly primaryText: string;
   readonly headline: string;
   readonly description: string;
@@ -149,8 +152,11 @@ export async function launchBatch(
   const rows = await db
     .select({
       id: adDraftItems.id,
+      assetId: adAssets.id,
       assetKind: adAssets.kind,
       storageRef: adAssets.storageRef,
+      coverRef: adAssets.coverRef,
+      platformVideoId: adAssets.platformVideoId,
       primaryText: adDraftItems.primaryText,
       headline: adDraftItems.headline,
       description: adDraftItems.description,
@@ -192,6 +198,16 @@ export async function recordPlacedAd(db: Database, input: PlacedItem): Promise<v
         eq(adDraftItems.id, input.itemId),
       ),
     );
+}
+
+export async function recordUploadedVideo(
+  db: Database,
+  input: { readonly clientId: string; readonly assetId: string; readonly videoId: string },
+): Promise<void> {
+  await db
+    .update(adAssets)
+    .set({ platformVideoId: input.videoId })
+    .where(and(eq(adAssets.clientId, input.clientId), eq(adAssets.id, input.assetId)));
 }
 
 export async function finishLaunch(
