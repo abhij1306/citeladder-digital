@@ -125,17 +125,20 @@ export function shopifyClient(
     const answer = await post(JSON.stringify({ query: query.query, variables: query.variables }));
     const cost = answer.extensions?.cost;
     const errors = typeof answer.errors === "string" ? [{ message: answer.errors }] : (answer.errors ?? []);
-    const codes = errors.map((error) => ("extensions" in error ? error.extensions?.code : undefined));
-    if (codes.includes("THROTTLED")) {
+    const codes = new Set(errors.map((error) => ("extensions" in error ? error.extensions?.code : undefined)));
+    if (codes.has("THROTTLED")) {
       if (tries >= THROTTLE_TRIES) throw new SourceBusyError("Shopify is limiting requests", MINUTE_MS);
       await http.retry.sleep(Math.max(THROTTLE_WAIT_MS, throttleWait(cost)));
       return ask(query, tries + 1);
     }
-    if (codes.includes("MAX_COST_EXCEEDED")) throw new SourceTooLargeError("Shopify query costs too much");
+    if (codes.has("MAX_COST_EXCEEDED")) throw new SourceTooLargeError("Shopify query costs too much");
     const blocking = errors.filter((error) => !HIDDEN_FIELD.test(error.message));
     if (blocking.length > 0) {
-      const reason = hideSecrets(blocking.map((error) => error.message).join("; "), secrets);
-      if (codes.includes("ACCESS_DENIED")) throw new SourceAccessError(`Shopify refused access: ${reason}`);
+      const reason = hideSecrets(blocking.map((error) => error.message).join("; "), [
+        ...secrets,
+        ...(cached === null ? [] : [cached.token]),
+      ]);
+      if (codes.has("ACCESS_DENIED")) throw new SourceAccessError(`Shopify refused access: ${reason}`);
       throw new Error(`Shopify refused the query: ${reason}`);
     }
     await http.retry.sleep(throttleWait(cost));

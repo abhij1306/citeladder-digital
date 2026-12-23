@@ -111,7 +111,7 @@ export async function appendRawVersions(
   return chunksOf(latest, RAW_BATCH).reduce<Promise<number>>(async (previous, batch) => {
     const added = await previous;
     const values = JSON.stringify(
-      batch.map((record) => ({ id: rawId(name, `${record.key}|${at}`), key: record.key, data: record.data })),
+      batch.map(({ key, data }) => ({ id: rawId(name, `${key}|${at}|${JSON.stringify(data)}`), key, data })),
     );
     const inserted = await tx.execute(sql`
       insert into ${table(slug, name)} (_airbyte_raw_id, _airbyte_extracted_at, _airbyte_loaded_at, _airbyte_data, _airbyte_meta, _airbyte_generation_id)

@@ -1,6 +1,7 @@
 import { createLogger } from "@citeladder/core";
 import { createApp, createStore } from "@citeladder/mocks-server";
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 import { sourceBasesFromEnv } from "./access.ts";
 import { dayPull, newestWindow, planDays } from "./days.ts";
 import { hideSecrets, SourceTooLargeError, type SourceHttp } from "./http.ts";
@@ -102,6 +103,30 @@ describe("Shopify changes", () => {
 });
 
 describe("platform messages", () => {
+  it("hides the token Shopify issued when an error repeats it", async () => {
+    const http: SourceHttp = {
+      fetch: (url) =>
+        Promise.resolve(
+          url.endsWith("/access_token")
+            ? Response.json({ access_token: "shpat_issued_token", expires_in: 86_399 })
+            : Response.json({ errors: [{ message: "Invalid token shpat_issued_token" }] }),
+        ),
+      retry: { attempts: 1, baseDelayMs: 1, sleep: () => Promise.resolve() },
+      logger: createLogger("test", () => undefined),
+      timeoutMs: 5_000,
+    };
+    const client = shopifyClient(
+      {
+        source: "shopify",
+        shop: "demo.myshopify.com",
+        login: { kind: "app", clientId: "id", clientSecret: "shpss_secret" },
+      },
+      { http, bases: sourceBasesFromEnv({}) },
+    );
+    const asked = client.ask({ query: "query Shop { shop { name } }", variables: {}, schema: z.unknown() });
+    await expect(asked).rejects.toThrow("Shopify refused the query: Invalid token [hidden]");
+  });
+
   it("hides credentials the platform repeats back", () => {
     expect(hideSecrets("bad token EAAB123456 given", ["EAAB123456"])).toBe("bad token [hidden] given");
   });
