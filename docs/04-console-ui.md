@@ -51,6 +51,8 @@ This table fixes each screen's content (facts, columns, labels); demo numbers ar
 | `/c/[client]/actions` | Tabs: To review, Approved and measuring, Verified, Declined; KPI row; ranked table | actions |
 | `/c/[client]/actions/[id]` | AI finding, evidence table + sources, reasoning list, proposed change, measurement, decision (note, Approve / Edit amounts / Decline), timeline of events | actions, action_events |
 | `/c/[client]/goals` | Month menu (six months back to three ahead) and Set goals; a card per goal (result, target, expected by now, where the month is heading, verdict); the growth plan (Actions with their status and measured result, and other work with a result the marketer writes; goal it helps, due date, overdue mark); earlier months against their goals. Opens on the current month, or the newest month with data | goals, plan_items, actions, `v_home_kpis` |
+| `/c/[client]/reports` | Monthly reports (month, day the numbers were read, last changed by); Create report for this month or the six before it; a notice while the agency has no name | client_reports, agency_profile |
+| `/c/[client]/reports/[month]` | Summary to edit, finished work and next steps to include or leave out, the report's numbers with change and goal, what is missing; Open PDF, Download PDF, Refresh numbers, Delete. The PDF carries the agency's name, logo and contact line | client_reports, `v_home_kpis`, `v_channel_summary`, `v_lead_channels`, actions, plan_items |
 | `/c/[client]/revenue` | AI summary; KPIs; claimed vs matched bars per channel; by-channel table (over-claim badge); orders with no campaign | `v_revenue_truth` |
 | `/c/[client]/products` | AI summary; KPIs; products by margin after ads with "AI says" badge; cost sheet upload | `v_product_margin` |
 | `/c/[client]/creatives` | AI summary; briefs from competitor gaps (when open); creative cards with 14-day CTR bars, status Fresh/Tiring/Tired, spend, AI note; "Draft a creative brief" | `v_creative_health`, actions |
@@ -60,12 +62,13 @@ This table fixes each screen's content (facts, columns, labels); demo numbers ar
 | `/c/[client]/flows/[id]` | Steps with counts; results by step; step settings (wait times, offer values editable); on/off; "Open in n8n" | flow_steps_daily + n8n adapter |
 | `/c/[client]/contacts` | KPIs; segments table with AI notes; contacts table (hashed IDs shown as "Customer 10482"; plain details fetched on demand from Twenty for admins only) | contacts, segments |
 | `/c/[client]/conversion` | KPIs (visits, conversion rate, mobile and desktop rate); steps from visit to order, or to enquiry for a lead generation client, with the biggest loss marked and mobile next to desktop; landing pages with their rate against the other pages; a gap is named only when it is larger than chance | `landing_page_events_daily`, orders |
+| `/c/[client]/conversion/tests`, `/tests/[test]` | Test log (planned, running and finished tests with the measured result) and New test; one test with its hypothesis, both sides with visits, conversions, rate and likely range, visits needed for the lift hoped for, what weakens the result, and the decision. A result counts as better or worse only when chance is an unlikely explanation | page_tests, `landing_page_events_daily` |
 | `/c/[client]/creators` | KPIs (creator cost, orders and sales with a code, return from codes); Needs attention (late work, approvals, ad rights ending); campaigns table; creators table with sealed contact details (admins open them, each view is recorded); Add creator, New campaign. Code sales are always labelled as the countable part, not the whole effect | creators, creator_campaigns, creator_bookings, `creatorSales` |
 | `/c/[client]/creators/[campaign]` | KPIs; brief; video script (AI writes an idea, 3 to 5 openings, scenes and what to avoid; shows what it was written from; Copy script); booked creators (code, fee, products sent, payment, code sales) with notes when the same orders are counted elsewhere; deliverables (due, status, ad rights) with a drawer to upload or link content, approve after the ad label check, request changes, mark as posted and record usage rights with proof and expiry | creator_deliverables Approved content with a file and current ad rights has Use in an ad, which copies it into an open ad draft; the draft names the creator and the rights |
 | `/c/[client]/skills` | Skill cards (title, description, last run, Run with an inputs dialog), daily cap reason when Run is disabled, run history (Skill, Inputs, Run by, Started, Status, Cost) | skills, skill_runs |
 | `/c/[client]/skills/runs/[run]` | Reading page: status, inputs, answer, cost, run time, findings, evidence, Actions raised, caveats; queued/running live line, failed and budget-stopped notice with Retry; Export (copy Markdown, download Markdown, save as PDF through print) | skill_runs, actions |
 | `/c/[client]/settings` | Data connections with state; agents table (schedule, last run, Actions 30 d, accepted, on/off); add connection wizard | connections, checks, agent_runs |
-| `/admin` | Clients (create, archive), users and roles | core |
+| `/admin` | Clients (create, archive), users and roles, agency details for reports, audit log | core |
 
 "AI summary" banners: one sentence generated by the check that owns the screen at its last run (stored on `agent_runs.summary`), with a link to its Actions. Use `accent-soft` background and an `AI summary` mono label.
 
@@ -80,6 +83,10 @@ Empty, loading and error states for every screen, per the `design-head` skill: s
 | GET `/api/actions/:id` | Action + events | marketer |
 | POST `/api/c/:client/goals` | Set or clear a month's goals `{month, targets}` | marketer |
 | POST `/api/c/:client/plan`; PATCH `/api/c/:client/plan/:item` | Add an Action or other work to the growth plan; edit or remove it | marketer |
+| POST `/api/c/:client/page-tests`; PATCH `/api/c/:client/page-tests/:id` | Log a landing page test; enter results from another tool, record the decision, or cancel | marketer |
+| POST `/api/c/:client/reports`; PATCH `/api/c/:client/reports/:month` | Create a month's report; save, refresh or delete it | marketer |
+| GET `/api/c/:client/reports/:month/pdf` | The report as a PDF file (`?open` shows it in the browser) | marketer |
+| POST `/api/admin/agency` | Agency name, contact line and logo | admin |
 | POST `/api/actions/:id/approve` | `{note?, edits?}` → enqueue execution | marketer |
 | POST `/api/actions/:id/decline` | `{reason, note?}` | marketer |
 | POST `/api/actions/:id/done` | Mark manual/none executor done | marketer |

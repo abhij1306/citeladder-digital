@@ -131,6 +131,11 @@ function Disconnect({
       <Text as="p" className="m-0">
         The stored credentials are deleted and no new data loads. Data that has already loaded stays.
       </Text>
+      {view.source === "shopify" ? (
+        <Text as="p" className="m-0">
+          Flows that Shopify starts also stop, unless a separate webhook secret is set on the server.
+        </Text>
+      ) : null}
       {notice === undefined ? null : (
         <Text as="p" role="alert" className="m-0 text-negative">
           {notice}

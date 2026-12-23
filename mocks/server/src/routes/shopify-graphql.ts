@@ -28,11 +28,13 @@ const SCOPES = ["read_orders", "read_all_orders", "read_products", "read_custome
 const COST_PER_NODE = 20;
 const MAX_COST = 1_000;
 const LINES_SHOWN = 10;
+const REFUNDS_SHOWN = 10;
+const ALL_REFUNDS = 250;
 const REFUND_LINES_SHOWN = 5;
 const VARIANTS_SHOWN = 20;
 
 const money = (paise: number) => ({ shopMoney: { amount: rupees(paise) } });
-const gid = (type: string, id: string) => `gid://shopify/${type}/${id}`;
+const gid = (node: { readonly type: string; readonly id: string }) => `gid://shopify/${node.type}/${node.id}`;
 
 function slice<T>(nodes: readonly T[], input: { readonly first: number; readonly after: string | null }) {
   const from = decodeCursor(input.after ?? undefined);
@@ -53,7 +55,7 @@ function changed<T extends { readonly updatedAt: string }>(rows: readonly T[], v
 
 function lineNodes(order: ShopifyOrder) {
   return order.lines.map((line) => ({
-    id: gid("LineItem", line.id),
+    id: gid({ type: "LineItem", id: line.id }),
     quantity: line.quantity,
     product: { legacyResourceId: line.productId },
     variant: { legacyResourceId: line.variantId },
@@ -62,7 +64,17 @@ function lineNodes(order: ShopifyOrder) {
 }
 
 function refundLineNodes(refund: ShopifyOrder["refunds"][number]) {
-  return refund.lines.map((line) => ({ quantity: line.quantity, lineItem: { id: gid("LineItem", line.lineItemId) } }));
+  return refund.lines.map((line) => ({
+    quantity: line.quantity,
+    lineItem: { id: gid({ type: "LineItem", id: line.lineItemId }) },
+  }));
+}
+
+function refundNodes(order: ShopifyOrder, page: { readonly first: number; readonly lines: number }) {
+  return order.refunds.slice(0, page.first).map((refund) => ({
+    id: gid({ type: "Refund", id: refund.id }),
+    refundLineItems: slice(refundLineNodes(refund), { first: page.lines, after: null }),
+  }));
 }
 
 function variantNodes(product: Product) {
@@ -106,7 +118,7 @@ function orderNode(order: ShopifyOrder, customers: ReadonlyMap<string, ShopifyCu
   const customer = customers.get(order.customerId ?? "");
   const visit = { landingPage: order.landingSite, referrerUrl: order.referringSite };
   return {
-    id: gid("Order", order.id),
+    id: gid({ type: "Order", id: order.id }),
     legacyResourceId: order.id,
     test: false,
     createdAt: order.createdAt,
@@ -127,16 +139,13 @@ function orderNode(order: ShopifyOrder, customers: ReadonlyMap<string, ShopifyCu
           },
     customerJourneySummary: { firstVisit: visit, lastVisit: visit },
     lineItems: slice(lineNodes(order), { first: LINES_SHOWN, after: null }),
-    refunds: order.refunds.map((refund) => ({
-      id: gid("Refund", refund.id),
-      refundLineItems: slice(refundLineNodes(refund), { first: REFUND_LINES_SHOWN, after: null }),
-    })),
+    refunds: refundNodes(order, { first: REFUNDS_SHOWN, lines: REFUND_LINES_SHOWN }),
   };
 }
 
 function innerItems(data: MockDataset, variables: Variables) {
   const [, type, id] = /^gid:\/\/shopify\/(\w+)\/(\d+)$/.exec(variables.id) ?? [];
-  const page = { first: 250, after: variables.after };
+  const page = { first: variables.first, after: variables.after };
   const order = data.shopify.orders.find((entry) => type === "Order" && entry.id === id);
   if (order !== undefined) return slice(lineNodes(order), page);
   const product = data.shopify.products.find((entry) => type === "Product" && entry.id === id);
@@ -191,7 +200,7 @@ function answer(data: MockDataset, operation: string, variables: Variables): Rec
         products: {
           ...page,
           nodes: page.nodes.map((product) => ({
-            id: gid("Product", product.id),
+            id: gid({ type: "Product", id: product.id }),
             legacyResourceId: product.id,
             title: product.title,
             handle: product.handle,
@@ -202,6 +211,10 @@ function answer(data: MockDataset, operation: string, variables: Variables): Rec
           })),
         },
       };
+    }
+    case "AllRefunds": {
+      const order = shop.orders.find((entry) => gid({ type: "Order", id: entry.id }) === variables.id);
+      return { node: order === undefined ? null : { refunds: refundNodes(order, { first: ALL_REFUNDS, lines: 1 }) } };
     }
     case "More":
       return { node: { items: innerItems(data, variables) } };

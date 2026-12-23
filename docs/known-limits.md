@@ -29,6 +29,7 @@ Flow attribution matches by offer code or UTM within 7 days of a send day, not p
 - **Connection checks** for GA4 and WhatsApp use warehouse freshness. Nothing writes `ai_referrals_daily` yet. Shopify and Google Ads also use freshness, so a store with no orders for 3 days shows Needs attention.
 - **Price mismatches:** "not measured" until the `audit_feed` job writes `feed_issues` for a real feed.
 - **Conversion funnel:** `pull_ga4` has read only the mock GA4 API. Whether GA4 accepts sessions by landing page, device and event name in one report has to be confirmed on a real property. Steps count visits where the event happened at least once, in any order. GA4 misses visits with ad blockers or without consent, so the screen shows the counted Shopify orders next to the GA4 purchases. Days follow the GA4 property's time zone.
+- **Landing page tests:** before and after, and two-page, comparisons do not split visitors at random, so other changes in the period can cause a difference; the screen says so. They count visits that started on the page. Looking at a running test shows no verdict until its last day is loaded.
 - **Competitor ads:** the SearchApi source was built from its documented responses and has not run with a real key. It stores one image per ad (a preview frame for videos, when the answer has one) and reads at most 3 pages per competitor, so ads of a large advertiser beyond that are missed and not marked stopped. The Meta feed stores no images. A new competitor's ads arrive with the next daily pull. The screen's as-of date and the worker's as-of date are not aligned. `creatives.first_seen` is not filled.
 - **Competitor ads:** API pulls store no asset files (the Ad Library returns snapshot links, not media). Tagging re-runs on ads with empty tags. The screen's as-of date and the worker's as-of date are not aligned. `creatives.first_seen` is not filled.
 - **Direct pulls** (Shopify, Meta, Google Ads) were tested against the mock server only, built from the platforms' documentation. No real store or ad account has been read yet. Compare the first real load of each platform with the platform's own reports. Only INR accounts are accepted. Shopify test orders are skipped.
@@ -37,7 +38,9 @@ Flow attribution matches by offer code or UTM within 7 days of a send day, not p
 ## Console features deferred
 
 - Contact search by name, phone or email. The Console holds only hashed keys, so this needs a keyed server-side search for admins.
-- Report export (Home "Share report" copies the link; Skills reports print to PDF in the browser).
+- Client reports print English and Hindi. Other scripts and emoji are refused in the summary and the agency details, because the PDF has no font for them. An Action or plan title in another script prints without those letters.
+- The demo data and its screen tests use fixed dates up to 30 November 2026, while the Console reads the real clock. Goals and reports offer the last six months, so their tests need newer demo dates by June 2027.
+- Client reports are downloaded and sent by hand. The Console does not email them.
 - AI videos: never run against a real Runway account, so quality and speed are unproven. A video that fails or times out is not counted in the monthly cap, though Runway may still charge for it; the draft says so when it knows. Videos are always vertical (720 × 1280).
 - Generator health on Connections, and a settings screen for generators other than Runway (CLI `media-generator.ts` only).
 - Token rotation badge on Connections (data and CLI exist).
@@ -53,12 +56,14 @@ Flow attribution matches by offer code or UTM within 7 days of a send day, not p
 
 - n8n has no conditional update, so two concurrent saves of the same flow can overwrite each other. The last write wins.
 - Flow parameter values are stored as received, not as n8n confirms them. The n8n flow list is fetched twice per sync.
-- Shopify webhooks are verified by the worker's gate (`X-Shopify-Hmac-Sha256` with `SHOPIFY_CLIENT_SECRET_<SLUG>`) before n8n sees them. A client without that secret gets every webhook refused (401) until it is sealed.
+- Shopify webhooks are verified by the worker's gate (`X-Shopify-Hmac-Sha256` with `SHOPIFY_CLIENT_SECRET_<SLUG>`, or the secret of the app connected in the Console) before n8n sees them. A client without that secret gets every webhook refused (401) until it is sealed.
 - Consent checks: flows re-read consent from Shopify before each send; Listmonk scheduling needs an email consent check over the campaign's reachable subscribers; messaging Actions execute only within 90 minutes of `send_at`. Verify them on the first real campaign of each channel.
 - Per-client n8n credentials are created by hand in n8n (operator guide).
 - Real Postiz recordings for contract tests need a connected channel.
 - Postiz downloads Prisma from the npm registry each time its container starts (`pnpm dlx prisma db push` in the image). The apps host needs outbound access to `registry.npmjs.org`; behind a TLS-intercepting proxy the container restarts until it is unhealthy.
 - Client offboarding (delete schemas, engine data and backups older than 30 days) is a manual procedure. Archive marks the client inactive and turns off its checks; it deletes nothing.
+- Alert and summary sending has run only against test doubles. No email or WhatsApp message has reached a real inbox or phone yet. Send yourself a test after setup.
+- Alerts read Meta, Google and Shopify days. Marketplace sales and lead counts raise no alert yet; a lead generation client gets the spend, connection and Action rules.
 
 ## Build and test notes
 

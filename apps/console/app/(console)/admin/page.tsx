@@ -1,5 +1,13 @@
 import { DEFAULT_TIMEZONE, formatLocalDateTime } from "@citeladder/core";
-import { listClients, listUsers, mediaGeneratorConfig, recentAudit, serviceKeyDates } from "@citeladder/db";
+import {
+  agencyDetails,
+  listClients,
+  listUsers,
+  mediaGeneratorConfig,
+  recentAudit,
+  serviceKeyDates,
+  type AgencyProfile,
+} from "@citeladder/db";
 import {
   Badge,
   Card,
@@ -23,6 +31,8 @@ import {
 import type { Metadata } from "next";
 import { requireAdmin } from "@/lib/auth/viewer";
 import { database } from "@/lib/db";
+import { single } from "@/lib/search-params";
+import { AgencyCard, type AgencyView } from "./agency-card";
 import { AddClientDialog, ClientRowMenu, InviteUserDialog, UserRowMenu } from "./admin-actions";
 import { AiVideos, ServiceKeys } from "./service-keys";
 
@@ -34,24 +44,35 @@ function ClientStatus({ active }: Readonly<{ active: boolean }>) {
   return active ? <Badge tone="positive">Active</Badge> : <Badge tone="neutral">Archived</Badge>;
 }
 
-export default async function AdminPage() {
-  const viewer = await requireAdmin();
+const TABS: ReadonlySet<string | undefined> = new Set(["clients", "users", "keys", "agency", "audit"]);
+
+function agencyView(agency: AgencyProfile | null): AgencyView {
+  if (agency === null) return { name: "", contact: "", logo: null };
+  const { name, contact, logo } = agency;
+  return { name, contact, logo: logo === null ? null : `data:${logo.type};base64,${logo.bytes.toString("base64")}` };
+}
+
+export default async function AdminPage({ searchParams }: Readonly<PageProps<"/admin">>) {
+  const [viewer, query] = await Promise.all([requireAdmin(), searchParams]);
+  const tab = single(query["tab"]);
   const db = database();
-  const [clients, users, audit, keyDates, generator] = await Promise.all([
+  const [clients, users, audit, keyDates, agency, generator] = await Promise.all([
     listClients(db),
     listUsers(db),
     recentAudit(db),
     serviceKeyDates(db),
+    agencyDetails(db),
     mediaGeneratorConfig(db),
   ]);
   const archived = clients.filter((client) => !client.active).length;
   return (
     <PageFrame width="reading" header={<PageHeader title="Admin" />}>
-      <Tabs defaultValue="clients" className="flex min-w-0 flex-col gap-4">
+      <Tabs defaultValue={tab !== undefined && TABS.has(tab) ? tab : "clients"} className="flex min-w-0 flex-col gap-4">
         <TabsList aria-label="Admin sections">
           <TabsTrigger value="clients" label="Clients" count={clients.length} />
           <TabsTrigger value="users" label="Users" count={users.length} />
           <TabsTrigger value="keys" label="Service keys" />
+          <TabsTrigger value="agency" label="Agency" />
           <TabsTrigger value="audit" label="Audit log" />
         </TabsList>
         <TabsContent value="clients">
@@ -154,6 +175,9 @@ export default async function AdminPage() {
             <ServiceKeys setOn={keyDates} />
             <AiVideos config={generator} />
           </div>
+        </TabsContent>
+        <TabsContent value="agency">
+          <AgencyCard agency={agencyView(agency)} />
         </TabsContent>
         <TabsContent value="audit">
           <Card aria-labelledby="audit-title">

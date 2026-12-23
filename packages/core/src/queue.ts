@@ -13,6 +13,8 @@ export const PULL_SOURCE_JOB = "pull_source";
 export const CONNECTION_QUEUE = "connections";
 export const CHECK_CONNECTIONS_JOB = "check_connections";
 
+export const SEND_TEAM_MESSAGES_JOB = "send_team_messages";
+
 export function connectionCheckJobId(check: { readonly clientId: string; readonly at: Date }) {
   const millisecond = check.at.toISOString().replaceAll(/\D/g, "");
   return `${CHECK_CONNECTIONS_JOB}--${check.clientId}--saved-${millisecond}`;

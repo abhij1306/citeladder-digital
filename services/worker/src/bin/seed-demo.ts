@@ -25,6 +25,7 @@ import { randomBytes } from "node:crypto";
 import { parseArgs } from "node:util";
 import { z } from "zod";
 import { executionTargetsFromEnv, NO_TARGETS, type ExecutionTargetSource } from "../actions/targets.ts";
+import { NO_TEAM } from "../alerts/jobs.ts";
 import type { AgentDeps } from "../agents/run.ts";
 import { NO_CRM_SOCIAL } from "../crm-social.ts";
 import { seedDemoCompetitors } from "../demo/competitors.ts";
@@ -32,6 +33,7 @@ import { seedDemoCreators } from "../demo/creators.ts";
 import { seedDemoGoals } from "../demo/goals.ts";
 import { seedDemoPlan } from "../demo/plan.ts";
 import { seedDemoMarketplaces } from "../demo/marketplaces.ts";
+import { seedDemoPageTests } from "../demo/page-tests.ts";
 import { MISSING_CLIENT, runJob, type JobDeps, type JobName, type WriterSources } from "../jobs.ts";
 import { NO_PROBE } from "../writers/connections.ts";
 import { ga4ConnectFromEnv } from "../writers/sources.ts";
@@ -58,7 +60,7 @@ const LOAD_JOBS: readonly JobName[] = [
   "attribute_flows",
 ];
 const CHECK_JOBS: readonly JobName[] = ["match_orders"];
-const DEMO_CLOCK_JOBS: ReadonlySet<JobName> = new Set(["attribute_flows", "pull_ga4"]);
+const DEMO_CLOCK_JOBS: ReadonlySet<JobName> = new Set(["attribute_flows", "pull_ga4", "evaluate_alerts"]);
 const HOST = "127.0.0.1";
 const AGENT_RUN_LIMIT_MS = 10 * 60_000;
 
@@ -182,6 +184,7 @@ function seedDeps(agents: AgentDeps, options: SeedOptions & { readonly writers: 
     crmSocialSources: () => NO_CRM_SOCIAL,
     executionTargets: options.targets,
     writers: options.writers,
+    team: NO_TEAM,
     contactKeySecret: secret,
     enqueue: () => Promise.resolve(),
     followUp: async (job) => {
@@ -269,11 +272,13 @@ async function seedDemo(deps: JobDeps) {
     data: generateMarketplaceDemo(),
   });
   await runSeedJobs(deps, CHECK_JOBS);
+  await runSeedJobs(deps, ["evaluate_alerts"]);
   const stores = { db, assets: assetStoreFromEnv(process.env, fetch) };
   const competitors = await seedDemoCompetitors(stores, { clientId: DEMO_CLIENT_SLUG, data: demoCompetitorData() });
   const creators = await seedDemoCreators(stores, { clientId: DEMO_CLIENT_SLUG, now: deps.now() });
   const goals = await seedDemoGoals(db, DEMO_CLIENT_SLUG);
   const plan = await seedDemoPlan(db, DEMO_CLIENT_SLUG);
+  const pageTests = await seedDemoPageTests(db, DEMO_CLIENT_SLUG);
   logger.info("demo client data and agent runs loaded", {
     clientId: DEMO_CLIENT_SLUG,
     goals,
@@ -281,6 +286,7 @@ async function seedDemo(deps: JobDeps) {
     ...competitors,
     ...creators,
     marketplaceOrders: marketplaces.orders,
+    pageTests,
   });
 }
 
