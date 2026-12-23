@@ -1,0 +1,1 @@
+ALTER TABLE "core"."competitor_ads" ADD COLUMN "tagged_at" timestamp with time zone;

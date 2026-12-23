@@ -59,7 +59,7 @@ Clean tables are Drizzle definitions in `packages/db/src/clean-schema.ts`, gener
 
 ### Worker jobs
 
-`services/worker` runs the schedules below per client (queues `ingest` and `pipeline`, `GET /health` on `HEALTH_PORT`); `refresh` fills the clean tables from the raw streams, `match_orders` writes `order_attribution` with the rules below, `pull_engines` pulls the engines through their adapters. `ad_daily` has a nullable `reach` (Meta).
+`services/worker` runs the schedules below per client (queues `ingest` and `pipeline`; `competitors` for the competitor ad pull, so its images and tagging never hold up imports, `GET /health` on `HEALTH_PORT`); `refresh` fills the clean tables from the raw streams, `match_orders` writes `order_attribution` with the rules below, `pull_engines` pulls the engines through their adapters. `ad_daily` has a nullable `reach` (Meta).
 
 `core.raw_reads` (migration 0014; client_id, stream, read_to_at, read_to_id, rows_read, read_from_start_at) marks how far `refresh` has read each raw stream. Streams are read in groups: records (orders, customers, products, Meta ad days, Google ad days) with the lookups they use (inventory costs; Meta campaigns, ads and creatives; Google campaign days). A group with no new rows is skipped. Otherwise its lookups are read in full, and its records from the mark, or from the start when a lookup changed. Google ad days are always read in full. A mark is saved only after its rows are written. A stream is read from the start when the number of rows up to the mark no longer matches `rows_read` (late, replaced or deleted rows) and once every 24 hours. To force that for a client, for example after a change to how records are mapped, run `delete from core.raw_reads where client_id = '<client>'`; the next refresh reads everything.
 
@@ -71,6 +71,8 @@ Clean tables are Drizzle definitions in `packages/db/src/clean-schema.ts`, gener
 
 `test_source` runs the platform's checks (sign-in, permissions, account, currency, time zone) and starts the first load when they pass. `pull_source` reads for up to `LIMITS.directPullSliceMs`, saves each page with its cursor in one transaction, and continues in a follow-up job; a lease keeps two pulls of one account apart. The first load covers `LIMITS.directBackfillDays`, newest ad days first. Later loads read Shopify records changed since the last one (looking back 3 days once a day) and the last 28 ad days again. Rows are appended to the same raw tables Airbyte fills, and an unchanged record is not written again, so `refresh` reads only what is new. A client's store or ad accounts listed in `AIRBYTE_CONNECTIONS` are never pulled directly.
 
+`core.plan_items` (migration 0021) holds the growth plan. An item is either an Action (`action_id`; title, status and result are read from the Action) or other work with its own title, status and written outcome; both can name the goal metric they help and carry a due date.
+
 ### Skills, competitor ads and ad drafts (core)
 
 `core.skills` (skill_key, title, description, inputs_schema, enabled, token_budget, version) mirrors the installed skill folders. `core.skill_runs` (id, client_id, skill_key, inputs, started_by, status `queued`|`running`|`ok`|`failed`|`budget_stopped`, started_at, finished_at, tokens_in, tokens_out, cost_usd_micros, report jsonb, report_md, error); `clients.skill_daily_cap_paise` (default ₹1,500). `actions.skill_run_id` (nullable, composite FK with `client_id`) says a skill raised the Action.
@@ -81,7 +83,7 @@ Ad drafts (migration 0008, all in `core`, scoped by `client_id` with composite F
 
 Migration 0019 adds to `ad_assets`: `file_name` (as uploaded), `cover_ref` (a video's cover image, an asset key) and `platform_video_id` (the uploaded Meta video, reused on retry); the last two are null for images.
 
-Migration 0020 gives every row of `ad_draft_items` its own `campaign_ref`, `ad_set_ref` and `ad_set_name` (null until Meta confirms the ad set), filled from the draft for older rows, and rewrites older `launch_ads` proposals to `ad_sets`.
+Migration 0022 gives every row of `ad_draft_items` its own `campaign_ref`, `ad_set_ref` and `ad_set_name` (null until Meta confirms the ad set), filled from the draft for older rows, and rewrites older `launch_ads` proposals to `ad_sets`.
 
 Migration 0009 adds `ad_drafts.launch_action_id` (composite FK to `actions(client_id, id)`; a CHECK requires it once the draft leaves `draft`). "Send for approval" (`submitAdDraft`, `POST /api/c/:client/ad-drafts/:id/submit`) creates one `to_review` Action with proposal `launch_ads` (`draft_id`, `ad_sets`: one entry per ad set with `campaign`, `ad_set`, `name` and its `items`; at most 50 ads in an ad set and 100 in a launch), fingerprint `launch_ads:<draft id>`, the brief Action's check (else `creative_fatigue`) and measurement `matched_rev_by_campaign` on the launch's campaigns over `LIMITS.adLaunchMeasureDays` (14), and moves the draft to `in_review`; drafts with an unaccepted visual, or a video with no cover image, are refused. While launching, each ad's `platform_ad_id` and `ad_status` are written as Meta confirms them; the draft becomes `launched` when every ad is live, goes back to `draft` when the launch stops or fails, and becomes `declined` when the Action is declined.
 
@@ -128,7 +130,7 @@ Clean migration 0007. `leads` (record_source `csv`, lead_ref) holds one row per 
 | `pull_citeladder` | Mon 05:00 | latest run + 3 weeks | Topic rates from the CiteLadder visibility API (`CITELADDER_API_BASE`, mock in dev) → `visibility_weekly` |
 | `check_connections` | hourly :35, and on save | — | Adapter health or warehouse freshness → `connections.state`, `last_error`, `last_sync_at` |
 | `ingest_amazon_sp` | hourly :10 | orders 3 days (last updated), settlements 30 days (group start) | Each `amazon_sp` connection (external ref = seller id) through `@citeladder/adapters/amazon-sp` → `orders` (`channel = 'amazon'`), `order_lines`, `marketplace_fees`, `listings`, new ASINs into `product_channel_map` as `unmatched` |
-| `pull_competitor_ads` | daily 03:30 | 90 days | Meta Ad Library (when `META_AD_LIBRARY_TOKEN` is set) → `competitor_ads`, `competitor_ad_checks` |
+| `pull_competitor_ads` | daily 03:30 | 90 days | SearchApi (when `SEARCHAPI_API_KEY` is set), else Meta Ad Library (when `META_AD_LIBRARY_TOKEN` is set), then up to 50 new ads tagged → `competitor_ads`, `competitor_ad_checks` |
 | `update_segments` | hourly :45, after refresh and `pull_engines`, on rule save | — | Warehouse-field segment rules → `contacts.segments`, `segments` counts |
 | `attribute_flows` | after refresh and `pull_engines` | 30 days | Offer code or UTM within 7 days of a send → `flow_steps_daily.orders`, `revenue_paise` |
 | `refresh` | after each ingest | — | Rebuild clean tables/views for the client |

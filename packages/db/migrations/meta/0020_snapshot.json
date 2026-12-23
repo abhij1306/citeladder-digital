@@ -1,5 +1,5 @@
 {
-  "id": "02ff21e7-88b8-485e-bdd3-b069210e1ca5",
+  "id": "0f48df9c-8be4-4456-95ae-0d24842b51e6",
   "prevId": "c5f1a043-c8d4-4997-8798-ac2b832c4167",
   "version": "7",
   "dialect": "postgresql",
@@ -726,24 +726,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "campaign_ref": {
-          "name": "campaign_ref",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "ad_set_ref": {
-          "name": "ad_set_ref",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "ad_set_name": {
-          "name": "ad_set_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "primary_text": {
           "name": "primary_text",
           "type": "text",
@@ -883,18 +865,6 @@
       },
       "policies": {},
       "checkConstraints": {
-        "ad_draft_items_campaign_ref": {
-          "name": "ad_draft_items_campaign_ref",
-          "value": "\"campaign_ref\" ~ '^meta:\\d{1,30}$'"
-        },
-        "ad_draft_items_ad_set_ref": {
-          "name": "ad_draft_items_ad_set_ref",
-          "value": "\"ad_set_ref\" ~ '^meta:\\d{1,30}$'"
-        },
-        "ad_draft_items_ad_set_name": {
-          "name": "ad_draft_items_ad_set_name",
-          "value": "char_length(\"ad_set_name\") between 1 and 400"
-        },
         "ad_draft_items_ad_status": {
           "name": "ad_draft_items_ad_status",
           "value": "\"ad_status\" in ('paused', 'active')"
@@ -1860,6 +1830,12 @@
           "type": "jsonb",
           "primaryKey": false,
           "notNull": true
+        },
+        "tagged_at": {
+          "name": "tagged_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         },
         "captured_by": {
           "name": "captured_by",

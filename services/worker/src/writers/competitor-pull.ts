@@ -1,6 +1,13 @@
 import type { PullResult, PullSource } from "@citeladder/adapters/competitor-ads";
 import { addDays, LIMITS, localDate, type Logger } from "@citeladder/core";
-import { competitorPullRefs, savePulledCompetitorAds, type CompetitorPullRef, type Database } from "@citeladder/db";
+import {
+  competitorPullRefs,
+  savePulledCompetitorAds,
+  setCompetitorAdAsset,
+  type CompetitorPullRef,
+  type Database,
+} from "@citeladder/db";
+import type { SaveCompetitorImage } from "./competitor-images.ts";
 
 export type CompetitorPullCounts = Readonly<Record<string, number | string>>;
 
@@ -10,11 +17,44 @@ export const NO_COMPETITORS = "no competitors";
 type PullDeps = {
   readonly db: Database;
   readonly sources: readonly PullSource[];
+  readonly saveImage: SaveCompetitorImage;
   readonly logger: Logger;
   readonly now: () => Date;
 };
 
-type Tally = { readonly saved: number; readonly skipped: number; readonly failed: number };
+type Tally = {
+  readonly saved: number;
+  readonly stopped: number;
+  readonly images: number;
+  readonly skipped: number;
+  readonly failed: number;
+};
+
+const NOTHING: Tally = { saved: 0, stopped: 0, images: 0, skipped: 0, failed: 0 };
+
+async function saveImages(
+  deps: PullDeps,
+  input: { readonly clientId: string; readonly ads: readonly { readonly id: string; readonly url: string }[] },
+): Promise<number> {
+  return input.ads.slice(0, LIMITS.competitorImagesPerPull).reduce<Promise<number>>(
+    (previous, ad) =>
+      previous.then(async (count) => {
+        try {
+          const assetRef = await deps.saveImage({ clientId: input.clientId, adId: ad.id, url: ad.url });
+          await setCompetitorAdAsset(deps.db, { clientId: input.clientId, adId: ad.id, assetRef });
+          return count + 1;
+        } catch (error) {
+          deps.logger.warn("competitor ad image not saved", {
+            clientId: input.clientId,
+            adId: ad.id,
+            error: String(error),
+          });
+          return count;
+        }
+      }),
+    Promise.resolve(0),
+  );
+}
 
 async function pullOne(
   deps: PullDeps,
@@ -41,17 +81,26 @@ async function pullOne(
       source: input.source.kind,
       error: String(error),
     });
-    return { saved: 0, skipped: 0, failed: 1 };
+    return { ...NOTHING, failed: 1 };
   }
-  if (result.kind === "skipped") return { saved: 0, skipped: 1, failed: 0 };
-  const saved = await savePulledCompetitorAds(deps.db, {
+  if (result.kind === "skipped") return { ...NOTHING, skipped: 1 };
+  const pull = await savePulledCompetitorAds(deps.db, {
     clientId: input.clientId,
     competitorId: input.competitor.id,
     source: input.source.kind,
     ads: result.ads,
+    coverage: result.coverage,
     at: now,
   });
-  return { saved, skipped: 0, failed: 0 };
+  const imageUrls = new Map(result.ads.map((ad) => [ad.externalRef, ad.imageUrl]));
+  const images = await saveImages(deps, {
+    clientId: input.clientId,
+    ads: pull.withoutAsset.flatMap(({ id, externalRef }) => {
+      const url = imageUrls.get(externalRef) ?? null;
+      return url === null ? [] : [{ id, url }];
+    }),
+  });
+  return { ...NOTHING, saved: pull.saved, stopped: pull.stopped, images };
 }
 
 export async function pullCompetitorAds(
@@ -81,6 +130,8 @@ export async function pullCompetitorAds(
     sources: enabled.map((source) => source.kind).join(","),
     competitors: competitors.length,
     ads: sum("saved"),
+    stopped: sum("stopped"),
+    images: sum("images"),
     skippedCompetitors: sum("skipped"),
     failedPulls: sum("failed"),
   };

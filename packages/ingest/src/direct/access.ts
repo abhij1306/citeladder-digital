@@ -1,5 +1,6 @@
 import {
   clientSecretName,
+  DEFAULT_META_GRAPH_BASE,
   normalizeAccount,
   parseServiceAccountKey,
   SECRET_PREFIXES,
@@ -12,7 +13,6 @@ import { z } from "zod";
 import { SourceAccessError, type SourceHttp } from "./http.ts";
 
 export const SHOPIFY_API_VERSION = "2026-10";
-export const DEFAULT_META_BASE = "https://graph.facebook.com/v27.0";
 export const DEFAULT_GOOGLE_ADS_BASE = "https://googleads.googleapis.com/v26";
 export const DEFAULT_GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token";
 
@@ -41,7 +41,7 @@ export function sourceBasesFromEnv(env: NodeJS.ProcessEnv): SourceBases {
   const either = (value: string, fallback: string) => trimSlashes(value === "" ? fallback : value);
   return {
     shopify: (shop) => either(parsed.SHOPIFY_API_BASE, `https://${shop}`),
-    meta: either(parsed.META_GRAPH_BASE_URL, DEFAULT_META_BASE),
+    meta: either(parsed.META_GRAPH_BASE_URL, DEFAULT_META_GRAPH_BASE),
     googleAds: either(parsed.GOOGLE_ADS_API_BASE, DEFAULT_GOOGLE_ADS_BASE),
     googleToken: either(parsed.GOOGLE_OAUTH_TOKEN_URL, DEFAULT_GOOGLE_TOKEN_URL),
   };

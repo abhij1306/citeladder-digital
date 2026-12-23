@@ -22,6 +22,7 @@ export default function GoalsLoading() {
           </Card>
         ))}
       </div>
+      <TableCardSkeleton rows={4} columns={6} />
       <TableCardSkeleton rows={4} columns={5} />
     </PageFrame>
   );

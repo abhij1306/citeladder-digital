@@ -610,7 +610,7 @@ async function executeHeld(deps: ActionDeps, ref: ActionRef): Promise<Counts> {
     const timeZone = await clientTimeZone(deps.db, ref.clientId);
     const run: Run = {
       action,
-      targets: deps.executionTargets({ clientId: ref.clientId, timeZone }),
+      targets: await deps.executionTargets({ clientId: ref.clientId, timeZone }),
       baseline,
       key: (step) => `action:${action.id}:${step}`,
       log,

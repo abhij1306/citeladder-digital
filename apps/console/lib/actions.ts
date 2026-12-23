@@ -561,6 +561,10 @@ function measuredTitle(payload: Payload): string {
   }
 }
 
+export function measuredText(payload: unknown): string {
+  return measuredTitle(payloadSchema.parse(payload));
+}
+
 const NOTE_TITLES: Readonly<Record<string, string>> = {
   execution_started: "Execution started",
   execution_error: "An execution attempt failed and will be retried",

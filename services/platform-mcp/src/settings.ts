@@ -1,8 +1,9 @@
 import type { Logger } from "@citeladder/core";
-import { loadSecrets, type Database, type SecretBox } from "@citeladder/db";
+import { directAccounts, loadSecrets, withDirectAccounts, type Database, type SecretBox } from "@citeladder/db";
 
 export type Settings = Readonly<Record<string, string | undefined>>;
 export type SettingsSource = () => Promise<Settings>;
+export type SettingsLayer = (env: Settings) => Settings;
 
 const GATEWAY_SECRET = /^(?:META_ACCESS_TOKEN_|GOOGLE_ADS_|GA4_|CITELADDER_)[A-Z0-9_]+$/;
 
@@ -11,15 +12,19 @@ export function isGatewaySecretName(name: string): boolean {
 }
 
 export function storedSecretsLoader(db: Database, input: { readonly box: SecretBox; readonly logger: Logger }) {
-  return async (): Promise<Settings> => {
-    const stored = await loadSecrets(db, input.box);
+  return async (): Promise<SettingsLayer> => {
+    const [stored, accounts] = await db.transaction(
+      async (tx) => [await loadSecrets(tx, input.box), await directAccounts(tx, null)] as const,
+      { isolationLevel: "repeatable read", accessMode: "read only" },
+    );
     const unreadable = stored.unreadable.filter((name) => isGatewaySecretName(name));
     if (unreadable.length > 0) {
       input.logger.error("stored platform tokens cannot be decrypted with APP_ENCRYPTION_KEY", {
         names: unreadable.join(","),
       });
     }
-    return Object.fromEntries(Object.entries(stored.values).filter(([name]) => isGatewaySecretName(name)));
+    const secrets = Object.fromEntries(Object.entries(stored.values).filter(([name]) => isGatewaySecretName(name)));
+    return (env) => withDirectAccounts(overlay(env, secrets), { accounts, secrets });
   };
 }
 
@@ -30,7 +35,7 @@ function overlay(env: Settings, stored: Settings): Settings {
 
 export function cachedSettings(input: {
   readonly env: Settings;
-  readonly load: (() => Promise<Settings>) | null;
+  readonly load: (() => Promise<SettingsLayer>) | null;
   readonly ttlMs: number;
   readonly logger: Logger;
   readonly now?: () => number;
@@ -38,9 +43,9 @@ export function cachedSettings(input: {
   const now = input.now ?? Date.now;
   let cached: { readonly at: number; readonly settings: Settings } | null = null;
   let pending: Promise<Settings> | null = null;
-  const refresh = async (load: () => Promise<Settings>): Promise<Settings> => {
+  const refresh = async (load: () => Promise<SettingsLayer>): Promise<Settings> => {
     try {
-      cached = { at: now(), settings: overlay(input.env, await load()) };
+      cached = { at: now(), settings: (await load())(input.env) };
     } catch (error) {
       input.logger.error("stored platform tokens could not be read", {
         error: error instanceof Error ? error.message : String(error),
