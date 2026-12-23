@@ -39,7 +39,11 @@ export const newPageTestSchema = z
   .discriminatedUnion("design", [
     z.strictObject({ ...base, design: z.literal("before_after") }),
     z.strictObject({ ...base, design: z.literal("two_pages"), variantPage: pagePathSchema }),
-    z.strictObject({ ...base, design: z.literal("entered"), resultSource: z.string().trim().min(1).max(80) }),
+    z.strictObject({
+      ...base,
+      design: z.literal("entered"),
+      resultSource: z.string().trim().min(1).max(LIMITS.pageTestToolChars),
+    }),
   ])
   .superRefine((test, context) => {
     const last = addDays(test.startsOn, LIMITS.pageTestDays - 1);
@@ -52,9 +56,15 @@ export const newPageTestSchema = z
   });
 export type NewPageTest = z.infer<typeof newPageTestSchema>;
 
-const visits = z.coerce.number().int().min(0).max(LIMITS.pageTestVisits);
+const typedCount = z
+  .string()
+  .trim()
+  .regex(/^\d[\d,]*$/)
+  .transform((typed) => Number(typed.replaceAll(",", "")));
+const countFrom = (least: number) =>
+  z.union([z.number(), typedCount]).pipe(z.number().int().min(least).max(LIMITS.pageTestVisits));
 const sample = z
-  .strictObject({ sessions: visits.min(1), conversions: visits })
+  .strictObject({ sessions: countFrom(1), conversions: countFrom(0) })
   .refine((side) => side.conversions <= side.sessions, { path: ["conversions"] });
 
 export const pageTestUpdateSchema = z.discriminatedUnion("kind", [

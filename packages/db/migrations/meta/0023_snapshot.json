@@ -1,5 +1,5 @@
 {
-  "id": "a836f960-118c-4952-b441-0b5d22cf4447",
+  "id": "338ffa6e-1aaa-4915-98c2-35ceba63b576",
   "prevId": "a5e21c58-e894-4b6d-9269-699910f99f6d",
   "version": "7",
   "dialect": "postgresql",
@@ -1172,6 +1172,75 @@
       },
       "isRLSEnabled": false
     },
+    "core.agency_profile": {
+      "name": "agency_profile",
+      "schema": "core",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "default": 1
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "contact": {
+          "name": "contact",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "logo": {
+          "name": "logo",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "logo_type": {
+          "name": "logo_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "agency_profile_single": {
+          "name": "agency_profile_single",
+          "value": "\"id\" = 1"
+        },
+        "agency_profile_logo_type": {
+          "name": "agency_profile_logo_type",
+          "value": "\"logo_type\" in ('image/png', 'image/jpeg')"
+        },
+        "agency_profile_logo_whole": {
+          "name": "agency_profile_logo_whole",
+          "value": "(\"logo\" is null) = (\"logo_type\" is null)"
+        },
+        "agency_profile_logo_bytes": {
+          "name": "agency_profile_logo_bytes",
+          "value": "octet_length(\"logo\") <= 512000"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "core.agent_runs": {
       "name": "agent_runs",
       "schema": "core",
@@ -1567,6 +1636,112 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "core.client_reports": {
+      "name": "client_reports",
+      "schema": "core",
+      "columns": {
+        "client_id": {
+          "name": "client_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "month": {
+          "name": "month",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "summary": {
+          "name": "summary",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "hidden": {
+          "name": "hidden",
+          "type": "uuid[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'"
+        },
+        "snapshot": {
+          "name": "snapshot",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "changed_by": {
+          "name": "changed_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "client_reports_client_id_clients_id_fk": {
+          "name": "client_reports_client_id_clients_id_fk",
+          "tableFrom": "client_reports",
+          "tableTo": "clients",
+          "schemaTo": "core",
+          "columnsFrom": [
+            "client_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "client_reports_changed_by_users_id_fk": {
+          "name": "client_reports_changed_by_users_id_fk",
+          "tableFrom": "client_reports",
+          "tableTo": "users",
+          "schemaTo": "core",
+          "columnsFrom": [
+            "changed_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "client_reports_pk": {
+          "name": "client_reports_pk",
+          "columns": [
+            "client_id",
+            "month"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "client_reports_month_first_day": {
+          "name": "client_reports_month_first_day",
+          "value": "extract(day from \"month\") = 1"
+        }
+      },
       "isRLSEnabled": false
     },
     "core.clients": {
@@ -2529,7 +2704,7 @@
       "checkConstraints": {
         "goals_metric": {
           "name": "goals_metric",
-          "value": "\"metric\" in ('store_revenue', 'attributed_revenue', 'spend', 'cost_per_order')"
+          "value": "\"metric\" in ('store_revenue', 'attributed_revenue', 'leads', 'qualified_leads', 'customers', 'spend', 'cost_per_order', 'cost_per_lead', 'cost_per_qualified_lead')"
         },
         "goals_value_positive": {
           "name": "goals_value_positive",
@@ -2645,274 +2820,6 @@
       },
       "isRLSEnabled": false
     },
-    "core.page_tests": {
-      "name": "page_tests",
-      "schema": "core",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "client_id": {
-          "name": "client_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "hypothesis": {
-          "name": "hypothesis",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "change": {
-          "name": "change",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "page": {
-          "name": "page",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "variant_page": {
-          "name": "variant_page",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "goal": {
-          "name": "goal",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "design": {
-          "name": "design",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "starts_on": {
-          "name": "starts_on",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "ends_on": {
-          "name": "ends_on",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "lift_percent": {
-          "name": "lift_percent",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "result_source": {
-          "name": "result_source",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "control_sessions": {
-          "name": "control_sessions",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "control_conversions": {
-          "name": "control_conversions",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "variant_sessions": {
-          "name": "variant_sessions",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "variant_conversions": {
-          "name": "variant_conversions",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "decision": {
-          "name": "decision",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "decision_note": {
-          "name": "decision_note",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "decided_by": {
-          "name": "decided_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "decided_at": {
-          "name": "decided_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "cancelled_at": {
-          "name": "cancelled_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "page_tests_client_starts": {
-          "name": "page_tests_client_starts",
-          "columns": [
-            {
-              "expression": "client_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "starts_on",
-              "isExpression": false,
-              "asc": false,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "page_tests_client_id_clients_id_fk": {
-          "name": "page_tests_client_id_clients_id_fk",
-          "tableFrom": "page_tests",
-          "tableTo": "clients",
-          "schemaTo": "core",
-          "columnsFrom": [
-            "client_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "page_tests_decided_by_users_id_fk": {
-          "name": "page_tests_decided_by_users_id_fk",
-          "tableFrom": "page_tests",
-          "tableTo": "users",
-          "schemaTo": "core",
-          "columnsFrom": [
-            "decided_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "page_tests_created_by_users_id_fk": {
-          "name": "page_tests_created_by_users_id_fk",
-          "tableFrom": "page_tests",
-          "tableTo": "users",
-          "schemaTo": "core",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "page_tests_client_id": {
-          "name": "page_tests_client_id",
-          "nullsNotDistinct": false,
-          "columns": [
-            "client_id",
-            "id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "page_tests_goal": {
-          "name": "page_tests_goal",
-          "value": "\"goal\" in ('purchase', 'generate_lead', 'click_to_call')"
-        },
-        "page_tests_design": {
-          "name": "page_tests_design",
-          "value": "\"design\" in ('before_after', 'two_pages', 'entered')"
-        },
-        "page_tests_decision": {
-          "name": "page_tests_decision",
-          "value": "\"decision\" in ('keep', 'revert', 'retest')"
-        },
-        "page_tests_dates": {
-          "name": "page_tests_dates",
-          "value": "\"ends_on\" >= \"starts_on\""
-        },
-        "page_tests_lift": {
-          "name": "page_tests_lift",
-          "value": "\"lift_percent\" between 1 and 500"
-        },
-        "page_tests_page_bytes": {
-          "name": "page_tests_page_bytes",
-          "value": "octet_length(\"page\") <= 512"
-        },
-        "page_tests_variant_page": {
-          "name": "page_tests_variant_page",
-          "value": "(\"design\" = 'two_pages') = (\"variant_page\" is not null) and \"variant_page\" is distinct from \"page\""
-        },
-        "page_tests_result_source": {
-          "name": "page_tests_result_source",
-          "value": "(\"design\" = 'entered') = (\"result_source\" is not null)"
-        },
-        "page_tests_results": {
-          "name": "page_tests_results",
-          "value": "num_nonnulls(\"control_sessions\", \"control_conversions\", \"variant_sessions\", \"variant_conversions\") = 0 or (\"design\" = 'entered' and num_nonnulls(\"control_sessions\", \"control_conversions\", \"variant_sessions\", \"variant_conversions\") = 4 and \"control_conversions\" between 0 and \"control_sessions\" and \"variant_conversions\" between 0 and \"variant_sessions\")"
-        },
-        "page_tests_decided": {
-          "name": "page_tests_decided",
-          "value": "num_nonnulls(\"decision\", \"decided_by\", \"decided_at\") in (0, 3)"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "core.plan_items": {
       "name": "plan_items",
       "schema": "core",
@@ -2971,6 +2878,12 @@
           "type": "date",
           "primaryKey": false,
           "notNull": true
+        },
+        "done_on": {
+          "name": "done_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
         },
         "created_by": {
           "name": "created_by",
@@ -3081,7 +2994,7 @@
         },
         "plan_items_metric": {
           "name": "plan_items_metric",
-          "value": "\"metric\" in ('store_revenue', 'attributed_revenue', 'spend', 'cost_per_order')"
+          "value": "\"metric\" in ('store_revenue', 'attributed_revenue', 'leads', 'qualified_leads', 'customers', 'spend', 'cost_per_order', 'cost_per_lead', 'cost_per_qualified_lead')"
         },
         "plan_items_action_or_work": {
           "name": "plan_items_action_or_work",

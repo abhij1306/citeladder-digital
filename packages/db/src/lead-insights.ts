@@ -1,8 +1,19 @@
-import { AD_PLATFORMS, CHANNELS, LEAD_ORIGINS, PLATFORMS, type Platform } from "@citeladder/core";
-import { sql } from "drizzle-orm";
+import {
+  AD_PLATFORMS,
+  CHANNELS,
+  LEAD_ORIGINS,
+  LEAD_STAGES,
+  LIMITS,
+  PLATFORMS,
+  type LeadStage,
+  type Platform,
+} from "@citeladder/core";
+import { desc, sql } from "drizzle-orm";
 import { z } from "zod";
+import { cleanTablesFor } from "./clean.ts";
+import type { CleanTables } from "./clean-schema.ts";
 import type { Database } from "./connection.ts";
-import { viewCall, type InsightQuery } from "./insights.ts";
+import { cleanObject, viewCall, type InsightQuery } from "./insights.ts";
 
 const int = z.coerce.number().int();
 const nullableInt = int.nullable();
@@ -19,9 +30,9 @@ const outcomes = {
 const kpiSchema = z
   .object({
     ...outcomes,
-    channel_leads: int,
-    channel_qualified: int,
-    channel_customers: int,
+    priced_leads: int,
+    priced_qualified: int,
+    priced_customers: int,
     spend_paise: nullableInt,
     cost_per_lead_paise: nullableInt,
     cost_per_qualified_lead_paise: nullableInt,
@@ -36,9 +47,9 @@ const kpiSchema = z
     customers: row.customers,
     valuedCustomers: row.valued_customers,
     revenuePaise: row.revenue_paise,
-    channelLeads: row.channel_leads,
-    channelQualified: row.channel_qualified,
-    channelCustomers: row.channel_customers,
+    pricedLeads: row.priced_leads,
+    pricedQualified: row.priced_qualified,
+    pricedCustomers: row.priced_customers,
     spendPaise: row.spend_paise,
     costPerLeadPaise: row.cost_per_lead_paise,
     costPerQualifiedLeadPaise: row.cost_per_qualified_lead_paise,
@@ -131,6 +142,54 @@ export async function leadChannels(db: Database, query: InsightQuery): Promise<L
 }
 
 export async function leadCampaigns(db: Database, query: InsightQuery): Promise<LeadCampaignRow[]> {
-  const rows = await db.execute(sql`select * from ${viewCall(query, "v_lead_campaigns", query.period)}`);
+  const rows = await db.execute(
+    sql`select * from ${viewCall(query, "v_lead_campaigns", query.period)} limit ${LIMITS.leadBoardRows}`,
+  );
   return rows.map((row) => campaignSchema.parse(row));
+}
+
+const stageSchema = z.object({ stage: z.enum(LEAD_STAGES), leads: int });
+export type LeadStageCount = { readonly stage: LeadStage; readonly leads: number };
+
+async function leadStages(db: Database, query: InsightQuery): Promise<LeadStageCount[]> {
+  const rows = await db.execute(
+    sql`select stage, count(*) as leads from ${viewCall(query, "period_leads", query.period)} group by stage`,
+  );
+  const counted = new Map(rows.map((row) => stageSchema.parse(row)).map((row) => [row.stage, row.leads]));
+  return LEAD_STAGES.map((stage) => ({ stage, leads: counted.get(stage) ?? 0 }));
+}
+
+export async function hasLeads(db: Database, clientId: string): Promise<boolean> {
+  const rows = await db.execute(sql`select exists (select 1 from ${cleanObject(clientId, "leads")}) as found`);
+  return z.object({ found: z.boolean() }).parse(rows[0]).found;
+}
+
+export type LeadBoard = {
+  readonly hasLeads: boolean;
+  readonly kpis: LeadKpis;
+  readonly stages: readonly LeadStageCount[];
+  readonly channels: readonly LeadChannel[];
+  readonly campaigns: readonly LeadCampaignRow[];
+};
+
+export async function leadBoard(db: Database, query: InsightQuery): Promise<LeadBoard> {
+  const [found, kpis, stages, channels, campaigns] = await Promise.all([
+    hasLeads(db, query.clientId),
+    leadKpis(db, query),
+    leadStages(db, query),
+    leadChannels(db, query),
+    leadCampaigns(db, query),
+  ]);
+  return { hasLeads: found, kpis, stages, channels, campaigns };
+}
+
+export type LeadImportRow = CleanTables["leadImports"]["$inferSelect"];
+
+export function leadImportHistory(db: Database, clientId: string): Promise<LeadImportRow[]> {
+  const { leadImports } = cleanTablesFor(clientId);
+  return db
+    .select()
+    .from(leadImports)
+    .orderBy(desc(leadImports.uploadedAt), desc(leadImports.importId))
+    .limit(LIMITS.leadImportRows);
 }

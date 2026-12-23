@@ -91,7 +91,41 @@ describe.skipIf(adminUrl === undefined)("page tests", () => {
     expect(await updatePageTest(database.db, { ...scope, today: "2026-11-20", update: decision })).toBe(false);
     expect(await updatePageTest(database.db, { ...scope, today: TODAY, update: { kind: "cancel" } })).toBe(false);
     expect(await updatePageTest(database.db, { ...scope, today: TODAY, update: decision })).toBe(true);
+    const second = { ...decision, decision: "revert" as const, note: "" };
+    expect(await updatePageTest(database.db, { ...scope, today: TODAY, update: second })).toBe(false);
     expect((await read(testId))?.test).toMatchObject({ decision: "keep", decisionNote: "Clear gain" });
+  });
+
+  it("takes no decision on an outside test before its results are in", async () => {
+    const scope = {
+      clientId,
+      userId,
+      today: TODAY,
+      testId: await create({ design: "entered", resultSource: "Split testing tool" }),
+    };
+    const decision = { kind: "decision" as const, decision: "keep" as const, note: "" };
+    const side = { sessions: 900, conversions: 30 };
+    expect(await updatePageTest(database.db, { ...scope, update: decision })).toBe(false);
+    expect(
+      await updatePageTest(database.db, { ...scope, update: { kind: "results", control: side, variant: side } }),
+    ).toBe(true);
+    expect(await updatePageTest(database.db, { ...scope, update: decision })).toBe(true);
+  });
+
+  it("counts a day without page details as missing", async () => {
+    await database.db.execute(sql`
+      insert into ${cleanObject(other, "landing_page_events_daily")} (date, landing_page, device, event, sessions)
+      select d::date, case when d < '2026-11-15' then '(other)' else '/products/quilt' end, 'mobile', e, 100
+      from generate_series('2026-11-01'::date, '2026-11-28'::date, interval '1 day') d,
+        unnest(array['session', 'purchase']) e`);
+    const testId = await createPageTest(database.db, {
+      clientId: other,
+      userId,
+      test: newPageTestSchema.parse({ ...base, design: "before_after" }),
+    });
+    const record = await pageTestById(database.db, { clientId: other, testId, today: TODAY });
+    expect(record?.evidence).toMatchObject({ control: { days: 0 }, variant: { days: 14 } });
+    await database.db.execute(sql`delete from core.page_tests where id = ${testId}`);
   });
 
   it("keeps one client's tests away from another", async () => {

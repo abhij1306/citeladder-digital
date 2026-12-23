@@ -1,10 +1,11 @@
 import { PageFrame, PageHeader } from "@citeladder/ui";
-import { TableCardSkeleton } from "../../../skeletons";
+import { ListCardSkeleton, TableCardSkeleton } from "../../../skeletons";
 
-export default function PageTestsLoading() {
+export default function PageTestLoading() {
   return (
-    <PageFrame busy label="Loading page tests" header={<PageHeader title="Page tests" />}>
-      <TableCardSkeleton rows={6} columns={5} />
+    <PageFrame busy label="Loading page test" header={<PageHeader title="Page test" />}>
+      <ListCardSkeleton rows={5} />
+      <TableCardSkeleton rows={2} columns={6} />
     </PageFrame>
   );
 }

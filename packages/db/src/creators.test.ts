@@ -1,5 +1,5 @@
 import { LIMITS, type BookingTerms, type DeliverableChange } from "@citeladder/core";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Actor } from "./ad-drafts.ts";
 import { createClient } from "./clients.ts";
@@ -90,7 +90,7 @@ describe.skipIf(adminUrl === undefined)("creator campaigns", () => {
       ...by(clientA),
       creator: { name: "Same", platform: "instagram", handle: "handle.one", followers: null, niche: null },
     });
-    expect(again).toEqual({ kind: "duplicate" });
+    expect(again).toEqual({ kind: "duplicate", constraint: "creators_client_handle" });
     expect(await creator(clientB, "Handle.One")).toMatch(/^[0-9a-f-]{36}$/);
   });
 
@@ -109,7 +109,7 @@ describe.skipIf(adminUrl === undefined)("creator campaigns", () => {
     const together = await Promise.all([add("one.more"), add("two.more")]);
     expect(together.map((saved) => saved.kind).sort()).toEqual(["full", "saved"]);
     expect(await add("three.more")).toEqual({ kind: "full", limit: LIMITS.creatorRows });
-    await database.db.delete(creators).where(eq(creators.name, "Bulk"));
+    await database.db.delete(creators).where(and(eq(creators.clientId, clientId), eq(creators.name, "Bulk")));
   });
 
   it("stores contact details sealed, audits each view and erases them when the creator is archived", async () => {
@@ -147,7 +147,11 @@ describe.skipIf(adminUrl === undefined)("creator campaigns", () => {
     const booked = idOf(await book(mine, "RULES10"));
     expect(await book(other, null)).toEqual({ kind: "not_found" });
     expect(await book(gone, null)).toEqual({ kind: "not_found" });
-    expect(await book(third, "RULES10")).toEqual({ kind: "duplicate" });
+    expect(await book(third, "RULES10")).toEqual({ kind: "duplicate", constraint: "creator_bookings_coupon" });
+    expect(await book(mine, "FRESH10")).toEqual({
+      kind: "duplicate",
+      constraint: "creator_bookings_campaign_creator",
+    });
     expect(await changeBooking(database.db, { ...by(clientB), bookingId: booked, terms })).toEqual({
       kind: "not_found",
     });
@@ -159,7 +163,9 @@ describe.skipIf(adminUrl === undefined)("creator campaigns", () => {
     const deliverableId = await deliverable(clientA, bookingId);
     const change = (value: DeliverableChange, clientId = clientA) =>
       changeDeliverable(database.db, { ...by(clientId), deliverableId, change: value });
-    const approve: DeliverableChange = { kind: "approve", disclosure_checked: true };
+    const assetRef = `creator-content/${clientA}/${deliverableId}.png`;
+    const seen = { asset_ref: assetRef, post_url: null };
+    const approve: DeliverableChange = { kind: "approve", disclosure_checked: true, seen };
     const post: DeliverableChange = {
       kind: "post",
       post_url: "https://www.instagram.com/reel/abc",
@@ -168,12 +174,13 @@ describe.skipIf(adminUrl === undefined)("creator campaigns", () => {
     expect(await change(approve)).toEqual({ kind: "not_found" });
     const open = (clientId = clientA) => takesFile(database.db, { clientId, deliverableId });
     expect([await open(), await open(clientB)]).toEqual([true, false]);
-    const assetRef = `creator-content/${clientA}/${deliverableId}.png`;
     expect((await submitDeliverableFile(database.db, { ...by(clientA), deliverableId, assetRef })).kind).toBe("saved");
     expect(await change(approve, clientB)).toEqual({ kind: "not_found" });
     expect((await change({ kind: "request_changes", feedback: "Show the label." })).kind).toBe("saved");
     expect(await change(post)).toEqual({ kind: "not_found" });
     expect((await submitDeliverableFile(database.db, { ...by(clientA), deliverableId, assetRef })).kind).toBe("saved");
+    const older = { ...seen, asset_ref: `creator-content/${clientA}/older.png` };
+    expect(await change({ ...approve, seen: older })).toEqual({ kind: "not_found" });
     expect((await change(approve)).kind).toBe("saved");
     expect(await open()).toBe(false);
     expect(await submitDeliverableFile(database.db, { ...by(clientA), deliverableId, assetRef })).toEqual({

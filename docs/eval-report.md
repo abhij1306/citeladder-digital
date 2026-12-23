@@ -13,7 +13,7 @@ Contract rejections: 0; Actions in negative scenarios: 0
 Runs failed: 0; stopped at budget: 0
 Bar met: yes
 
-One positive and one negative scenario per check and skill, plus two writer scenarios. All pass; fingerprints found / expected in the positive scenario, token use of the larger run against its budget:
+One positive and one negative scenario per check and skill, plus three writer scenarios. All pass; fingerprints found / expected in the positive scenario, token use of the larger run against its budget:
 
 | Check, skill or writer | Positive found | Tokens / budget |
 | --- | --- | --- |
@@ -35,6 +35,7 @@ One positive and one negative scenario per check and skill, plus two writer scen
 | skill:search_term_waste | 1/1 | 922 / 100,000 |
 | writer:ad_copy | — | 340 / 20,000 |
 | writer:ad_prompt | — | 142 / 20,000 |
+| writer:creator_script | — | 578 / 20,000 |
 
 ## Managed runtime
 

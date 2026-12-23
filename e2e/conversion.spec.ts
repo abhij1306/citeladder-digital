@@ -42,6 +42,50 @@ test("a new test is checked, saved and can be cancelled before its last day", as
   await expect(page.getByText("This test was cancelled before its last day")).toBeVisible();
 });
 
+test("the section links keep the chosen month", async ({ page }) => {
+  await signIn(page);
+  await page.goto(`/c/${DEMO}/conversion?period=2026-10`);
+  const sections = page.getByRole("navigation", { name: "Landing page sections" });
+  await sections.getByRole("link", { name: "Tests" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Page tests" })).toBeVisible();
+  await sections.getByRole("link", { name: "Funnel" }).click();
+  await expect(page).toHaveURL(/conversion\?period=2026-10/);
+});
+
+test("missing results are marked on their own fields and never read as zero", async ({ page }) => {
+  await signIn(page);
+  const day = (ago: number) => new Date(Date.now() - ago * 86_400_000).toISOString().slice(0, 10);
+  const created = await page.request.post(`/api/c/${DEMO}/page-tests`, {
+    data: {
+      design: "entered",
+      hypothesis: "A shorter form gets more orders",
+      change: "Three fields",
+      page: "/pages/festive-bedding",
+      goal: "purchase",
+      startsOn: day(20),
+      endsOn: day(5),
+      liftPercent: 20,
+      resultSource: "Split testing tool",
+    },
+  });
+  const { id } = (await created.json()) as { id: string };
+  await page.goto(`${tests}/${id}`);
+  await page.getByLabel("Original: visits").fill("1,000");
+  await page.getByLabel("Changed: visits").fill("1010");
+  await page.getByLabel("Changed: conversions").fill("60");
+  await page.getByRole("button", { name: "Save results" }).click();
+  await expect(page.getByLabel("Original: conversions")).toBeFocused();
+  await expect(page.getByLabel("Original: conversions")).toHaveAttribute("aria-invalid", "true");
+  await page.getByLabel("Original: conversions").fill("30");
+  await page.getByRole("button", { name: "Save results" }).click();
+  await expect(page.getByRole("region", { name: "Result", exact: true })).toContainText("Better");
+  await page.getByRole("button", { name: "Save decision" }).click();
+  await expect(page.getByText("Pick what happens next.")).toBeVisible();
+  await page.getByLabel("Keep the change").check();
+  await page.getByRole("button", { name: "Save decision" }).click();
+  await expect(page.getByRole("region", { name: "The test", exact: true })).toContainText("Keep the change");
+});
+
 for (const theme of SHOT_THEMES) {
   for (const size of SHOT_WIDTHS) {
     test(`the test log and one test, ${theme}, ${size.label}`, async ({ page }) => {

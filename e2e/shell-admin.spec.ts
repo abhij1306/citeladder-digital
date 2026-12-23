@@ -87,6 +87,47 @@ test.describe("shell, dev sign-in and admin", () => {
     await page.screenshot({ path: `${shots}/admin-light.png` });
   });
 
+  test("saves, replaces and removes a service key without ever showing it", async ({ page }) => {
+    const value = `e2e-${Date.now()}-service-key`;
+    await signIn(page);
+    await page.goto("/admin");
+    await page.getByRole("tab", { name: "Service keys" }).click();
+    const row = page.getByRole("row").filter({ hasText: "SearchApi" });
+    await expect(row).toContainText("not set");
+    await row.getByRole("button", { name: "Add key" }).click();
+    const add = page.getByRole("dialog", { name: "Add the SearchApi key" });
+    await add.getByLabel("API key").fill("short");
+    await add.getByRole("button", { name: "Save key" }).click();
+    await expect(add.getByText("Paste the API key: at least 8 characters, without spaces.")).toBeVisible();
+    await expectNoAxeViolations(page);
+    await add.getByLabel("API key").fill(value);
+    await add.getByRole("button", { name: "Save key" }).click();
+    await expect(row).toContainText(/Set on \d+ \w+/);
+    await row.getByRole("button", { name: "Replace key" }).click();
+    const replace = page.getByRole("dialog", { name: "Replace the SearchApi key" });
+    await expect(replace.getByLabel("API key")).toHaveValue("");
+    await replace.getByLabel("API key").fill(`${value}-2`);
+    await replace.getByRole("button", { name: "Save key" }).click();
+    await expect(replace).toBeHidden();
+    await expect(row).toContainText(/Set on \d+ \w+/);
+    await page.screenshot({ path: `${shots}/admin-keys-light.png` });
+    await page.reload();
+    expect(await page.content()).not.toContain(value);
+    await page.getByRole("tab", { name: "Audit log" }).click();
+    await expect(
+      page
+        .getByRole("row")
+        .filter({ hasText: "secret.rotated" })
+        .filter({ hasText: "secret:SEARCHAPI_API_KEY" })
+        .first(),
+    ).toBeVisible();
+    await page.getByRole("tab", { name: "Service keys" }).click();
+    await row.getByRole("button", { name: "More for SearchApi" }).click();
+    await page.getByRole("menuitem", { name: "Remove key" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Remove key" }).click();
+    await expect(row).toContainText("not set");
+  });
+
   test("switches client from the sidebar with the keyboard and remembers the last one", async ({ page }) => {
     await signIn(page);
     await page.goto(`/c/${demo.id}`);
@@ -159,6 +200,7 @@ test("every sidebar link opens its built screen and an unknown address is not fo
     `/c/${demo.id}`,
     `/c/${demo.id}/actions`,
     `/c/${demo.id}/goals`,
+    `/c/${demo.id}/reports`,
     `/c/${demo.id}/skills`,
     `/c/${demo.id}/revenue`,
     `/c/${demo.id}/products`,

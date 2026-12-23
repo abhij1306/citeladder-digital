@@ -156,7 +156,7 @@ function NewTestForm({ clientId, goal, dates, busy, setBusy }: FormProps) {
           name="resultSource"
           label="Testing tool"
           autoComplete="off"
-          maxLength={80}
+          maxLength={LIMITS.pageTestToolChars}
           error={errorFor("resultSource")}
         />
       ) : null}

@@ -38,7 +38,9 @@ Flow attribution matches by offer code or UTM within 7 days of a send day, not p
 ## Console features deferred
 
 - Contact search by name, phone or email. The Console holds only hashed keys, so this needs a keyed server-side search for admins.
-- Report export (Home "Share report" copies the link; Skills reports print to PDF in the browser).
+- Client reports print English and Hindi. Other scripts and emoji are refused in the summary and the agency details, because the PDF has no font for them. An Action or plan title in another script prints without those letters.
+- The demo data and its screen tests use fixed dates up to 30 November 2026, while the Console reads the real clock. Goals and reports offer the last six months, so their tests need newer demo dates by June 2027.
+- Client reports are downloaded and sent by hand. The Console does not email them.
 - Generator settings screen and generator health on Connections (CLI `media-generator.ts` only).
 - Token rotation badge on Connections (data and CLI exist).
 - No job history page (Bull Board). Use the worker logs (`deploy/apps.sh logs worker`). Adding it safely needs an admin-only route in the Console and Redis access from the Console process.
@@ -59,6 +61,8 @@ Flow attribution matches by offer code or UTM within 7 days of a send day, not p
 - Real Postiz recordings for contract tests need a connected channel.
 - Postiz downloads Prisma from the npm registry each time its container starts (`pnpm dlx prisma db push` in the image). The apps host needs outbound access to `registry.npmjs.org`; behind a TLS-intercepting proxy the container restarts until it is unhealthy.
 - Client offboarding (delete schemas, engine data and backups older than 30 days) is a manual procedure. Archive marks the client inactive and turns off its checks; it deletes nothing.
+- Alert and summary sending has run only against test doubles. No email or WhatsApp message has reached a real inbox or phone yet. Send yourself a test after setup.
+- Alerts read Meta, Google and Shopify days. Marketplace sales and lead counts raise no alert yet; a lead generation client gets the spend, connection and Action rules.
 
 ## Build and test notes
 

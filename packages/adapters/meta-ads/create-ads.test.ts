@@ -105,6 +105,7 @@ const batch = (keys: readonly string[], change: (ad: NewAd) => NewAd = (same) =>
     return Promise.resolve();
   },
   idempotencyKey: "action:1:launch",
+  refusal: () => Promise.resolve<string | null>(null),
   onProgress: ({ ad: placed, live }: Progress) => {
     progress.push(`${placed.key} ${live ? "live" : "paused"}`);
     return Promise.resolve();
@@ -153,6 +154,19 @@ describe("Meta createAds contract (mock Marketing API v27.0)", () => {
     const paused = result.kind === "stopped" ? result.paused : [];
     expect(paused.map((placed) => placed.key)).toEqual(["b1"]);
     expect(await status(paused[0]?.adId ?? "")).toBe("PAUSED");
+  });
+
+  it("leaves an ad and those after it paused when it may no longer go live", async () => {
+    const { cfg, status } = await setup();
+    const result = await createAds(cfg, {
+      ...batch(["r1", "r2", "r3"]),
+      refusal: (key) => Promise.resolve(key === "r2" ? "rights ended" : null),
+    });
+    expect(result).toMatchObject({ kind: "stopped", failedKey: "r2", note: "rights ended" });
+    const report = result.kind === "stopped" ? result : null;
+    expect(report?.live.map((placed) => placed.key)).toEqual(["r1"]);
+    expect(report?.paused.map((placed) => placed.key)).toEqual(["r2", "r3"]);
+    expect(await status(report?.paused[0]?.adId ?? "")).toBe("PAUSED");
   });
 
   it("stops at the first ad Meta refuses to activate and reports exactly the ads that went live", async () => {

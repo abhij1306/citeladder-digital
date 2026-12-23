@@ -61,8 +61,9 @@ const REQUIRED: Readonly<Record<"leadRef" | "createdAt" | "stage", string>> = {
 };
 
 const EMAIL = /[^\s@]@[^\s@.]+\.[^\s@]/;
-const MOBILE = /^(?:\+?91|0)?[\s-]?[6-9]\d{4}[\s-]?\d{5}$/;
-const SERIAL = /^[1-9]\d*$/;
+const PHONE_LABEL = /^(?:p|ph|phone|tel|mob|mobile|whatsapp):/i;
+const PHONE_MARKS = /[\s().-]/g;
+const PHONE = /^(?:(?:\+?91|0091|0)?[6-9]\d{9}|\+\d{7,15})$/;
 const CLOCK = /^[ T] ?(\d{1,2}):(\d{2})(?::[0-5]\d(?:\.\d+)?)? ?(am|pm)?$/i;
 const DAY_LENGTH = 10;
 const NOON_HOURS = 12;
@@ -248,10 +249,8 @@ function parseRows(
   };
 }
 
-function holdPhoneNumbers(refs: readonly string[]): boolean {
-  const mobiles = refs.filter((ref) => MOBILE.test(ref)).length;
-  if (mobiles === 0) return false;
-  return mobiles * 2 > refs.length || !refs.every((ref) => SERIAL.test(ref));
+function looksLikePhone(ref: string): boolean {
+  return PHONE.test(ref.replace(PHONE_LABEL, "").replace(PHONE_MARKS, ""));
 }
 
 export function parseLeads(csvText: string, reader: Reader): LeadParse {
@@ -271,10 +270,10 @@ export function parseLeads(csvText: string, reader: Reader): LeadParse {
     return rejectedFile(head.row, `Missing columns: ${missing.map(([, name]) => name).join(", ")}`, count);
   }
   const refs = columns.get("leadRef") ?? -1;
-  if (holdPhoneNumbers(records.map((record) => (record.cells[refs] ?? "").trim()))) {
+  if (records.some((record) => looksLikePhone((record.cells[refs] ?? "").trim()))) {
     return rejectedFile(
       head.row,
-      "The lead ID column holds phone numbers. Use the CRM's own record ID so no contact details are stored.",
+      "The lead ID column holds numbers that look like phone numbers. Use the CRM's own record ID so no contact details are stored.",
       count,
     );
   }

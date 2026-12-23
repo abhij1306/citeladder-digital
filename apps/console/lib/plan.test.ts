@@ -27,8 +27,11 @@ describe("planRows", () => {
   });
 
   it("marks open work past its date as overdue, and finished work as done with its result", () => {
-    expect(row({ kind: "work", status: "in_progress", outcome: null })).toMatchObject({ href: null, overdue: true });
-    expect(row({ kind: "work", status: "done", outcome: "Sent" })).toMatchObject({
+    expect(row({ kind: "work", status: "in_progress", outcome: null, doneOn: null })).toMatchObject({
+      href: null,
+      overdue: true,
+    });
+    expect(row({ kind: "work", status: "done", outcome: "Sent", doneOn: "2026-11-30" })).toMatchObject({
       overdue: false,
       status: { word: "Done" },
       result: "Sent",
@@ -43,10 +46,20 @@ describe("the plan form", () => {
   });
 
   it("stores blank notes as none and refuses work without a name", () => {
-    const typed = { kind: "work", title: " Shoot ", why: " ", metric: null, dueOn: "2027-01-06", outcome: "" };
+    const typed = {
+      kind: "work",
+      title: " Shoot ",
+      why: " ",
+      metric: null,
+      dueOn: "2027-01-06",
+      outcome: "",
+      doneOn: null,
+    };
     const parsed = newPlanItemSchema.parse({ ...typed, status: "planned" });
     expect(parsed).toMatchObject({ title: "Shoot", why: null, outcome: null });
     expect(newPlanItemSchema.safeParse(parsed).success).toBe(true);
     expect(newPlanItemSchema.safeParse({ ...typed, status: "planned", title: " " }).success).toBe(false);
+    expect(newPlanItemSchema.safeParse({ ...typed, status: "done" }).error?.issues[0]?.path).toEqual(["doneOn"]);
+    expect(newPlanItemSchema.safeParse({ ...typed, status: "done", doneOn: "2027-01-05" }).success).toBe(true);
   });
 });

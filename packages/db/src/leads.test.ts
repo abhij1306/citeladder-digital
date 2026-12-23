@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { cleanTablesFor } from "./clean.ts";
 import { createClient } from "./clients.ts";
 import { importLeads } from "./lead-imports.ts";
-import { leadCampaigns, leadChannels, leadKpis } from "./lead-insights.ts";
+import { leadBoard, leadCampaigns, leadChannels, leadImportHistory, leadKpis } from "./lead-insights.ts";
 import { matchLeads } from "./lead-matching.ts";
 import { createTestDatabase, testDatabaseUrl, type TestDatabase } from "./test-database.ts";
 import { periodRange } from "@citeladder/core";
@@ -114,9 +114,9 @@ describe.skipIf(adminUrl === undefined)("leads", () => {
       customers: 2,
       valuedCustomers: 1,
       revenuePaise: 12_000_000,
-      channelLeads: 3,
-      channelQualified: 2,
-      channelCustomers: 1,
+      pricedLeads: 3,
+      pricedQualified: 2,
+      pricedCustomers: 1,
       spendPaise: 900_000,
       costPerLeadPaise: 300_000,
       costPerQualifiedLeadPaise: 450_000,
@@ -197,6 +197,42 @@ describe.skipIf(adminUrl === undefined)("leads", () => {
     ]);
   });
 
+  it("leaves leads of a channel with unknown spend out of the costs", async () => {
+    const tables = cleanTablesFor(client);
+    await database.db.insert(tables.adDaily).values({
+      platform: "meta",
+      campaignId: "m1",
+      adId: "a1",
+      date: "2026-05-05",
+      spendPaise: 100_000,
+      impressions: 10,
+      clicks: 1,
+      platformOrders: 0,
+      platformRevenuePaise: 0,
+      platformLeads: 4,
+    });
+    await upload(`${HEADER},Lead Source\nK1,2026-05-06,New,Facebook Ads\nK2,2026-05-06,Won,Google Ads`);
+    const may = { ...november(), period: periodRange({ kind: "month", month: "2026-05" }, TIME_ZONE) };
+    expect(await leadKpis(database.db, may)).toMatchObject({
+      leads: 2,
+      pricedLeads: 1,
+      costPerLeadPaise: 100_000,
+      costPerCustomerPaise: null,
+      overClaimedLeads: 3,
+    });
+    const board = await leadBoard(database.db, may);
+    expect(board.hasLeads).toBe(true);
+    expect(board.stages.filter((stage) => stage.leads > 0)).toEqual([
+      { stage: "new", leads: 1 },
+      { stage: "won", leads: 1 },
+    ]);
+  });
+
+  it("lists past imports, newest first", async () => {
+    const [newest] = await leadImportHistory(database.db, client);
+    expect(newest).toMatchObject({ uploadedBy: "marketer@example.com" });
+  });
+
   it("keeps only the host of a referrer link", async () => {
     await upload(`${HEADER},Referrer\nR1,2026-06-06,New,https://www.google.com/search?email=a@example.com`);
     expect(await lead("R1")).toMatchObject({ referrer_domain: "google.com" });
@@ -204,10 +240,19 @@ describe.skipIf(adminUrl === undefined)("leads", () => {
     expect(rows[0]).toEqual({ origin: "organic" });
   });
 
-  it("accepts long serial numbers as lead IDs even when one looks like a mobile number", async () => {
-    const csv = `${HEADER}\n210945678901,2026-06-01,New\n210945678902,2026-06-01,New\n9876500001,2026-06-01,New`;
+  it("accepts long serial numbers as lead IDs", async () => {
+    const csv = `${HEADER}\n210945678901,2026-06-01,New\n210945678902,2026-06-01,New\n4876500001,2026-06-01,New`;
     expect(await upload(csv)).toMatchObject({ kind: "imported", added: 3 });
   });
+
+  it.each(["9876500001", "919876500001", "09876500001", "p:+919876500001", "(+91) 987 650-0001", "+14155550100"])(
+    "refuses a file of serial numbers when one lead ID, %s, looks like a phone number",
+    async (ref) => {
+      const csv = `${HEADER}\n210945678903,2026-06-01,New\n210945678904,2026-06-01,New\n${ref},2026-06-01,New`;
+      expect(await upload(csv)).toMatchObject({ kind: "rejected" });
+      expect(await lead("210945678903")).toBeUndefined();
+    },
+  );
 
   it("updates known leads: dates a change it saw, keeps a lost lead qualified and drops the value of a lost sale", async () => {
     const next = `${HEADER},Lead Source\nL1,2026-11-01 00:10,Qualified,Facebook Ads\nL2,2026-11-02 14:30,Lost,Google Ads\nL3,2026-11-03,Lost,Facebook`;
@@ -250,12 +295,12 @@ describe.skipIf(adminUrl === undefined)("leads", () => {
     [
       "one phone number among CRM lead IDs",
       `${HEADER}\nX1,2026-11-01,New\nX2,2026-11-01,New\n9876543210,2026-11-01,New`,
-      "The lead ID column holds phone numbers. Use the CRM's own record ID so no contact details are stored.",
+      "The lead ID column holds numbers that look like phone numbers. Use the CRM's own record ID so no contact details are stored.",
     ],
     [
       "phone numbers as lead IDs",
       `${HEADER}\n+91 98765 43210,2026-11-01,New`,
-      "The lead ID column holds phone numbers. Use the CRM's own record ID so no contact details are stored.",
+      "The lead ID column holds numbers that look like phone numbers. Use the CRM's own record ID so no contact details are stored.",
     ],
   ])("rejects the whole file for %s and stores nothing", async (_, csv, reason) => {
     const result = await upload(csv);

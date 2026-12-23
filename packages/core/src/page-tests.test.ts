@@ -113,3 +113,24 @@ describe("page test result", () => {
     expect(readPageTest({ ...plan, cancelled: true }, evidence({})).state).toBe("cancelled");
   });
 });
+
+describe("typed-in results", () => {
+  const results = (conversions: unknown) =>
+    pageTestUpdateSchema.safeParse({
+      kind: "results",
+      control: { sessions: "1,200", conversions },
+      variant: { sessions: 1_180, conversions: "0" },
+    });
+
+  it("reads numbers as people type them", () => {
+    expect(results(" 30 ").data).toEqual({
+      kind: "results",
+      control: { sessions: 1_200, conversions: 30 },
+      variant: { sessions: 1_180, conversions: 0 },
+    });
+  });
+
+  it.each(["", " ", null, undefined, "3.5", "-1", "abc", "1,201"])("refuses %o and never reads it as zero", (typed) => {
+    expect(results(typed).error?.issues.map((issue) => issue.path.join("."))).toEqual(["control.conversions"]);
+  });
+});

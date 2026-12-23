@@ -1,4 +1,4 @@
-import type { Logger } from "@citeladder/core";
+import { isServiceKeySecret, type Logger } from "@citeladder/core";
 import { loadSecrets, secretBox, type Database, type SecretBox } from "@citeladder/db";
 
 export const STORED_SECRET_OWNERS = [
@@ -56,7 +56,7 @@ export async function withStoredSecrets(
   }
   const stored = await loadSecrets(db, box);
   const entries = Object.entries(stored.values);
-  const usable = entries.filter(([name]) => isStoredSecretName(name));
+  const usable = entries.filter(([name]) => isStoredSecretName(name) && !isServiceKeySecret(name));
   const ignored = entries.length - usable.length;
   if (stored.unreadable.length > 0) {
     input.logger.error("stored secrets cannot be decrypted with APP_ENCRYPTION_KEY", {

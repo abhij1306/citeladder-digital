@@ -17,6 +17,10 @@ export function creatorContactBox(env: Readonly<Record<string, string | undefine
   return key === "" ? null : secretBox(key);
 }
 
+export function refused(message: string) {
+  return NextResponse.json({ error: { code: "conflict" as const }, refused: { message } }, { status: 409 });
+}
+
 export function savedResponse(
   saved: Saved,
   on: { readonly duplicate?: string; readonly missing?: "not_found" | "conflict" } = {},
@@ -29,15 +33,7 @@ export function savedResponse(
     case "not_found":
       return problem(on.missing ?? "not_found");
     case "full":
-      return NextResponse.json(
-        {
-          error: { code: "conflict" as const },
-          refused: {
-            message: `This client already has ${saved.limit.toLocaleString("en-IN")} of these, which is the limit.`,
-          },
-        },
-        { status: 409 },
-      );
+      return refused(`This client already has ${saved.limit.toLocaleString("en-IN")} of these, which is the limit.`);
     default: {
       const unreachable: never = saved;
       return unreachable;

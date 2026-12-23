@@ -6,9 +6,10 @@ export async function POST(request: Request, context: RouteContext<"/api/c/[clie
   return creatorWrite(
     request,
     { params: await context.params, schema: bookingRequestSchema },
-    async ({ db, scope }, campaignId, { creator_id: creatorId, ...terms }) =>
-      savedResponse(await bookCreator(db, { ...scope, campaignId, creatorId, terms }), {
-        duplicate: terms.coupon_code === null ? "creator_id" : "coupon_code",
-      }),
+    async ({ db, scope }, campaignId, { creator_id: creatorId, ...terms }) => {
+      const saved = await bookCreator(db, { ...scope, campaignId, creatorId, terms });
+      const sameCode = saved.kind === "duplicate" && saved.constraint === "creator_bookings_coupon";
+      return savedResponse(saved, { duplicate: sameCode ? "coupon_code" : "creator_id" });
+    },
   );
 }

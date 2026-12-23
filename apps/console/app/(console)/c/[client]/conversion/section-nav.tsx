@@ -1,5 +1,8 @@
-import { cn } from "@citeladder/ui";
+"use client";
+
+import { cn, textClass } from "@citeladder/ui";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 
 const SECTIONS = [
   { key: "funnel", label: "Funnel", path: "" },
@@ -9,15 +12,18 @@ const SECTIONS = [
 export type ConversionSection = (typeof SECTIONS)[number]["key"];
 
 export function SectionNav({ clientId, current }: Readonly<{ clientId: string; current: ConversionSection }>) {
+  const period = useSearchParams().get("period");
+  const query = period === null ? "" : `?${new URLSearchParams({ period })}`;
   return (
     <nav aria-label="Landing page sections" className="flex gap-4 shadow-[inset_0_-1px_0_var(--border)]">
       {SECTIONS.map((section) => (
         <Link
           key={section.key}
-          href={`/c/${clientId}/conversion${section.path}`}
+          href={`/c/${clientId}/conversion${section.path}${query}`}
           aria-current={section.key === current ? "page" : undefined}
           className={cn(
-            "inline-flex h-8 items-center border-b-2 border-transparent text-sm leading-5 font-medium text-muted-foreground no-underline hover:text-foreground focus-visible:rounded-xs",
+            textClass("label", "secondary"),
+            "inline-flex h-8 items-center border-b-2 border-transparent no-underline hover:text-foreground focus-visible:rounded-xs",
             section.key === current && "border-accent text-foreground",
           )}
         >

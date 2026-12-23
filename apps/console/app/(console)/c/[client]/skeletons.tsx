@@ -1,4 +1,4 @@
-import { Card, CardFlush, cn, Skeleton, SkeletonRows } from "@citeladder/ui";
+import { Card, CardBody, CardFlush, cn, Skeleton, SkeletonRows } from "@citeladder/ui";
 
 const FIGURES = ["first", "second", "third", "fourth"];
 
@@ -40,6 +40,41 @@ export function ListCardSkeleton({ rows, className }: Readonly<{ rows: number; c
           </div>
         ))}
       </CardFlush>
+    </Card>
+  );
+}
+
+export function FormCardSkeleton({ groups }: Readonly<{ groups: number }>) {
+  return (
+    <Card>
+      <HeadSkeleton />
+      <CardBody className="flex flex-col gap-4">
+        <div className="flex flex-col gap-2">
+          <Skeleton className="h-4 w-20" />
+          <Skeleton className="h-36 w-full" />
+        </div>
+        {Array.from({ length: groups }, (_, group) => (
+          <div key={group} className="flex h-16 flex-col justify-between">
+            <Skeleton className="h-4 w-28" />
+            <Skeleton className="h-8 w-full max-w-md" />
+          </div>
+        ))}
+        <Skeleton className="h-8 w-16 self-end" />
+      </CardBody>
+    </Card>
+  );
+}
+
+export function ActionCardSkeleton() {
+  return (
+    <Card>
+      <HeadSkeleton />
+      <CardBody className="flex flex-col gap-4">
+        <div className="flex h-5 items-center">
+          <Skeleton className="h-3 w-full max-w-[720px]" />
+        </div>
+        <Skeleton className="h-8 w-32" />
+      </CardBody>
     </Card>
   );
 }

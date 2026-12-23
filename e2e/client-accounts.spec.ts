@@ -64,7 +64,7 @@ test("an admin connects the store and an ad account from an empty client", async
     await expect(async () => {
       await page.reload();
       await expect(step(page, "Shopify")).toContainText(/Loaded .* records.*Connected/, { timeout: 1_000 });
-      await expect(page.getByRole("button", { name: "Share report" })).toBeVisible({ timeout: 1_000 });
+      await expect(page.getByRole("button", { name: /^Dates: / })).toBeVisible({ timeout: 1_000 });
     }).toPass({ timeout: 30_000 });
 
     await page.goto(`/c/${id}/settings`);
