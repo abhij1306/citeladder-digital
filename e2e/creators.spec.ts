@@ -15,7 +15,10 @@ async function expectNoAxeViolations(page: Page) {
 
 async function settled(page: Page) {
   const dialog = page.getByRole("dialog");
-  await dialog.evaluate("(element) => Promise.all(element.getAnimations().map((animation) => animation.finished))");
+  await expect(dialog).toBeVisible();
+  await page.waitForFunction(
+    "document.getAnimations().every((animation) => animation.timeline !== document.timeline || animation.playState !== 'running' || animation.effect?.getTiming().iterations === Infinity)",
+  );
   return dialog;
 }
 
@@ -98,6 +101,10 @@ test("books a creator, reviews the content and records ad rights", async ({ page
     await dialog.getByRole("button", { name: "Show details" }).click();
     await expect(dialog).toContainText("asha@example.com");
     await expectNoAxeViolations(page);
+    await dialog.getByRole("button", { name: "Erase details" }).click();
+    await expect(dialog).toContainText("This erases the email and phone for good.");
+    await expectNoAxeViolations(page);
+    await dialog.getByRole("button", { name: "Keep" }).click();
     await page.keyboard.press("Escape");
     const stored = await withSql(
       (sql) => sql<{ contact: string; views: number }[]>`

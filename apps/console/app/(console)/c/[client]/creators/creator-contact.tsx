@@ -28,6 +28,7 @@ const MESSAGES = {
 function SavedContact({ clientId, creator, admin }: Readonly<Omit<Props, "access"> & { admin: boolean }>) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
+  const [asked, setAsked] = useState(false);
   const [shown, setShown] = useState<CreatorContact | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const url = `/api/c/${clientId}/creators/${creator.id}/contact`;
@@ -76,15 +77,25 @@ function SavedContact({ clientId, creator, admin }: Readonly<Omit<Props, "access
           {failed}
         </Text>
       )}
+      {asked ? (
+        <Text as="p" className="m-0">
+          This erases the email and phone for good. You can add new ones later.
+        </Text>
+      ) : null}
       <div className="flex flex-wrap gap-2">
         {admin && shown === null ? (
           <Button disabled={busy} onClick={reveal}>
             Show details
           </Button>
         ) : null}
-        <Button disabled={busy} onClick={erase}>
-          Erase details
+        <Button disabled={busy} onClick={asked ? erase : () => setAsked(true)}>
+          {asked ? "Erase for good" : "Erase details"}
         </Button>
+        {asked ? (
+          <Button variant="ghost" disabled={busy} onClick={() => setAsked(false)}>
+            Keep
+          </Button>
+        ) : null}
       </div>
     </div>
   );

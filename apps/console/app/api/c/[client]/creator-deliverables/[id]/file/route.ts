@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { creatorAssetKey } from "@citeladder/adapters/asset-store";
 import { ASSET_TYPES, LIMITS } from "@citeladder/core";
-import { deliverableAssetRef, submitDeliverableFile } from "@citeladder/db";
+import { deliverableAssetRef, submitDeliverableFile, takesFile } from "@citeladder/db";
 import { problem, readForm } from "@/lib/api";
 import { assetStore, PRIVATE_ASSET_HEADERS } from "@/lib/assets";
 import { creatorRequest, savedResponse } from "@/lib/creator-api";
@@ -25,6 +25,8 @@ export async function GET(_request: Request, context: Context) {
 export async function POST(request: Request, context: Context) {
   const scoped = await creatorRequest(await context.params);
   if (scoped.kind === "denied") return scoped.response;
+  const { db, scope } = scoped.write;
+  if (!(await takesFile(db, { clientId: scope.clientId, deliverableId: scoped.id }))) return problem("conflict");
   const form = await readForm(request, LIMITS.adAssetBytes + FORM_OVERHEAD_BYTES);
   if (form.kind === "denied") return form.response;
   const file = form.data.get("asset");
@@ -32,7 +34,6 @@ export async function POST(request: Request, context: Context) {
   if (!(file instanceof File) || type === undefined || file.size === 0 || file.size > LIMITS.adAssetBytes) {
     return problem("invalid", ["asset"]);
   }
-  const { db, scope } = scoped.write;
   const { contentType } = type;
   const assetRef = creatorAssetKey({ clientId: scope.clientId, fileId: randomUUID(), contentType });
   await assetStore().put(assetRef, { body: new Uint8Array(await file.arrayBuffer()), contentType });

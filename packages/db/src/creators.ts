@@ -23,7 +23,7 @@ import type { Database } from "./connection.ts";
 import { creatorBookings, creatorCampaigns, creatorDeliverables, creators } from "./creator-schema.ts";
 import { pgErrorCode } from "./errors.ts";
 import { cleanObject } from "./insights.ts";
-import { auditLog } from "./schema.ts";
+import { auditLog, clients } from "./schema.ts";
 import type { SecretBox } from "./secrets.ts";
 
 type Tx = Parameters<Parameters<Database["transaction"]>[0]>[0];
@@ -51,6 +51,7 @@ class FullListError extends Error {
 type ClientList = typeof creators | typeof creatorCampaigns | typeof creatorBookings | typeof creatorDeliverables;
 
 async function keepWhole(tx: Tx, list: ClientList, at: { readonly clientId: string; readonly limit: number }) {
+  await tx.select({ id: clients.id }).from(clients).where(eq(clients.id, at.clientId)).for("no key update");
   const rows = await tx.$count(list, eq(list.clientId, at.clientId));
   if (rows >= at.limit) throw new FullListError(at.limit);
 }
@@ -338,6 +339,21 @@ export function submitDeliverableFile(
     verb: "creator_deliverable.upload",
     payload: { asset_ref: input.assetRef },
   });
+}
+
+export async function takesFile(
+  db: Database,
+  input: { readonly clientId: string; readonly deliverableId: string },
+): Promise<boolean> {
+  const rows = await db.$count(
+    creatorDeliverables,
+    and(
+      eq(creatorDeliverables.clientId, input.clientId),
+      eq(creatorDeliverables.id, input.deliverableId),
+      inArray(creatorDeliverables.status, [...UPLOADABLE_STATUSES]),
+    ),
+  );
+  return rows === 1;
 }
 
 export async function deliverableAssetRef(
