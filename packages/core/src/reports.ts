@@ -49,7 +49,10 @@ export const reportSnapshotSchema = z.object({
 export type ReportSnapshot = z.output<typeof reportSnapshotSchema>;
 export type ReportWork = ReportSnapshot["done"][number];
 
-const PRINTABLE = /^[\p{Script=Latin}\p{Script=Devanagari}\p{M}\p{N}\p{P}\p{Z}\n₹$€£+<=>|~^`×÷°©®™]*$/u;
+const PDF_LATIN = String.raw`\n\u0020-\u007e\u00a0-\u00ac\u00ae-\u0113\u0116-\u012b\u012e-\u0137\u0139-\u013e\u0141-\u0148\u014a-\u014d\u0150-\u017e\u1ea0-\u1ef9`;
+const PDF_HINDI = String.raw`\p{Script=Devanagari}\u0964\u0965`;
+const PDF_MARKS = String.raw`\u2013\u2014\u2018-\u201a\u201c-\u201e\u2020-\u2022\u2026\u2030\u2032\u2033\u2039\u203a₹€™−`;
+const PRINTABLE = new RegExp(`^(?:[${PDF_LATIN}${PDF_HINDI}${PDF_MARKS}]|\\u200c|\\u200d)*$`, "u");
 const LINE_ENDS = /\r\n?/g;
 
 export function printable(text: string): boolean {
@@ -59,7 +62,7 @@ export function printable(text: string): boolean {
 const printedText = (max: number) =>
   z
     .string()
-    .transform((text) => text.replaceAll(LINE_ENDS, "\n").trim())
+    .transform((text) => text.replaceAll(LINE_ENDS, "\n").normalize("NFC").trim())
     .pipe(z.string().max(max).refine(printable, "unsupported characters"));
 
 export const newReportSchema = z.object({ month: monthSchema });

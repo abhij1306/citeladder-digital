@@ -307,7 +307,7 @@ export function reportView(month: string, report: Pick<ClientReport, "snapshot" 
 }
 
 function goalSentence(figures: readonly ReportFigure[], whole: boolean): string[] {
-  const judged = figures.filter((figure) => figure.verdict !== null);
+  const judged = figures.filter(({ verdict }) => verdict !== null && verdict.tone !== "neutral");
   if (judged.length === 0) return [];
   const good = judged.filter((figure) => figure.verdict?.tone === "positive").length;
   const words = whole ? "met" : "on track";

@@ -88,6 +88,14 @@ describe("draftSummary", () => {
     expect(draftSummary("2026-11", { ...november, channels })).not.toContain("brought the most");
   });
 
+  it("leaves out goals it is too early to judge", () => {
+    const early = { ...FULL, elapsedDays: 1, through: "2026-11-01" };
+    const results = november.results.map((row) => ({ ...row, coverage: early }));
+    const text = draftSummary("2026-11", { ...november, wholeMonth: false, through: "2026-11-01", results });
+    expect(text).toContain("store sales came to");
+    expect(text).not.toContain("goal");
+  });
+
   it("says so when nothing was measured", () => {
     const results = november.results.map((row) => ({ ...row, actual: null }));
     expect(draftSummary("2026-11", { ...november, results })).toBe("No results could be measured for November 2026.");

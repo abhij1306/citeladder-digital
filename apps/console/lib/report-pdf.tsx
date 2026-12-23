@@ -164,12 +164,26 @@ function ChannelHead({ counted }: Readonly<{ counted: ReportView["counted"] }>) 
   );
 }
 
+function ChannelNotes({ notes }: Readonly<{ notes: readonly string[] }>) {
+  return notes.map((note) => (
+    <Text key={note} style={[styles.muted, { marginTop: 8 }]}>
+      {note}
+    </Text>
+  ));
+}
+
+const CHANNELS_TITLE = "Where results came from";
+
 function ChannelTable({ view }: Readonly<{ view: ReportView }>) {
   const [first, ...rest] = view.channels;
-  if (first === undefined) return null;
+  if (first === undefined) {
+    return view.notes.length === 0 ? null : (
+      <Section title={CHANNELS_TITLE} lead={<ChannelNotes notes={view.notes} />} />
+    );
+  }
   return (
     <Section
-      title="Where results came from"
+      title={CHANNELS_TITLE}
       lead={
         <>
           <ChannelHead counted={view.counted} />
@@ -180,11 +194,7 @@ function ChannelTable({ view }: Readonly<{ view: ReportView }>) {
       {rest.map((channel) => (
         <ChannelRow key={channel.key} channel={channel} />
       ))}
-      {view.notes.map((note) => (
-        <Text key={note} style={[styles.muted, { marginTop: 8 }]}>
-          {note}
-        </Text>
-      ))}
+      <ChannelNotes notes={view.notes} />
     </Section>
   );
 }

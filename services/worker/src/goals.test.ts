@@ -33,11 +33,16 @@ describe.skipIf(adminUrl === undefined)("goals on the demo client", () => {
 
   it("reads the same November numbers as Home", async () => {
     const query = { clientId: demo.clientId, timeZone: TZ, from: "2026-11-01", to: "2026-11-30" };
-    expect(await goalReadings(demo.database.db, query)).toMatchObject({
+    expect(await goalReadings(demo.database.db, query)).toEqual({
       store_revenue: 96_000_000,
       attributed_revenue: 47_800_000,
       spend: 12_640_000,
       cost_per_order: Math.round(12_640_000 / 214),
+      leads: 0,
+      qualified_leads: 0,
+      customers: 0,
+      cost_per_lead: null,
+      cost_per_qualified_lead: null,
     });
     expect(await sourceSpans(demo.database.db, query)).toEqual({
       orders: { first: "2025-11-01", last: "2026-11-30" },

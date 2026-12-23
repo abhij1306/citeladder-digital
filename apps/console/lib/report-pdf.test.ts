@@ -64,6 +64,15 @@ describe("reportPdf", () => {
     expect(pages(pdf)).toBe(1);
   });
 
+  it("says where results came from when no channel is credited", async () => {
+    const plain = drawn(await reportPdf(paper, CONSOLE_ROOT)).join("");
+    const noted = await reportPdf(
+      { ...paper, view: { ...view, notes: ["12 orders came without a link."] } },
+      CONSOLE_ROOT,
+    );
+    expect(drawn(noted).join("").length).toBeGreaterThan(plain.length);
+  });
+
   it("prints the logo and carries on over as many pages as the work needs", async () => {
     const agency = { name: "Agency", contact: "agency.example", logo: { type: "image/png", bytes: PNG } } as const;
     const long = { ...view, done: work(12), next: work(12) };
