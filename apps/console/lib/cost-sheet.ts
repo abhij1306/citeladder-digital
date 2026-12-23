@@ -1,4 +1,4 @@
-import { LIMITS, paiseSchema, parseCsv } from "@citeladder/core";
+import { csvCell, inertText, LIMITS, paiseSchema, parseCsv } from "@citeladder/core";
 import { z } from "zod";
 
 export const COST_COLUMNS = { product: "product_id", title: "title", cost: "cost_inr" } as const;
@@ -25,7 +25,6 @@ export type CostResult = z.infer<typeof costResultSchema>["result"];
 
 const RUPEES = /^\d+(\.\d{1,2})?$/;
 const PAISE_PER_RUPEE = 100;
-const QUOTE = '"';
 
 function rupeesToPaise(raw: string): number | null {
   const plain = raw.replaceAll(/[₹,\s]/g, "");
@@ -101,16 +100,6 @@ export function parseCostSheet(text: string): CostSheet {
     };
   }
   return { kind: "parsed", costs, blank };
-}
-
-const FORMULA_START = /^[=+\-@\t\r]/;
-
-function inertText(value: string): string {
-  return FORMULA_START.test(value) ? `'${value}` : value;
-}
-
-function csvCell(value: string): string {
-  return /[",\n\r]/.test(value) ? `${QUOTE}${value.replaceAll(QUOTE, QUOTE + QUOTE)}${QUOTE}` : value;
 }
 
 export function costTemplate(

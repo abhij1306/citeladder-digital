@@ -14,6 +14,7 @@ export async function POST(_request: Request, context: RouteContext<"/api/c/[cli
     case "not_found":
       return problem("conflict");
     case "empty":
+    case "ad_set_full":
     case "unlaunchable":
       return problem("invalid", ["items"]);
     default: {

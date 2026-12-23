@@ -1,6 +1,12 @@
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 
 export const E2E_MOCKS_PORT = process.env["E2E_MOCKS_PORT"] ?? "4733";
+export const DEMO_META_ENV = {
+  META_GRAPH_BASE_URL: `http://127.0.0.1:${E2E_MOCKS_PORT}/meta/v27.0`,
+  META_ACCESS_TOKEN_DEMO_HOME_TEXTILES: "e2e-meta-token",
+  META_AD_ACCOUNT_DEMO_HOME_TEXTILES: "act_100000000001",
+  META_PAGE_ID_DEMO_HOME_TEXTILES: "400000000001",
+};
 export const E2E_GENERATOR_SECRETS = { MEDIA_GENERATOR_API_KEY: "e2e-api-key", MEDIA_GENERATOR_TOKEN: "e2e-mcp-token" };
 const E2E_STORE = { APP_ENCRYPTION_KEY: "e2e-only-app-encryption-key" };
 
@@ -31,9 +37,9 @@ export default function seedDemo(): (() => void) | undefined {
     start("mocks/server/src/main.ts", { MOCKS_PORT: E2E_MOCKS_PORT, MOCKS_HOST: "127.0.0.1" }),
     start("services/worker/src/bin/console-workers.ts", {
       ...E2E_STORE,
+      ...DEMO_META_ENV,
       AGENT_RUNTIME: "fake",
       SHOPIFY_API_BASE: `${mocks}/shopify`,
-      META_GRAPH_BASE_URL: `${mocks}/meta/v27.0`,
     }),
   ];
   return () => {
