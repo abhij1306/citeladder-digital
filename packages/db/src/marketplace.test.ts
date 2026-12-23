@@ -1,9 +1,11 @@
 import { readFileSync } from "node:fs";
-import { LIMITS } from "@citeladder/core";
+import { DEFAULT_TIMEZONE, LIMITS, periodRange } from "@citeladder/core";
 import postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { cleanSchemaName } from "./clean.ts";
 import { createClient } from "./clients.ts";
+import { channelMix, salesChannels } from "./marketplaces.ts";
+import { hasProducts } from "./products.ts";
 import { createTestDatabase, pgErrorCode, testDatabaseUrl, type TestDatabase } from "./test-database.ts";
 
 const adminUrl = testDatabaseUrl();
@@ -190,6 +192,23 @@ describe.skipIf(adminUrl === undefined)("marketplace channel tables and views", 
         last_order_on: "2026-11-22",
       },
     ]);
+  });
+
+  it("lists the same sales channels in the same order as the channel mix", async () => {
+    const query = {
+      clientId: a,
+      timeZone: DEFAULT_TIMEZONE,
+      period: periodRange({ kind: "month", month: "2026-11" }, DEFAULT_TIMEZONE),
+    };
+    const channels = await salesChannels(database.db, query);
+    expect(channels).toEqual(["shopify", "amazon", "flipkart", "blinkit", "zepto"]);
+    expect(channels).toEqual((await channelMix(database.db, query)).map((row) => row.channel));
+    expect(await salesChannels(database.db, { ...query, clientId: b })).toEqual([]);
+  });
+
+  it("says whether a client has any product", async () => {
+    expect(await hasProducts(database.db, a)).toBe(true);
+    expect(await hasProducts(database.db, b)).toBe(false);
   });
 
   it("nets returns and shares the order discount per line of counted orders only", async () => {

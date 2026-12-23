@@ -161,6 +161,13 @@ export async function channelMix(db: Database, query: InsightQuery): Promise<Cha
   return rows.map((row) => mixSchema.parse(row));
 }
 
+const channelRowSchema = z.object({ channel: z.enum(SALES_CHANNELS) }).transform((row) => row.channel);
+
+export async function salesChannels(db: Database, query: InsightQuery): Promise<SalesChannel[]> {
+  const rows = await db.execute(sql`select channel from ${viewCall(query, "v_home_kpis_by_channel", query.period)}`);
+  return rows.map((row) => channelRowSchema.parse(row));
+}
+
 export async function channelProducts(
   db: Database,
   query: InsightQuery & { readonly channel?: SalesChannel },

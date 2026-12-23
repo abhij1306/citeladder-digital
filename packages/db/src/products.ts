@@ -98,6 +98,15 @@ async function priceMismatches(db: Database, clientId: string): Promise<number |
   return counted.tracked === 0 ? null : counted.mismatches;
 }
 
+const existsSchema = z.object({ has_products: z.boolean() });
+
+export async function hasProducts(db: Database, clientId: string): Promise<boolean> {
+  const [row] = await db.execute(
+    sql`select exists (select 1 from ${cleanObject(clientId, "products")}) as has_products`,
+  );
+  return existsSchema.parse(row).has_products;
+}
+
 export async function productsData(db: Database, query: InsightQuery): Promise<ProductsData> {
   const products = cleanObject(query.clientId, "products");
   const [margins, costs, mismatches, thresholds, raised, summary] = await Promise.all([

@@ -1,6 +1,6 @@
 import { newCampaignUrl } from "@citeladder/adapters/listmonk";
 import { DEMO_CLIENT_SLUG, localDate } from "@citeladder/core";
-import { channelMix, homeData } from "@citeladder/db";
+import { homeData } from "@citeladder/db";
 import {
   Badge,
   Button,
@@ -32,6 +32,7 @@ import { NewCampaignMenu } from "./campaigns/campaign-actions";
 import { ShareReport } from "./share-report";
 import { RunSkillLink } from "@/components/run-skill-link";
 import { ChannelFilter } from "@/components/channel-filter";
+import { channelScope } from "@/lib/channel-scope";
 import { channelKpis, channelParam, isMarketplace } from "@/lib/marketplaces";
 
 export const metadata: Metadata = { title: "Home" };
@@ -215,23 +216,20 @@ export default async function ClientHomePage({ params, searchParams }: Readonly<
     today: localDate(new Date(), client.timezone),
     timeZone: client.timezone,
   });
-  const [data, mix] = await Promise.all([
+  const [data, menu] = await Promise.all([
     homeData(database(), {
       clientId: client.id,
       timeZone: client.timezone,
       period: months.period,
       previous: months.previous,
     }),
-    channelMix(database(), { clientId: client.id, timeZone: client.timezone, period: months.period }),
+    channelScope(database(), { clientId: client.id, timeZone: client.timezone, period: months.period, channel }),
   ]);
 
   const links = engineLinks(process.env);
   const view = homeView(data, months);
   const kpis: readonly KpiView[] = isMarketplace(channel)
-    ? channelKpis(
-        mix.find((row) => row.channel === channel),
-        { channel, window: months.label },
-      )
+    ? channelKpis(menu.row, { channel, window: months.label })
     : view.kpis;
   const sample = client.id === DEMO_CLIENT_SLUG ? " · Sample data" : "";
   return (
@@ -244,13 +242,8 @@ export default async function ClientHomePage({ params, searchParams }: Readonly<
           actions={
             <>
               <RunSkillLink clientId={client.id} />
-              {mix.length > 1 ? (
-                <ChannelFilter
-                  path={`/c/${client.id}`}
-                  current={channel}
-                  channels={mix.map((row) => row.channel)}
-                  period={period}
-                />
+              {menu.channels.length > 1 ? (
+                <ChannelFilter path={`/c/${client.id}`} current={channel} channels={menu.channels} period={period} />
               ) : null}
               {data.hasOrders ? <ShareReport /> : null}
               <NewCampaignMenu
