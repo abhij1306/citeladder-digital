@@ -22,7 +22,12 @@ export type PlanSource =
       readonly status: ActionStatus;
       readonly measured: unknown;
     }
-  | { readonly kind: "work"; readonly status: PlanStatus; readonly outcome: string | null };
+  | {
+      readonly kind: "work";
+      readonly status: PlanStatus;
+      readonly outcome: string | null;
+      readonly doneOn: string | null;
+    };
 
 export type PlanItem = {
   readonly id: string;
@@ -41,12 +46,13 @@ function sourceOf(row: {
   readonly actionStatus: ActionStatus | null;
   readonly status: PlanStatus | null;
   readonly outcome: string | null;
+  readonly doneOn: string | null;
   readonly measured: unknown;
 }): PlanSource {
   if (row.actionId !== null && row.actionStatus !== null) {
     return { kind: "action", actionId: row.actionId, status: row.actionStatus, measured: row.measured };
   }
-  return { kind: "work", status: row.status ?? "planned", outcome: row.outcome };
+  return { kind: "work", status: row.status ?? "planned", outcome: row.outcome, doneOn: row.doneOn };
 }
 
 export async function planItemsFrom(
@@ -64,6 +70,7 @@ export async function planItemsFrom(
       actionStatus: actions.status,
       status: planItems.status,
       outcome: planItems.outcome,
+      doneOn: planItems.doneOn,
       measured,
       why: planItems.why,
       metric: planItems.metric,
@@ -118,7 +125,9 @@ function auditEntry(input: { clientId: string; actor: PlanActor; verb: string; p
 
 function detailsOf(item: Exclude<PlanChange, { kind: "remove" }> | NewPlanItem) {
   const shared = { why: item.why, metric: item.metric, dueOn: item.dueOn };
-  return item.kind === "work" ? { ...shared, title: item.title, status: item.status, outcome: item.outcome } : shared;
+  if (item.kind === "action") return shared;
+  const { title, status, outcome, doneOn } = item;
+  return { ...shared, title, status, outcome, doneOn: status === "done" ? doneOn : null };
 }
 
 export async function addPlanItem(

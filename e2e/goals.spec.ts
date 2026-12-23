@@ -78,6 +78,10 @@ test.describe("Goals on the demo client", () => {
     await page.getByRole("button", { name: `More for ${title}` }).click();
     await page.getByRole("menuitem", { name: "Edit" }).click();
     await page.getByLabel("Status").selectOption({ label: "Done" });
+    await page.getByLabel("Finished on").fill("");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page.getByLabel("Finished on")).toBeFocused();
+    await page.getByLabel("Finished on").fill("2026-12-20");
     await page.getByLabel(/^Result/).fill("Live on 20 Dec");
     await expectNoAxeViolations(page);
     await page.getByRole("button", { name: "Save", exact: true }).click();

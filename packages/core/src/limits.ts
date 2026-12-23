@@ -212,4 +212,9 @@ export const LIMITS = {
   goalMonthsAhead: 3,
   planTextChars: 500,
   planRows: 100,
+  reportSummaryChars: 2_000,
+  reportItems: 12,
+  agencyContactChars: 200,
+  agencyLogoBytes: 512_000,
+  agencyLogoPixels: 4_000,
 } as const;

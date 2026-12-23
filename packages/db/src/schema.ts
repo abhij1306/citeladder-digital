@@ -30,6 +30,7 @@ import {
   IG_HANDLE_PATTERN,
   IMPACT_KINDS,
   LIMITS,
+  LOGO_TYPES,
   OPEN_ACTION_STATUSES,
   PLAN_STATUSES,
   PRIORITIES,
@@ -56,6 +57,7 @@ import {
   bigint,
   boolean,
   check,
+  customType,
   date,
   foreignKey,
   index,
@@ -790,6 +792,48 @@ export const goals = core.table(
   ],
 );
 
+const bytea = customType<{ data: Buffer }>({ dataType: () => "bytea" });
+
+export const agencyProfile = core.table(
+  "agency_profile",
+  {
+    id: integer("id").primaryKey().default(1),
+    name: text("name").notNull(),
+    contact: text("contact").notNull().default(""),
+    logo: bytea("logo"),
+    logoType: text("logo_type", { enum: LOGO_TYPES }),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check("agency_profile_single", sql.raw(`"id" = 1`)),
+    check("agency_profile_logo_type", oneOf(t.logoType, LOGO_TYPES)),
+    check("agency_profile_logo_whole", sql.raw(`("logo" is null) = ("logo_type" is null)`)),
+    check("agency_profile_logo_bytes", maxBytes(t.logo, LIMITS.agencyLogoBytes)),
+  ],
+);
+
+export const clientReports = core.table(
+  "client_reports",
+  {
+    clientId: text("client_id")
+      .notNull()
+      .references(() => clients.id),
+    month: date("month").notNull(),
+    summary: text("summary").notNull(),
+    hidden: uuid("hidden").array().notNull().default([]),
+    snapshot: jsonb("snapshot").notNull(),
+    changedBy: uuid("changed_by")
+      .notNull()
+      .references(() => users.id),
+    createdAt: createdAt(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ name: "client_reports_pk", columns: [t.clientId, t.month] }),
+    check("client_reports_month_first_day", sql.raw(`extract(day from "month") = 1`)),
+  ],
+);
+
 export const planItems = core.table(
   "plan_items",
   {
@@ -804,6 +848,7 @@ export const planItems = core.table(
     why: text("why"),
     metric: text("metric", { enum: GOAL_METRICS }),
     dueOn: date("due_on").notNull(),
+    doneOn: date("done_on"),
     createdBy: uuid("created_by")
       .notNull()
       .references(() => users.id),
