@@ -27,6 +27,7 @@ describe("agent schedules and costs as marketers read them", () => {
       ["Competitor ads", "Weekly, Mon 07:00"],
       ["Marketplace ads", "Daily 06:30"],
       ["Stock cover", "Daily 07:00"],
+      ["Lead truth", "Weekly, Mon 06:00"],
     ]);
   });
 

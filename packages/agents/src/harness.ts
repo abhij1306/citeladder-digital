@@ -15,11 +15,14 @@ import {
 } from "@citeladder/agent-runtime";
 import {
   addDays,
+  BUSINESS_MODELS,
+  CHECKS_FOR,
   DEFAULT_TIMEZONE,
   measurementSchema,
   skillInputValuesSchema,
   reportJson,
   skillReportDraftSchema,
+  type CheckKey,
   type Logger,
 } from "@citeladder/core";
 import { createClient, createUser, schema, syncSkills } from "@citeladder/db";
@@ -265,9 +268,18 @@ async function runCheckOrFail(runtime: AgentRuntime, input: RunCheckInput): Prom
 
 async function prepareClient(
   stack: Stack,
-  input: { readonly slug: string; readonly name: string; readonly scenario: Scenario },
+  input: {
+    readonly slug: string;
+    readonly name: string;
+    readonly scenario: Scenario;
+    readonly checkKey: CheckKey;
+  },
 ) {
-  await createClient(stack.database.db, { client: { slug: input.slug, name: input.name }, actor: "eval" });
+  const businessModel = BUSINESS_MODELS.find((model) => CHECKS_FOR[model].includes(input.checkKey));
+  await createClient(stack.database.db, {
+    client: { slug: input.slug, name: input.name, businessModel },
+    actor: "eval",
+  });
   await applyFixtureInOneTransaction(stack.sql, input.slug, input.scenario.fixture);
   await stack.setMocks(input.scenario.mocks);
 }
@@ -329,7 +341,7 @@ async function runScenario(
   job: { readonly check: CheckDefinition; readonly scenario: Scenario; readonly slug: string },
 ): Promise<ScenarioOutcome> {
   const { check, scenario, slug } = job;
-  await prepareClient(stack, { slug, name: `Eval ${check.key} ${scenario.name}`, scenario });
+  await prepareClient(stack, { slug, name: `Eval ${check.key} ${scenario.name}`, scenario, checkKey: check.key });
   const [run] = await stack.database.db
     .insert(schema.agentRuns)
     .values({ clientId: slug, checkKey: check.key })
@@ -434,7 +446,12 @@ async function runSkillScenario(
   job: { readonly skill: SkillDefinition; readonly scenario: SkillScenario; readonly slug: string },
 ): Promise<ScenarioOutcome> {
   const { skill, scenario, slug } = job;
-  await prepareClient(stack, { slug, name: `Eval ${skill.key} ${scenario.name}`, scenario });
+  await prepareClient(stack, {
+    slug,
+    name: `Eval ${skill.key} ${scenario.name}`,
+    scenario,
+    checkKey: skill.meta.check_key,
+  });
   const startedBy = await createUser(stack.database.db, {
     user: { email: `eval-${slug}@example.test`, name: "Eval", role: "marketer" },
     actor: "eval",

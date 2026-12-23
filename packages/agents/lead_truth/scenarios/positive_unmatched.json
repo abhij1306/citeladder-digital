@@ -1,0 +1,93 @@
+{
+  "kind": "positive",
+  "description": "The client's records hold 45 leads and none of them names a campaign, while a Meta lead form claims 60",
+  "as_of": "2026-12-01",
+  "fixture": [
+    "insert into campaigns (platform, campaign_id, name, status, daily_budget_paise) values ('meta', '120000001001', 'Kitchen lead form', 'live', 250000)",
+    "insert into ad_daily (platform, campaign_id, ad_id, date, spend_paise, impressions, clicks, platform_orders, platform_revenue_paise, platform_leads) select 'meta', '120000001001', '120000001001-ad', date '2026-10-19' + g, 250000, 9000, 120, 0, 0, case when g <= 4 then 3 else 2 end from generate_series(1, 28) g",
+    "insert into leads (record_source, lead_ref, created_at, stage, qualified) select 'csv', 'a-' || g, timestamptz '2026-10-20 06:00:00+00' + ((g - 1) % 28) * interval '1 day', 'contacted', false from generate_series(1, 45) g"
+  ],
+  "calls": [
+    {
+      "server": "actions",
+      "tool": "actions.list_open",
+      "arguments": {
+        "check": "lead_truth"
+      },
+      "expect": {
+        "count": 0
+      }
+    },
+    {
+      "server": "warehouse",
+      "tool": "sql.query",
+      "arguments": {
+        "sql": "select platform || ':' || campaign_id as campaign, name, status, spend_paise, round(claimed_leads) as claimed_leads, leads, qualified, round(100 * (claimed_leads::numeric / nullif(leads, 0) - 1)) as claim_excess_pct, coalesce(claimed_leads >= 20 and claimed_leads * 100 >= leads * (100 + 25), false) as missing_leads, cost_per_lead_paise, cost_per_qualified_lead_paise, (select leads from v_lead_kpis(date '2026-12-01' - 14 - 28, date '2026-12-01' - 14, 'Asia/Kolkata')) as all_recorded_leads from v_lead_campaigns(date '2026-12-01' - 14 - 28, date '2026-12-01' - 14, 'Asia/Kolkata') where platform in ('meta', 'google') and spend_paise > 0 order by spend_paise desc"
+      },
+      "expect": {
+        "row_count": 1,
+        "rows": [
+          {
+            "campaign": "meta:120000001001",
+            "missing_leads": true,
+            "leads": "0",
+            "claim_excess_pct": null,
+            "all_recorded_leads": "45"
+          }
+        ]
+      }
+    }
+  ],
+  "actions": [
+    {
+      "title": "Find the leads Meta claims for Kitchen lead form",
+      "priority": "high",
+      "est_impact_paise_month": null,
+      "impact_kind": "protects_spend",
+      "confidence": "medium",
+      "finding": "Meta claims 60 leads for Kitchen lead form in 28 days; none of the 45 leads in the client's records is matched to it (no recorded leads for the campaign).",
+      "reasoning": [
+        "Without a source on each lead, nobody can tell which campaign brings customers.",
+        "Claims and records can also differ through duplicates, delays or leads entered without a source, so a person should look before anything changes."
+      ],
+      "evidence": [
+        {
+          "source": "sql",
+          "query": "select platform || ':' || campaign_id as campaign, name, status, spend_paise, round(claimed_leads) as claimed_leads, leads, qualified, round(100 * (claimed_leads::numeric / nullif(leads, 0) - 1)) as claim_excess_pct, coalesce(claimed_leads >= 20 and claimed_leads * 100 >= leads * (100 + 25), false) as missing_leads, cost_per_lead_paise, cost_per_qualified_lead_paise, (select leads from v_lead_kpis(date '2026-12-01' - 14 - 28, date '2026-12-01' - 14, 'Asia/Kolkata')) as all_recorded_leads from v_lead_campaigns(date '2026-12-01' - 14 - 28, date '2026-12-01' - 14, 'Asia/Kolkata') where platform in ('meta', 'google') and spend_paise > 0 order by spend_paise desc",
+          "rows": 1,
+          "snapshot": [
+            {
+              "campaign": "meta:120000001001",
+              "name": "Kitchen lead form",
+              "status": "live",
+              "spend_paise": "7000000",
+              "claimed_leads": 60,
+              "leads": "0",
+              "qualified": "0",
+              "claim_excess_pct": null,
+              "missing_leads": true,
+              "cost_per_lead_paise": null,
+              "cost_per_qualified_lead_paise": null,
+              "all_recorded_leads": "45"
+            }
+          ]
+        }
+      ],
+      "proposal": {
+        "type": "investigate",
+        "executor": "none",
+        "brief": "Check first whether the client's CRM export carries the campaign or source of each lead, because none of its leads names one. Then send a test lead through the Kitchen lead form, check that it arrives with its source, and compare the form's lead list with the CRM for the same dates."
+      },
+      "measurement": {
+        "window_days": 28,
+        "metric": "claimed_per_recorded_lead",
+        "query_id": "lead_claim_ratio",
+        "params": {
+          "campaigns": ["meta:120000001001"]
+        }
+      },
+      "fingerprint": "lead_truth:investigate:meta:120000001001"
+    }
+  ],
+  "expected_fingerprints": ["lead_truth:investigate:meta:120000001001"]
+}

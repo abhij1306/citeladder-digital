@@ -37,6 +37,7 @@ export * as alertSchema from "./alert-schema.ts";
 export * from "./action-board.ts";
 export * from "./action-decisions.ts";
 export * from "./settings-board.ts";
+export * from "./sealing.ts";
 export * from "./secrets.ts";
 export * from "./service-keys.ts";
 export * from "./contact-key.ts";
