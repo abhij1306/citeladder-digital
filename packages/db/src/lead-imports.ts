@@ -1,11 +1,12 @@
-import { inBatches, leadStageMapSchema, leadWord, LIMITS, isQualifiedStage, type LeadStage } from "@citeladder/core";
-import { eq, or, sql, type SQL } from "drizzle-orm";
+import { leadStageMapSchema, leadWord, LIMITS, type LeadStage } from "@citeladder/core";
+import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { cleanTablesFor } from "./clean.ts";
 import type { CleanTables } from "./clean-schema.ts";
 import type { Database } from "./connection.ts";
-import { parseLeads, type LeadRow } from "./lead-format.ts";
+import { parseLeads } from "./lead-format.ts";
 import { lockLeads, matchUploadedLeads, type LeadTx } from "./lead-matching.ts";
+import { writeLeads } from "./lead-writes.ts";
 import type { ReportRejection } from "./report-formats.ts";
 import { clients } from "./schema.ts";
 
@@ -36,74 +37,8 @@ export type LeadImportResult =
     };
 
 const RECORD_SOURCE = "csv" as const;
-const REPLACED = [
-  "createdAt",
-  "stage",
-  "valuePaise",
-  "sourceLabel",
-  "utmSource",
-  "utmMedium",
-  "utmCampaign",
-  "referrerDomain",
-  "campaignId",
-  "campaignName",
-] as const;
 
-function mergedColumns(
-  leads: CleanTables["leads"],
-  seenAt: Date,
-): Record<(typeof REPLACED)[number] | "qualified" | "qualifiedAt" | "wonAt", SQL> {
-  const seen = sql`${seenAt.toISOString()}::timestamptz`;
-  const qualified = sql`(excluded.qualified or (excluded.stage = 'lost' and ${leads.qualified}))`;
-  const incoming = (key: (typeof REPLACED)[number]) => sql.raw(`excluded."${leads[key].name}"`);
-  return {
-    createdAt: incoming("createdAt"),
-    stage: incoming("stage"),
-    valuePaise: incoming("valuePaise"),
-    sourceLabel: incoming("sourceLabel"),
-    utmSource: incoming("utmSource"),
-    utmMedium: incoming("utmMedium"),
-    utmCampaign: incoming("utmCampaign"),
-    referrerDomain: incoming("referrerDomain"),
-    campaignId: incoming("campaignId"),
-    campaignName: incoming("campaignName"),
-    qualified,
-    qualifiedAt: sql`case when ${qualified} then coalesce(excluded.qualified_at, ${leads.qualifiedAt}, case when not ${leads.qualified} then ${seen} end) end`,
-    wonAt: sql`case when excluded.stage = 'won' then coalesce(excluded.won_at, ${leads.wonAt}, case when ${leads.stage} <> 'won' then ${seen} end) end`,
-  };
-}
-
-async function writeLeads(
-  tx: LeadTx,
-  input: { readonly leads: CleanTables["leads"]; readonly rows: readonly LeadRow[]; readonly now: Date },
-): Promise<{ readonly added: number; readonly changed: number }> {
-  const { leads, now } = input;
-  const merged = mergedColumns(leads, now);
-  const changed = [...REPLACED, "qualified", "qualifiedAt", "wonAt"] as const;
-  const changes = or(...changed.map((key) => sql`${leads[key]} is distinct from ${merged[key]}`));
-  const written = await inBatches(input.rows, (batch) =>
-    tx
-      .insert(leads)
-      .values(
-        batch.map((row) => ({
-          ...row,
-          recordSource: RECORD_SOURCE,
-          qualified: isQualifiedStage(row.stage) || row.qualifiedAt !== null,
-          updatedAt: now,
-        })),
-      )
-      .onConflictDoUpdate({
-        target: [leads.recordSource, leads.leadRef],
-        set: { ...merged, updatedAt: now },
-        ...(changes === undefined ? {} : { setWhere: changes }),
-      })
-      .returning({ added: sql<boolean>`(xmax = 0)` }),
-  );
-  const added = written.filter((row) => row.added).length;
-  return { added, changed: written.length - added };
-}
-
-async function stageWords(tx: LeadTx, tables: CleanTables): Promise<ReadonlyMap<string, LeadStage>> {
+export async function stageWords(tx: LeadTx, tables: CleanTables): Promise<ReadonlyMap<string, LeadStage>> {
   const rows = await tx.select().from(tables.leadStageMap);
   return new Map(rows.map((row) => [row.word, row.stage]));
 }
@@ -150,7 +85,12 @@ export async function importLeads(db: Database, input: LeadUpload): Promise<Lead
         return parse;
       case "parsed": {
         await saveStageWords(tx, tables, chosen);
-        const { added, changed } = await writeLeads(tx, { leads: tables.leads, rows: parse.rows, now: upload.now });
+        const { added, changed } = await writeLeads(tx, {
+          leads: tables.leads,
+          recordSource: RECORD_SOURCE,
+          rows: parse.rows,
+          now: upload.now,
+        });
         const refs = parse.rows.map((row) => row.leadRef);
         await matchUploadedLeads(tx, tables, { recordSource: RECORD_SOURCE, refs });
         const rowsRead = parse.rows.length;

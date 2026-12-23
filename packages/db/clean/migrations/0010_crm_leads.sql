@@ -1,0 +1,2 @@
+ALTER TABLE "c_template"."leads" DROP CONSTRAINT "leads_record_source";--> statement-breakpoint
+ALTER TABLE "c_template"."leads" ADD CONSTRAINT "leads_record_source" CHECK ("record_source" in ('csv', 'twenty'));

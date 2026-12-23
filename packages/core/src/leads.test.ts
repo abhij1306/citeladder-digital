@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { indexLeadCampaigns, leadStageOf, matchLead, type LeadTrail } from "./leads.ts";
+import { indexLeadCampaigns, leadStageOf, matchLead, pipelineStages, type LeadTrail } from "./leads.ts";
 
 const index = indexLeadCampaigns([
   { platform: "meta", campaignId: "m1", name: "Admissions 2027", utmCampaign: "admissions" },
@@ -49,5 +49,34 @@ describe("leadStageOf", () => {
     expect(leadStageOf("Closed - Won", new Map())).toBe("won");
     expect(leadStageOf("Converted", chosen)).toBe("qualified");
     expect(leadStageOf("Counselling done", new Map())).toBeNull();
+  });
+});
+
+describe("pipelineStages", () => {
+  const step = (value: string, label = value) => ({ value, label });
+
+  it("reads the CRM's own pipeline and gives a step it does not know the stage before it", () => {
+    const pipeline = [
+      step("NEW"),
+      step("SCREENING"),
+      step("SITE_VISIT", "Site visit"),
+      step("MEETING"),
+      step("PROPOSAL"),
+      step("OPTION_9", "Lost"),
+      step("LEGAL"),
+      step("CUSTOMER"),
+    ];
+    expect([...pipelineStages(pipeline, new Map()).values()]).toEqual([
+      "new",
+      "contacted",
+      "contacted",
+      "qualified",
+      "opportunity",
+      "lost",
+      "opportunity",
+      "won",
+    ]);
+    const chosen = new Map([["sitevisit", "qualified" as const]]);
+    expect(pipelineStages(pipeline, chosen).get("SITE_VISIT")).toBe("qualified");
   });
 });

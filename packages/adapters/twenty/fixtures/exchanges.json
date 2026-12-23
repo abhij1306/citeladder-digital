@@ -2623,5 +2623,248 @@
         "error": "UNAUTHENTICATED"
       }
     }
+  ],
+  "pull_leads": [
+    {
+      "method": "GET",
+      "path": "/rest/metadata/objects",
+      "status": 200,
+      "response": {
+        "data": [
+          {
+            "id": "35e1578b-60a0-46d6-baf3-30600a6f2efc",
+            "nameSingular": "opportunity",
+            "namePlural": "opportunities"
+          }
+        ]
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/rest/metadata/objects/35e1578b-60a0-46d6-baf3-30600a6f2efc",
+      "status": 200,
+      "response": {
+        "id": "35e1578b-60a0-46d6-baf3-30600a6f2efc",
+        "nameSingular": "opportunity",
+        "fields": [
+          {
+            "id": "e0641237-b466-4a0b-9a4c-2a59ee39fb8d",
+            "name": "name",
+            "label": "Name",
+            "type": "TEXT"
+          },
+          {
+            "id": "5bfa2a9e-7dc9-4bd5-868f-cf28cac0354a",
+            "name": "amount",
+            "label": "Amount",
+            "type": "CURRENCY"
+          },
+          {
+            "id": "8ec6e838-008f-47da-8c68-8168f162156a",
+            "name": "closeDate",
+            "label": "Close date",
+            "type": "DATE_TIME"
+          },
+          {
+            "id": "179e3fca-b3bd-459c-9a6f-f325e9e00ea0",
+            "name": "stage",
+            "label": "Stage",
+            "type": "SELECT",
+            "options": [
+              {
+                "id": "20202020-8e01-4afd-9c39-d2063097587a",
+                "value": "NEW",
+                "label": "New",
+                "position": 0,
+                "color": "red"
+              },
+              {
+                "id": "20202020-e685-4671-ac32-26d304dacb6e",
+                "value": "SCREENING",
+                "label": "Screening",
+                "position": 1,
+                "color": "purple"
+              },
+              {
+                "id": "20202020-dde9-4acc-b5ca-f6531a8ecb4a",
+                "value": "MEETING",
+                "label": "Meeting",
+                "position": 2,
+                "color": "sky"
+              },
+              {
+                "id": "20202020-696e-4f6b-91bc-f413e9b2f654",
+                "value": "PROPOSAL",
+                "label": "Proposal",
+                "position": 3,
+                "color": "turquoise"
+              },
+              {
+                "id": "20202020-0bb5-4a6f-a8b2-774bbad21104",
+                "value": "CUSTOMER",
+                "label": "Customer",
+                "position": 4,
+                "color": "yellow"
+              }
+            ]
+          },
+          {
+            "id": "7c98d017-937e-410d-9d00-250676138739",
+            "name": "leadSource",
+            "label": "Lead source",
+            "type": "TEXT"
+          },
+          {
+            "id": "f4937b54-b1f1-4801-bc63-faeb66a1e9a5",
+            "name": "pointOfContact",
+            "label": "Point of Contact",
+            "type": "RELATION"
+          }
+        ]
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/rest/metadata/fields",
+      "status": 201,
+      "response": {
+        "id": "c965faa0-9afa-40d0-9519-3259455a890f",
+        "name": "utmSource",
+        "type": "TEXT"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/rest/metadata/fields",
+      "status": 201,
+      "response": {
+        "id": "6743d2d3-763f-41cb-8ea5-f3b7effc1e6e",
+        "name": "utmMedium",
+        "type": "TEXT"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/rest/metadata/fields",
+      "status": 201,
+      "response": {
+        "id": "c3750098-1bea-4cc4-ac93-eba5e0857485",
+        "name": "utmCampaign",
+        "type": "TEXT"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/rest/metadata/fields",
+      "status": 201,
+      "response": {
+        "id": "1a13945c-ccbe-4493-ab69-b3bf44ee9561",
+        "name": "adCampaignId",
+        "type": "TEXT"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/rest/opportunities?limit=200&depth=1",
+      "status": 200,
+      "response": {
+        "data": {
+          "opportunities": [
+            {
+              "id": "19f1257b-7ba4-4b42-bf68-efa23c2d678d",
+              "createdAt": "2026-12-23T18:06:14.270Z",
+              "name": "Kitchen for Asha",
+              "amount": {
+                "amountMicros": 450000000000,
+                "currencyCode": "INR"
+              },
+              "closeDate": "2026-12-20T00:00:00.000Z",
+              "stage": "CUSTOMER",
+              "createdBy": {
+                "source": "API",
+                "workspaceMemberId": null,
+                "name": "citeladder",
+                "context": {}
+              },
+              "leadSource": "Facebook Ads",
+              "utmSource": "facebook",
+              "utmMedium": "paid",
+              "utmCampaign": "wardrobe-visit",
+              "adCampaignId": "120000001002",
+              "pointOfContact": {
+                "id": "25f55a18-e31f-4907-8639-e289df12c62c",
+                "name": {
+                  "firstName": "Asha",
+                  "lastName": "Example"
+                },
+                "emails": {
+                  "primaryEmail": "asha@example.test",
+                  "additionalEmails": []
+                },
+                "phones": {
+                  "primaryPhoneNumber": "9810000001",
+                  "primaryPhoneCountryCode": "IN",
+                  "primaryPhoneCallingCode": "+91",
+                  "additionalPhones": []
+                }
+              }
+            },
+            {
+              "id": "ac659ad4-1c98-4e6f-b4d5-10b1d16a37f9",
+              "createdAt": "2026-12-23T18:06:14.306Z",
+              "name": "Wardrobe enquiry",
+              "amount": {
+                "amountMicros": null,
+                "currencyCode": null
+              },
+              "closeDate": null,
+              "stage": "NEW",
+              "createdBy": {
+                "source": "API",
+                "workspaceMemberId": null,
+                "name": "citeladder",
+                "context": {}
+              },
+              "leadSource": "",
+              "utmSource": "",
+              "utmMedium": "",
+              "utmCampaign": "",
+              "adCampaignId": "",
+              "pointOfContact": null
+            },
+            {
+              "id": "2beb07b0-340c-41d7-be33-5aa91757f329",
+              "createdAt": "2026-12-23T18:04:31.808Z",
+              "name": "Sample deal",
+              "amount": {
+                "amountMicros": 75000000000,
+                "currencyCode": "USD"
+              },
+              "closeDate": "2026-01-25T16:26:00.000Z",
+              "stage": "SCREENING",
+              "createdBy": {
+                "source": "SYSTEM",
+                "workspaceMemberId": null,
+                "name": "System",
+                "context": null
+              },
+              "leadSource": "",
+              "utmSource": "",
+              "utmMedium": "",
+              "utmCampaign": "",
+              "adCampaignId": "",
+              "pointOfContact": null
+            }
+          ]
+        },
+        "pageInfo": {
+          "startCursor": "eyJpZCI6IjE5ZjEyNTdiLTdiYTQtNGI0Mi1iZjY4LWVmYTIzYzJkNjc4ZCJ9",
+          "endCursor": "eyJpZCI6ImZjNzQ3ZWRjLWNiMDAtNDA3OC04ZDZiLTFmYWIyNjExZGFlNCJ9",
+          "hasNextPage": false,
+          "hasPreviousPage": false
+        },
+        "totalCount": 3
+      }
+    }
   ]
 }

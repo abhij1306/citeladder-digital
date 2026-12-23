@@ -52,6 +52,7 @@ export * from "./report-imports.ts";
 export * from "./marketplaces.ts";
 export * from "./lead-imports.ts";
 export * from "./lead-matching.ts";
+export * from "./lead-sync.ts";
 export * from "./lead-insights.ts";
 export * from "./direct-settings.ts";
 export * from "./alert-board.ts";

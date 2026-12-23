@@ -249,7 +249,7 @@ function parseRows(
   };
 }
 
-function looksLikePhone(ref: string): boolean {
+export function looksLikePhone(ref: string): boolean {
   return PHONE.test(ref.replace(PHONE_LABEL, "").replace(PHONE_MARKS, ""));
 }
 

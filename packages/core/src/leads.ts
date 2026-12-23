@@ -16,7 +16,7 @@ export const LEAD_STAGE_NAMES: Readonly<Record<LeadStage, string>> = {
   lost: "Lost",
 };
 
-export const LEAD_RECORD_SOURCES = ["csv"] as const;
+export const LEAD_RECORD_SOURCES = ["csv", "twenty"] as const;
 export type LeadRecordSource = (typeof LEAD_RECORD_SOURCES)[number];
 
 export const LEAD_MATCH_METHODS = ["campaign_id", "utm", "campaign_name", "source", "none"] as const;
@@ -73,6 +73,29 @@ export const leadStageMapSchema = z.record(z.string().min(1).max(LIMITS.leadStag
 export function leadStageOf(word: string, chosen: ReadonlyMap<string, LeadStage>): LeadStage | null {
   const key = leadWord(word);
   return chosen.get(key) ?? STAGE_WORDS.get(key) ?? null;
+}
+
+const PIPELINE_WORDS: ReadonlyMap<string, LeadStage> = new Map([
+  ["screening", "contacted"],
+  ["meeting", "qualified"],
+]);
+
+type PipelineStep = { readonly value: string; readonly label: string };
+
+export function pipelineStages(
+  pipeline: readonly PipelineStep[],
+  chosen: ReadonlyMap<string, LeadStage>,
+): ReadonlyMap<string, LeadStage> {
+  const stages = new Map<string, LeadStage>();
+  let reached: LeadStage = "new";
+  for (const { value, label } of pipeline) {
+    const named: LeadStage | undefined =
+      leadStageOf(label, chosen) ?? leadStageOf(value, chosen) ?? PIPELINE_WORDS.get(leadWord(value));
+    const stage: LeadStage = named ?? reached;
+    stages.set(value, stage);
+    if (stage !== "lost") reached = stage;
+  }
+  return stages;
 }
 
 export function isQualifiedStage(stage: LeadStage): boolean {
