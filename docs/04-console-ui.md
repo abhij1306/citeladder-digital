@@ -49,6 +49,7 @@ This table fixes each screen's content (facts, columns, labels); demo numbers ar
 | `/c/[client]` | KPI row (attributed revenue, spend, return, new contacts); "AI found this week" card (top 3 Actions); By channel table; Running now; Segments | `v_home_kpis`, `v_channel_summary`, actions, segments |
 | `/c/[client]/actions` | Tabs: To review, Approved and measuring, Verified, Declined; KPI row; ranked table | actions |
 | `/c/[client]/actions/[id]` | AI finding, evidence table + sources, reasoning list, proposed change, measurement, decision (note, Approve / Edit amounts / Decline), timeline of events | actions, action_events |
+| `/c/[client]/goals` | Month menu (six months back to three ahead) and Set goals; a card per goal (result, target, expected by now, where the month is heading, verdict); earlier months against their goals. Opens on the current month, or the newest month with data | goals, `v_home_kpis` |
 | `/c/[client]/revenue` | AI summary; KPIs; claimed vs matched bars per channel; by-channel table (over-claim badge); orders with no campaign | `v_revenue_truth` |
 | `/c/[client]/products` | AI summary; KPIs; products by margin after ads with "AI says" badge; cost sheet upload | `v_product_margin` |
 | `/c/[client]/creatives` | AI summary; briefs from competitor gaps (when open); creative cards with 14-day CTR bars, status Fresh/Tiring/Tired, spend, AI note; "Draft a creative brief" | `v_creative_health`, actions |
@@ -73,6 +74,7 @@ Empty, loading and error states for every screen, per the `design-head` skill: s
 | GET `/api/c/:client/home?period=` | Home payload | marketer |
 | GET `/api/c/:client/actions?status=` | List + counts | marketer |
 | GET `/api/actions/:id` | Action + events | marketer |
+| POST `/api/c/:client/goals` | Set or clear a month's goals `{month, targets}` | marketer |
 | POST `/api/actions/:id/approve` | `{note?, edits?}` → enqueue execution | marketer |
 | POST `/api/actions/:id/decline` | `{reason, note?}` | marketer |
 | POST `/api/actions/:id/done` | Mark manual/none executor done | marketer |

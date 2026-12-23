@@ -189,4 +189,6 @@ export const LIMITS = {
   writeBatchRows: 1_000,
   errorChars: 500,
   failedJobsKept: 1_000,
+  goalHistoryMonths: 6,
+  goalMonthsAhead: 3,
 } as const;

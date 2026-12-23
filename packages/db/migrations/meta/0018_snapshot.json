@@ -1,5 +1,5 @@
 {
-  "id": "e10d4d05-c857-4fec-9934-35a12dfbbd1b",
+  "id": "e67ebeec-9bcb-41d5-93f1-d416f0caad4d",
   "prevId": "3923225f-b2c9-425c-9ced-105b72f432ed",
   "version": "7",
   "dialect": "postgresql",
@@ -509,24 +509,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "file_name": {
-          "name": "file_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "cover_ref": {
-          "name": "cover_ref",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "platform_video_id": {
-          "name": "platform_video_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -669,22 +651,6 @@
         "ad_assets_accepted_or_discarded": {
           "name": "ad_assets_accepted_or_discarded",
           "value": "\"accepted_at\" is null or \"discarded_at\" is null"
-        },
-        "ad_assets_file_name_length": {
-          "name": "ad_assets_file_name_length",
-          "value": "char_length(\"file_name\") between 1 and 255"
-        },
-        "ad_assets_cover_ref": {
-          "name": "ad_assets_cover_ref",
-          "value": "\"cover_ref\" ~ '^[a-z0-9_-]+(?:\\/[a-z0-9_-]+)*\\.(?:png|jpg|webp|gif|mp4|webm)$'"
-        },
-        "ad_assets_video_fields": {
-          "name": "ad_assets_video_fields",
-          "value": "\"kind\" = 'video' or (\"cover_ref\" is null and \"platform_video_id\" is null)"
-        },
-        "ad_assets_platform_video_id": {
-          "name": "ad_assets_platform_video_id",
-          "value": "octet_length(\"platform_video_id\") <= 128"
         },
         "ad_assets_prompt_length": {
           "name": "ad_assets_prompt_length",
@@ -2401,6 +2367,107 @@
         "direct_sources_note_bytes": {
           "name": "direct_sources_note_bytes",
           "value": "octet_length(\"pull_note\") <= 2048"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "core.goals": {
+      "name": "goals",
+      "schema": "core",
+      "columns": {
+        "client_id": {
+          "name": "client_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "month": {
+          "name": "month",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "metric": {
+          "name": "metric",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "value": {
+          "name": "value",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "set_by": {
+          "name": "set_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "goals_client_id_clients_id_fk": {
+          "name": "goals_client_id_clients_id_fk",
+          "tableFrom": "goals",
+          "tableTo": "clients",
+          "schemaTo": "core",
+          "columnsFrom": [
+            "client_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "goals_set_by_users_id_fk": {
+          "name": "goals_set_by_users_id_fk",
+          "tableFrom": "goals",
+          "tableTo": "users",
+          "schemaTo": "core",
+          "columnsFrom": [
+            "set_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "goals_pk": {
+          "name": "goals_pk",
+          "columns": [
+            "client_id",
+            "month",
+            "metric"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "goals_metric": {
+          "name": "goals_metric",
+          "value": "\"metric\" in ('store_revenue', 'attributed_revenue', 'spend', 'cost_per_order')"
+        },
+        "goals_value_positive": {
+          "name": "goals_value_positive",
+          "value": "\"value\" > 0"
+        },
+        "goals_month_first_day": {
+          "name": "goals_month_first_day",
+          "value": "extract(day from \"month\") = 1"
         }
       },
       "isRLSEnabled": false

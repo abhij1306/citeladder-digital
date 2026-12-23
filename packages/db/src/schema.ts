@@ -26,6 +26,7 @@ import {
   DIRECT_AUTHS,
   DIRECT_SOURCES,
   FB_PAGE_ID_PATTERN,
+  GOAL_METRICS,
   IG_HANDLE_PATTERN,
   IMPACT_KINDS,
   LIMITS,
@@ -756,5 +757,27 @@ export const mediaGenerator = core.table(
       "media_generator_caps",
       sql.raw(`"monthly_count_cap" >= 0 and "monthly_paise_cap" >= 0 and "cost_per_generation_paise" >= 0`),
     ),
+  ],
+);
+
+export const goals = core.table(
+  "goals",
+  {
+    clientId: text("client_id")
+      .notNull()
+      .references(() => clients.id),
+    month: date("month").notNull(),
+    metric: text("metric", { enum: GOAL_METRICS }).notNull(),
+    value: bigint("value", { mode: "number" }).notNull(),
+    setBy: uuid("set_by")
+      .notNull()
+      .references(() => users.id),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ name: "goals_pk", columns: [t.clientId, t.month, t.metric] }),
+    check("goals_metric", oneOf(t.metric, GOAL_METRICS)),
+    check("goals_value_positive", sql.raw(`"value" > 0`)),
+    check("goals_month_first_day", sql.raw(`extract(day from "month") = 1`)),
   ],
 );
