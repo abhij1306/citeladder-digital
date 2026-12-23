@@ -99,12 +99,15 @@ export function TextAreaField({
   );
 }
 
-export type ChoiceProps = Omit<ComponentPropsWithoutRef<"input">, "type"> & { label: string };
+export type ChoiceProps = Omit<ComponentPropsWithoutRef<"input">, "type"> & {
+  type?: "radio" | "checkbox";
+  label: string;
+};
 
-export function Choice({ label, className, ...props }: Readonly<ChoiceProps>) {
+export function Choice({ label, type = "radio", className, ...props }: Readonly<ChoiceProps>) {
   return (
     <label className={cn("inline-flex h-8 min-w-0 items-center gap-2 text-sm leading-5 text-foreground", className)}>
-      <input type="radio" className="size-4 shrink-0 accent-primary" {...props} />
+      <input type={type} className="size-4 shrink-0 accent-primary" {...props} />
       {label}
     </label>
   );

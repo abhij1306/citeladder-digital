@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 
 const SECTIONS = [
   { key: "funnel", label: "Funnel", path: "" },
+  { key: "audits", label: "Page checks", path: "/audits" },
   { key: "tests", label: "Tests", path: "/tests" },
 ] as const;
 

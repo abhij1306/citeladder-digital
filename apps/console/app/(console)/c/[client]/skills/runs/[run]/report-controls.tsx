@@ -3,21 +3,8 @@
 import { Button, Menu, MenuContent, MenuItem, MenuTrigger, Text } from "@citeladder/ui";
 import { ChevronDown } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useCallback, useState, useSyncExternalStore } from "react";
+import { useState } from "react";
 import { refusalText, reportPath, startRun } from "@/lib/skill-run";
-
-const POLL_MS = 3_000;
-const idle = () => 0;
-
-export function LiveRefresh() {
-  const router = useRouter();
-  const subscribe = useCallback(() => {
-    const timer = setInterval(() => router.refresh(), POLL_MS);
-    return () => clearInterval(timer);
-  }, [router]);
-  useSyncExternalStore(subscribe, idle, idle);
-  return null;
-}
 
 export type RetryProps = {
   readonly clientId: string;

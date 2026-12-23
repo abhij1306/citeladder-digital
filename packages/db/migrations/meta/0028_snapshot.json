@@ -1,5 +1,5 @@
 {
-  "id": "ce1798dd-716a-44cf-8099-868eabf004b3",
+  "id": "ccc72bd7-954f-4f48-a697-a39eb3d528c6",
   "prevId": "b551b8c0-5e21-4468-9a1a-d44b34dd1bbc",
   "version": "7",
   "dialect": "postgresql",
@@ -1600,7 +1600,7 @@
       "checkConstraints": {
         "checks_check_key": {
           "name": "checks_check_key",
-          "value": "\"check_key\" in ('revenue_truth', 'profit_by_product', 'feed_audit', 'paid_vs_ai_answers', 'creative_fatigue', 'customer_voice_copy', 'lifecycle_gaps', 'budget_anomalies', 'incrementality_plan', 'competitor_ads', 'marketplace_ads', 'stock_cover', 'lead_truth')"
+          "value": "\"check_key\" in ('revenue_truth', 'profit_by_product', 'feed_audit', 'paid_vs_ai_answers', 'creative_fatigue', 'customer_voice_copy', 'lifecycle_gaps', 'budget_anomalies', 'incrementality_plan', 'competitor_ads', 'marketplace_ads', 'stock_cover')"
         },
         "checks_token_budget": {
           "name": "checks_token_budget",
@@ -3761,7 +3761,7 @@
         },
         "skills_check_key": {
           "name": "skills_check_key",
-          "value": "\"check_key\" in ('revenue_truth', 'profit_by_product', 'feed_audit', 'paid_vs_ai_answers', 'creative_fatigue', 'customer_voice_copy', 'lifecycle_gaps', 'budget_anomalies', 'incrementality_plan', 'competitor_ads', 'marketplace_ads', 'stock_cover', 'lead_truth')"
+          "value": "\"check_key\" in ('revenue_truth', 'profit_by_product', 'feed_audit', 'paid_vs_ai_answers', 'creative_fatigue', 'customer_voice_copy', 'lifecycle_gaps', 'budget_anomalies', 'incrementality_plan', 'competitor_ads', 'marketplace_ads', 'stock_cover')"
         },
         "skills_title_length": {
           "name": "skills_title_length",
@@ -5238,6 +5238,27 @@
         }
       },
       "indexes": {
+        "team_messages_latest": {
+          "name": "team_messages_latest",
+          "columns": [
+            {
+              "expression": "recipient_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "team_messages_open": {
           "name": "team_messages_open",
           "columns": [
