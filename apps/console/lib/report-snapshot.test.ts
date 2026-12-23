@@ -13,6 +13,21 @@ L2,2026-11-12,Qualified,Facebook,Admissions
 L3,2026-11-20,Closed Won,Facebook,Admissions
 L4,2026-12-03,New,Walk-in,`;
 
+function spendOn(dates: readonly string[]) {
+  return dates.map((date) => ({
+    platform: "meta" as const,
+    campaignId: "m1",
+    adId: "a1",
+    date,
+    spendPaise: 900_000,
+    impressions: 1000,
+    clicks: 50,
+    platformOrders: 0,
+    platformRevenuePaise: 0,
+    platformLeads: 5,
+  }));
+}
+
 describe.skipIf(adminUrl === undefined)("the report of a lead generation client", () => {
   let database: TestDatabase;
   let clientId: string;
@@ -26,20 +41,7 @@ describe.skipIf(adminUrl === undefined)("the report of a lead generation client"
     await db
       .insert(tables.campaigns)
       .values({ platform: "meta", campaignId: "m1", name: "Admissions", status: "live" });
-    await db.insert(tables.adDaily).values(
-      ["2026-10-01", "2026-11-05", "2026-12-03"].map((date) => ({
-        platform: "meta" as const,
-        campaignId: "m1",
-        adId: "a1",
-        date,
-        spendPaise: 900_000,
-        impressions: 1000,
-        clicks: 50,
-        platformOrders: 0,
-        platformRevenuePaise: 0,
-        platformLeads: 5,
-      })),
-    );
+    await db.insert(tables.adDaily).values(spendOn(["2026-10-01", "2026-11-05", "2026-12-03"]));
     await importLeads(db, { clientId, csv: LEADS, stages: {}, uploadedBy: "t", now: NOW });
     const email = "leads@example.com";
     const id = await createUser(db, { user: { email, name: "L", role: "admin" }, actor: "t" });
@@ -49,14 +51,31 @@ describe.skipIf(adminUrl === undefined)("the report of a lead generation client"
 
   afterAll(() => database.close());
 
-  it("shows leads, what became of them and what each cost", async () => {
-    const snapshot = await takeSnapshot(database.db, {
-      clientId,
+  const take = (id: string) =>
+    takeSnapshot(database.db, {
+      clientId: id,
       timeZone: "Asia/Kolkata",
       businessModel: "lead_gen",
       today: "2026-12-04",
       month: "2026-11",
     });
+
+  it("claims no lead count for channels while no leads have arrived", async () => {
+    const { db, prefix } = database;
+    const bare = `${prefix}_bare`;
+    await createClient(db, { client: { slug: bare, name: "Bare", businessModel: "lead_gen" }, actor: "t" });
+    const tables = cleanTablesFor(bare);
+    await db.insert(tables.campaigns).values({ platform: "meta", campaignId: "m1", name: "Ads", status: "live" });
+    await db.insert(tables.adDaily).values(spendOn(["2026-11-05", "2026-12-03"]));
+    const snapshot = await take(bare);
+    expect(snapshot).toMatchObject({ channels: [], channelsThrough: null, uncredited: { results: null } });
+    const view = reportView("2026-11", { snapshot, hidden: [] });
+    expect(view.figures.find((figure) => figure.key === "spend")?.value).toBe("₹9K");
+    expect(view.missing[0]).toMatch(/^Leads are not connected yet/);
+  });
+
+  it("shows leads, what became of them and what each cost", async () => {
+    const snapshot = await take(clientId);
     const view = reportView("2026-11", { snapshot, hidden: [] });
     expect(view.figures.map(({ label, value, change, verdict }) => [label, value, change, verdict?.word])).toEqual([
       ["Leads", "3", "up 50%", "Missed"],
@@ -67,7 +86,7 @@ describe.skipIf(adminUrl === undefined)("the report of a lead generation client"
       ["Cost per qualified lead", "₹4,500", null, undefined],
     ]);
     expect(view.counted).toBe("Leads");
-    expect(view.channels).toMatchObject([{ label: "Meta ads", results: "3", cost: "₹3,000" }]);
+    expect(view.channels).toMatchObject([{ label: "Meta ads", results: "3", cost: { text: "₹3,000" } }]);
     expect(view.missing).toEqual([]);
   });
 });

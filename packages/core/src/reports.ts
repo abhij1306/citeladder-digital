@@ -39,6 +39,7 @@ export const reportSnapshotSchema = z.object({
   through: localDateSchema.nullable(),
   wholeMonth: z.boolean(),
   counted: z.enum(["orders", "leads"]),
+  channelsThrough: localDateSchema.nullable(),
   results: z.array(resultSchema),
   channels: z.array(channelSchema),
   uncredited: z.object({ results: count.nullable(), revenuePaise: value }),

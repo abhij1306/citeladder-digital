@@ -27,7 +27,7 @@ export async function PATCH(request: Request, context: RouteContext<"/api/c/[cli
   const edit = await editOf(body.data, scoped.scope, month.data);
   if (edit === null) return problem("not_found");
   const outcome = await changeClientReport(db, { clientId: client.id, month: month.data, actor: user, edit });
-  return outcome === "unknown"
-    ? problem("not_found")
-    : NextResponse.json({ summaryKept: edit.kind === "refresh" && edit.summaryKept });
+  if (outcome === "unknown") return problem("not_found");
+  if (outcome === "changed") return problem("conflict");
+  return NextResponse.json({ summaryKept: edit.kind === "refresh" && edit.summary === edit.seenSummary });
 }

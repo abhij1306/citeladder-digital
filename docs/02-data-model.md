@@ -73,7 +73,7 @@ Clean tables are Drizzle definitions in `packages/db/src/clean-schema.ts`, gener
 
 `test_source` runs the platform's checks (sign-in, permissions, account, currency, time zone) and starts the first load when they pass. `pull_source` reads for up to `LIMITS.directPullSliceMs`, saves each page with its cursor in one transaction, and continues in a follow-up job; a lease keeps two pulls of one account apart. The first load covers `LIMITS.directBackfillDays`, newest ad days first. Later loads read Shopify records changed since the last one (looking back 3 days once a day) and the last 28 ad days again. Rows are appended to the same raw tables Airbyte fills, and an unchanged record is not written again, so `refresh` reads only what is new. A client's store or ad accounts listed in `AIRBYTE_CONNECTIONS` are never pulled directly.
 
-`core.plan_items` (migration 0021) holds the growth plan. An item is either an Action (`action_id`; title, status and result are read from the Action) or other work with its own title, status and written outcome; both can name the goal metric they help and carry a due date.
+`core.plan_items` (migration 0021) holds the growth plan. An item is either an Action (`action_id`; title, status and result are read from the Action) or other work with its own title, status and written outcome; both can name the goal metric they help and carry a due date. Finished other work also carries the day it was finished (`done_on`, migration 0023), which decides the report it appears in.
 
 ### Skills, competitor ads and ad drafts (core)
 

@@ -32,7 +32,7 @@ export async function GET(request: Request, context: RouteContext<"/api/c/[clien
   return new Response(new Uint8Array(pdf), {
     headers: {
       "content-type": "application/pdf",
-      "content-disposition": `${place}; filename="${reportFileName(client.name, month.data)}"`,
+      "content-disposition": `${place}; filename="${reportFileName({ clientName: client.name, month: month.data })}"`,
       "cache-control": "private, no-store",
       "x-content-type-options": "nosniff",
     },

@@ -11,6 +11,7 @@ const november: ReportSnapshot = {
   through: "2026-11-30",
   wholeMonth: true,
   counted: "orders",
+  channelsThrough: "2026-11-30",
   results: [
     { metric: "store_revenue", actual: 96_000_000, previous: 81_300_000, target: 100_000_000, coverage: FULL },
     { metric: "attributed_revenue", actual: 47_800_000, previous: 40_500_000, target: 45_000_000, coverage: FULL },
@@ -39,12 +40,19 @@ describe("reportView", () => {
 
   it("orders channels by results and says what has no cost and what no channel is credited with", () => {
     expect(view.channels).toMatchObject([
-      { label: "Meta ads", spend: "₹78,000", results: "96", cost: "₹813", share: 1 },
-      { label: "Email", spend: "Not tracked", results: "22", cost: "–" },
+      { label: "Meta ads", spend: { text: "₹78,000" }, results: "96", cost: { text: "₹813" }, share: 1 },
+      { label: "Email", spend: { reason: "not_measured" }, results: "22", cost: { reason: "not_measured" } },
     ]);
     expect(view.notes).toEqual([
       "188 more orders, worth ₹4.8L, came without a campaign link or coupon, so no channel is credited with them.",
     ]);
+  });
+
+  it("says when the channels cover fewer days than the rest", () => {
+    const shorter = reportView("2026-11", { snapshot: { ...november, channelsThrough: "2026-11-10" }, hidden: [] });
+    expect(shorter.notes.at(-1)).toBe(
+      "This part covers days up to 10 Nov 2026, the last day with all the data it needs.",
+    );
   });
 
   it("leaves out work the marketer hid", () => {
@@ -96,6 +104,18 @@ describe("draftSummary", () => {
     expect(text).not.toContain("goal");
   });
 
+  it("calls a goal met only when its own month of data is whole", () => {
+    const running = { ...FULL, elapsedDays: 20, through: "2026-11-20" };
+    const said = (coverages: readonly (typeof FULL)[]) =>
+      draftSummary("2026-11", {
+        ...november,
+        wholeMonth: false,
+        results: november.results.map((row, index) => ({ ...row, coverage: coverages[index] ?? FULL })),
+      });
+    expect(said([running, running])).toMatch(/goals were on track\.$/);
+    expect(said([running, FULL])).toMatch(/goals were met or on track\.$/);
+  });
+
   it("says so when nothing was measured", () => {
     const results = november.results.map((row) => ({ ...row, actual: null }));
     expect(draftSummary("2026-11", { ...november, results })).toBe("No results could be measured for November 2026.");
@@ -115,6 +135,8 @@ it("offers this month and the six before it", () => {
 });
 
 it("names the file after the client, also when the name has no Latin letters", () => {
-  expect(reportFileName('Šárka & Co. "Home"', "2026-11")).toBe("sarka-co-home-report-2026-11.pdf");
-  expect(reportFileName("हिन्दी", "2026-11")).toBe("report-2026-11.pdf");
+  expect(reportFileName({ clientName: 'Šárka & Co. "Home"', month: "2026-11" })).toBe(
+    "sarka-co-home-report-2026-11.pdf",
+  );
+  expect(reportFileName({ clientName: "हिन्दी", month: "2026-11" })).toBe("report-2026-11.pdf");
 });

@@ -1,5 +1,5 @@
 {
-  "id": "b9cd4e0e-cc1b-470f-8e36-f0b607a0a8d0",
+  "id": "338ffa6e-1aaa-4915-98c2-35ceba63b576",
   "prevId": "a5e21c58-e894-4b6d-9269-699910f99f6d",
   "version": "7",
   "dialect": "postgresql",
@@ -2878,6 +2878,12 @@
           "type": "date",
           "primaryKey": false,
           "notNull": true
+        },
+        "done_on": {
+          "name": "done_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
         },
         "created_by": {
           "name": "created_by",

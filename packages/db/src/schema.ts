@@ -848,6 +848,7 @@ export const planItems = core.table(
     why: text("why"),
     metric: text("metric", { enum: GOAL_METRICS }),
     dueOn: date("due_on").notNull(),
+    doneOn: date("done_on"),
     createdBy: uuid("created_by")
       .notNull()
       .references(() => users.id),

@@ -1,7 +1,7 @@
 import type { AgencyProfile } from "@citeladder/db";
 import type { BadgeTone } from "@citeladder/ui";
 import { Document, Font, Image, Page, renderToBuffer, StyleSheet, Text, View } from "@react-pdf/renderer";
-import { formatLocalDate, type ReportWork } from "@citeladder/core";
+import { ABSENCE_WORDS, formatLocalDate, type Display, type ReportWork } from "@citeladder/core";
 import { join } from "node:path";
 import type { ReactNode } from "react";
 import { comparedWith, type ReportChannel, type ReportFigure, type ReportView } from "./reports";
@@ -116,8 +116,8 @@ function Figure({ figure, previousName }: Readonly<{ figure: ReportFigure; previ
   return (
     <View style={styles.figure} wrap={false}>
       <Text style={styles.muted}>{figure.label}</Text>
-      <Text style={styles.value}>{figure.value ?? "Not measured"}</Text>
-      {figure.change === null ? null : <Text>{sentence(comparedWith(figure.change, previousName))}</Text>}
+      <Text style={styles.value}>{figure.value ?? sentence(ABSENCE_WORDS.not_measured)}</Text>
+      {figure.change === null ? null : <Text>{sentence(comparedWith({ change: figure.change, previousName }))}</Text>}
       {figure.target === null ? null : (
         <Text>
           {`Goal: ${figure.target}`}
@@ -136,13 +136,17 @@ function sentence(text: string): string {
   return `${text.slice(0, 1).toUpperCase()}${text.slice(1)}`;
 }
 
+function shownText(value: Display): string {
+  return value.kind === "shown" ? value.text : sentence(ABSENCE_WORDS[value.reason]);
+}
+
 function ChannelRow({ channel }: Readonly<{ channel: ReportChannel }>) {
   return (
     <View style={styles.row} wrap={false}>
       <Text style={styles.name}>{channel.label}</Text>
-      <Text style={styles.number}>{channel.spend}</Text>
-      <Text style={styles.number}>{channel.revenue}</Text>
-      <Text style={styles.number}>{channel.cost}</Text>
+      <Text style={styles.number}>{shownText(channel.spend)}</Text>
+      <Text style={styles.number}>{shownText(channel.revenue)}</Text>
+      <Text style={styles.number}>{shownText(channel.cost)}</Text>
       <Text style={styles.number}>{channel.results}</Text>
       <View style={styles.track}>
         <View style={{ width: `${channel.share * 100}%`, height: 6, backgroundColor: COLORS.bar }} />

@@ -12,6 +12,8 @@ import type { Database } from "./connection.ts";
 import { viewCall, type InsightQuery } from "./insights.ts";
 import { actionEvents, actions, auditLog, clientReports, planItems, users } from "./schema.ts";
 
+const COMING_ACTION_STATUSES = OPEN_ACTION_STATUSES.filter((status) => status !== "measuring");
+
 export type ReportRow = {
   readonly month: string;
   readonly takenOn: string;
@@ -99,7 +101,7 @@ export type ReportEdit =
       readonly kind: "refresh";
       readonly snapshot: ReportSnapshot;
       readonly summary: string;
-      readonly summaryKept: boolean;
+      readonly seenSummary: string;
     }
   | { readonly kind: "remove" };
 
@@ -112,8 +114,10 @@ function valuesOf(edit: Exclude<ReportEdit, { kind: "remove" }>) {
 export async function changeClientReport(
   db: Database,
   input: ReportKey & { readonly actor: ReportActor; readonly edit: ReportEdit },
-): Promise<"saved" | "unknown"> {
+): Promise<"saved" | "unknown" | "changed"> {
   const { actor, edit } = input;
+  const target =
+    edit.kind === "refresh" ? and(keyOf(input), eq(clientReports.summary, edit.seenSummary)) : keyOf(input);
   return db.transaction(async (tx) => {
     const changed =
       edit.kind === "remove"
@@ -121,9 +125,9 @@ export async function changeClientReport(
         : await tx
             .update(clientReports)
             .set({ ...valuesOf(edit), changedBy: actor.id, updatedAt: sql`now()` })
-            .where(keyOf(input))
+            .where(target)
             .returning({ month: clientReports.month });
-    if (changed.length === 0) return "unknown";
+    if (changed.length === 0) return (await tx.$count(clientReports, keyOf(input))) > 0 ? "changed" : "unknown";
     await tx.insert(auditLog).values(auditEntry(input, actor, edit.kind));
     return "saved";
   });
@@ -172,18 +176,24 @@ async function finishedActions(db: Database, query: WorkQuery): Promise<Finished
 
 async function finishedPlanWork(db: Database, query: WorkQuery): Promise<FinishedWork[]> {
   const { from, to } = monthDays(query.month);
+  const finishedOn = sql<string>`coalesce(${planItems.doneOn}, ${planItems.dueOn})`;
   const rows = await db
-    .select({ id: planItems.id, title: planItems.title, on: planItems.dueOn, outcome: planItems.outcome })
+    .select({
+      id: planItems.id,
+      title: planItems.title,
+      on: sql<string>`${finishedOn}::text`,
+      outcome: planItems.outcome,
+    })
     .from(planItems)
     .where(
       and(
         eq(planItems.clientId, query.clientId),
         eq(planItems.status, "done"),
-        gte(planItems.dueOn, from),
-        lte(planItems.dueOn, to),
+        gte(finishedOn, from),
+        lte(finishedOn, to),
       ),
     )
-    .orderBy(asc(planItems.dueOn))
+    .orderBy(asc(finishedOn))
     .limit(LIMITS.reportItems);
   return rows.map((row) => ({
     id: row.id,
@@ -214,7 +224,7 @@ export async function plannedWork(db: Database, clientId: string): Promise<Plann
     .where(
       and(
         eq(planItems.clientId, clientId),
-        or(inArray(planItems.status, [...OPEN_PLAN_STATUSES]), inArray(actions.status, [...OPEN_ACTION_STATUSES])),
+        or(inArray(planItems.status, [...OPEN_PLAN_STATUSES]), inArray(actions.status, COMING_ACTION_STATUSES)),
       ),
     )
     .orderBy(asc(planItems.dueOn), asc(planItems.createdAt))

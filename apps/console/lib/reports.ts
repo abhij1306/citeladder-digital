@@ -1,5 +1,6 @@
 import {
   addMonths,
+  display,
   formatInrCell,
   formatInrCompact,
   formatLocalDate,
@@ -8,6 +9,8 @@ import {
   LIMITS,
   monthDays,
   sourceStopped,
+  type BusinessModel,
+  type Display,
   type GoalMetric,
   type GoalValues,
   type ReportSnapshot,
@@ -34,12 +37,47 @@ import { measuredText } from "./actions";
 import { formatGoal, goalCards, monthTitle, type GoalScope, type Verdict } from "./goals";
 import { CHANNEL_LOOK, formatCount } from "./insights";
 
-type ChannelFacts = Pick<ReportSnapshot, "counted" | "channels" | "uncredited">;
+type ChannelFacts = Pick<ReportSnapshot, "channels" | "uncredited">;
+
+const NO_CHANNELS: ChannelFacts = { channels: [], uncredited: { results: null, revenuePaise: null } };
+
+const COUNTED = {
+  ecommerce: { counted: "orders", results: "attributed_revenue", cost: "cost_per_order" },
+  lead_gen: { counted: "leads", results: "leads", cost: "cost_per_lead" },
+} as const satisfies Readonly<
+  Record<BusinessModel, { counted: ReportSnapshot["counted"]; results: GoalMetric; cost: GoalMetric }>
+>;
+
+type ChannelScope = {
+  readonly query: Omit<InsightQuery, "period">;
+  readonly month: string;
+  readonly model: BusinessModel;
+  readonly readings: GoalMonth;
+  readonly spendKnown: boolean;
+};
+
+async function channelFacts(
+  db: Database,
+  scope: ChannelScope,
+): Promise<ChannelFacts & Pick<ReportSnapshot, "channelsThrough">> {
+  const { query, month, model, readings, spendKnown } = scope;
+  const metric = COUNTED[model][spendKnown ? "cost" : "results"];
+  const to = readings.get(metric)?.coverage.through ?? null;
+  if (to === null) return { ...NO_CHANNELS, channelsThrough: null };
+  const dated = { ...query, period: { from: monthDays(month).from, to } };
+  const facts = await (model === "lead_gen" ? leadSources(db, dated) : orderChannels(db, dated));
+  return {
+    channelsThrough: to,
+    uncredited: facts.uncredited,
+    channels: facts.channels
+      .map((row) => (spendKnown ? row : { ...row, spendPaise: null }))
+      .filter((row) => row.results > 0 || (row.spendPaise !== null && row.spendPaise > 0)),
+  };
+}
 
 async function orderChannels(db: Database, query: InsightQuery): Promise<ChannelFacts> {
   const [rows, orders] = await Promise.all([channelSummary(db, query), orderCounts(db, query)]);
   return {
-    counted: "orders",
     channels: rows.map((row) => ({
       channel: row.channel,
       spendPaise: row.spendPaise,
@@ -56,7 +94,6 @@ async function orderChannels(db: Database, query: InsightQuery): Promise<Channel
 async function leadSources(db: Database, query: InsightQuery): Promise<ChannelFacts> {
   const rows = await leadChannels(db, query);
   return {
-    counted: "leads",
     channels: rows.flatMap((row) =>
       row.kind === "channel"
         ? [{ channel: row.source, spendPaise: row.spendPaise, results: row.leads, revenuePaise: row.revenuePaise }]
@@ -121,13 +158,14 @@ export async function takeSnapshot(
   const through = throughDay(readings);
   const whole = wholeMonth(readings);
   const comparable = whole && wholeMonth(before);
-  const query = {
-    clientId: scope.clientId,
-    timeZone: scope.timeZone,
-    period: { from: days.from, to: through ?? days.to },
-  };
   const [facts, finished, planned] = await Promise.all([
-    scope.businessModel === "lead_gen" ? leadSources(db, query) : orderChannels(db, query),
+    channelFacts(db, {
+      query: { clientId: scope.clientId, timeZone: scope.timeZone },
+      month,
+      model: scope.businessModel,
+      readings,
+      spendKnown: spans.spend !== null,
+    }),
     finishedWork(db, scope),
     plannedWork(db, scope.clientId),
   ]);
@@ -137,8 +175,8 @@ export async function takeSnapshot(
     takenOn: today,
     through,
     wholeMonth: whole,
+    counted: COUNTED[scope.businessModel].counted,
     ...facts,
-    channels: facts.channels.filter((row) => row.results > 0 || (row.spendPaise ?? 0) > 0),
     results: [...readings].map(([metric, { actual, coverage }]) => ({
       metric,
       actual,
@@ -165,10 +203,10 @@ export type ReportFigure = {
 export type ReportChannel = {
   readonly key: string;
   readonly label: string;
-  readonly spend: string;
+  readonly spend: Display;
   readonly results: string;
-  readonly revenue: string;
-  readonly cost: string;
+  readonly revenue: Display;
+  readonly cost: Display;
   readonly share: number;
 };
 
@@ -187,7 +225,7 @@ export type ReportView = {
 
 const SAME = "about the same";
 
-export function comparedWith(change: string, previousName: string): string {
+export function comparedWith({ change, previousName }: { change: string; previousName: string }): string {
   return change === SAME ? `${SAME} as in ${previousName}` : `${change} on ${previousName}`;
 }
 
@@ -231,6 +269,14 @@ function figuresOf(snapshot: ReportSnapshot): ReportFigure[] {
   });
 }
 
+const MONEY = { format: formatInrCell, whenNull: "not_measured" } as const;
+
+function costOf({ spendPaise, results }: ReportSnapshot["channels"][number]): Display {
+  if (spendPaise === null) return display(null, MONEY);
+  if (spendPaise === 0 || results === 0) return { kind: "absent", reason: "not_applicable" };
+  return display(Math.round(spendPaise / results), MONEY);
+}
+
 function channelsOf(snapshot: ReportSnapshot): ReportChannel[] {
   const most = Math.max(1, ...snapshot.channels.map((row) => row.results));
   return [...snapshot.channels]
@@ -238,15 +284,17 @@ function channelsOf(snapshot: ReportSnapshot): ReportChannel[] {
     .map((row) => ({
       key: row.channel,
       label: CHANNEL_LOOK[row.channel].label,
-      spend: row.spendPaise === null ? "Not tracked" : formatInrCell(row.spendPaise),
+      spend: display(row.spendPaise, MONEY),
       results: formatCount(row.results),
-      revenue: row.revenuePaise === null ? "Not known" : formatInrCell(row.revenuePaise),
-      cost:
-        row.spendPaise === null || row.spendPaise === 0 || row.results === 0
-          ? "–"
-          : formatInrCell(Math.round(row.spendPaise / row.results)),
+      revenue: display(row.revenuePaise, MONEY),
+      cost: costOf(row),
       share: row.results / most,
     }));
+}
+
+function shorterNote({ channelsThrough, through }: ReportSnapshot): string[] {
+  if (channelsThrough === null || channelsThrough === through) return [];
+  return [`This part covers days up to ${formatLocalDate(channelsThrough)}, the last day with all the data it needs.`];
 }
 
 function uncreditedNote({ counted, uncredited }: ReportSnapshot): string[] {
@@ -299,18 +347,27 @@ export function reportView(month: string, report: Pick<ClientReport, "snapshot" 
     figures: figuresOf(snapshot),
     counted: snapshot.counted === "orders" ? "Orders" : "Leads",
     channels: channelsOf(snapshot),
-    notes: uncreditedNote(snapshot),
+    notes: [...uncreditedNote(snapshot), ...shorterNote(snapshot)],
     missing: missingOf(snapshot),
     done: snapshot.done.filter(shown),
     next: snapshot.next.filter(shown),
   };
 }
 
-function goalSentence(figures: readonly ReportFigure[], whole: boolean): string[] {
+function reachedWord(judged: readonly ReportFigure[], snapshot: ReportSnapshot): string {
+  const keys = new Set(judged.map((figure) => figure.key));
+  const ended = snapshot.results
+    .filter((row) => keys.has(row.metric))
+    .map(({ coverage }) => coverage.elapsedDays === coverage.totalDays);
+  if (ended.every(Boolean)) return "met";
+  return ended.some(Boolean) ? "met or on track" : "on track";
+}
+
+function goalSentence(figures: readonly ReportFigure[], snapshot: ReportSnapshot): string[] {
   const judged = figures.filter(({ verdict }) => verdict !== null && verdict.tone !== "neutral");
   if (judged.length === 0) return [];
   const good = judged.filter((figure) => figure.verdict?.tone === "positive").length;
-  const words = whole ? "met" : "on track";
+  const words = reachedWord(judged, snapshot);
   if (good === judged.length)
     return [judged.length === 1 ? `The goal was ${words}.` : `All ${good} goals were ${words}.`];
   return [`${good} of ${judged.length} goals were ${words}.`];
@@ -320,7 +377,8 @@ export function draftSummary(month: string, snapshot: ReportSnapshot): string {
   const view = reportView(month, { snapshot, hidden: [] });
   const [first, ...rest] = view.figures.filter((figure) => figure.value !== null);
   if (first === undefined) return `No results could be measured for ${view.title}.`;
-  const lead = first.change === null ? "" : `, ${comparedWith(first.change, view.previousName)}`;
+  const lead =
+    first.change === null ? "" : `, ${comparedWith({ change: first.change, previousName: view.previousName })}`;
   const [best, second] = view.channels;
   return [
     `In ${view.covers}, ${first.label.toLowerCase()} came to ${first.value}${lead}.`,
@@ -328,7 +386,7 @@ export function draftSummary(month: string, snapshot: ReportSnapshot): string {
     ...(best === undefined || best.results === "0" || best.results === second?.results
       ? []
       : [`${best.label} brought the most ${view.counted.toLowerCase()} (${best.results}).`]),
-    ...goalSentence(view.figures, snapshot.wholeMonth),
+    ...goalSentence(view.figures, snapshot),
   ].join(" ");
 }
 
@@ -345,10 +403,10 @@ export async function refreshedReport(
   const snapshot = await takeSnapshot(db, scope);
   const untouched = report.summary === draftSummary(scope.month, report.snapshot);
   const summary = untouched ? draftSummary(scope.month, snapshot) : report.summary;
-  return { kind: "refresh", snapshot, summary, summaryKept: !untouched };
+  return { kind: "refresh", snapshot, summary, seenSummary: report.summary };
 }
 
-export function reportFileName(clientName: string, month: string): string {
+export function reportFileName({ clientName, month }: { clientName: string; month: string }): string {
   const name = clientName
     .normalize("NFKD")
     .replaceAll(/\p{M}/gu, "")

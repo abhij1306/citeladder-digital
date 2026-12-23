@@ -25,6 +25,7 @@ const snapshot: ReportSnapshot = {
   through: "2026-11-30",
   wholeMonth: true,
   counted: "orders",
+  channelsThrough: "2026-11-30",
   results: [],
   channels: [],
   uncredited: { results: 0, revenuePaise: 0 },
@@ -33,7 +34,8 @@ const snapshot: ReportSnapshot = {
   next: [],
 };
 
-function work(title: string, dueOn: string, status: "done" | "planned"): NewPlanItem {
+function work(title: string, dueOn: string, doneOn: string | null = null): NewPlanItem {
+  const status = doneOn === null ? "planned" : "done";
   return {
     kind: "work",
     title,
@@ -42,6 +44,7 @@ function work(title: string, dueOn: string, status: "done" | "planned"): NewPlan
     why: null,
     metric: null,
     dueOn,
+    doneOn,
   };
 }
 
@@ -108,7 +111,10 @@ describe.skipIf(adminUrl === undefined)("client reports", () => {
     expect(await clientReport(db, key)).toMatchObject({ summary: "Second", hidden, snapshot, changedBy: "R" });
 
     const later = { ...snapshot, takenOn: "2026-12-05" };
-    const refresh = { kind: "refresh", snapshot: later, summary: "Second", summaryKept: true } as const;
+    const refresh = { kind: "refresh", snapshot: later, summary: "Second", seenSummary: "Second" } as const;
+    const stale = { ...refresh, summary: "First", seenSummary: "First" };
+    expect(await changeClientReport(db, { ...key, actor, edit: stale })).toBe("changed");
+    expect(await changeClientReport(db, { ...key, month: "2026-01", actor, edit: stale })).toBe("unknown");
     expect(await changeClientReport(db, { ...key, actor, edit: refresh })).toBe("saved");
     expect(await clientReport(db, key)).toMatchObject({ hidden, takenOn: "2026-12-05" });
     expect(await clientReportRows(db, mine)).toMatchObject([{ month: "2026-11", takenOn: "2026-12-05" }]);
@@ -133,9 +139,11 @@ describe.skipIf(adminUrl === undefined)("client reports", () => {
     const inside = await executed("Applied on 1 Nov in India", { at: "2026-10-31T19:00:00Z", measured });
     await executed("Applied on 1 Dec in India", { at: "2026-11-30T19:00:00Z" });
     const add = (item: NewPlanItem) => addPlanItem(db, { clientId: mine, actor, item });
-    await add(work("Sale", "2026-11-20", "done"));
-    await add(work("Old sale", "2026-10-20", "done"));
-    await add(work("Photo shoot", "2026-12-20", "planned"));
+    await add(work("Sale", "2026-10-31", "2026-11-20"));
+    await add(work("Late sale", "2026-11-20", "2026-12-02"));
+    await add(work("Photo shoot", "2026-12-20"));
+
+    await add({ kind: "action", actionId: inside, why: null, metric: null, dueOn: "2026-12-10" });
 
     const finished = await finishedWork(db, { clientId: mine, timeZone: TZ, month: "2026-11" });
     expect(finished).toMatchObject([
