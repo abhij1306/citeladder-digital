@@ -101,3 +101,63 @@ export type PulledCompetitorAd = {
   readonly status: Exclude<CompetitorAdStatus, "unknown">;
   readonly copyText: string | null;
 };
+
+const FACEBOOK_HOST = /(?:^|\.)(?:facebook|fb)\.com$/;
+const INSTAGRAM_HOST = /(?:^|\.)instagram\.com$/;
+
+function urlFrom(text: string): URL | null {
+  const full = /^https?:\/\//i.test(text) ? text : `https://${text}`;
+  return URL.canParse(full) ? new URL(full) : null;
+}
+
+export function facebookPageIdFrom(text: string): string | null {
+  if (FB_PAGE_ID_PATTERN.test(text)) return text;
+  const url = urlFrom(text);
+  if (url === null || !FACEBOOK_HOST.test(url.hostname)) return null;
+  const id =
+    url.searchParams.get("view_all_page_id") ?? (url.pathname === "/profile.php" ? url.searchParams.get("id") : null);
+  return id !== null && FB_PAGE_ID_PATTERN.test(id) ? id : null;
+}
+
+export function instagramHandleFrom(text: string): string | null {
+  const url = text.includes("/") ? urlFrom(text) : null;
+  if (text.includes("/") && (url === null || !INSTAGRAM_HOST.test(url.hostname))) return null;
+  const path = url === null ? [text] : url.pathname.split("/").filter((part) => part !== "");
+  if (path.length !== 1) return null;
+  const handle = (path[0] ?? "").replace(/^@/, "").toLowerCase();
+  return IG_HANDLE_PATTERN.test(handle) ? handle : null;
+}
+
+function websiteFrom(text: string): string | null {
+  const parsed = httpUrl.safeParse(urlFrom(text)?.origin);
+  return parsed.success && new URL(parsed.data).hostname.includes(".") ? parsed.data : null;
+}
+
+function optionalText(read: (text: string) => string | null) {
+  return z
+    .string()
+    .trim()
+    .transform((text, context) => {
+      if (text === "") return null;
+      const value = read(text);
+      if (value === null) context.addIssue({ code: "custom", message: "not recognised" });
+      return value;
+    });
+}
+
+export const competitorProfileSchema = z
+  .object({
+    name: z.string().trim().min(1).max(LIMITS.competitorNameChars),
+    facebookPage: optionalText(facebookPageIdFrom),
+    instagram: optionalText(instagramHandleFrom),
+    website: optionalText(websiteFrom),
+  })
+  .strict()
+  .transform((input) => ({
+    name: input.name,
+    fbPageId: input.facebookPage,
+    igHandle: input.instagram,
+    website: input.website,
+  }));
+
+export type CompetitorProfile = z.output<typeof competitorProfileSchema>;
