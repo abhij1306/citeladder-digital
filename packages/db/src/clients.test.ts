@@ -1,4 +1,4 @@
-import { CHECK_KEYS } from "@citeladder/core";
+import { CHECKS_FOR } from "@citeladder/core";
 import { asc, eq, sql } from "drizzle-orm";
 import postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -82,7 +82,7 @@ describe.skipIf(adminUrl === undefined)("database core", () => {
       .from(checks)
       .where(eq(checks.clientId, slug("a")))
       .orderBy(asc(checks.checkKey));
-    expect(rows.map((row) => row.checkKey)).toEqual([...CHECK_KEYS].sort());
+    expect(rows.map((row) => row.checkKey)).toEqual([...CHECKS_FOR.ecommerce].sort());
     expect(rows.every((row) => row.enabled)).toBe(true);
     expect(rows.find((row) => row.checkKey === "budget_anomalies")).toMatchObject({
       budget: 30_000,
@@ -104,6 +104,7 @@ describe.skipIf(adminUrl === undefined)("database core", () => {
       "budget_anomalies",
       "competitor_ads",
       "creative_fatigue",
+      "lead_truth",
       "paid_vs_ai_answers",
     ]);
     expect(await activeClientById(database.db, slug("g"))).toMatchObject({ businessModel: "lead_gen" });

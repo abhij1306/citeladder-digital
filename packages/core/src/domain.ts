@@ -116,6 +116,7 @@ export const CHECK_KEYS = [
   "competitor_ads",
   "marketplace_ads",
   "stock_cover",
+  "lead_truth",
 ] as const;
 export type CheckKey = (typeof CHECK_KEYS)[number];
 

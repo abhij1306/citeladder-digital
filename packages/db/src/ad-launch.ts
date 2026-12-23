@@ -1,9 +1,16 @@
-import { LIMITS, preScoreSchema, type AdAssetKind, type CheckKey, type Proposal } from "@citeladder/core";
+import {
+  LIMITS,
+  preScoreSchema,
+  type AdAssetKind,
+  type BusinessModel,
+  type CheckKey,
+  type Proposal,
+} from "@citeladder/core";
 import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { Database } from "./connection.ts";
 import type { Actor, DraftScope } from "./ad-drafts.ts";
 import { creatorRightsProblem } from "./creator-ads.ts";
-import { actionEvents, actions, adAssets, adDraftItems, adDrafts, auditLog } from "./schema.ts";
+import { actionEvents, actions, adAssets, adDraftItems, adDrafts, auditLog, clients } from "./schema.ts";
 
 export const LAUNCH_FALLBACK_CHECK: CheckKey = "creative_fatigue";
 
@@ -28,6 +35,20 @@ async function briefCheck(tx: Tx, input: { readonly clientId: string; readonly b
     .from(actions)
     .where(and(eq(actions.clientId, input.clientId), eq(actions.id, input.briefActionId)));
   return brief?.checkKey ?? LAUNCH_FALLBACK_CHECK;
+}
+
+const LAUNCH_RESULT: Readonly<Record<BusinessModel, { readonly metric: string; readonly query_id: string }>> = {
+  ecommerce: { metric: "matched_revenue", query_id: "matched_rev_by_campaign" },
+  lead_gen: { metric: "cost_per_lead_paise", query_id: "campaign_cost_per_lead" },
+};
+
+async function launchResult(tx: Tx, clientId: string) {
+  const [client] = await tx
+    .select({ businessModel: clients.businessModel })
+    .from(clients)
+    .where(eq(clients.id, clientId));
+  if (client === undefined) throw new Error(`client ${clientId} not found`);
+  return LAUNCH_RESULT[client.businessModel];
 }
 
 function adsWord(count: number): string {
@@ -188,8 +209,7 @@ export function submitAdDraft(db: Database, input: DraftScope & { readonly actor
         proposal,
         measurement: {
           window_days: LIMITS.adLaunchMeasureDays,
-          metric: "matched_revenue",
-          query_id: "matched_rev_by_campaign",
+          ...(await launchResult(tx, input.clientId)),
           params: { campaigns },
         },
         fingerprint: `launch_ads:${draft.id}`,

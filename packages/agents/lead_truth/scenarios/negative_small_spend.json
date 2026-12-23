@@ -1,0 +1,61 @@
+{
+  "kind": "negative",
+  "description": "A small Meta campaign pays more than twice as much per qualified lead as a Google campaign, but a fifth of its monthly spend is under ₹1,000",
+  "as_of": "2026-12-01",
+  "fixture": [
+    "insert into campaigns (platform, campaign_id, name, status, daily_budget_paise) values ('meta', '120000001002', 'Wardrobe landing page', 'live', 15000), ('google', '5000001001', 'Search: modular kitchen', 'live', 5000)",
+    "insert into ad_daily (platform, campaign_id, ad_id, date, spend_paise, impressions, clicks, platform_orders, platform_revenue_paise, platform_leads) select 'meta', '120000001002', '120000001002-ad', date '2026-10-19' + g, 14000, 600, 9, 0, 0, case when g <= 9 then 1 else 0 end from generate_series(1, 28) g",
+    "insert into ad_daily (platform, campaign_id, ad_id, date, spend_paise, impressions, clicks, platform_orders, platform_revenue_paise) select 'google', '5000001001', '5000001001-ad', date '2026-10-19' + g, 5000, 200, 6, case when g <= 9 then 1 else 0 end, 0 from generate_series(1, 28) g",
+    "insert into leads (record_source, lead_ref, created_at, stage, qualified) select 'csv', 'b-' || g, timestamptz '2026-10-20 06:00:00+00' + ((g - 1) % 28) * interval '1 day', case when g <= 5 then 'qualified' else 'contacted' end, g <= 5 from generate_series(1, 8) g",
+    "insert into lead_attribution (record_source, lead_ref, method, channel, platform, campaign_id, origin) select record_source, lead_ref, 'campaign_id', 'meta_ads', 'meta', '120000001002', 'other' from leads where lead_ref like 'b-%'",
+    "insert into leads (record_source, lead_ref, created_at, stage, qualified) select 'csv', 'g-' || g, timestamptz '2026-10-20 06:00:00+00' + ((g - 1) % 28) * interval '1 day', case when g <= 5 then 'qualified' else 'contacted' end, g <= 5 from generate_series(1, 8) g",
+    "insert into lead_attribution (record_source, lead_ref, method, channel, platform, campaign_id, origin) select record_source, lead_ref, 'campaign_id', 'google_ads', 'google', '5000001001', 'other' from leads where lead_ref like 'g-%'"
+  ],
+  "calls": [
+    {
+      "server": "actions",
+      "tool": "actions.list_open",
+      "arguments": {
+        "check": "lead_truth"
+      },
+      "expect": {
+        "count": 0
+      }
+    },
+    {
+      "server": "warehouse",
+      "tool": "sql.query",
+      "arguments": {
+        "sql": "select platform || ':' || campaign_id as campaign, name, status, spend_paise, round(claimed_leads) as claimed_leads, leads, qualified, round(100 * (claimed_leads::numeric / nullif(leads, 0) - 1)) as claim_excess_pct, coalesce(claimed_leads >= 20 and claimed_leads * 100 >= leads * (100 + 25), false) as missing_leads, cost_per_lead_paise, cost_per_qualified_lead_paise, (select leads from v_lead_kpis(date '2026-12-01' - 14 - 28, date '2026-12-01' - 14, 'Asia/Kolkata')) as all_recorded_leads from v_lead_campaigns(date '2026-12-01' - 14 - 28, date '2026-12-01' - 14, 'Asia/Kolkata') where platform in ('meta', 'google') and spend_paise > 0 order by spend_paise desc"
+      },
+      "expect": {
+        "row_count": 2,
+        "rows": [
+          {
+            "campaign": "meta:120000001002",
+            "missing_leads": false,
+            "qualified": "5",
+            "cost_per_qualified_lead_paise": "78400"
+          },
+          {
+            "campaign": "google:5000001001",
+            "missing_leads": false,
+            "qualified": "5",
+            "cost_per_qualified_lead_paise": "28000"
+          }
+        ]
+      }
+    },
+    {
+      "server": "google_ads",
+      "tool": "google_ads.impression_share",
+      "arguments": {
+        "start_date": "2026-11-17",
+        "end_date": "2026-11-30",
+        "campaign_id": "5000001001"
+      }
+    }
+  ],
+  "actions": [],
+  "expected_fingerprints": []
+}
