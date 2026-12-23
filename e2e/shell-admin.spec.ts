@@ -87,6 +87,35 @@ test.describe("shell, dev sign-in and admin", () => {
     await page.screenshot({ path: `${shots}/admin-light.png` });
   });
 
+  test("saves, replaces and removes a service key without ever showing it", async ({ page }) => {
+    const value = `e2e-${Date.now()}-service-key`;
+    await signIn(page);
+    await page.goto("/admin");
+    await page.getByRole("tab", { name: "Service keys" }).click();
+    const row = page.getByRole("row").filter({ hasText: "SearchApi" });
+    await expect(row).toContainText("Not set");
+    await row.getByRole("button", { name: "Add key" }).click();
+    const add = page.getByRole("dialog", { name: "Add the SearchApi key" });
+    await add.getByLabel("API key").fill("short");
+    await add.getByRole("button", { name: "Save key" }).click();
+    await expect(add.getByText("Paste the API key: at least 8 characters, without spaces.")).toBeVisible();
+    await expectNoAxeViolations(page);
+    await add.getByLabel("API key").fill(value);
+    await add.getByRole("button", { name: "Save key" }).click();
+    await expect(row).toContainText(/Set on \d+ \w+/);
+    await expect(row.getByRole("button", { name: "Replace key" })).toBeVisible();
+    await page.screenshot({ path: `${shots}/admin-keys-light.png` });
+    await page.reload();
+    expect(await page.content()).not.toContain(value);
+    await page.getByRole("tab", { name: "Audit log" }).click();
+    await expect(page.getByRole("row").filter({ hasText: "secret:SEARCHAPI_API_KEY" }).first()).toBeVisible();
+    await page.getByRole("tab", { name: "Service keys" }).click();
+    await row.getByRole("button", { name: "More for SearchApi" }).click();
+    await page.getByRole("menuitem", { name: "Remove key" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Remove key" }).click();
+    await expect(row).toContainText("Not set");
+  });
+
   test("switches client from the sidebar with the keyboard and remembers the last one", async ({ page }) => {
     await signIn(page);
     await page.goto(`/c/${demo.id}`);

@@ -21,7 +21,7 @@ import {
 } from "./source.ts";
 
 export const SEARCHAPI_OFF = "SearchApi is turned off: SEARCHAPI_ENABLED is false";
-export const NO_SEARCHAPI_KEY = "SearchApi is off: set SEARCHAPI_API_KEY";
+export const NO_SEARCHAPI_KEY = "SearchApi is off: add its key under Admin, Service keys";
 export const SEARCHAPI_BASE = "https://www.searchapi.io";
 export const DEFAULT_COUNTRY = "IN";
 

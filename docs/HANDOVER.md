@@ -64,7 +64,7 @@ Do these in order. The details for each step are in `operator-guide.md`.
    | `META_ACCESS_TOKEN_<SLUG>`, `META_AD_ACCOUNT_<SLUG>`, `META_PAGE_ID_<SLUG>` (not needed for an account connected in the Console) | Approved Meta Actions (budget, pause, retire) and `launch_ads`. A launch is refused without the page id | unset: Meta writes refused |
    | `META_GRAPH_BASE_URL` | Meta writes and the Ad Library. Set it to `https://graph.facebook.com/v27.0` | unset: Meta writes and the Ad Library are off |
    | `META_AD_LIBRARY_TOKEN`, `META_AD_LIBRARY_COUNTRIES` | Competitor ads from the Meta Ad Library. The token comes from an identity-verified Meta app | off |
-   | `SEARCHAPI_API_KEY`, `SEARCHAPI_COUNTRY`, `SEARCHAPI_ENABLED` | Competitor ads that run in one country, such as India, from SearchApi (paid). Replaces the Meta Ad Library feed while set. Read the terms note in the operator guide first | off, country `IN` |
+   | `SEARCHAPI_API_KEY` (or Admin, Service keys in the Console), `SEARCHAPI_COUNTRY`, `SEARCHAPI_ENABLED` | Competitor ads that run in one country, such as India, from SearchApi (paid). Replaces the Meta Ad Library feed while set. Read the terms note in the operator guide first | off, country `IN` |
    | `N8N_FLOW_SETTINGS_<SLUG>`, `N8N_FLOW_CREDENTIALS_<SLUG>` | Approved `create_flow` Actions (JSON: the n8n flow settings, and the n8n credential ids for shopify, chatwoot, listmonk and meta) | unset: refused |
    | `INR_PER_USD` | Turns skill-run cost into paise for the per-client daily skill cap | 90 |
    | `ASSET_S3_ACCESS_KEY_ID`, `ASSET_S3_SECRET_ACCESS_KEY` | Competitor-ad and ad-draft assets in the backup bucket under `<BACKUP_S3_PREFIX>-assets/`, with a key scoped to that prefix | local volume `competitor-assets` |

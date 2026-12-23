@@ -4,7 +4,9 @@ import {
   DEFAULT_TIMEZONE,
   LIMITS,
   newClientSchema,
+  newServiceKeySchema,
   newUserSchema,
+  type ServiceKey,
   type UserChange,
   type UserRole,
 } from "@citeladder/core";
@@ -95,6 +97,51 @@ export function InviteUserDialog() {
             { value: "admin", label: "Admin" },
           ],
           invalid: "Choose a role.",
+        },
+      ]}
+    />
+  );
+}
+
+export function ServiceKeyDialog({
+  service,
+  name,
+  help,
+  stored,
+}: Readonly<{ service: ServiceKey; name: string; help: string; stored: boolean }>) {
+  return (
+    <FormDialog
+      trigger={stored ? "Replace key" : "Add key"}
+      quiet
+      title={stored ? `Replace the ${name} key` : `Add the ${name} key`}
+      submit="Save key"
+      url={`/api/admin/keys/${service}`}
+      schema={newServiceKeySchema}
+      fields={[
+        {
+          kind: "text",
+          name: "key",
+          label: "API key",
+          type: "password",
+          help: `${help} Saved encrypted and never shown again.`,
+          invalid: "Paste the API key: at least 8 characters, without spaces.",
+        },
+      ]}
+    />
+  );
+}
+
+export function ServiceKeyMenu({ service, name }: Readonly<{ service: ServiceKey; name: string }>) {
+  return (
+    <RowMenu
+      label={`More for ${name}`}
+      choices={[
+        {
+          verb: "Remove key",
+          title: `Remove the ${name} key?`,
+          body: "New data from this service stops for every client. Data that has already loaded stays.",
+          url: `/api/admin/keys/${service}`,
+          change: { stored: false },
         },
       ]}
     />

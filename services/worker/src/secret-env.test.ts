@@ -1,5 +1,5 @@
 import { createLogger } from "@citeladder/core";
-import { putSecret, secretBox } from "@citeladder/db";
+import { deleteSecret, loadServiceKeys, putSecret, secretBox, serviceKeyDates } from "@citeladder/db";
 import { createTestDatabase, testDatabaseUrl, type TestDatabase } from "@citeladder/db/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { importLines, withStoredSecrets } from "./secret-env.ts";
@@ -70,5 +70,19 @@ describe.skipIf(adminUrl === undefined)("stored secrets in the worker environmen
       logger,
     });
     expect(rotated["META_ACCESS_TOKEN_DEMO"]).toBe("env-token");
+  });
+
+  it("reads a service key when it is needed, so saving or removing one needs no restart", async () => {
+    const { db } = database;
+    const box = secretBox(KEY);
+    const name = "SEARCHAPI_API_KEY";
+    expect(await loadServiceKeys(db, box)).toEqual({});
+    await putSecret(db, { box, name, value: "searchapi-key", actor: "admin@example.com", overwrite: "any" });
+    expect(await loadServiceKeys(db, box)).toEqual({ [name]: "searchapi-key" });
+    expect((await serviceKeyDates(db)).get(name)).toBeInstanceOf(Date);
+    const started = await withStoredSecrets(db, { env: { APP_ENCRYPTION_KEY: KEY }, logger });
+    expect(started[name]).toBeUndefined();
+    await deleteSecret(db, { name, actor: "admin@example.com" });
+    expect(await loadServiceKeys(db, box)).toEqual({});
   });
 });

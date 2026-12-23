@@ -147,7 +147,7 @@ function demoWriters(mocksOrigin: string): WriterSources {
   return {
     connectionProbe: NO_PROBE,
     citeladder: http === null ? null : ({ projectId, week }) => visibilityRun({ http, projectId }, week),
-    competitorPulls: [],
+    competitorPulls: () => Promise.resolve([]),
     saveCompetitorImage: () => Promise.reject(new Error("no image store")),
     amazonSp: () => null,
   };

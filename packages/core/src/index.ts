@@ -21,5 +21,6 @@ export * from "./log.ts";
 export * from "./money.ts";
 export * from "./platform-tools.ts";
 export * from "./queue.ts";
+export * from "./service-keys.ts";
 export * from "./skills.ts";
 export * from "./time.ts";

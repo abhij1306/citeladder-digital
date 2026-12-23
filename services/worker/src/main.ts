@@ -82,6 +82,7 @@ const workers = createWorkers(
     }),
     writers: writerSourcesFromEnv(engineEnv, {
       db: connection.db,
+      box: boxFromEnv(process.env),
       settings: { fetch, logger, now: () => new Date() },
       contactKeySecret: config.contactKeySecret,
       fixtureClient: seededOnlyFor(config.ingestMode),

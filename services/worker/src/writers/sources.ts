@@ -3,7 +3,7 @@ import { assetStoreFromEnv } from "@citeladder/adapters/asset-store";
 import { citeladderHttpFromEnv, visibilityRun } from "@citeladder/adapters/citeladder";
 import { competitorAdSourcesFromEnv } from "@citeladder/adapters/competitor-ads";
 import type { EngineHttp } from "@citeladder/adapters/kit";
-import type { Database } from "@citeladder/db";
+import { loadServiceKeys, withServiceKeys, type Database, type SecretBox } from "@citeladder/db";
 import type { EngineSettings } from "../engine-sources.ts";
 import type { WriterSources } from "../jobs.ts";
 import { connectionProbeFromEnv } from "./connection-probes.ts";
@@ -43,6 +43,7 @@ export function writerSourcesFromEnv(
   env: NodeJS.ProcessEnv,
   deps: {
     readonly db: Database;
+    readonly box: SecretBox | null;
     readonly settings: EngineSettings;
     readonly contactKeySecret: string;
     readonly fixtureClient: (clientId: string) => boolean;
@@ -51,7 +52,10 @@ export function writerSourcesFromEnv(
   return {
     connectionProbe: skippingFixtures(connectionProbeFromEnv(env, deps), deps.fixtureClient),
     citeladder: citeladderReader(env, deps.settings),
-    competitorPulls: competitorAdSourcesFromEnv(env, deps.settings).pulls,
+    competitorPulls: async () => {
+      const keys = deps.box === null ? {} : await loadServiceKeys(deps.db, deps.box);
+      return competitorAdSourcesFromEnv(withServiceKeys(env, keys), deps.settings).pulls;
+    },
     saveCompetitorImage: competitorImageSaver({
       store: assetStoreFromEnv(env, deps.settings.fetch),
       fetch: deps.settings.fetch,
