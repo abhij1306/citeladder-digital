@@ -362,6 +362,21 @@ export const cleanMigrations = core.table(
   (t) => [primaryKey({ name: "clean_migrations_pk", columns: [t.clientId, t.tag] })],
 );
 
+export const rawReads = core.table(
+  "raw_reads",
+  {
+    clientId: text("client_id")
+      .notNull()
+      .references(() => clients.id),
+    stream: text("stream").notNull(),
+    readToAt: timestamp("read_to_at", { withTimezone: true, mode: "string" }).notNull(),
+    readToId: text("read_to_id").notNull(),
+    rowsRead: bigint("rows_read", { mode: "number" }).notNull(),
+    readFromStartAt: timestamp("read_from_start_at", { withTimezone: true }).notNull(),
+  },
+  (t) => [primaryKey({ name: "raw_reads_pk", columns: [t.clientId, t.stream] })],
+);
+
 export const SECRET_NAME_PATTERN = /^[A-Z][A-Z0-9_]*$/;
 export const SEALED_PREFIX = "v1.";
 

@@ -61,6 +61,8 @@ Clean tables are Drizzle definitions in `packages/db/src/clean-schema.ts`, gener
 
 `services/worker` runs the schedules below per client (queues `ingest` and `pipeline`, `GET /health` on `HEALTH_PORT`); `refresh` fills the clean tables from the raw streams, `match_orders` writes `order_attribution` with the rules below, `pull_engines` pulls the engines through their adapters. `ad_daily` has a nullable `reach` (Meta).
 
+`core.raw_reads` (migration 0014; client_id, stream, read_to_at, read_to_id, rows_read, read_from_start_at) marks how far `refresh` has read each raw stream. A stream with no new rows is skipped and appended rows are read on their own; when a lookup stream (inventory costs, campaigns, ads, creatives) changes, the records that use it are read again. A mark is saved only after its rows are written. A stream is read from the start when the number of rows up to the mark no longer matches `rows_read` (late, replaced or deleted rows) and once every 24 hours. To force that for a client, for example after a change to how records are mapped, run `delete from core.raw_reads where client_id = '<client>'`; the next refresh reads everything.
+
 ### Skills, competitor ads and ad drafts (core)
 
 `core.skills` (skill_key, title, description, inputs_schema, enabled, token_budget, version) mirrors the installed skill folders. `core.skill_runs` (id, client_id, skill_key, inputs, started_by, status `queued`|`running`|`ok`|`failed`|`budget_stopped`, started_at, finished_at, tokens_in, tokens_out, cost_usd_micros, report jsonb, report_md, error); `clients.skill_daily_cap_paise` (default ₹1,500). `actions.skill_run_id` (nullable, composite FK with `client_id`) says a skill raised the Action.

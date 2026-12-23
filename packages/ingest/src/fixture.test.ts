@@ -5,7 +5,7 @@ import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createFixtureIngestor } from "./fixture.ts";
 import type { Ingestor } from "./ingestor.ts";
-import { countRaw, eachRawBatch, RAW_BATCH, replaceRawStream } from "./raw.ts";
+import { countRaw, eachRawBatch, RAW_BATCH, RAW_START, rawChange, replaceRawStream, type RawMark } from "./raw.ts";
 
 const adminUrl = testDatabaseUrl();
 const EXPECTED_RAW_ROWS = {
@@ -54,8 +54,7 @@ describe.skipIf(adminUrl === undefined)("fixture ingestor", () => {
   async function storedCounts(clientId: string) {
     const counts = await Promise.all(
       Object.keys(EXPECTED_RAW_ROWS).map(async (table) => {
-        const read = await countRaw(database.db, clientId, streamOf(table));
-        return [table, read.kind === "read" ? read.rows : read.kind] as const;
+        return [table, (await countRaw(database.db, clientId, streamOf(table))) ?? "missing"] as const;
       }),
     );
     return Object.fromEntries(counts);
@@ -86,13 +85,13 @@ describe.skipIf(adminUrl === undefined)("fixture ingestor", () => {
     const seen: unknown[] = [];
     const total = await eachRawBatch(
       database.db,
-      { slug: demo, name: { source: "shopify", stream: "orders" } },
+      { slug: demo, name: { source: "shopify", stream: "orders" }, from: RAW_START },
       (rows) => {
         seen.push(rows.length);
         return Promise.resolve();
       },
     );
-    expect(total).toEqual({ kind: "read", rows: EXPECTED_RAW_ROWS.shopify_raw__stream_orders });
+    expect(total).toMatchObject({ kind: "read", rows: EXPECTED_RAW_ROWS.shopify_raw__stream_orders });
     expect(seen).toEqual([RAW_BATCH, RAW_BATCH, RAW_BATCH, 468]);
 
     const [insight] = await database.db.execute(sql`
@@ -117,12 +116,45 @@ describe.skipIf(adminUrl === undefined)("fixture ingestor", () => {
       select md5(n::text), '2026-12-01T00:00:00Z'::timestamptz + (n / 2) * interval '1 microsecond', to_jsonb(n / 2)
       from generate_series(1, ${rows}::int) as n`);
     const seen: number[] = [];
-    const read = await eachRawBatch(database.db, { slug: other, name }, (batch) => {
+    const read = await eachRawBatch(database.db, { slug: other, name, from: RAW_START }, (batch) => {
       seen.push(...batch.map((row) => Number(row.data)));
       return Promise.resolve();
     });
-    expect(read).toEqual({ kind: "read", rows });
+    expect(read).toMatchObject({ kind: "read", rows, mark: { rows } });
     expect(seen).toEqual(Array.from({ length: rows }, (_, at) => Math.floor((at + 1) / 2)));
+  });
+
+  it("resumes after a mark and tells appended rows from late, removed and missing ones", async () => {
+    const name = { source: "shopify", stream: "marks" };
+    const stream = { slug: other, name };
+    expect(await rawChange(database.db, stream, RAW_START)).toBe("missing");
+    await replaceRawStream(database.db, { ...stream, extractedAt: new Date("2026-12-01T00:00:00Z") }, []);
+    const table = sql`${sql.identifier(`raw_${other}`)}.shopify_raw__stream_marks`;
+    const add = (id: string, at: string) =>
+      database.db.execute(
+        sql`insert into ${table} (_airbyte_raw_id, _airbyte_extracted_at, _airbyte_data) values (${id}, ${at}, '{}')`,
+      );
+    const readAfter = async (from: RawMark) => {
+      const ids: string[] = [];
+      const read = await eachRawBatch(database.db, { ...stream, from }, (batch) => {
+        ids.push(...batch.map((row) => row.id));
+        return Promise.resolve();
+      });
+      return { ids, mark: read.kind === "read" ? read.mark : RAW_START };
+    };
+
+    expect(await rawChange(database.db, stream, RAW_START)).toBe("none");
+    await add("b", "2026-12-01T00:00:00.000002Z");
+    const first = await readAfter(RAW_START);
+    expect(await rawChange(database.db, stream, first.mark)).toBe("none");
+    await add("c", "2026-12-01T00:00:00.000002Z");
+    expect(await rawChange(database.db, stream, first.mark)).toBe("appended");
+    const second = await readAfter(first.mark);
+    expect(second).toMatchObject({ ids: ["c"], mark: { id: "c", rows: 2 } });
+    await add("a", "2026-12-01T00:00:00.000001Z");
+    expect(await rawChange(database.db, stream, second.mark)).toBe("rewritten");
+    await database.db.execute(sql`delete from ${table} where _airbyte_raw_id <> 'c'`);
+    expect(await rawChange(database.db, stream, second.mark)).toBe("rewritten");
   });
 
   it("keeps clients apart and skips clients without a fixture", async () => {
