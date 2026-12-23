@@ -31,6 +31,14 @@ function ciRuns(): string[][] {
 }
 
 describe("the e2e jobs in ci.yml", () => {
+  it("run every unsharded command in one matrix job only", () => {
+    const workflow = readFileSync(join(root, ".github/workflows/ci.yml"), "utf8");
+    const steps = workflow.split(/^ {6}- /m).filter((step) => step.includes("exec playwright test"));
+    const unsharded = steps.filter((step) => !step.includes(SHARD));
+    expect(unsharded.length).toBeGreaterThan(0);
+    expect(unsharded.filter((step) => !/^ {8}if: \$\{\{ matrix\.shard == \d+ \}\}$/m.test(step))).toEqual([]);
+  });
+
   it(
     "run every Playwright test exactly once",
     () => {

@@ -21,7 +21,9 @@ function sealGeneratorSecrets(): void {
 
 export default function seedDemo(): (() => void) | undefined {
   if (!process.env["DATABASE_URL"]) return undefined;
-  execFileSync("pnpm", ["--filter", "@citeladder/worker", "db:seed"], { stdio: "ignore", timeout: 180_000 });
+  if (process.env["E2E_SEEDED"] !== "1") {
+    execFileSync("pnpm", ["--filter", "@citeladder/worker", "db:seed"], { stdio: "ignore", timeout: 180_000 });
+  }
   if (!process.env["REDIS_URL"]) return undefined;
   sealGeneratorSecrets();
   const children = [

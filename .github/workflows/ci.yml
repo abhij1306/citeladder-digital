@@ -113,6 +113,7 @@ jobs:
         shard: [1, 2, 3]
     env:
       CONSOLE_BASE_URL: http://localhost:3000
+      E2E_SEEDED: "1"
       NEXT_TELEMETRY_DISABLED: "1"
     services:
       postgres:
