@@ -107,7 +107,7 @@ function PagesCard({ view, pageCount }: Readonly<{ view: ConversionView; pageCou
   const meta = pageCount > view.pages.length ? `${view.pages.length} most visited of ${pageCount}` : undefined;
   return (
     <Card aria-labelledby="landing-pages">
-      <CardHeader titleId="landing-pages" title="Landing pages" meta={meta} />
+      <CardHeader titleId="landing-pages" title="By landing page" meta={meta} />
       <CardFlush>
         <Table minWidth={720} label="Conversion by landing page">
           <TableHeader>

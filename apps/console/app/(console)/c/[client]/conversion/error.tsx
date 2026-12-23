@@ -3,5 +3,5 @@
 import { PageError, type PageErrorProps } from "../../../../page-error";
 
 export default function ConversionError(props: Readonly<PageErrorProps>) {
-  return <PageError {...props} title="Conversion" what="Conversion data did not load." />;
+  return <PageError {...props} title="Landing pages" what="Landing page data did not load." />;
 }

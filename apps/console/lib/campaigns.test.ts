@@ -1,14 +1,7 @@
 import type { CalendarEntry, CampaignSummary } from "@citeladder/db";
 import { describe, expect, it } from "vitest";
-import {
-  calendarDays,
-  campaignViews,
-  monthWindow,
-  rangeLabel,
-  statusLook,
-  weekWindow,
-  type EngineLinks,
-} from "./campaigns";
+import { calendarDays, campaignViews, statusLook, weekWindow, type EngineLinks } from "./campaigns";
+import { rangeLabel } from "./date-labels";
 
 const TZ = "Asia/Kolkata";
 const NO_ENGINES: EngineLinks = { listmonk: null, listmonkWrites: false, postiz: null };
@@ -143,12 +136,8 @@ describe("week calendar", () => {
 });
 
 describe("periods", () => {
-  it("defaults to this week and the last complete month, and ignores malformed parameters", () => {
+  it("defaults to this week and ignores a malformed parameter", () => {
     const scope = { today: "2026-12-04", timeZone: TZ };
     expect(weekWindow("not-a-date", scope).range.from).toBe("2026-11-30");
-    expect(monthWindow(undefined, scope)).toMatchObject({ range: { from: "2026-11-01", to: "2026-11-30" } });
-    expect(monthWindow(undefined, scope).label).toBe("1–30 Nov 2026");
-    expect(monthWindow("2026-10", scope).label).toBe("1–31 Oct 2026");
-    expect(monthWindow("2026-13", { today: "2027-01-10", timeZone: TZ }).label).toBe("1–31 Dec 2026");
   });
 });

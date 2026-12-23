@@ -11,7 +11,7 @@ import {
   type Display,
 } from "@citeladder/core";
 import type { CompetitorAdCard, CompetitorAdsBoard, CompetitorBriefAction } from "@citeladder/db";
-import { rangeLabel } from "./campaigns";
+import { rangeLabel } from "./date-labels";
 import { ANGLE_LABELS } from "./competitor-labels";
 
 const DAY_MS = 86_400_000;

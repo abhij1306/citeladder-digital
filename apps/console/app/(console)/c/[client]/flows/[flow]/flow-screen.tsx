@@ -25,8 +25,10 @@ import { ExternalLink } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { flushSync } from "react-dom";
+import { PeriodFilter } from "@/components/period-filter";
 import { inputValue, paramError, paramSchema, type ParamSpec } from "@/lib/flow-params";
-import { entered, flowResults, type StepView } from "@/lib/flows";
+import { entered, flowPath, flowResults, type StepView } from "@/lib/flows";
+import type { InsightWindow } from "@/lib/insights";
 import {
   awaitsWorker,
   freshKey,
@@ -47,7 +49,7 @@ export type FlowScreenProps = {
     readonly canvas: string | null;
   };
   readonly steps: readonly StepView[];
-  readonly periodLabel: string;
+  readonly period: { readonly window: InsightWindow; readonly today: string };
 };
 
 type Errors = Readonly<Record<string, string>>;
@@ -151,7 +153,7 @@ function editsOf(steps: readonly StepView[]): Map<string, { spec: ParamSpec; ste
   return new Map(steps.flatMap((view) => view.edits.map((spec) => [spec.key, { spec, step: view.id }] as const)));
 }
 
-export function FlowScreen({ client, flow, steps, periodLabel }: Readonly<FlowScreenProps>) {
+export function FlowScreen({ client, flow, steps, period }: Readonly<FlowScreenProps>) {
   const router = useRouter();
   const [selected, setSelected] = useState(() => firstSelected(steps));
   const [errors, setErrors] = useState<Errors>({});
@@ -226,10 +228,14 @@ export function FlowScreen({ client, flow, steps, periodLabel }: Readonly<FlowSc
       header={
         <PageHeader
           title={flow.name}
-          crumbs={[{ label: client.name }, { label: "Flows", href: `/c/${client.id}/flows` }]}
+          crumbs={[
+            { label: client.name },
+            { label: "Flows", href: `/c/${client.id}/flows?period=${period.window.param}` },
+          ]}
           meta={flow.active ? <Badge tone="positive">Live</Badge> : <Badge tone="neutral">Paused</Badge>}
           actions={
             <>
+              <PeriodFilter path={flowPath(client.id, flow.ref)} window={period.window} today={period.today} />
               <Button disabled={busy} onClick={() => send({ kind: "active", active: !flow.active })}>
                 {flow.active ? "Pause" : "Turn on"}
               </Button>
@@ -260,14 +266,14 @@ export function FlowScreen({ client, flow, steps, periodLabel }: Readonly<FlowSc
       )}
       <div className="grid min-w-0 grid-cols-1 items-start gap-4 min-[1280px]:grid-cols-3">
         <Card aria-labelledby="steps-title" className="min-[1280px]:col-span-2">
-          <CardHeader titleId="steps-title" title="Steps" meta={periodLabel} />
+          <CardHeader titleId="steps-title" title="Steps" meta={period.window.label} />
           <CardBody>
             <StepList steps={steps} selected={selected} onSelect={setSelected} />
           </CardBody>
         </Card>
         <div className="flex min-w-0 flex-col gap-4">
           <Card aria-labelledby="results-title">
-            <CardHeader titleId="results-title" title="Results" meta={periodLabel} />
+            <CardHeader titleId="results-title" title="Results" meta={period.window.label} />
             <CardBody>
               <dl className="m-0 grid grid-cols-3 gap-4">
                 {[

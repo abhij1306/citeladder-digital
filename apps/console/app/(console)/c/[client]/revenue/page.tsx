@@ -1,5 +1,6 @@
 import { DEMO_CLIENT_SLUG, localDate, type MarketplaceChannel, type SalesChannel } from "@citeladder/core";
 import {
+  adDataThrough,
   marketplaceAds,
   revenueTruthData,
   type ChannelMix,
@@ -34,9 +35,10 @@ import { ClaimedChart } from "@/components/claimed-chart";
 import { SummaryBanner } from "@/components/summary-banner";
 import { requireClient } from "@/lib/clients";
 import { database } from "@/lib/db";
-import { insightWindow } from "@/lib/insights";
+import { adDataNote, insightWindow } from "@/lib/insights";
 import { revenueView, type RevenueView } from "@/lib/revenue";
 import { ChannelFilter } from "@/components/channel-filter";
+import { PeriodFilter } from "@/components/period-filter";
 import { MarketplaceAdsTable } from "@/components/marketplace-ads";
 import { channelScope } from "@/lib/channel-scope";
 import { adRows, adsFor, attributedKpis, channelName, channelParam, isMarketplace } from "@/lib/marketplaces";
@@ -128,7 +130,7 @@ function RevenueTruth({ view }: Readonly<{ view: RevenueView }>) {
         <ChartCard
           className="xl:col-span-2"
           title="Claimed vs matched revenue"
-          meta={`By channel, ${view.chart.monthName}`}
+          meta={`By channel, ${view.chart.during}`}
           description={view.chart.description}
           legend={[
             { series: "chart-3", label: "Platform claim", value: <Value value={view.chart.claimedTotal} /> },
@@ -192,12 +194,14 @@ export default async function RevenueTruthPage({ params, searchParams }: Readonl
   const client = await requireClient(slug);
   const period = single(query["period"]);
   const channel = channelParam(single(query["channel"]));
-  const months = insightWindow(period, {
-    today: localDate(new Date(), client.timezone),
-    timeZone: client.timezone,
-  });
+  const today = localDate(new Date(), client.timezone);
+  const months = insightWindow(period, { today, timeZone: client.timezone });
   const scope = { clientId: client.id, timeZone: client.timezone, period: months.period };
-  const [truth, menu] = await Promise.all([loadTruth(scope, channel), channelScope(database(), { ...scope, channel })]);
+  const [truth, menu, adsThrough] = await Promise.all([
+    loadTruth(scope, channel),
+    channelScope(database(), { ...scope, channel }),
+    adDataThrough(database(), client.id),
+  ]);
   const filled = truth.kind === "marketplace" || truth.data.hasOrders;
   const sample = client.id === DEMO_CLIENT_SLUG ? " · Sample data" : "";
   const basis = truth.kind === "marketplace" ? "ad sales attributed by the marketplace" : "7-day click window";
@@ -207,16 +211,30 @@ export default async function RevenueTruthPage({ params, searchParams }: Readonl
         <PageHeader
           title="Revenue truth"
           crumbs={[{ label: client.name, href: `/c/${client.id}` }, { label: "Insights" }]}
-          meta={filled ? `${months.label} · ${basis}${sample}` : undefined}
+          meta={
+            filled
+              ? `${months.label} · ${basis}${truth.kind === "shopify" ? adDataNote(adsThrough, months) : ""}${sample}`
+              : undefined
+          }
           actions={
-            menu.channels.length > 1 ? (
-              <ChannelFilter
-                path={`/c/${client.id}/revenue`}
-                current={channel}
-                channels={menu.channels}
-                period={period}
-              />
-            ) : undefined
+            <>
+              {filled ? (
+                <PeriodFilter
+                  path={`/c/${client.id}/revenue`}
+                  window={months}
+                  today={today}
+                  query={{ channel: single(query["channel"]) }}
+                />
+              ) : null}
+              {menu.channels.length > 1 ? (
+                <ChannelFilter
+                  path={`/c/${client.id}/revenue`}
+                  current={channel}
+                  channels={menu.channels}
+                  period={period}
+                />
+              ) : null}
+            </>
           }
         />
       }

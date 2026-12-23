@@ -3,6 +3,7 @@ import { conversionData } from "@citeladder/db";
 import { Button, Card, EmptyState, PageFrame, PageHeader } from "@citeladder/ui";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { PeriodFilter } from "@/components/period-filter";
 import { requireClient } from "@/lib/clients";
 import { conversionView } from "@/lib/conversion";
 import { database } from "@/lib/db";
@@ -10,7 +11,7 @@ import { insightWindow } from "@/lib/insights";
 import { single } from "@/lib/search-params";
 import { Funnel } from "./funnel";
 
-export const metadata: Metadata = { title: "Conversion" };
+export const metadata: Metadata = { title: "Landing pages" };
 
 function daysIn(period: PeriodRange): number {
   return Math.round((Date.parse(addDays(period.to, 1)) - Date.parse(period.from)) / 86_400_000);
@@ -40,8 +41,9 @@ function NoVisits({ clientId, connected }: Readonly<{ clientId: string; connecte
 export default async function ConversionPage({ params, searchParams }: Readonly<PageProps<"/c/[client]/conversion">>) {
   const [{ client: slug }, query] = await Promise.all([params, searchParams]);
   const client = await requireClient(slug);
+  const today = localDate(new Date(), client.timezone);
   const window = insightWindow(single(query["period"]), {
-    today: localDate(new Date(), client.timezone),
+    today,
     timeZone: client.timezone,
   });
   const goal = client.businessModel === "lead_gen" ? LEAD_GOAL : STORE_GOAL;
@@ -57,9 +59,14 @@ export default async function ConversionPage({ params, searchParams }: Readonly<
     <PageFrame
       header={
         <PageHeader
-          title="Conversion"
-          crumbs={[{ label: client.name, href: `/c/${client.id}` }, { label: "Run" }]}
+          title="Landing pages"
+          crumbs={[{ label: client.name, href: `/c/${client.id}` }, { label: "Insights" }]}
           meta={filled ? `${window.label}${sample}` : undefined}
+          actions={
+            data.connected ? (
+              <PeriodFilter path={`/c/${client.id}/conversion`} window={window} today={today} />
+            ) : undefined
+          }
         />
       }
     >
