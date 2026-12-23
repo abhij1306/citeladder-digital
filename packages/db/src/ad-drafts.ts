@@ -439,10 +439,12 @@ const ownItems = (scope: DraftScope) =>
 
 async function lockOpenDraft(tx: Tx, scope: DraftScope) {
   const [draft] = await tx
-    .select({ launchActionId: adDrafts.launchActionId })
+    .select({ status: adDrafts.status, launchActionId: adDrafts.launchActionId })
     .from(adDrafts)
-    .where(and(ownDraft(scope), eq(adDrafts.status, "draft")))
+    .where(ownDraft(scope))
     .for("update");
+  if (draft === undefined) return "not_found";
+  if (draft.status !== "draft") return "sent_before";
   return draft;
 }
 
@@ -492,7 +494,7 @@ export type AddItems = DraftScope & {
 
 async function insertItems(tx: Tx, input: AddItems): Promise<void> {
   const draft = await lockOpenDraft(tx, input);
-  if (draft === undefined) throw new Refused("not_found");
+  if (typeof draft === "string") throw new Refused(draft);
   if (!(await assetsReady(tx, { ...input, assetIds: input.items.map((item) => item.assetId) }))) {
     throw new Refused("asset_not_ready");
   }
@@ -545,7 +547,7 @@ export function removeAdItem(
 ): Promise<"removed" | "not_found" | "sent_before"> {
   return db.transaction(async (tx) => {
     const draft = await lockOpenDraft(tx, input);
-    if (draft === undefined) return "not_found";
+    if (typeof draft === "string") return draft;
     if (draft.launchActionId !== null) return "sent_before";
     const rows = await tx
       .delete(adDraftItems)

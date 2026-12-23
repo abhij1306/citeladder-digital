@@ -233,16 +233,14 @@ function AdsCard({
         titleId="draft-ads"
         title={`Ads (${items.length})`}
         meta="Pre-score is a guide; weak ads are flagged, never blocked"
-        actions={
-          draft.status === "draft" ? (
-            <div className="flex flex-wrap items-start gap-2">
-              <ImportAds scope={scope} held={items.length} canReplace={removable} />
-              {items.length > 0 ? <SendForApproval scope={scope} count={items.length} /> : null}
-            </div>
-          ) : undefined
-        }
       />
-      <CardBody className="flex flex-col gap-2">
+      <CardBody className="flex flex-col gap-3">
+        {draft.status === "draft" ? (
+          <div className="flex flex-wrap items-start gap-2">
+            <ImportAds scope={scope} held={items.length} canReplace={removable} />
+            {items.length > 0 ? <SendForApproval scope={scope} count={items.length} /> : null}
+          </div>
+        ) : null}
         {draft.launchActionId === null ? null : (
           <a
             href={`/c/${scope.clientId}/actions/${draft.launchActionId}`}

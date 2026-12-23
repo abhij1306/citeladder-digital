@@ -273,8 +273,7 @@ export function adSheetTemplate(input: {
   readonly url: string;
 }): string {
   const { draft, campaigns, url } = input;
-  const named = campaigns.filter((campaign) => campaign.ref === draft.campaignRef);
-  const name = named[0]?.name;
+  const name = campaigns.find((campaign) => campaign.ref === draft.campaignRef)?.name;
   const unique = name !== undefined && campaigns.filter((campaign) => same(campaign.name, name)).length === 1;
   const visuals = sheetVisuals(draft.assets);
   const copy = COPY_FIELDS.map((field) => draft.copy?.[field][0]?.text ?? "");

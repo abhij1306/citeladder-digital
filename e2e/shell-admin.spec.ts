@@ -67,7 +67,9 @@ test.describe("shell, dev sign-in and admin", () => {
 
     await dialog.getByLabel("Client ID").fill(created.id);
     await dialog.getByRole("button", { name: "Add client" }).click();
-    await expect(dialog).toBeHidden();
+    await expect(page).toHaveURL(new RegExp(`/c/${created.id}$`));
+    await expect(page.getByRole("region", { name: "Connect accounts" })).toBeVisible();
+    await page.getByRole("link", { name: "Admin" }).click();
     const row = page.getByRole("row").filter({ hasText: created.name });
     await expect(row).toContainText(created.id);
     await expect(row).toContainText("Asia/Kolkata");

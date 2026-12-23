@@ -267,12 +267,12 @@ export function RemoveAd({ scope, itemId, headline }: Readonly<{ scope: Scope; i
     else setMessage(failureText(result));
   };
   return (
-    <span className="flex flex-col items-start gap-1">
+    <div className="flex flex-col items-start gap-1">
       <Button size="sm" variant="ghost" disabled={busy} onClick={remove} aria-label={`Remove the ad ${headline}`}>
         Remove
       </Button>
       <Said text={message} alert />
-    </span>
+    </div>
   );
 }
 

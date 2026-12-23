@@ -1,23 +1,25 @@
 "use client";
 
-import { CONNECTION_KINDS, LIMITS, type ConnectionKind } from "@citeladder/core";
+import { CONNECTION_KINDS, LIMITS, sourceOfKind, type ConnectionKind } from "@citeladder/core";
 import { Button, Choice, cn, Dialog, DialogClose, DialogContent, DialogTrigger, Field, Text } from "@citeladder/ui";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { CredentialForm } from "@/components/sources/credential-form";
 import { failureText, sendJson } from "@/lib/send-json";
 import { CONNECTION_INFO, connectionRequestSchema } from "@/lib/settings";
 
 const STEPS = ["Source", "Account", "Review"] as const;
+const DIRECT_STEPS = ["Source", "Account and test"] as const;
 type Step = 0 | 1 | 2;
 
 const REF_FIELD = "connection-ref";
 
 const lowerFirst = (label: string) => `${label.charAt(0).toLowerCase()}${label.slice(1)}`;
 
-function StepMarks({ step }: Readonly<{ step: Step }>) {
+function StepMarks({ step, names }: Readonly<{ step: Step; names: readonly string[] }>) {
   return (
     <ol aria-label="Steps" className="m-0 flex list-none gap-4 p-0">
-      {STEPS.map((name, index) => (
+      {names.map((name, index) => (
         <li
           key={name}
           aria-current={index === step ? "step" : undefined}
@@ -36,9 +38,10 @@ type WizardProps = Readonly<{
   clientId: string;
   done: (kind: ConnectionKind) => void;
   setBusy: (busy: boolean) => void;
+  close: () => void;
 }>;
 
-function Wizard({ clientId, done, setBusy }: WizardProps) {
+function Wizard({ clientId, done, setBusy, close }: WizardProps) {
   const router = useRouter();
   const [step, setStep] = useState<Step>(0);
   const [kind, setKind] = useState<ConnectionKind>("shopify");
@@ -46,7 +49,9 @@ function Wizard({ clientId, done, setBusy }: WizardProps) {
   const [refError, setRefError] = useState<string | undefined>();
   const [notice, setNotice] = useState<string | undefined>();
   const [sending, setSending] = useState(false);
+  const [viaAirbyte, setViaAirbyte] = useState(false);
   const info = CONNECTION_INFO[kind];
+  const direct = viaAirbyte ? undefined : sourceOfKind(kind);
 
   const toReview = () => {
     const parsed = connectionRequestSchema.safeParse({ kind, externalRef: ref });
@@ -93,9 +98,32 @@ function Wizard({ clientId, done, setBusy }: WizardProps) {
     setNotice(failureText(sent));
   };
 
+  if (step === 1 && direct !== undefined) {
+    return (
+      <CredentialForm
+        clientId={clientId}
+        source={direct}
+        setBusy={setBusy}
+        close={close}
+        leave={(sending) => (
+          <>
+            <Button variant="ghost" disabled={sending} onClick={() => setViaAirbyte(true)}>
+              Use Airbyte
+            </Button>
+            <Button variant="ghost" disabled={sending} onClick={() => setStep(0)}>
+              Back
+            </Button>
+          </>
+        )}
+      >
+        <StepMarks step={step} names={DIRECT_STEPS} />
+      </CredentialForm>
+    );
+  }
+
   return (
     <form noValidate onSubmit={submit} className="m-0 flex flex-col gap-4">
-      <StepMarks step={step} />
+      <StepMarks step={step} names={direct === undefined ? STEPS : DIRECT_STEPS} />
       {step === 0 ? (
         <fieldset className="m-0 flex min-w-0 flex-col gap-1 border-0 p-0">
           <Text as="legend" variant="label" className="p-0">
@@ -111,6 +139,7 @@ function Wizard({ clientId, done, setBusy }: WizardProps) {
                 checked={kind === option}
                 onChange={() => {
                   setKind(option);
+                  setViaAirbyte(false);
                   setRef("");
                   setRefError(undefined);
                 }}
@@ -180,9 +209,15 @@ function Wizard({ clientId, done, setBusy }: WizardProps) {
 }
 
 export function AddConnection({ clientId, allowed }: Readonly<{ clientId: string; allowed: boolean }>) {
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [added, setAdded] = useState<string | undefined>();
+  const change = (next: boolean) => {
+    if (busy) return;
+    setOpen(next);
+    if (!next) router.refresh();
+  };
   if (!allowed) {
     return (
       <Button disabled title="Only admins add connections">
@@ -193,7 +228,7 @@ export function AddConnection({ clientId, allowed }: Readonly<{ clientId: string
   return (
     <>
       <output className="sr-only">{added}</output>
-      <Dialog open={open} onOpenChange={(next) => setOpen(busy ? open : next)}>
+      <Dialog open={open} onOpenChange={change}>
         <DialogTrigger asChild>
           <Button onClick={() => setAdded(undefined)}>Add connection</Button>
         </DialogTrigger>
@@ -201,6 +236,7 @@ export function AddConnection({ clientId, allowed }: Readonly<{ clientId: string
           <Wizard
             clientId={clientId}
             setBusy={setBusy}
+            close={() => change(false)}
             done={(kind) => {
               setOpen(false);
               setAdded(`${CONNECTION_INFO[kind].source} added. It is off until its first sync.`);

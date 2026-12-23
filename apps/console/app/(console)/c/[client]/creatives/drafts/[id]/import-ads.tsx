@@ -21,12 +21,13 @@ type Stage =
 
 const BYTES_PER_KB = 1_000;
 const CHOOSE = "Choose a CSV file.";
-const TOO_BIG = `The file is over ${LIMITS.adSheetBytes / BYTES_PER_KB} KB. Split it into two drafts.`;
+const MAX_KB = LIMITS.adSheetBytes / BYTES_PER_KB;
+const TOO_BIG = `The file is over ${MAX_KB} KB. Split it into two drafts.`;
 const NOT_ADDED = "No ads were added. Fix these rows and upload the sheet again.";
 const FAILED = "The sheet was not sent. Check your connection and try again.";
 const UNREADABLE = "The file could not be read. Choose it again.";
 
-const counted = (count: number, word: string) => `${count} ${count === 1 ? word : `${word}s`}`;
+const counted = (count: number, word: string) => [count, count === 1 ? word : word + "s"].join(" ");
 
 async function send(url: string, body: { readonly csv: string; readonly replace: boolean }): Promise<Stage> {
   const answer = await postJson(url, body, sheetResultSchema);
@@ -108,7 +109,12 @@ function SheetForm({ scope, held, canReplace, busy, setBusy }: Readonly<FormProp
         aria-describedby={stage.problems.length > 0 ? "ad-sheet-problems" : undefined}
       />
       {stage.problems.length > 0 ? (
-        <ul id="ad-sheet-problems" className="m-0 flex max-h-64 list-none flex-col gap-1 overflow-y-auto p-0">
+        <ul
+          id="ad-sheet-problems"
+          tabIndex={0}
+          aria-label="Rows to fix"
+          className="m-0 flex max-h-64 list-none flex-col gap-1 overflow-y-auto p-0"
+        >
           {stage.problems.map((problem) => (
             <Text
               as="li"

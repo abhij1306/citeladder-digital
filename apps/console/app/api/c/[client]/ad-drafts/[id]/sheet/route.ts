@@ -60,11 +60,11 @@ async function askMeta(scope: DraftScope, adSets: readonly AdSetRows[]): Promise
 }
 
 const NOT_ADDED: Readonly<Record<Exclude<AddItemsOutcome, "added">, string>> = {
-  not_found: "This draft can no longer change. Reload the page.",
+  not_found: "This draft was not found. Reload the page.",
   asset_not_ready: "A visual in the sheet is no longer accepted. Reload the page and check the visuals.",
   full: `A draft holds at most ${LIMITS.adDraftItems} ads, counting the ones already in it.`,
   ad_set_full: `An ad set holds at most ${LIMITS.metaAdsPerAdSet} ads, counting the ones already in this draft.`,
-  sent_before: "This draft was sent for approval before, so its ads cannot be replaced. Start a new draft.",
+  sent_before: "This draft was sent for approval, so its ads cannot be changed. Start a new draft.",
 };
 
 const rejected = (problems: readonly SheetProblem[]): SheetResult => ({ kind: "rejected", problems: [...problems] });

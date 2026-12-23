@@ -160,7 +160,11 @@ export const proposalSchema = z.discriminatedUnion("type", [
       .refine((adSets) => {
         const items = adSets.flatMap((adSet) => adSet.items);
         return new Set(items).size === items.length && items.length <= LIMITS.adDraftItems;
-      }, `items must not repeat, and a launch holds at most ${LIMITS.adDraftItems}`),
+      }, `items must not repeat, and a launch holds at most ${LIMITS.adDraftItems}`)
+      .refine(
+        (adSets) => new Set(adSets.map((adSet) => adSet.ad_set)).size === adSets.length,
+        "each ad set is listed once",
+      ),
   }),
 ]);
 

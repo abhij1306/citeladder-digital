@@ -32,9 +32,15 @@ export default function seedDemo(): (() => void) | undefined {
   }
   if (!process.env["REDIS_URL"]) return undefined;
   sealGeneratorSecrets();
+  const mocks = `http://127.0.0.1:${E2E_MOCKS_PORT}`;
   const children = [
     start("mocks/server/src/main.ts", { MOCKS_PORT: E2E_MOCKS_PORT, MOCKS_HOST: "127.0.0.1" }),
-    start("services/worker/src/bin/console-workers.ts", { ...E2E_STORE, ...DEMO_META_ENV, AGENT_RUNTIME: "fake" }),
+    start("services/worker/src/bin/console-workers.ts", {
+      ...E2E_STORE,
+      ...DEMO_META_ENV,
+      AGENT_RUNTIME: "fake",
+      SHOPIFY_API_BASE: `${mocks}/shopify`,
+    }),
   ];
   return () => {
     for (const child of children) child.kill("SIGTERM");

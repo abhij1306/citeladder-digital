@@ -171,6 +171,8 @@ describe.skipIf(adminUrl === undefined)("ad draft launch", () => {
       ],
     });
 
+    expect(await add([adOf("meta:3")], false)).toBe("sent_before");
+    expect(await removeAdItem(database.db, { ...scope, itemId: sheet[0]?.id ?? "", actor })).toBe("sent_before");
     await finishLaunch(database.db, { ...scope, actionId, complete: false });
     expect((await adDraftById(database.db, scope))?.status).toBe("draft");
     expect(await add([adOf("meta:1")], true)).toBe("sent_before");
