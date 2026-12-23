@@ -10,7 +10,8 @@
   "scripts": {
     "dev": "turbo run dev --filter=!@citeladder/mocks-server",
     "lint": "eslint . --max-warnings=0",
-    "typecheck": "tsc -p tsconfig.json && turbo run typecheck",
+    "typecheck": "turbo run typecheck:node typecheck --filter=// --filter=@citeladder/ui --filter=@citeladder/console",
+    "typecheck:node": "tsc -p tsconfig.json",
     "check:policy": "node scripts/check-policy.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
