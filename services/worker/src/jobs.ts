@@ -46,6 +46,7 @@ import { campaignFingerprint, matchOrders } from "./match/job.ts";
 import { refreshAds } from "./refresh/ads.ts";
 import { refreshContacts, refreshOrders, refreshProducts, type RefreshScope } from "./refresh/shopify.ts";
 import type { PullSource } from "@citeladder/adapters/competitor-ads";
+import type { SaveCompetitorImage } from "./writers/competitor-images.ts";
 import { pullCompetitorAds } from "./writers/competitor-pull.ts";
 import { checkConnections, type ConnectionProbe } from "./writers/connections.ts";
 import { attributeFlows } from "./writers/flow-attribution.ts";
@@ -108,6 +109,7 @@ export type WriterSources = {
   readonly connectionProbe: ConnectionProbe;
   readonly citeladder: VisibilityReader | null;
   readonly competitorPulls: readonly PullSource[];
+  readonly saveCompetitorImage: SaveCompetitorImage;
   readonly amazonSp: AmazonSpConnect;
 };
 
@@ -337,6 +339,16 @@ async function runCheck(deps: JobDeps, payload: AgentRunPayload): Promise<JobCou
   return tagged === 0 ? counts : { ...counts, tagged };
 }
 
+async function pullThenTag(deps: JobDeps, clientId: string): Promise<JobCounts> {
+  const { competitorPulls: sources, saveCompetitorImage: saveImage } = deps.writers;
+  const counts = await pullCompetitorAds(
+    { db: deps.db, sources, saveImage, logger: deps.logger, now: deps.now },
+    { clientId, timeZone: await clientTimeZone(deps.db, clientId) },
+  );
+  if ("skipped" in counts) return counts;
+  return { ...counts, tagged: await tagUntaggedCompetitorAdsInTurn(deps, clientId) };
+}
+
 async function dispatch(deps: JobDeps, run: ClientRun): Promise<JobCounts> {
   switch (run.name) {
     case "ingest_shopify":
@@ -349,10 +361,7 @@ async function dispatch(deps: JobDeps, run: ClientRun): Promise<JobCounts> {
     case "pull_citeladder":
       return pullVisibility({ db: deps.db, citeladder: deps.writers.citeladder }, run.clientId);
     case "pull_competitor_ads":
-      return pullCompetitorAds(
-        { db: deps.db, sources: deps.writers.competitorPulls, logger: deps.logger, now: deps.now },
-        { clientId: run.clientId, timeZone: await clientTimeZone(deps.db, run.clientId) },
-      );
+      return pullThenTag(deps, run.clientId);
     case "update_segments":
       return updateSegmentMembership(deps.db, { clientId: run.clientId });
     case "attribute_flows":

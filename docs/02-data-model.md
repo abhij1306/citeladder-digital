@@ -95,7 +95,7 @@ As built (MP-2, Amazon ingestion): `ingest_amazon_sp` skips `Pending` orders (no
 | `pull_citeladder` | Mon 05:00 | latest run + 3 weeks | Topic rates from the CiteLadder visibility API (`CITELADDER_API_BASE`, mock in dev) → `visibility_weekly` |
 | `check_connections` | hourly :35, and on save | — | Adapter health or warehouse freshness → `connections.state`, `last_error`, `last_sync_at` |
 | `ingest_amazon_sp` | hourly :10 | orders 3 days (last updated), settlements 30 days (group start) | Each `amazon_sp` connection (external ref = seller id) through `@citeladder/adapters/amazon-sp` → `orders` (`channel = 'amazon'`), `order_lines`, `marketplace_fees`, `listings`, new ASINs into `product_channel_map` as `unmatched` |
-| `pull_competitor_ads` | daily 03:30 | 90 days | Meta Ad Library (when `META_AD_LIBRARY_TOKEN` is set) → `competitor_ads`, `competitor_ad_checks` |
+| `pull_competitor_ads` | daily 03:30 | 90 days | SearchApi (when `SEARCHAPI_API_KEY` is set), else Meta Ad Library (when `META_AD_LIBRARY_TOKEN` is set), then up to 50 new ads tagged → `competitor_ads`, `competitor_ad_checks` |
 | `update_segments` | hourly :45, after refresh and `pull_engines`, on rule save | — | Warehouse-field segment rules → `contacts.segments`, `segments` counts |
 | `attribute_flows` | after refresh and `pull_engines` | 30 days | Offer code or UTM within 7 days of a send → `flow_steps_daily.orders`, `revenue_paise` |
 | `refresh` | after each ingest | — | Rebuild clean tables/views for the client |

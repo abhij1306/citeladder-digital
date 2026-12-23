@@ -70,6 +70,8 @@ const unsetInProduction = new Map<string, string>([
   ["worker:WEBHOOK_GATE_PORT", "defaults to the port the Caddy flows site sends /webhook/* to"],
   ["console:META_GRAPH_BASE_URL", "the Console imports only manualSource from competitor-ads"],
   ["console:META_AD_LIBRARY_COUNTRIES", "the Console imports only manualSource from competitor-ads"],
+  ["console:SEARCHAPI_API_BASE", "the Console imports only manualSource from competitor-ads"],
+  ["console:SEARCHAPI_COUNTRY", "the Console imports only manualSource from competitor-ads"],
   ["console:INGEST_MODE", "the Console uses only the HTTP retry helpers of ingest, through the adapter kit"],
   ["console:AIRBYTE_API_BASE", "the Console uses only the HTTP retry helpers of ingest, through the adapter kit"],
   ["console:AIRBYTE_CLIENT_ID", "the Console uses only the HTTP retry helpers of ingest, through the adapter kit"],

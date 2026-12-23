@@ -29,7 +29,7 @@ Schedules run in Asia/Kolkata (`docs/02-data-model.md`, `docs/03-ai-layer.md`). 
 | `pull_engines` | hourly :20 | Listmonk, Chatwoot, Twenty, n8n and Postiz stats |
 | `pull_citeladder` | Monday 05:00 | `visibility_weekly` (Home's AI answers row, `paid_vs_ai_answers`) |
 | `check_connections` | hourly :35 and when a connection is added | Connections state, last good check and error |
-| `pull_competitor_ads` | daily 03:30 (needs `META_AD_LIBRARY_TOKEN`) | Competitor ads from Meta Ad Library |
+| `pull_competitor_ads` | daily 03:30 (needs `SEARCHAPI_API_KEY` or `META_AD_LIBRARY_TOKEN`) | Competitor ads from SearchApi or the Meta Ad Library |
 | `update_segments` | hourly :45, after each refresh and engine pull, and when a segment rule is saved | Segment members and counts for rules on warehouse fields |
 | `attribute_flows` | after each refresh and engine pull | Flow orders and revenue (Flows screen) |
 | `actions_sweep` | every 5 minutes | Action execution and measurement |
@@ -104,7 +104,8 @@ Each connection has two parts. The credential goes where the engine or worker re
    - `META_PAGE_ID_<SLUG>` (the page new ads run as; launches are refused without it)
 
    `META_GRAPH_BASE_URL` goes to the worker directly. The account and page ids reach it through `client-settings.env` (see "Per-client settings"). Run `sudo deploy/apps.sh up` after setting them.
-4. Competitor ads (install level): `META_AD_LIBRARY_TOKEN` from an identity-verified Meta app, optionally `META_AD_LIBRARY_COUNTRIES`.
+4. Competitor ads (install level): `META_AD_LIBRARY_TOKEN` from an identity-verified Meta app, optionally `META_AD_LIBRARY_COUNTRIES`. This feed has ordinary ads only if they reached the EU, the UK or Brazil. For ads that run only in India, set `SEARCHAPI_API_KEY` in `.env` and run `sudo deploy/upgrade.sh`, which seals it; `SEARCHAPI_COUNTRY` defaults to `IN`. SearchApi is a paid service that collects from Meta's public Ad Library, and Meta's terms restrict automated collection without its permission, so check that you accept this before turning it on. Remove the key to turn it off.
+   Each competitor needs a page ID (Competitor ads, Competitors, Edit). One competitor uses 1 to 3 requests a day.
 5. Connections → Add connection → Meta Ads, with the ad account id.
 
 Every Meta write re-reads current state first, and stops with a note when the budget or status has drifted since approval.

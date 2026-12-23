@@ -1,6 +1,7 @@
 import {
   COMPETITOR_AD_FORMATS,
   COMPETITOR_AD_PLATFORMS,
+  COMPETITOR_AD_SOURCES,
   COMPETITOR_AD_STATUSES,
   assetContentType,
   competitorAdTagsSchema,
@@ -8,6 +9,7 @@ import {
   localDateSchema,
   OPEN_ACTION_STATUSES,
   UNTAGGED,
+  type CompetitorAdSourceKind,
   type CompetitorAdTags,
   type Thresholds,
 } from "@citeladder/core";
@@ -20,6 +22,12 @@ import { actions, competitorAds, competitors } from "./schema.ts";
 
 function assetKind(key: string): "image" | "video" {
   return assetContentType(key)?.startsWith("video/") === true ? "video" : "image";
+}
+
+function adUrlOf(ad: { readonly source: CompetitorAdSourceKind; readonly external_ref: string | null }): string | null {
+  return ad.source === "manual" || ad.external_ref === null
+    ? ad.external_ref
+    : `https://www.facebook.com/ads/library/?id=${ad.external_ref}`;
 }
 
 const checkSchema = z.object({ at: z.coerce.date(), status: z.enum(COMPETITOR_AD_STATUSES) });
@@ -37,6 +45,7 @@ const adSchema = z
     last_seen_active: localDateSchema.nullable(),
     copy_text: z.string().nullable(),
     landing_url: z.string().nullable(),
+    source: z.enum(COMPETITOR_AD_SOURCES),
     external_ref: z.string().nullable(),
     asset_ref: z.string().nullable(),
     tags: competitorAdTagsSchema,
@@ -54,7 +63,7 @@ const adSchema = z
     lastSeenActive: row.last_seen_active,
     copyText: row.copy_text,
     landingUrl: row.landing_url,
-    adUrl: row.external_ref,
+    adUrl: adUrlOf(row),
     asset: row.asset_ref === null ? null : assetKind(row.asset_ref),
     tags: row.tags,
     checks: row.checks,
@@ -121,7 +130,7 @@ export async function competitorAdsBoard(
     db.execute(sql`
       select a.id, a.competitor_id, c.name as competitor, a.platform, a.format, a.status,
         a.start_date::text, a.first_seen::text, a.last_seen_active::text, a.copy_text, a.landing_url,
-        a.external_ref, a.asset_ref, a.tags,
+        a.source, a.external_ref, a.asset_ref, a.tags,
         coalesce((
           select json_agg(json_build_object('at', k.checked_at, 'status', k.status) order by k.checked_at desc)
           from (select checked_at, status from core.competitor_ad_checks k
@@ -153,7 +162,7 @@ export async function competitorAdForTagging(
 ): Promise<{ readonly copyText: string | null; readonly format: string | null } | null> {
   const [row] = await db.execute(sql`
     select copy_text, format from ${competitorAds}
-    where client_id = ${input.clientId} and id = ${input.adId} and tags = ${JSON.stringify(UNTAGGED)}::jsonb`);
+    where client_id = ${input.clientId} and id = ${input.adId} and tagged_at is null and tags = ${JSON.stringify(UNTAGGED)}::jsonb`);
   if (row === undefined) return null;
   const parsed = taggingSchema.parse(row);
   return { copyText: parsed.copy_text, format: parsed.format };
@@ -165,7 +174,7 @@ export async function saveCompetitorAdTags(
 ): Promise<boolean> {
   const saved = await db
     .update(competitorAds)
-    .set({ tags: competitorAdTagsSchema.parse(input.tags) })
+    .set({ tags: competitorAdTagsSchema.parse(input.tags), taggedAt: sql`now()` })
     .where(and(eq(competitorAds.clientId, input.clientId), eq(competitorAds.id, input.adId)))
     .returning({ id: competitorAds.id });
   return saved.length > 0;
@@ -176,7 +185,7 @@ const idSchema = z.object({ id: z.string() });
 export async function untaggedCompetitorAds(db: Database, clientId: string): Promise<readonly string[]> {
   const rows = await db.execute(sql`
     select id::text from ${competitorAds}
-    where client_id = ${clientId} and copy_text is not null and tags = ${JSON.stringify(UNTAGGED)}::jsonb
+    where client_id = ${clientId} and copy_text is not null and tagged_at is null and tags = ${JSON.stringify(UNTAGGED)}::jsonb
     order by created_at limit ${LIMITS.competitorAdsTaggedPerRun}`);
   return rows.map((row) => idSchema.parse(row).id);
 }

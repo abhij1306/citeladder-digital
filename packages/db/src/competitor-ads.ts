@@ -1,4 +1,5 @@
 import {
+  adLibraryIdFrom,
   LIMITS,
   UNTAGGED,
   type CompetitorAdSourceKind,
@@ -7,7 +8,7 @@ import {
   type ManualCapture,
   type PulledCompetitorAd,
 } from "@citeladder/core";
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, ne, notInArray, sql } from "drizzle-orm";
 import type { Database } from "./connection.ts";
 import { pgErrorCode, UNIQUE_VIOLATION } from "./errors.ts";
 import { competitorAdChecks, competitorAds, competitors } from "./schema.ts";
@@ -226,33 +227,109 @@ export async function recordCompetitorAdCheck(
   await db.transaction((tx) => addCheck(tx, input));
 }
 
-export function savePulledCompetitorAds(
-  db: Database,
-  input: {
-    readonly clientId: string;
-    readonly competitorId: string;
-    readonly source: Exclude<CompetitorAdSourceKind, "manual">;
-    readonly ads: readonly PulledCompetitorAd[];
-    readonly at: Date;
-  },
-): Promise<number> {
+type PulledAds = {
+  readonly clientId: string;
+  readonly competitorId: string;
+  readonly source: Exclude<CompetitorAdSourceKind, "manual">;
+  readonly ads: readonly PulledCompetitorAd[];
+  readonly coverage: "every_active_ad" | "partial";
+  readonly at: Date;
+};
+
+export type SavedPull = {
+  readonly saved: number;
+  readonly stopped: number;
+  readonly withoutAsset: readonly { readonly id: string; readonly externalRef: string }[];
+};
+
+async function checkCapturedByHand(tx: Tx, input: PulledAds): Promise<ReadonlySet<string>> {
+  const rows = await tx
+    .select({ id: competitorAds.id, adUrl: competitorAds.externalRef })
+    .from(competitorAds)
+    .where(
+      and(
+        eq(competitorAds.clientId, input.clientId),
+        eq(competitorAds.competitorId, input.competitorId),
+        eq(competitorAds.source, "manual"),
+      ),
+    );
+  const pulled = new Map(input.ads.map((ad) => [ad.externalRef, ad]));
+  const known = rows.flatMap((row) => {
+    const ad = pulled.get(adLibraryIdFrom(row.adUrl ?? "") ?? "");
+    return ad === undefined ? [] : [{ id: row.id, ad }];
+  });
+  for (const { id, ad } of known) {
+    await addCheck(tx, {
+      clientId: input.clientId,
+      adId: id,
+      status: ad.status,
+      at: input.at,
+      by: { source: input.source },
+    });
+  }
+  return new Set(known.map(({ ad }) => ad.externalRef));
+}
+
+async function stopMissing(tx: Tx, input: PulledAds): Promise<number> {
+  if (input.coverage === "partial") return 0;
+  const gone = await tx
+    .update(competitorAds)
+    .set({ status: "stopped" })
+    .where(
+      and(
+        eq(competitorAds.clientId, input.clientId),
+        eq(competitorAds.competitorId, input.competitorId),
+        eq(competitorAds.source, input.source),
+        ne(competitorAds.status, "stopped"),
+        notInArray(
+          competitorAds.externalRef,
+          input.ads.map((ad) => ad.externalRef),
+        ),
+      ),
+    )
+    .returning({ id: competitorAds.id });
+  if (gone.length > 0)
+    await tx.insert(competitorAdChecks).values(gone.map((ad) => pulledCheck(input, ad.id, "stopped")));
+  return gone.length;
+}
+
+function pulledCheck(
+  input: PulledAds,
+  adId: string,
+  status: CompetitorAdStatus,
+): typeof competitorAdChecks.$inferInsert {
+  return {
+    clientId: input.clientId,
+    competitorAdId: adId,
+    checkedAt: input.at,
+    status,
+    ...checker({ source: input.source }),
+  };
+}
+
+export function savePulledCompetitorAds(db: Database, input: PulledAds): Promise<SavedPull> {
   const unique = [...new Map(input.ads.map((ad) => [ad.externalRef, ad])).values()];
-  if (unique.length === 0) return Promise.resolve(0);
   return db.transaction(async (tx) => {
+    const stopped = await stopMissing(tx, input);
+    const byHand = await checkCapturedByHand(tx, input);
+    const fresh = unique.filter((ad) => !byHand.has(ad.externalRef));
+    if (fresh.length === 0) return { saved: 0, stopped, withoutAsset: [] };
     const saved = await tx
       .insert(competitorAds)
       .values(
-        unique.map((ad) => ({
+        fresh.map((ad) => ({
           clientId: input.clientId,
           competitorId: input.competitorId,
           source: input.source,
           externalRef: ad.externalRef,
           platform: ad.platform,
+          format: ad.format,
           firstSeen: localDay(input.clientId, input.at),
           startDate: ad.startDate,
           lastSeenActive: ad.lastSeenActive,
           status: ad.status,
           copyText: ad.copyText,
+          landingUrl: ad.landingUrl,
           tags: UNTAGGED,
           capturedBy: input.source,
         })),
@@ -263,22 +340,36 @@ export function savePulledCompetitorAds(
         set: {
           status: sql`case when exists (select 1 from "core"."competitor_ad_checks" k where k."competitor_ad_id" = "competitor_ads"."id" and k."checked_at" > ${input.at.toISOString()}::timestamptz) then "competitor_ads"."status" else excluded."status" end`,
           lastSeenActive: sql`greatest(${competitorAds.lastSeenActive}, excluded."last_seen_active")`,
-          copyText: sql`excluded."copy_text"`,
+          copyText: sql`coalesce(excluded."copy_text", ${competitorAds.copyText})`,
+          format: sql`coalesce(excluded."format", ${competitorAds.format})`,
+          landingUrl: sql`coalesce(excluded."landing_url", ${competitorAds.landingUrl})`,
         },
       })
-      .returning({ id: competitorAds.id, status: competitorAds.status });
-    await tx.insert(competitorAdChecks).values(
-      saved.map((ad) => ({
-        clientId: input.clientId,
-        competitorAdId: ad.id,
-        checkedAt: input.at,
-        status: ad.status,
-        source: input.source,
-        checkedBy: null,
-      })),
-    );
-    return saved.length;
+      .returning({
+        id: competitorAds.id,
+        status: competitorAds.status,
+        externalRef: competitorAds.externalRef,
+        assetRef: competitorAds.assetRef,
+      });
+    await tx.insert(competitorAdChecks).values(saved.map((ad) => pulledCheck(input, ad.id, ad.status)));
+    return {
+      saved: saved.length,
+      stopped,
+      withoutAsset: saved.flatMap(({ id, externalRef, assetRef }) =>
+        externalRef === null || assetRef !== null ? [] : [{ id, externalRef }],
+      ),
+    };
   });
+}
+
+export async function setCompetitorAdAsset(
+  db: Database,
+  input: { readonly clientId: string; readonly adId: string; readonly assetRef: string },
+): Promise<void> {
+  await db
+    .update(competitorAds)
+    .set({ assetRef: input.assetRef })
+    .where(and(eq(competitorAds.clientId, input.clientId), eq(competitorAds.id, input.adId)));
 }
 
 export type CompetitorPullRef = { readonly id: string; readonly name: string; readonly fbPageId: string | null };
