@@ -86,10 +86,27 @@ test.describe("Client reports on the demo client", () => {
     await expect(page.getByText("No reports yet")).toBeVisible();
   });
 
-  test("another client's report and a signed-out visitor get no file", async ({ page, request }) => {
-    const path = `/api/c/${DEMO}/reports/${MONTH}/pdf`;
-    expect((await request.get(path)).status()).toBe(401);
+  test("a report's PDF is refused to a signed-out visitor and under another client", async ({ page, request }) => {
+    const pdf = (client: string) => `/api/c/${client}/reports/${MONTH}/pdf`;
+    expect((await request.get(pdf(DEMO))).status()).toBe(401);
     await signIn(page);
-    expect((await page.request.get(path)).status()).toBe(404);
+    await page.goto(`/c/${DEMO}/reports`);
+    await page.getByRole("button", { name: "Create report" }).click();
+    await page.getByLabel("Month", { exact: true }).selectOption(MONTH);
+    await page.getByRole("dialog").getByRole("button", { name: "Create report" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Report for November 2026" })).toBeVisible();
+    expect((await page.request.get(pdf(DEMO))).status()).toBe(200);
+
+    const other = `e2e_r${Date.now().toString(36).slice(-6)}`;
+    const created = await page.request.post("/api/admin/clients", {
+      data: { name: `E2E reports ${other}`, slug: other, timezone: "Asia/Kolkata" },
+    });
+    expect(created.ok()).toBe(true);
+    await page.goto(`/c/${other}`);
+    await page.getByRole("link", { name: "Reports", exact: true }).last().click();
+    await expect(page.getByText("No reports yet")).toBeVisible();
+    expect((await page.request.get(pdf(other))).status()).toBe(404);
+    const archived = await page.request.patch(`/api/admin/clients/${other}`, { data: { active: false } });
+    expect(archived.ok()).toBe(true);
   });
 });
