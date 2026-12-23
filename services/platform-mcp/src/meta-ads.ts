@@ -1,6 +1,14 @@
 import { memoryLedger, requestJson } from "@citeladder/adapters/kit";
 import { accountPath, metaAdsTargetFromEnv, type MetaAdsConfig } from "@citeladder/adapters/meta-ads";
-import { cappedRows, dayBefore, LIMITS, toolRatio, windowSplitDate, type ToolWindow } from "@citeladder/core";
+import {
+  cappedRows,
+  dayBefore,
+  LIMITS,
+  toolRatio,
+  windowSplitDate,
+  type ToolWindow,
+  clientEnvName,
+} from "@citeladder/core";
 import { z } from "zod";
 import { byKey, definePlatform, readCapError, requireSettings, type ConnectContext } from "./host.ts";
 import type { Settings } from "./settings.ts";
@@ -41,9 +49,8 @@ function pageOf<T extends z.ZodType>(row: T) {
 }
 
 function connect(env: Settings, context: ConnectContext) {
-  const suffix = context.clientId.toUpperCase();
-  const token = `META_ACCESS_TOKEN_${suffix}`;
-  const account = `META_AD_ACCOUNT_${suffix}`;
+  const token = clientEnvName("META_ACCESS_TOKEN", context.clientId);
+  const account = clientEnvName("META_AD_ACCOUNT", context.clientId);
   const settings = requireSettings({
     META_GRAPH_BASE_URL: env["META_GRAPH_BASE_URL"],
     [token]: env[token],

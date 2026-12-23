@@ -1,4 +1,4 @@
-import { LIMITS } from "@citeladder/core";
+import { LIMITS, clientEnvName } from "@citeladder/core";
 import type { z } from "zod";
 import {
   blankToNull,
@@ -100,7 +100,7 @@ export function amazonSpCredentialsFromEnv(env: NodeJS.ProcessEnv, clientSlug: s
   const apiBase = blankToNull(env["AMAZON_SP_API_BASE"]);
   const clientId = blankToNull(env["AMAZON_SP_CLIENT_ID"]);
   const clientSecret = blankToNull(env["AMAZON_SP_CLIENT_SECRET"]);
-  const refreshToken = blankToNull(env[`AMAZON_SP_REFRESH_TOKEN_${clientSlug.toUpperCase().replaceAll("-", "_")}`]);
+  const refreshToken = blankToNull(env[clientEnvName("AMAZON_SP_REFRESH_TOKEN", clientSlug)]);
   if (apiBase === null || clientId === null || clientSecret === null || refreshToken === null) return null;
   return {
     apiBase: secureUrl("AMAZON_SP_API_BASE", apiBase),

@@ -1,5 +1,5 @@
 import { blankToNull, engineHttp, parseBaseUrl, requestJson, type EngineHttp } from "@citeladder/adapters/kit";
-import { cappedRows, LIMITS, toolRatio, type ToolWindow } from "@citeladder/core";
+import { cappedRows, LIMITS, toolRatio, type ToolWindow, clientEnvName } from "@citeladder/core";
 import { z } from "zod";
 import { DEFAULT_GOOGLE_TOKEN_URL } from "./google-oauth.ts";
 import {
@@ -44,9 +44,8 @@ type Row = z.infer<typeof rowSchema>;
 const streamSchema = z.array(z.object({ results: z.array(rowSchema).optional() }));
 
 function connect(env: Settings, context: ConnectContext) {
-  const suffix = context.clientId.toUpperCase();
-  const customer = `GOOGLE_ADS_CUSTOMER_ID_${suffix}`;
-  const refresh = `GOOGLE_ADS_REFRESH_TOKEN_${suffix}`;
+  const customer = clientEnvName("GOOGLE_ADS_CUSTOMER_ID", context.clientId);
+  const refresh = clientEnvName("GOOGLE_ADS_REFRESH_TOKEN", context.clientId);
   const settings = requireSettings(
     {
       GOOGLE_ADS_DEVELOPER_TOKEN: env["GOOGLE_ADS_DEVELOPER_TOKEN"],

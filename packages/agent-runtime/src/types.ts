@@ -5,6 +5,11 @@ import { z } from "zod";
 export const MCP_SERVER_NAMES = ["warehouse", "actions", "google_ads", "meta_ads", "ga4", "citeladder"] as const;
 export type McpServerName = (typeof MCP_SERVER_NAMES)[number];
 
+export function serverOfTool(tool: string): string {
+  const prefix = tool.split(".")[0] ?? tool;
+  return prefix === "sql" ? "warehouse" : prefix;
+}
+
 export const toolBindingSchema = z.object({
   server: z.enum(MCP_SERVER_NAMES),
   url: z.url({ protocol: /^https?$/ }),

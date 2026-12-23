@@ -1,4 +1,4 @@
-import { addDays, LIMITS } from "@citeladder/core";
+import { addDays, LIMITS, clientEnvName } from "@citeladder/core";
 import {
   blankToNull,
   engineHttp,
@@ -56,7 +56,7 @@ export function postizHttpFromEnv(
   input: { readonly clientSlug: string; readonly settings: HttpSettings },
 ): EngineHttp | null {
   const baseUrl = blankToNull(env["POSTIZ_BASE_URL"]);
-  const key = blankToNull(env[`POSTIZ_API_KEY_${input.clientSlug.toUpperCase().replaceAll("-", "_")}`]);
+  const key = blankToNull(env[clientEnvName("POSTIZ_API_KEY", input.clientSlug)]);
   if (baseUrl === null || key === null) return null;
   const root = parseBaseUrl("POSTIZ_BASE_URL", baseUrl);
   return engineHttp(

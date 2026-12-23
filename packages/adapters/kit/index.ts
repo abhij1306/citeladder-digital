@@ -180,6 +180,12 @@ export async function collect<T>(iterable: AsyncIterable<T>): Promise<T[]> {
 
 const baseUrlSchema = z.url({ protocol: /^https?$/ });
 
+export function parseSetting<T>(name: string, setting: { readonly schema: z.ZodType<T>; readonly value: unknown }): T {
+  const parsed = setting.schema.safeParse(setting.value);
+  if (!parsed.success) throw new Error(`${name} is not valid`);
+  return parsed.data;
+}
+
 export function parseBaseUrl(name: string, value: string): string {
   const parsed = baseUrlSchema.safeParse(value);
   if (!parsed.success) throw new Error(`${name} must be an http(s) URL`);

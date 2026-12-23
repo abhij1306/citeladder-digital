@@ -1,4 +1,4 @@
-import { LIMITS, localDate } from "@citeladder/core";
+import { LIMITS, localDate, clientEnvName } from "@citeladder/core";
 import { z } from "zod";
 import {
   blankToNull,
@@ -89,18 +89,13 @@ const STATUS_OF: ReadonlyMap<string, FlipkartOrderStatus> = new Map([
   ["CANCELLED", "cancelled"],
 ]);
 
-function slugSuffix(clientSlug: string): string {
-  return clientSlug.toUpperCase().replaceAll("-", "_");
-}
-
 function sellerPath(next: string): string {
   return next.startsWith("/sellers/") ? next : `/sellers${next}`;
 }
 
 export function flipkartCredentialsFromEnv(env: NodeJS.ProcessEnv, clientSlug: string): FlipkartCredentials | null {
-  const suffix = slugSuffix(clientSlug);
-  const appId = blankToNull(env[`FLIPKART_APP_ID_${suffix}`]);
-  const appSecret = blankToNull(env[`FLIPKART_CLIENT_SECRET_${suffix}`]);
+  const appId = blankToNull(env[clientEnvName("FLIPKART_APP_ID", clientSlug)]);
+  const appSecret = blankToNull(env[clientEnvName("FLIPKART_CLIENT_SECRET", clientSlug)]);
   if (appId === null || appSecret === null) return null;
   const baseUrl = blankToNull(env["FLIPKART_API_BASE"]) ?? FLIPKART_DEFAULT_BASE;
   return { baseUrl: parseBaseUrl("FLIPKART_API_BASE", baseUrl), appId, appSecret };

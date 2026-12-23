@@ -1,5 +1,5 @@
 import { blankToNull, engineHttp, parseBaseUrl, requestJson, type EngineHttp } from "@citeladder/adapters/kit";
-import type { ToolWindow } from "@citeladder/core";
+import { clientEnvName, type ToolWindow } from "@citeladder/core";
 import { z } from "zod";
 import { DEFAULT_GOOGLE_TOKEN_URL } from "./google-oauth.ts";
 import { definePlatform, requireSettings, type ConnectContext } from "./host.ts";
@@ -22,9 +22,8 @@ const reportSchema = z.object({
 });
 
 function connect(env: Settings, context: ConnectContext) {
-  const suffix = context.clientId.toUpperCase();
-  const property = `GA4_PROPERTY_ID_${suffix}`;
-  const refresh = `GA4_REFRESH_TOKEN_${suffix}`;
+  const property = clientEnvName("GA4_PROPERTY_ID", context.clientId);
+  const refresh = clientEnvName("GA4_REFRESH_TOKEN", context.clientId);
   const settings = requireSettings(
     {
       GA4_CLIENT_ID: env["GA4_CLIENT_ID"],
