@@ -1,5 +1,7 @@
 import {
-  clientSecretName,
+  clientEnvName,
+  directSettingsSchema,
+  sourceTestSchema,
   LIMITS,
   normalizeAccount,
   SECRET_PREFIXES,
@@ -40,8 +42,8 @@ function isSource(ref: SourceRef) {
   return and(eq(directSources.clientId, ref.clientId), eq(directSources.source, ref.source));
 }
 
-export function directSourcesOf(db: Database, clientId: string): Promise<DirectSourceRow[]> {
-  return db
+export async function directSourcesOf(db: Database, clientId: string): Promise<DirectSourceRow[]> {
+  const rows = await db
     .select({
       clientId: directSources.clientId,
       source: directSources.source,
@@ -61,6 +63,11 @@ export function directSourcesOf(db: Database, clientId: string): Promise<DirectS
     .innerJoin(connections, eq(connections.id, directSources.connectionId))
     .where(eq(directSources.clientId, clientId))
     .orderBy(asc(directSources.source));
+  return rows.map((row) => ({
+    ...row,
+    settings: directSettingsSchema.parse(row.settings),
+    test: sourceTestSchema.nullable().parse(row.test),
+  }));
 }
 
 export async function directSource(db: Database, ref: SourceRef): Promise<DirectSourceRow | null> {
@@ -153,12 +160,12 @@ export function saveDirectSource(
     }
     const parts = secretParts(credentials);
     for (const { prefix, value } of parts) {
-      const name = clientSecretName(prefix, clientId);
+      const name = clientEnvName({ prefix, clientSlug: clientId });
       await putSecret(tx, { box: input.box, name, value, actor, overwrite: "any" });
     }
-    const kept = new Set<string>([SECRET_PREFIXES.shopifyClientSecret, ...parts.map((part) => part.prefix)]);
+    const kept = new Set<string>(parts.map((part) => part.prefix));
     for (const prefix of SOURCE_SECRET_PREFIXES[source].filter((entry) => !kept.has(entry))) {
-      await deleteSecret(tx, { name: clientSecretName(prefix, clientId), actor });
+      await deleteSecret(tx, { name: clientEnvName({ prefix, clientSlug: clientId }), actor });
     }
     const connectionId = await connectionFor(tx, { clientId, source, account });
     const fresh = {
@@ -189,10 +196,11 @@ export function saveDirectSource(
 
 export function removeDirectSource(db: Database, input: SourceRef & { readonly actor: string }): Promise<boolean> {
   return db.transaction(async (tx) => {
+    await tx.select({ id: clients.id }).from(clients).where(eq(clients.id, input.clientId)).for("update");
     const [removed] = await tx.delete(directSources).where(isSource(input)).returning();
     if (removed === undefined) return false;
     for (const prefix of SOURCE_SECRET_PREFIXES[input.source]) {
-      await deleteSecret(tx, { name: clientSecretName(prefix, input.clientId), actor: input.actor });
+      await deleteSecret(tx, { name: clientEnvName({ prefix, clientSlug: input.clientId }), actor: input.actor });
     }
     await tx.update(connections).set({ state: "off", lastError: null }).where(eq(connections.id, removed.connectionId));
     await tx.insert(auditLog).values({
@@ -218,7 +226,10 @@ export async function recordSourceTest(
 
 export type LeaseRef = SourceRef & { readonly holder: string };
 
-export async function takeLease(db: Database, lease: LeaseRef): Promise<{ readonly runId: string } | null> {
+export async function takeLease(
+  db: Database,
+  lease: LeaseRef & { readonly credentialsSetAt: Date },
+): Promise<{ readonly runId: string } | null> {
   const [taken] = await db
     .update(directSources)
     .set({
@@ -232,6 +243,7 @@ export async function takeLease(db: Database, lease: LeaseRef): Promise<{ readon
     .where(
       and(
         isSource(lease),
+        eq(directSources.credentialsSetAt, lease.credentialsSetAt),
         or(
           isNull(directSources.leaseHolder),
           eq(directSources.leaseHolder, lease.holder),
@@ -245,17 +257,21 @@ export async function takeLease(db: Database, lease: LeaseRef): Promise<{ readon
 
 export type PullEnd =
   | { readonly kind: "done"; readonly at: Date }
-  | { readonly kind: "more"; readonly note: string | null }
+  | { readonly kind: "more"; readonly note: string | null; readonly waitMs: number }
   | { readonly kind: "failed"; readonly note: string };
 
 function endSet(end: PullEnd) {
   switch (end.kind) {
     case "done":
-      return { pullState: "done" as const, pullNote: null, pulledAt: end.at, runId: null };
+      return { pullState: "done" as const, pullNote: null, pulledAt: end.at, runId: null, progressAt: sql`now()` };
     case "more":
-      return { pullState: "running" as const, pullNote: end.note };
+      return {
+        pullState: "running" as const,
+        pullNote: end.note,
+        progressAt: sql`now() + make_interval(secs => ${end.waitMs / 1_000})`,
+      };
     case "failed":
-      return { pullState: "failed" as const, pullNote: boundedError(end.note) };
+      return { pullState: "failed" as const, pullNote: boundedError(end.note), progressAt: sql`now()` };
     default: {
       const unreachable: never = end;
       return unreachable;
@@ -266,7 +282,7 @@ function endSet(end: PullEnd) {
 export async function releaseLease(db: Database, lease: LeaseRef, end: PullEnd): Promise<boolean> {
   const released = await db
     .update(directSources)
-    .set({ ...endSet(end), leaseHolder: null, leaseUntil: null, progressAt: sql`now()` })
+    .set({ ...endSet(end), leaseHolder: null, leaseUntil: null })
     .where(and(isSource(lease), eq(directSources.leaseHolder, lease.holder)))
     .returning({ source: directSources.source });
   return released.length > 0;

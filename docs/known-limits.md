@@ -52,7 +52,7 @@ Flow attribution matches by offer code or UTM within 7 days of a send day, not p
 
 - n8n has no conditional update, so two concurrent saves of the same flow can overwrite each other. The last write wins.
 - Flow parameter values are stored as received, not as n8n confirms them. The n8n flow list is fetched twice per sync.
-- Shopify webhooks are verified by the worker's gate (`X-Shopify-Hmac-Sha256` with `SHOPIFY_CLIENT_SECRET_<SLUG>`) before n8n sees them. A client without that secret gets every webhook refused (401) until it is sealed.
+- Shopify webhooks are verified by the worker's gate (`X-Shopify-Hmac-Sha256` with `SHOPIFY_CLIENT_SECRET_<SLUG>`, or the secret of the app connected in the Console) before n8n sees them. A client without that secret gets every webhook refused (401) until it is sealed.
 - Consent checks: flows re-read consent from Shopify before each send; Listmonk scheduling needs an email consent check over the campaign's reachable subscribers; messaging Actions execute only within 90 minutes of `send_at`. Verify them on the first real campaign of each channel.
 - Per-client n8n credentials are created by hand in n8n (operator guide).
 - Real Postiz recordings for contract tests need a connected channel.

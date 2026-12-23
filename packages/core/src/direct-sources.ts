@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { AIRBYTE_SOURCES, clientEnvName, clientSlugSchema, type AirbyteSource, type ConnectionKind } from "./domain.ts";
+import { AIRBYTE_SOURCES, clientSlugSchema, type AirbyteSource, type ConnectionKind } from "./domain.ts";
 import { LIMITS } from "./limits.ts";
 
 export const DIRECT_SOURCES = AIRBYTE_SOURCES;
@@ -152,7 +152,7 @@ export const directSettingsSchema = z.object({
 export type DirectSettings = z.infer<typeof directSettingsSchema>;
 
 export const SECRET_PREFIXES = {
-  shopifyClientSecret: "SHOPIFY_CLIENT_SECRET",
+  shopifyClientSecret: "SHOPIFY_DIRECT_CLIENT_SECRET",
   shopifyToken: "SHOPIFY_ADMIN_TOKEN",
   metaToken: "META_ACCESS_TOKEN",
   googleKey: "GOOGLE_ADS_SERVICE_ACCOUNT",
@@ -165,10 +165,6 @@ export const SOURCE_SECRET_PREFIXES: Readonly<Record<DirectSource, readonly stri
   facebook_marketing: [SECRET_PREFIXES.metaToken],
   google_ads: [SECRET_PREFIXES.googleKey, SECRET_PREFIXES.googleClientSecret, SECRET_PREFIXES.googleRefreshToken],
 };
-
-export function clientSecretName(prefix: string, clientSlug: string): string {
-  return clientEnvName({ prefix, clientSlug });
-}
 
 export const SOURCE_TEST_STATES = ["ok", "warning", "failed"] as const;
 export const sourceTestSchema = z.object({

@@ -1,18 +1,20 @@
-import { directCredentialsSchema, type DirectCredentials } from "@citeladder/core";
+import { clientEnvName, directCredentialsSchema, type DirectCredentials } from "@citeladder/core";
 import { asc, like } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createClient } from "./clients.ts";
 import {
   directSource,
   holdsLease,
+  loadCursor,
   recordSourceTest,
   releaseLease,
   removeDirectSource,
+  saveCursor,
   saveDirectSource,
   takeLease,
 } from "./direct-sources.ts";
 import { auditLog, connections, secrets } from "./schema.ts";
-import { loadSecret, secretBox } from "./secrets.ts";
+import { loadSecret, putSecret, secretBox } from "./secrets.ts";
 import { createTestDatabase, testDatabaseUrl, type TestDatabase } from "./test-database.ts";
 
 const adminUrl = testDatabaseUrl();
@@ -29,6 +31,11 @@ describe.skipIf(adminUrl === undefined)("directly connected accounts", () => {
   const ref = () => ({ clientId, source: "shopify" as const });
   const save = (credentials: DirectCredentials) =>
     saveDirectSource(database.db, { box, clientId, credentials, actor: "admin@example.test" });
+  const lease = async (holder: string, credentialsSetAt?: Date) => {
+    const row = await directSource(database.db, ref());
+    if (row === null) throw new Error("not connected");
+    return takeLease(database.db, { ...ref(), holder, credentialsSetAt: credentialsSetAt ?? row.credentialsSetAt });
+  };
   const stored = async () => {
     const rows = await database.db
       .select()
@@ -76,7 +83,7 @@ describe.skipIf(adminUrl === undefined)("directly connected accounts", () => {
         clientSecret: SECRET,
       }),
     );
-    expect(await stored()).toEqual(["SHOPIFY_CLIENT_SECRET"]);
+    expect(await stored()).toEqual(["SHOPIFY_DIRECT_CLIENT_SECRET"]);
     const test = { steps: [{ name: "Sign-in", state: "ok" as const, detail: "Acme" }] };
     const result = { ...ref(), test, at: new Date() };
     expect(
@@ -88,24 +95,32 @@ describe.skipIf(adminUrl === undefined)("directly connected accounts", () => {
     ).toBe(true);
   });
 
+  it("gives no lease to a load that read older credentials", async () => {
+    expect(await lease("stale", new Date(0))).toBeNull();
+  });
+
   it("lets one loader work at a time and keeps the run until it is done", async () => {
-    const first = await takeLease(database.db, { ...ref(), holder: "a" });
+    const first = await lease("a");
     expect(first).not.toBeNull();
-    expect(await takeLease(database.db, { ...ref(), holder: "b" })).toBeNull();
-    expect(await releaseLease(database.db, { ...ref(), holder: "b" }, { kind: "more", note: null })).toBe(false);
-    await releaseLease(database.db, { ...ref(), holder: "a" }, { kind: "more", note: null });
-    expect(await takeLease(database.db, { ...ref(), holder: "b" })).toEqual(first);
+    expect(await lease("b")).toBeNull();
+    expect(await releaseLease(database.db, { ...ref(), holder: "b" }, { kind: "more", note: null, waitMs: 0 })).toBe(
+      false,
+    );
+    await releaseLease(database.db, { ...ref(), holder: "a" }, { kind: "more", note: null, waitMs: 0 });
+    expect(await lease("b")).toEqual(first);
     await releaseLease(database.db, { ...ref(), holder: "b" }, { kind: "done", at: new Date() });
-    expect(await takeLease(database.db, { ...ref(), holder: "c" })).not.toEqual(first);
+    expect(await lease("c")).not.toEqual(first);
   });
 
   it("stops a loader that started before the credentials were replaced", async () => {
-    await releaseLease(database.db, { ...ref(), holder: "c" }, { kind: "more", note: null });
-    const run = await takeLease(database.db, { ...ref(), holder: "old" });
+    await releaseLease(database.db, { ...ref(), holder: "c" }, { kind: "more", note: null, waitMs: 0 });
+    const run = await lease("old");
     await save(tokenLogin("acme.myshopify.com"));
     expect(await holdsLease(database.db, { ...ref(), holder: "old" })).toBe(false);
-    expect(await releaseLease(database.db, { ...ref(), holder: "old" }, { kind: "more", note: null })).toBe(false);
-    expect(await takeLease(database.db, { ...ref(), holder: "new" })).toEqual(run);
+    expect(await releaseLease(database.db, { ...ref(), holder: "old" }, { kind: "more", note: null, waitMs: 0 })).toBe(
+      false,
+    );
+    expect(await lease("new")).toEqual(run);
   });
 
   it("removes the credentials on disconnect and keeps the connection record", async () => {
@@ -114,5 +129,46 @@ describe.skipIf(adminUrl === undefined)("directly connected accounts", () => {
     expect(await directSource(database.db, ref())).toBeNull();
     expect(await database.db.select().from(connections)).toMatchObject([{ state: "off" }]);
     expect(await removeDirectSource(database.db, { ...ref(), actor: "admin@example.test" })).toBe(false);
+  });
+
+  it("keeps the webhook signing secret and another client's account when one is replaced or disconnected", async () => {
+    const other = `${database.prefix}_other`;
+    await createClient(database.db, { client: { slug: other, name: "Other" }, actor: "test" });
+    const actor = "admin@example.test";
+    const theirs = { clientId: other, source: "shopify" as const };
+    const signing = clientEnvName({ prefix: "SHOPIFY_CLIENT_SECRET", clientSlug: clientId });
+    await putSecret(database.db, { box, name: signing, value: "webhook-secret", actor, overwrite: "any" });
+    await saveDirectSource(database.db, {
+      box,
+      clientId: other,
+      credentials: tokenLogin("other.myshopify.com"),
+      actor,
+    });
+    await save(tokenLogin("acme.myshopify.com"));
+    const row = await directSource(database.db, theirs);
+    const held = { ...theirs, holder: "theirs" };
+    const run = await takeLease(database.db, { ...held, credentialsSetAt: row?.credentialsSetAt ?? new Date(0) });
+    const cursor = { stream: "orders", state: { at: 1 }, added: 1, runId: run?.runId ?? "", done: false };
+    await saveCursor(database.db, { ...theirs, ...cursor });
+
+    const tokenName = clientEnvName({ prefix: "SHOPIFY_ADMIN_TOKEN", clientSlug: other });
+    const before = await loadSecret(database.db, { box, name: tokenName });
+    await save(tokenLogin("acme.myshopify.com"));
+    expect(await removeDirectSource(database.db, { ...ref(), actor })).toBe(true);
+    expect(await directSource(database.db, ref())).toBeNull();
+    expect(await loadCursor(database.db, { ...ref(), stream: "orders" })).toBeNull();
+    expect(await loadSecret(database.db, { box, name: signing })).toBe("webhook-secret");
+    expect(await loadSecret(database.db, { box, name: tokenName })).toBe(before);
+    expect(await holdsLease(database.db, held)).toBe(true);
+    expect(await loadCursor(database.db, { ...theirs, stream: "orders" })).toMatchObject({ state: { at: 1 } });
+  });
+
+  it("saves and disconnects the same account at once without a deadlock", async () => {
+    await save(tokenLogin("acme.myshopify.com"));
+    const actor = "admin@example.test";
+    const together = Array.from({ length: 6 }, (_, index) =>
+      index % 2 === 0 ? save(tokenLogin("acme.myshopify.com")) : removeDirectSource(database.db, { ...ref(), actor }),
+    );
+    await expect(Promise.all(together)).resolves.toHaveLength(6);
   });
 });

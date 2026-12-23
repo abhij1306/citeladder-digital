@@ -1,4 +1,4 @@
-import { LIMITS, localDate, type DirectSource } from "@citeladder/core";
+import { LIMITS, localDate, testPassed, type DirectSource } from "@citeladder/core";
 import {
   directSource,
   holdsLease,
@@ -115,28 +115,41 @@ async function pullSlice(
 
 export async function pullDirectSource(
   deps: DirectDeps,
-  input: SourceRef & { readonly holder: string; readonly timeZone: string },
+  input: SourceRef & {
+    readonly holder: string;
+    readonly timeZone: string;
+    readonly onAdded?: (added: number) => void;
+  },
 ): Promise<PullOutcome> {
   const row = await directSource(deps.db, input);
   if (row === null) return { kind: "skipped", reason: "not connected" };
+  if (row.test === null || !testPassed(row.test)) {
+    return { kind: "skipped", reason: "the credentials have not passed the test" };
+  }
   const lease: LeaseRef = { clientId: input.clientId, source: input.source, holder: input.holder };
-  const taken = await takeLease(deps.db, lease);
+  const taken = await takeLease(deps.db, { ...lease, credentialsSetAt: row.credentialsSetAt });
   if (taken === null) return { kind: "skipped", reason: "another pull is running" };
   let added = 0;
   const onAdded = (count: number) => {
     added += count;
+    input.onAdded?.(count);
   };
   try {
     const access = await loadAccess(deps, row);
     const streams = streamsFor(deps, { access, timeZone: input.timeZone });
     const finished = await pullSlice(deps, { lease, streams, runId: taken.runId, onAdded });
-    await releaseLease(deps.db, lease, finished ? { kind: "done", at: deps.now() } : { kind: "more", note: null });
+    await releaseLease(
+      deps.db,
+      lease,
+      finished ? { kind: "done", at: deps.now() } : { kind: "more", note: null, waitMs: 0 },
+    );
     return finished ? { kind: "done", added } : { kind: "more", added, waitMs: 0 };
   } catch (error) {
     if (error instanceof LeaseLostError) return { kind: "skipped", reason: error.message };
     if (error instanceof SourceBusyError) {
-      await releaseLease(deps.db, lease, { kind: "more", note: error.message });
-      return { kind: "more", added, waitMs: error.retryAfterMs };
+      const waitMs = Math.min(error.retryAfterMs, LIMITS.directPullWaitMs);
+      await releaseLease(deps.db, lease, { kind: "more", note: error.message, waitMs });
+      return { kind: "more", added, waitMs };
     }
     await releaseLease(deps.db, lease, {
       kind: "failed",

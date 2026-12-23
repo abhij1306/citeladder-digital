@@ -1,5 +1,5 @@
 import {
-  clientSecretName,
+  clientEnvName,
   DEFAULT_META_GRAPH_BASE,
   normalizeAccount,
   parseServiceAccountKey,
@@ -121,7 +121,7 @@ export async function loadAccess(
   if (box === null) throw new SourceAccessError("APP_ENCRYPTION_KEY is not set on the worker");
   const missing = () => new SourceAccessError(`Enter the ${SOURCE_NAMES[row.source]} credentials again`);
   const read = async (prefix: string): Promise<string> => {
-    const name = clientSecretName(prefix, row.clientId);
+    const name = clientEnvName({ prefix, clientSlug: row.clientId });
     const value = await loadSecret(deps.db, { box, name }).catch(() => null);
     if (value === null) throw missing();
     return value;

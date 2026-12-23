@@ -54,6 +54,47 @@ describe("Shopify changes", () => {
     expect(planChanges(synced, nextDay).from).toBe("2026-12-01T06:00:00.000Z");
   });
 
+  it("reads every refund of an order and asks for fewer lines when a nested query costs too much", async () => {
+    const store = createStore({ clock: () => NOW });
+    const [order] = store.state().data.shopify.orders;
+    const [line] = order?.lines ?? [];
+    if (order === undefined || line === undefined) throw new Error("the seed has no order");
+    const lines = Array.from({ length: 23 }, (_, index) => ({ ...line, id: String(9_000 + index) }));
+    const refunds = lines.map((entry) => ({ id: `8${entry.id}`, lines: [{ lineItemId: entry.id, quantity: 1 }] }));
+    const changed = { ...order, lines, refunds: refunds.map((refund) => ({ ...order.refunds[0], ...refund })) };
+    store.update((state) => ({
+      ...state,
+      data: { ...state.data, shopify: { ...state.data.shopify, orders: [changed as typeof order] } },
+    }));
+    const app = createApp(store);
+    const sizes: number[] = [];
+    const http: SourceHttp = {
+      fetch: async (url, init) => {
+        const { query, variables } = z
+          .object({ query: z.string(), variables: z.looseObject({ first: z.number().optional() }) })
+          .parse(JSON.parse(String(init?.body)));
+        if (query.startsWith("query More")) sizes.push(variables.first ?? 0);
+        if (!query.startsWith("query More") || (variables.first ?? 0) <= 125) return app.request(url, init);
+        return Response.json({ errors: [{ message: "Too costly", extensions: { code: "MAX_COST_EXCEEDED" } }] });
+      },
+      retry: { attempts: 1, baseDelayMs: 1, sleep: () => Promise.resolve() },
+      logger: createLogger("test", () => undefined),
+      timeoutMs: 5_000,
+    };
+    const client = shopifyClient(
+      { source: "shopify", shop: "demo.myshopify.com", login: { kind: "token", token: "shpat_test" } },
+      { http, bases: sourceBasesFromEnv({ SHOPIFY_API_BASE: "http://mocks.test/shopify" }) },
+    );
+    const orders = shopifyStreams(client, () => NOW).find((stream) => stream.name === "orders");
+    const page = await orders?.page(orders.begin(null));
+    const data = z
+      .object({ line_items: z.array(z.unknown()), refunds: z.array(z.unknown()) })
+      .parse(page?.pulled[0]?.records[0]?.data);
+    expect(data.refunds).toHaveLength(23);
+    expect(data.line_items).toHaveLength(23);
+    expect(sizes).toEqual([250, 125]);
+  });
+
   it("reads every line of a long order and waits out a throttled query", async () => {
     const store = createStore({ clock: () => NOW });
     const [order] = store.state().data.shopify.orders;

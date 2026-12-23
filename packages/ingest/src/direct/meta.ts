@@ -100,6 +100,7 @@ const actionList = z
   .default([]);
 const insightSchema = z.object({
   campaign_id: id,
+  campaign_name: z.string().default(""),
   adset_id: id,
   ad_id: id,
   date_start: z.iso.date(),
@@ -146,6 +147,8 @@ const AD_STATUSES = [
   "PENDING_BILLING_INFO",
   "PREAPPROVED",
 ];
+const CAMPAIGN_FIELDS = "id,name,objective,effective_status,daily_budget";
+const EVERY_AD = JSON.stringify([{ field: "ad.effective_status", operator: "IN", value: [...AD_STATUSES, "DELETED"] }]);
 
 function nextOf(page: { readonly paging?: z.infer<typeof paging> }): string | null {
   return page.paging?.next === undefined ? null : (page.paging.cursors?.after ?? null);
@@ -190,22 +193,48 @@ function latest<T extends { readonly id: string }>(rows: readonly T[]) {
   return [...new Map(rows.map((row) => [row.id, { key: row.id, data: row }])).values()];
 }
 
+type Campaign = z.infer<typeof campaignSchema>;
+
+const storedInsightSchema = insightSchema.omit({ campaign_name: true });
+
+async function campaignById(client: MetaClient, row: z.infer<typeof insightSchema>): Promise<Campaign> {
+  try {
+    const path = `/${row.campaign_id}`;
+    return (await client.get({ path, query: { fields: CAMPAIGN_FIELDS }, schema: campaignSchema })).data;
+  } catch (error) {
+    if (error instanceof SourceBusyError || error instanceof SourceAccessError) throw error;
+    const { campaign_id: id, campaign_name: name } = row;
+    return { id, name, objective: null, effective_status: "DELETED", daily_budget: null };
+  }
+}
+
 export function metaStreams(
   client: MetaClient,
   input: { readonly accountId: string; readonly today: string },
 ): readonly StreamPull[] {
   const edge = (name: string) => `/act_${input.accountId}/${name}`;
+  const known = new Set<string>();
+  const unlisted = async (rows: readonly z.infer<typeof insightSchema>[]): Promise<readonly Campaign[]> => {
+    const missing = new Map(rows.filter((row) => !known.has(row.campaign_id)).map((row) => [row.campaign_id, row]));
+    const found: Campaign[] = [];
+    for (const row of missing.values()) found.push(await campaignById(client, row));
+    for (const id of missing.keys()) known.add(id);
+    return found;
+  };
   return [
     listPull({
       name: "campaigns",
       client,
       path: edge("campaigns"),
       query: {
-        fields: "id,name,objective,effective_status,daily_budget",
+        fields: CAMPAIGN_FIELDS,
         effective_status: JSON.stringify(CAMPAIGN_STATUSES),
       },
       row: campaignSchema,
-      records: (rows) => [{ stream: "campaigns", records: latest(rows) }],
+      records: (rows) => {
+        for (const row of rows) known.add(row.id);
+        return [{ stream: "campaigns", records: latest(rows) }];
+      },
     }),
     listPull({
       name: "ads",
@@ -237,7 +266,8 @@ export function metaStreams(
             level: "ad",
             time_increment: "1",
             time_range: JSON.stringify(window),
-            fields: "campaign_id,adset_id,ad_id,spend,impressions,reach,clicks,actions,action_values",
+            filtering: EVERY_AD,
+            fields: "campaign_id,campaign_name,adset_id,ad_id,spend,impressions,reach,clicks,actions,action_values",
             use_unified_attribution_setting: "true",
             limit: String(INSIGHT_PAGE),
             ...(next === null ? {} : { after: next }),
@@ -247,9 +277,13 @@ export function metaStreams(
         return {
           next: nextOf(data),
           pulled: [
+            { stream: "campaigns", records: latest(await unlisted(data.data)) },
             {
               stream: "ads_insights",
-              records: data.data.map((row) => ({ key: `${row.ad_id}|${row.date_start}`, data: row })),
+              records: data.data.map((row) => ({
+                key: `${row.ad_id}|${row.date_start}`,
+                data: storedInsightSchema.parse(row),
+              })),
             },
           ],
         };

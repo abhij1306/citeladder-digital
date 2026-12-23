@@ -1,5 +1,5 @@
 import {
-  clientSecretName,
+  clientEnvName,
   DEFAULT_META_GRAPH_BASE,
   directSettingsSchema,
   normalizeAccount,
@@ -47,7 +47,7 @@ export async function directAccounts(
 }
 
 const secretNames = (row: DirectAccount) =>
-  SOURCE_SECRET_PREFIXES[row.source].map((prefix) => clientSecretName(prefix, row.clientId));
+  SOURCE_SECRET_PREFIXES[row.source].map((prefix) => clientEnvName({ prefix, clientSlug: row.clientId }));
 
 export async function accountSecrets(
   db: Database,
@@ -63,12 +63,14 @@ export async function accountSecrets(
 
 function pageOf(row: DirectAccount, env: Values): string {
   if (row.settings.pageId !== null) return row.settings.pageId;
-  const own = (prefix: string) => env[clientSecretName(prefix, row.clientId)]?.trim() ?? "";
+  const own = (prefix: string) => env[clientEnvName({ prefix, clientSlug: row.clientId })]?.trim() ?? "";
   return normalizeAccount(row.source, own("META_AD_ACCOUNT")) === row.account ? own("META_PAGE_ID") : "";
 }
 
 function accountSettings(row: DirectAccount, env: Values): Values {
-  const named = (prefix: string, value: string | null) => ({ [clientSecretName(prefix, row.clientId)]: value ?? "" });
+  const named = (prefix: string, value: string | null) => ({
+    [clientEnvName({ prefix, clientSlug: row.clientId })]: value ?? "",
+  });
   switch (row.source) {
     case "shopify":
       return {};
