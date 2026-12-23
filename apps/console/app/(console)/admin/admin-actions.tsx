@@ -32,6 +32,7 @@ export function AddClientDialog() {
       title="Add a client"
       submit="Add client"
       url="/api/admin/clients"
+      next={(values) => `/c/${String(values.get("slug"))}`}
       schema={newClientSchema}
       fields={[
         {

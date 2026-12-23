@@ -36,6 +36,8 @@ export type DirectSources = {
   readonly seededOnly: (clientId: string) => boolean;
 };
 
+export type DirectJobDeps = Pick<JobDeps, "db" | "direct" | "tracking" | "enqueue" | "followUp" | "now">;
+
 export const pullSourceJobSchema = directSourceJobSchema.extend({
   root: z.string().min(1),
   part: z.number().int().nonnegative(),
@@ -102,7 +104,7 @@ export async function startDirectPulls(
 }
 
 async function recordState(
-  deps: JobDeps,
+  deps: Pick<JobDeps, "db">,
   row: DirectSourceRow,
   outcome: { readonly error: string | null; readonly syncedAt: Date | null },
 ): Promise<void> {
@@ -116,7 +118,7 @@ async function recordState(
 }
 
 export async function testSource(
-  deps: JobDeps,
+  deps: DirectJobDeps,
   run: { readonly id: string; readonly job: DirectSourceJob },
 ): Promise<JobCounts> {
   const { clientId, source } = run.job;
@@ -138,7 +140,7 @@ export async function testSource(
 }
 
 export async function pullSource(
-  deps: JobDeps,
+  deps: DirectJobDeps,
   run: { readonly id: string; readonly payload: unknown; readonly retried: boolean },
 ): Promise<JobCounts> {
   const job = pullSourceJobSchema.parse(run.payload);

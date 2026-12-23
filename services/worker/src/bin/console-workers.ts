@@ -3,10 +3,12 @@ import { blankToNull } from "@citeladder/adapters/kit";
 import { createRuntime } from "@citeladder/agent-runtime";
 import { createLogger, QUEUE_PREFIX } from "@citeladder/core";
 import { connect } from "@citeladder/db";
+import { directDepsFromEnv } from "@citeladder/ingest";
 import { z } from "zod";
 import { adJobDepsFromEnv, createAdWorker } from "../ads/worker.ts";
+import { createDirectWorkers } from "../direct-worker.ts";
 import { createEngineWriteWorker, engineWriteDepsFromEnv } from "../engine-writes/worker.ts";
-import { withStoredSecrets } from "../secret-env.ts";
+import { boxFromEnv, withStoredSecrets } from "../secret-env.ts";
 
 const logger = createLogger("worker:console-jobs");
 const env = z
@@ -23,7 +25,17 @@ const runtime = createRuntime({
   logger,
   fakeScripts: () => undefined,
 });
+const now = () => new Date();
 const workers = [
+  ...createDirectWorkers(settings, {
+    db: connection.db,
+    now,
+    tracking: { kind: "fixture" },
+    direct: {
+      access: directDepsFromEnv(process.env, { db: connection.db, box: boxFromEnv(process.env), fetch, logger, now }),
+      seededOnly: () => false,
+    },
+  }),
   createAdWorker(settings, adJobDepsFromEnv(connection.db, { env: withSecrets, logger, runtime })),
   createEngineWriteWorker(
     settings,

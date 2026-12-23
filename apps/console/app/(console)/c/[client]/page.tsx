@@ -1,6 +1,6 @@
 import { newCampaignUrl } from "@citeladder/adapters/listmonk";
-import { DEMO_CLIENT_SLUG, localDate } from "@citeladder/core";
-import { adDataThrough, homeData } from "@citeladder/db";
+import { DEMO_CLIENT_SLUG, localDate, type BusinessModel } from "@citeladder/core";
+import { adDataThrough, clientConnections, directSourcesOf, homeData, sourceRecords } from "@citeladder/db";
 import {
   Badge,
   Button,
@@ -28,6 +28,9 @@ import { requireClient } from "@/lib/clients";
 import { database } from "@/lib/db";
 import { homeView, type HomeView, type KpiView } from "@/lib/home";
 import { comparedPeriod, insightWindow, type InsightWindow } from "@/lib/insights";
+import { SetupCard } from "@/components/sources/setup-card";
+import { requireUser } from "@/lib/auth/viewer";
+import { setupFor } from "@/lib/source-view";
 import { NewCampaignMenu } from "./campaigns/campaign-actions";
 import { ShareReport } from "./share-report";
 import { RunSkillLink } from "@/components/run-skill-link";
@@ -205,6 +208,36 @@ function SegmentsCard({ clientId, view }: Readonly<{ clientId: string; view: Hom
   );
 }
 
+async function FirstSteps({
+  clientId,
+  model,
+  timeZone,
+}: Readonly<{ clientId: string; model: BusinessModel; timeZone: string }>) {
+  const db = database();
+  const [viewer, connections, direct, records] = await Promise.all([
+    requireUser(),
+    clientConnections(db, clientId),
+    directSourcesOf(db, clientId),
+    sourceRecords(db, clientId),
+  ]);
+  const setup = setupFor(model, { connections: connections.rows, direct, records, timeZone });
+  if (!setup.ready) return <SetupCard clientId={clientId} setup={setup} admin={viewer.user.role === "admin"} />;
+  return (
+    <Card>
+      <EmptyState
+        title="No orders yet"
+        action={
+          <Button asChild>
+            <Link href={`/c/${clientId}/settings`}>Open Connections and agents</Link>
+          </Button>
+        }
+      >
+        The accounts are connected. Revenue, spend and Actions appear here once their first orders are in.
+      </EmptyState>
+    </Card>
+  );
+}
+
 export default async function ClientHomePage({ params, searchParams }: Readonly<PageProps<"/c/[client]">>) {
   const [{ client: slug }, query] = await Promise.all([params, searchParams]);
   const client = await requireClient(slug);
@@ -284,19 +317,7 @@ export default async function ClientHomePage({ params, searchParams }: Readonly<
           <SegmentsCard clientId={client.id} view={view} />
         </>
       ) : (
-        <Card>
-          <EmptyState
-            title="No orders yet"
-            action={
-              <Button asChild>
-                <Link href={`/c/${client.id}/settings`}>Open Connections and agents</Link>
-              </Button>
-            }
-          >
-            Revenue, spend and Actions appear here after the first Shopify and ad account sync. Connect them for this
-            client to start.
-          </EmptyState>
-        </Card>
+        <FirstSteps clientId={client.id} model={client.businessModel} timeZone={client.timezone} />
       )}
     </PageFrame>
   );
