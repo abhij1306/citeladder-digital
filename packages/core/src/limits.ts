@@ -198,4 +198,6 @@ export const LIMITS = {
   failedJobsKept: 1_000,
   goalHistoryMonths: 6,
   goalMonthsAhead: 3,
+  planTextChars: 500,
+  planRows: 100,
 } as const;
