@@ -1,9 +1,9 @@
-import type { AdPlatform } from "@citeladder/core";
+import { chunksOf, type AdPlatform } from "@citeladder/core";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 import { eachRawBatch, type RawRead, type RawRow, type RawStreamName } from "@citeladder/ingest";
 import type { RefreshScope } from "./shopify.ts";
-import { excludedSet, isBoundedId, isoDay, lastByKey, providerId, rupeesToPaise } from "./values.ts";
+import { excludedSet, isBoundedId, isoDay, lastByKey, providerId, rowChanges, rupeesToPaise } from "./values.ts";
 
 const META = "facebook_marketing";
 const GOOGLE = "google_ads";
@@ -151,12 +151,14 @@ async function upsertCampaigns(scope: RefreshScope, rows: readonly CampaignRow[]
   );
   if (valid.length === 0) return;
   const { campaigns } = scope.tables;
+  const set = excludedSet(campaigns, ["platform", "campaignId", "couponCode"]);
   await scope.db
     .insert(campaigns)
     .values(valid.map((row) => ({ ...row, couponCode: null })))
     .onConflictDoUpdate({
       target: [campaigns.platform, campaigns.campaignId],
-      set: excludedSet(campaigns, ["platform", "campaignId", "couponCode"]),
+      set,
+      setWhere: rowChanges(campaigns, set),
     });
 }
 
@@ -167,16 +169,16 @@ async function upsertAdDaily(scope: RefreshScope, rows: readonly (typeof scope.t
   );
   if (valid.length === 0) return;
   const { adDaily } = scope.tables;
+  const set = excludedSet(adDaily, ["platform", "campaignId", "adId", "date"]);
   await scope.db
     .insert(adDaily)
     .values(valid)
     .onConflictDoUpdate({
       target: [adDaily.platform, adDaily.campaignId, adDaily.adId, adDaily.date],
-      set: excludedSet(adDaily, ["platform", "campaignId", "adId", "date"]),
+      set,
+      setWhere: rowChanges(adDaily, set),
     });
 }
-
-const CREATIVE_ROWS_PER_INSERT = 2_000;
 
 function nameOr(name: string | null | undefined, id: string): string {
   const trimmed = name?.trim();
@@ -194,17 +196,16 @@ async function refreshCreatives(scope: RefreshScope, links: readonly CreativeLin
     format: formatWord(link.kind),
     channel: link.platform === "meta" ? ("meta_ads" as const) : ("google_ads" as const),
   }));
-  const chunks = Array.from({ length: Math.ceil(rows.length / CREATIVE_ROWS_PER_INSERT) }, (_, index) =>
-    rows.slice(index * CREATIVE_ROWS_PER_INSERT, (index + 1) * CREATIVE_ROWS_PER_INSERT),
-  );
+  const set = excludedSet(creatives, ["platform", "creativeId", "firstSeen", "assetUrl"]);
   await Promise.all(
-    chunks.map((chunk) =>
+    chunksOf(rows).map((chunk) =>
       scope.db
         .insert(creatives)
         .values(chunk)
         .onConflictDoUpdate({
           target: [creatives.platform, creatives.creativeId],
-          set: excludedSet(creatives, ["platform", "creativeId", "firstSeen", "assetUrl"]),
+          set,
+          setWhere: rowChanges(creatives, set),
         }),
     ),
   );
@@ -219,30 +220,35 @@ async function refreshCreatives(scope: RefreshScope, links: readonly CreativeLin
     with m as (
       select * from jsonb_to_recordset(${pairs}::jsonb) as r (platform text, ad_id text, creative_id text)
     ),
-    kept as (
-      insert into ${creativeDaily} (platform, creative_id, date, spend_paise, impressions, clicks, ctr)
-      select d.platform, m.creative_id, d.date, sum(d.spend_paise), sum(d.impressions), sum(d.clicks),
-        least(1, sum(d.clicks)::double precision / nullif(sum(d.impressions), 0))
+    days as materialized (
+      select d.platform, m.creative_id, d.date, sum(d.spend_paise) as spend_paise, sum(d.impressions) as impressions,
+        sum(d.clicks) as clicks, least(1, sum(d.clicks)::double precision / nullif(sum(d.impressions), 0)) as ctr
       from ${adDaily} d
       join m on m.platform = d.platform and m.ad_id = d.ad_id
       group by d.platform, m.creative_id, d.date
+    ),
+    written as (
+      insert into ${creativeDaily} as c (platform, creative_id, date, spend_paise, impressions, clicks, ctr)
+      select * from days
       on conflict (platform, creative_id, date) do update set spend_paise = excluded.spend_paise,
         impressions = excluded.impressions, clicks = excluded.clicks, ctr = excluded.ctr
-      returning platform, creative_id, date
+      where (c.spend_paise, c.impressions, c.clicks, c.ctr)
+        is distinct from (excluded.spend_paise, excluded.impressions, excluded.clicks, excluded.ctr)
     )
     delete from ${creativeDaily} c
     where c.platform in (select platform from m)
       and not exists (
-        select 1 from kept k where k.platform = c.platform and k.creative_id = c.creative_id and k.date = c.date
+        select 1 from days d where d.platform = c.platform and d.creative_id = c.creative_id and d.date = c.date
       )`);
 }
 
 async function refreshMeta(scope: RefreshScope): Promise<RawRead> {
-  const [campaigns, ads, creatives] = await Promise.all([
+  const [campaigns, adVersions, creatives] = await Promise.all([
     collect(scope, { source: META, stream: "campaigns" }, metaCampaignSchema),
     collect(scope, { source: META, stream: "ads" }, metaAdSchema),
     collect(scope, { source: META, stream: "ad_creatives" }, metaCreativeSchema),
   ]);
+  const ads = lastByKey(adVersions, (ad) => ad.id);
   const tagsOf = new Map(creatives.map((creative) => [creative.id, utmCampaignOf(creative.url_tags)]));
   const utmOf = new Map<string, string>();
   for (const ad of ads) {

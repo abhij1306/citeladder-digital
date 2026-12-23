@@ -1,12 +1,12 @@
 import type { FlowStepDay, FlowSummary } from "@citeladder/adapters/n8n";
 import type { SocialPostRecord } from "@citeladder/adapters/postiz";
 import type { ContactRecord, CrmRecord, SegmentRecord } from "@citeladder/adapters/twenty";
-import type { Logger } from "@citeladder/core";
+import { describeError, inBatches, type Logger } from "@citeladder/core";
 import type { CleanTables, Database } from "@citeladder/db";
 import { RAW_BATCH } from "@citeladder/ingest";
 import { notInArray, sql } from "drizzle-orm";
 import { newestConsentSet } from "./consent.ts";
-import { excludedSet, isBoundedId, lastByKey } from "./refresh/values.ts";
+import { excludedSet, inContactKeyOrder, isBoundedId, lastByKey, rowChanges } from "./refresh/values.ts";
 
 export type CrmSocialSource = {
   readonly contacts: (() => AsyncIterable<CrmRecord>) | null;
@@ -43,10 +43,14 @@ export function fixtureCrmSocial(records: readonly (FlowStepDay | FlowListed)[])
 
 async function writeContacts(db: Database, tables: CleanTables, rows: readonly ContactRecord[]): Promise<void> {
   if (rows.length === 0) return;
+  const set = {
+    segments: sql.raw(`excluded."${tables.contacts.segments.name}"`),
+    ...newestConsentSet(tables.contacts, null),
+  };
   await db
     .insert(tables.contacts)
     .values(
-      lastByKey(rows, (row) => row.contactKey).map((row) => ({
+      inContactKeyOrder(rows).map((row) => ({
         contactKey: row.contactKey,
         emailOptIn: row.emailOptIn,
         waOptIn: row.waOptIn,
@@ -57,10 +61,8 @@ async function writeContacts(db: Database, tables: CleanTables, rows: readonly C
     )
     .onConflictDoUpdate({
       target: tables.contacts.contactKey,
-      set: {
-        segments: sql.raw(`excluded."${tables.contacts.segments.name}"`),
-        ...newestConsentSet(tables.contacts, null),
-      },
+      set,
+      setWhere: rowChanges(tables.contacts, set),
     });
 }
 
@@ -212,32 +214,25 @@ async function syncFlowSteps(
   }
   const unique = lastByKey(rows, (row) => `${row.flowRef}\u0000${row.stepRef}\u0000${row.date}`);
   const table = input.tables.flowStepsDaily;
-  const batches = Array.from({ length: Math.ceil(unique.length / RAW_BATCH) }, (_, index) =>
-    unique.slice(index * RAW_BATCH, (index + 1) * RAW_BATCH),
-  );
   await db.transaction((tx) =>
-    batches.reduce<Promise<unknown>>(
-      (previous, batch) =>
-        previous.then(() =>
-          tx
-            .insert(table)
-            .values(
-              batch.map((row) => ({
-                flowRef: row.flowRef,
-                stepRef: row.stepRef,
-                date: row.date,
-                entered: row.entered,
-                completed: row.completed,
-              })),
-            )
-            .onConflictDoUpdate({
-              target: [table.flowRef, table.stepRef, table.date],
-              set: Object.fromEntries(
-                (["entered", "completed"] as const).map((key) => [key, sql.raw(`excluded."${table[key].name}"`)]),
-              ),
-            }),
-        ),
-      Promise.resolve(),
+    inBatches(unique, (batch) =>
+      tx
+        .insert(table)
+        .values(
+          batch.map((row) => ({
+            flowRef: row.flowRef,
+            stepRef: row.stepRef,
+            date: row.date,
+            entered: row.entered,
+            completed: row.completed,
+          })),
+        )
+        .onConflictDoUpdate({
+          target: [table.flowRef, table.stepRef, table.date],
+          set: Object.fromEntries(
+            (["entered", "completed"] as const).map((key) => [key, sql.raw(`excluded."${table[key].name}"`)]),
+          ),
+        }),
     ),
   );
   return unique.length;
@@ -253,7 +248,7 @@ async function guarded<T>(
   try {
     return await input.work();
   } catch (error) {
-    logger.error("engine pull failed", { engine: input.engine, error: String(error) });
+    logger.error("engine pull failed", { engine: input.engine, error: describeError(error) });
     return "failed";
   }
 }

@@ -4,7 +4,17 @@ import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { CONSENT_COLUMNS, newestConsentSet } from "../consent.ts";
 import { eachRawBatch, type RawRead, type RawRow } from "@citeladder/ingest";
-import { excludedSet, instant, isBoundedId, lastByKey, providerId, rupeesToPaise, withinBytes } from "./values.ts";
+import {
+  excludedSet,
+  inContactKeyOrder,
+  instant,
+  isBoundedId,
+  lastByKey,
+  providerId,
+  rowChanges,
+  rupeesToPaise,
+  withinBytes,
+} from "./values.ts";
 
 export type RefreshScope = {
   readonly db: Database;
@@ -146,6 +156,8 @@ function lineRows(order: Order) {
 
 export function refreshOrders(scope: RefreshScope): Promise<RawRead> {
   const { db, tables } = scope;
+  const orderSet = excludedSet(tables.orders, ["orderId", "channel", "regionState"]);
+  const lineSet = excludedSet(tables.orderLines, ["orderId", "lineNo"]);
   return eachRawBatch(db, { slug: scope.clientId, name: { source: SHOPIFY, stream: "orders" } }, async (rows) => {
     const orders = lastByKey(
       parseAll(rows, orderSchema).filter((order) => isBoundedId(order.id)),
@@ -159,8 +171,8 @@ export function refreshOrders(scope: RefreshScope): Promise<RawRead> {
         .values(orders.map((order) => orderRow(order, scope.contactKey)))
         .onConflictDoUpdate({
           target: tables.orders.orderId,
-          set: excludedSet(tables.orders, ["orderId", "channel", "regionState"]),
-          setWhere: eq(tables.orders.channel, "shopify"),
+          set: orderSet,
+          setWhere: sql`${eq(tables.orders.channel, "shopify")} and ${rowChanges(tables.orders, orderSet)}`,
         });
       if (lines.length > 0) {
         await tx
@@ -168,8 +180,8 @@ export function refreshOrders(scope: RefreshScope): Promise<RawRead> {
           .values(lines)
           .onConflictDoUpdate({
             target: [tables.orderLines.orderId, tables.orderLines.lineNo],
-            set: excludedSet(tables.orderLines, ["orderId", "lineNo"]),
-            setWhere: sql`exists (select 1 from ${tables.orders} o where o.order_id = excluded.order_id and o.channel = 'shopify')`,
+            set: lineSet,
+            setWhere: sql`${rowChanges(tables.orderLines, lineSet)} and exists (select 1 from ${tables.orders} o where o.order_id = excluded.order_id and o.channel = 'shopify')`,
           });
       }
     });
@@ -192,6 +204,15 @@ async function inventoryCosts(scope: RefreshScope): Promise<ReadonlyMap<string, 
 export async function refreshProducts(scope: RefreshScope): Promise<RawRead> {
   const { db, tables } = scope;
   const costs = await inventoryCosts(scope);
+  const set = {
+    ...excludedSet(tables.products, ["productId", "costPaise", "costSource"]),
+    costPaise: sql.raw(
+      `case when "products"."cost_source" = 'sheet' then "products"."cost_paise" else coalesce(excluded."cost_paise", "products"."cost_paise") end`,
+    ),
+    costSource: sql.raw(
+      `case when "products"."cost_source" = 'sheet' or excluded."cost_paise" is null then "products"."cost_source" else 'shopify' end`,
+    ),
+  };
   return eachRawBatch(db, { slug: scope.clientId, name: { source: SHOPIFY, stream: "products" } }, async (rows) => {
     const products = lastByKey(
       parseAll(rows, productSchema).filter((product) => isBoundedId(product.id)),
@@ -223,15 +244,8 @@ export async function refreshProducts(scope: RefreshScope): Promise<RawRead> {
       )
       .onConflictDoUpdate({
         target: tables.products.productId,
-        set: {
-          ...excludedSet(tables.products, ["productId", "costPaise", "costSource"]),
-          costPaise: sql.raw(
-            `case when "products"."cost_source" = 'sheet' then "products"."cost_paise" else coalesce(excluded."cost_paise", "products"."cost_paise") end`,
-          ),
-          costSource: sql.raw(
-            `case when "products"."cost_source" = 'sheet' or excluded."cost_paise" is null then "products"."cost_source" else 'shopify' end`,
-          ),
-        },
+        set,
+        setWhere: rowChanges(tables.products, set),
       });
   });
 }
@@ -249,6 +263,10 @@ function latestConsentEvent(
 
 export async function refreshContacts(scope: RefreshScope): Promise<RawRead> {
   const { db, tables } = scope;
+  const set = {
+    ...excludedSet(tables.contacts, ["contactKey", "segments", "lastOrderAt", ...CONSENT_COLUMNS]),
+    ...newestConsentSet(tables.contacts, SHOPIFY),
+  };
   const count = await eachRawBatch(
     db,
     { slug: scope.clientId, name: { source: SHOPIFY, stream: "customers" } },
@@ -277,24 +295,28 @@ export async function refreshContacts(scope: RefreshScope): Promise<RawRead> {
       if (contacts.length === 0) return;
       await db
         .insert(tables.contacts)
-        .values(lastByKey(contacts, (contact) => contact.contactKey))
+        .values(inContactKeyOrder(contacts))
         .onConflictDoUpdate({
           target: tables.contacts.contactKey,
-          set: {
-            ...excludedSet(tables.contacts, ["contactKey", "segments", "lastOrderAt", ...CONSENT_COLUMNS]),
-            ...newestConsentSet(tables.contacts, SHOPIFY),
-          },
+          set,
+          setWhere: rowChanges(tables.contacts, set),
         });
     },
   );
   await db.execute(sql`
-    update ${tables.contacts} c set last_order_at = o.last_order_at
-    from (
-      select customer_key, max(created_at) as last_order_at from ${tables.orders}
-      where customer_key is not null and cancelled_at is null
-      group by customer_key
-    ) o
-    where c.contact_key = o.customer_key
+    with due as (
+      select c.contact_key, o.last_order_at from ${tables.contacts} c
+      join (
+        select customer_key, max(created_at) as last_order_at from ${tables.orders}
+        where customer_key is not null and cancelled_at is null
+        group by customer_key
+      ) o on o.customer_key = c.contact_key
+      where c.last_order_at is distinct from o.last_order_at
+      order by c.contact_key
+      for no key update of c
+    )
+    update ${tables.contacts} c set last_order_at = due.last_order_at
+    from due where c.contact_key = due.contact_key
   `);
   return count;
 }
