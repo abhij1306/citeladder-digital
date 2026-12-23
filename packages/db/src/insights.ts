@@ -184,6 +184,14 @@ async function hasOrders(db: Database, clientId: string): Promise<boolean> {
   return first(rows, historySchema).has_orders;
 }
 
+const adDaySchema = z.object({ through: z.string().nullable() });
+
+export async function adDataThrough(db: Database, clientId: string): Promise<string | null> {
+  const rows = await db.execute(sql`
+    select max(date)::text as through from ${cleanObject(clientId, "ad_daily")} where platform in ('meta', 'google')`);
+  return first(rows, adDaySchema).through;
+}
+
 async function channelSummary(db: Database, query: InsightQuery): Promise<ChannelSummary[]> {
   const rows = await db.execute(sql`select * from ${viewCall(query, "v_channel_summary", query.period)}`);
   return rows.map((row) => channelSchema.parse(row));

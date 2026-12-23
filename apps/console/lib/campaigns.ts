@@ -4,7 +4,6 @@ import {
   formatInrCell,
   localDate,
   localDateSchema,
-  monthSchema,
   periodRange,
   type Display,
   type PeriodRange,
@@ -14,6 +13,7 @@ import { campaignEditorUrl } from "@citeladder/adapters/listmonk";
 import { postEditorUrl } from "@citeladder/adapters/postiz";
 import type { CalendarEntry, CampaignBoard, CampaignSummary } from "@citeladder/db";
 import type { ChannelTab } from "./campaign-tabs";
+import { rangeLabel, utcDay } from "./date-labels";
 
 const PLATFORM_LOOK: Readonly<Record<Platform, { readonly tab: ChannelTab; readonly label: string }>> = {
   meta: { tab: "ads", label: "Meta ads" },
@@ -158,18 +158,6 @@ export function campaignViews(campaigns: readonly CampaignSummary[], links: Engi
 }
 
 const dayLabel = new Intl.DateTimeFormat("en-IN", { timeZone: "UTC", weekday: "short", day: "numeric" });
-const dayMonth = new Intl.DateTimeFormat("en-IN", { timeZone: "UTC", day: "numeric", month: "short" });
-const dayMonthYear = new Intl.DateTimeFormat("en-IN", {
-  timeZone: "UTC",
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-});
-
-function utcDay(date: string): Date {
-  return new Date(`${date}T00:00:00Z`);
-}
-
 function calendarItem(entry: CalendarEntry, links: EngineLinks): CalendarItemView {
   const look = PLATFORM_LOOK[entry.platform];
   const postTitle =
@@ -202,15 +190,6 @@ export function calendarDays(
   });
 }
 
-export function rangeLabel(range: Readonly<Pick<PeriodRange, "from" | "to">>): string {
-  const from = utcDay(range.from);
-  const to = utcDay(range.to);
-  const sameMonth = from.getUTCMonth() === to.getUTCMonth() && from.getUTCFullYear() === to.getUTCFullYear();
-  const end = dayMonthYear.format(to);
-  if (range.from === range.to) return end;
-  return sameMonth ? `${from.getUTCDate()}–${end}` : `${dayMonth.format(from)} – ${end}`;
-}
-
 export function weekWindow(
   requested: string | undefined,
   scope: { readonly today: string; readonly timeZone: string },
@@ -219,16 +198,6 @@ export function weekWindow(
   const anchor = parsed.success ? parsed.data : scope.today;
   const monday = addDays(anchor, -((utcDay(anchor).getUTCDay() + 6) % 7));
   const range = periodRange({ kind: "days", days: 7, through: addDays(monday, 6) }, scope.timeZone);
-  return { range, label: rangeLabel(range) };
-}
-
-export function monthWindow(
-  requested: string | undefined,
-  scope: { readonly today: string; readonly timeZone: string },
-): Window {
-  const parsed = monthSchema.safeParse(requested);
-  const month = parsed.success ? parsed.data : addDays(`${scope.today.slice(0, 7)}-01`, -1).slice(0, 7);
-  const range = periodRange({ kind: "month", month }, scope.timeZone);
   return { range, label: rangeLabel(range) };
 }
 

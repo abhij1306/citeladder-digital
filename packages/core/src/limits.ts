@@ -15,6 +15,7 @@ export const LIMITS = {
   declineReasonChars: 300,
   measurementWindowDaysMax: 90,
   periodDaysMax: 400,
+  periodMonthOptions: 12,
   sqlQueryChars: 10_000,
   sqlResultChars: 100_000,
   clientNameChars: 120,

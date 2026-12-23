@@ -1,5 +1,5 @@
 import { formatInrCompact, periodRange, type CheckKey, type Priority } from "@citeladder/core";
-import { createClient, homeData, revenueTruthData, schema } from "@citeladder/db";
+import { adDataThrough, createClient, homeData, revenueTruthData, schema } from "@citeladder/db";
 import { testDatabaseUrl } from "@citeladder/db/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createDemoClient, seedOnce, type DemoClient } from "./test-support.ts";
@@ -88,6 +88,13 @@ describe.skipIf(adminUrl === undefined)("Home and Revenue truth reads on the dem
       ["Repeat buyers", 1380],
       ["Bought a bed cover set, 6–12 months ago", 640],
     ]);
+  });
+
+  it("says how far ad data reaches, and nothing for a client without any", async () => {
+    const empty = `${demo.database.prefix}_no_ads`;
+    await createClient(demo.database.db, { client: { slug: empty, name: "No ad data" }, actor: "test" });
+    expect(await adDataThrough(demo.database.db, demo.clientId)).toBe("2026-11-30");
+    expect(await adDataThrough(demo.database.db, empty)).toBeNull();
   });
 
   it("ranks Actions to review by estimated impact, unknown impact last, and sums only the estimates", async () => {

@@ -169,6 +169,29 @@ test.describe("Home and Revenue truth in the dark theme", () => {
   });
 });
 
+test("the dates menu changes the period and the choice follows between screens", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page);
+  await page.goto(`${home}&channel=amazon`);
+  await page.getByRole("button", { name: "Dates: November" }).click();
+  await expect(page.getByRole("menuitem", { name: "Nov 2026" })).toHaveAttribute("aria-current", "page");
+  const menu = await new AxeBuilder({ page }).include("[role=menu]").analyze();
+  expect(menu.violations.map((violation) => `${violation.id}: ${violation.help}`)).toEqual([]);
+  await page.getByRole("menuitem", { name: "Oct 2026" }).click();
+  await expect(page.getByRole("button", { name: "Dates: October" })).toBeVisible();
+  await expect(page).toHaveURL(/channel=amazon&period=2026-10|period=2026-10&channel=amazon/);
+  await expect(page.getByRole("banner").getByText(/1–31 Oct 2026 · vs Sept?/)).toBeVisible();
+  const nav = page.getByRole("navigation", { name: "Main navigation" });
+  await nav.getByRole("link", { name: "Campaigns" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Campaigns" })).toBeVisible();
+  await page.getByRole("button", { name: "Dates: October" }).click();
+  await page.getByRole("menuitem", { name: "Last 30 days" }).click();
+  await expect(page).toHaveURL(/campaigns\?period=30d/);
+  await nav.getByRole("link", { name: "Revenue truth" }).click();
+  await expect(page.getByRole("button", { name: "Dates: Last 30 days" })).toBeVisible();
+  expect((await page.request.get(`/api/c/${demo}/home?period=7d`)).status()).toBe(200);
+});
+
 test("a client with no orders sees one empty state on Home and Revenue truth", async ({ page }) => {
   await signIn(page);
   const id = `e2e_h${Date.now().toString(36).slice(-6)}`;

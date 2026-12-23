@@ -1,6 +1,6 @@
 import { newCampaignUrl } from "@citeladder/adapters/listmonk";
 import { DEMO_CLIENT_SLUG, localDate } from "@citeladder/core";
-import { homeData } from "@citeladder/db";
+import { adDataThrough, homeData } from "@citeladder/db";
 import {
   Badge,
   Button,
@@ -27,11 +27,12 @@ import { engineLinks } from "@/lib/engine-links";
 import { requireClient } from "@/lib/clients";
 import { database } from "@/lib/db";
 import { homeView, type HomeView, type KpiView } from "@/lib/home";
-import { insightWindow } from "@/lib/insights";
+import { comparedPeriod, insightWindow, type InsightWindow } from "@/lib/insights";
 import { NewCampaignMenu } from "./campaigns/campaign-actions";
 import { ShareReport } from "./share-report";
 import { RunSkillLink } from "@/components/run-skill-link";
 import { ChannelFilter } from "@/components/channel-filter";
+import { PeriodFilter } from "@/components/period-filter";
 import { channelScope } from "@/lib/channel-scope";
 import { channelKpis, channelParam, isMarketplace } from "@/lib/marketplaces";
 import { single } from "@/lib/search-params";
@@ -101,10 +102,10 @@ function ReviewCard({ clientId, review }: Readonly<{ clientId: string; review: H
   );
 }
 
-function RunningCard({ view, monthName }: Readonly<{ view: HomeView; monthName: string }>) {
+function RunningCard({ view, window }: Readonly<{ view: HomeView; window: InsightWindow }>) {
   return (
     <Card aria-labelledby="home-running">
-      <CardHeader titleId="home-running" title="Running now" meta={`Live, revenue in ${monthName}`} />
+      <CardHeader titleId="home-running" title="Running now" meta={`Live, revenue ${window.during}`} />
       {view.running.length === 0 ? (
         <EmptyState title="Nothing is live">Live campaigns and flows appear here.</EmptyState>
       ) : (
@@ -137,10 +138,10 @@ function RunningCard({ view, monthName }: Readonly<{ view: HomeView; monthName: 
 
 const CHANNEL_HEADS = ["Spend", "Reach or sent", "Clicks", "Orders", "Revenue", "Return"];
 
-function ChannelCard({ view, monthName }: Readonly<{ view: HomeView; monthName: string }>) {
+function ChannelCard({ view, window }: Readonly<{ view: HomeView; window: InsightWindow }>) {
   return (
     <Card aria-labelledby="home-channels">
-      <CardHeader titleId="home-channels" title="By channel" meta={`${monthName} · last-click on UTM or coupon`} />
+      <CardHeader titleId="home-channels" title="By channel" meta={`${window.name} · last-click on UTM or coupon`} />
       <CardFlush>
         <Table minWidth={880} label="Channel figures">
           <TableHeader>
@@ -209,11 +210,9 @@ export default async function ClientHomePage({ params, searchParams }: Readonly<
   const client = await requireClient(slug);
   const period = single(query["period"]);
   const channel = channelParam(single(query["channel"]));
-  const months = insightWindow(period, {
-    today: localDate(new Date(), client.timezone),
-    timeZone: client.timezone,
-  });
-  const [data, menu] = await Promise.all([
+  const today = localDate(new Date(), client.timezone);
+  const months = insightWindow(period, { today, timeZone: client.timezone });
+  const [data, menu, adsThrough] = await Promise.all([
     homeData(database(), {
       clientId: client.id,
       timeZone: client.timezone,
@@ -221,6 +220,7 @@ export default async function ClientHomePage({ params, searchParams }: Readonly<
       previous: months.previous,
     }),
     channelScope(database(), { clientId: client.id, timeZone: client.timezone, period: months.period, channel }),
+    adDataThrough(database(), client.id),
   ]);
 
   const links = engineLinks(process.env);
@@ -235,13 +235,25 @@ export default async function ClientHomePage({ params, searchParams }: Readonly<
         <PageHeader
           title="Home"
           crumbs={[{ label: client.name }]}
-          meta={data.hasOrders || isMarketplace(channel) ? `${months.comparison}${sample}` : undefined}
+          meta={
+            data.hasOrders || isMarketplace(channel)
+              ? `${comparedPeriod(months, isMarketplace(channel) ? null : adsThrough)}${sample}`
+              : undefined
+          }
           actions={
             <>
-              <RunSkillLink clientId={client.id} />
+              {data.hasOrders || isMarketplace(channel) ? (
+                <PeriodFilter
+                  path={`/c/${client.id}`}
+                  window={months}
+                  today={today}
+                  query={{ channel: single(query["channel"]) }}
+                />
+              ) : null}
               {menu.channels.length > 1 ? (
                 <ChannelFilter path={`/c/${client.id}`} current={channel} channels={menu.channels} period={period} />
               ) : null}
+              <RunSkillLink clientId={client.id} />
               {data.hasOrders ? <ShareReport /> : null}
               <NewCampaignMenu
                 links={{ email: links.listmonk === null ? null : newCampaignUrl(links.listmonk), social: links.postiz }}
@@ -266,9 +278,9 @@ export default async function ClientHomePage({ params, searchParams }: Readonly<
           </KpiRow>
           <div className="grid min-w-0 grid-cols-1 items-start gap-4 xl:grid-cols-3">
             <ReviewCard clientId={client.id} review={view.review} />
-            <RunningCard view={view} monthName={months.monthName} />
+            <RunningCard view={view} window={months} />
           </div>
-          <ChannelCard view={view} monthName={months.monthName} />
+          <ChannelCard view={view} window={months} />
           <SegmentsCard clientId={client.id} view={view} />
         </>
       ) : (

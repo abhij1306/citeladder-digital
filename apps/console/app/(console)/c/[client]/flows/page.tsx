@@ -18,19 +18,36 @@ import {
   TableRowLink,
 } from "@citeladder/ui";
 import type { Metadata } from "next";
-import { monthWindow } from "@/lib/campaigns";
+import { PeriodFilter } from "@/components/period-filter";
+import { insightWindow } from "@/lib/insights";
+import { single } from "@/lib/search-params";
 import { requireClient } from "@/lib/clients";
 import { database } from "@/lib/db";
 import { entered, flowPath, flowSteps } from "@/lib/flows";
 
 export const metadata: Metadata = { title: "Flows" };
 
-export default async function FlowsPage({ params }: Readonly<PageProps<"/c/[client]/flows">>) {
-  const client = await requireClient((await params).client);
-  const window = monthWindow(undefined, { today: localDate(new Date(), client.timezone), timeZone: client.timezone });
-  const board = await flowBoard(database(), { clientId: client.id, range: window.range });
+export default async function FlowsPage({ params, searchParams }: Readonly<PageProps<"/c/[client]/flows">>) {
+  const [{ client: slug }, query] = await Promise.all([params, searchParams]);
+  const client = await requireClient(slug);
+  const today = localDate(new Date(), client.timezone);
+  const window = insightWindow(single(query["period"]), { today, timeZone: client.timezone });
+  const board = await flowBoard(database(), { clientId: client.id, range: window.period });
   return (
-    <PageFrame header={<PageHeader title="Flows" crumbs={[{ label: client.name }]} meta={window.label} />}>
+    <PageFrame
+      header={
+        <PageHeader
+          title="Flows"
+          crumbs={[{ label: client.name }]}
+          meta={window.label}
+          actions={
+            board.flows.length === 0 ? undefined : (
+              <PeriodFilter path={`/c/${client.id}/flows`} window={window} today={today} />
+            )
+          }
+        />
+      }
+    >
       <Card aria-labelledby="flows-title">
         <CardHeader titleId="flows-title" title="All flows" meta="Built in n8n from Console templates" />
         {board.flows.length === 0 ? (
@@ -53,7 +70,9 @@ export default async function FlowsPage({ params }: Readonly<PageProps<"/c/[clie
                   return (
                     <TableRow key={flow.flowRef}>
                       <TableCell identity>
-                        <TableRowLink href={flowPath(client.id, flow.flowRef)}>{flow.name}</TableRowLink>
+                        <TableRowLink href={`${flowPath(client.id, flow.flowRef)}?period=${window.param}`}>
+                          {flow.name}
+                        </TableRowLink>
                       </TableCell>
                       <TableCell>
                         {flow.active ? <Badge tone="positive">Live</Badge> : <Badge tone="neutral">Paused</Badge>}
