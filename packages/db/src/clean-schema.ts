@@ -6,6 +6,10 @@ import {
   CONTACT_KEY_PATTERN,
   DEFAULT_CURRENCY,
   LANDING_SOURCES,
+  LEAD_MATCH_METHODS,
+  LEAD_ORIGINS,
+  LEAD_RECORD_SOURCES,
+  LEAD_STAGES,
   LIMITS,
   LISTING_STATUSES,
   MARKETPLACE_AD_PLATFORMS,
@@ -183,6 +187,7 @@ export function cleanTables(schemaName: string) {
       clicks: bigint("clicks", { mode: "number" }).notNull(),
       platformOrders: doublePrecision("platform_orders").notNull(),
       platformRevenuePaise: paise("platform_revenue_paise").notNull(),
+      platformLeads: doublePrecision("platform_leads"),
       impressionShareLostBudget: doublePrecision("impression_share_lost_budget"),
       productId: text("product_id"),
     },
@@ -196,6 +201,10 @@ export function cleanTables(schemaName: string) {
         nonNegative(t.spendPaise, t.impressions, t.clicks, t.platformOrders, t.platformRevenuePaise),
       ),
       check("ad_daily_reach", nonNegative(t.reach)),
+      check(
+        "ad_daily_platform_leads",
+        sql.raw(`"platform_leads" >= 0 and "platform_leads" < 'Infinity'::double precision`),
+      ),
       check("ad_daily_platform_orders_finite", sql.raw(`"platform_orders" < 'Infinity'::double precision`)),
       rate("ad_daily", t.impressionShareLostBudget),
       idBound("ad_daily", t.adId),
@@ -603,6 +612,118 @@ export function cleanTables(schemaName: string) {
     ],
   );
 
+  const leads = clean.table(
+    "leads",
+    {
+      recordSource: text("record_source", { enum: LEAD_RECORD_SOURCES }).notNull(),
+      leadRef: text("lead_ref").notNull(),
+      createdAt: instant("created_at").notNull(),
+      stage: text("stage", { enum: LEAD_STAGES }).notNull(),
+      qualified: boolean("qualified").notNull(),
+      qualifiedAt: instant("qualified_at"),
+      wonAt: instant("won_at"),
+      valuePaise: paise("value_paise"),
+      contactKey: text("contact_key"),
+      sourceLabel: text("source_label"),
+      utmSource: text("utm_source"),
+      utmMedium: text("utm_medium"),
+      utmCampaign: text("utm_campaign"),
+      referrerDomain: text("referrer_domain"),
+      campaignId: text("campaign_id"),
+      campaignName: text("campaign_name"),
+      updatedAt: instant("updated_at").notNull().defaultNow(),
+    },
+    (t) => [
+      primaryKey({ name: "leads_pk", columns: [t.recordSource, t.leadRef] }),
+      check("leads_record_source", oneOf(t.recordSource, LEAD_RECORD_SOURCES)),
+      check("leads_stage", oneOf(t.stage, LEAD_STAGES)),
+      check(
+        "leads_qualified",
+        sql.raw(
+          `case when "stage" in ('new', 'contacted') then not "qualified" when "stage" = 'lost' then true else "qualified" end`,
+        ),
+      ),
+      check("leads_qualified_at", sql.raw(`"qualified_at" is null or "qualified"`)),
+      check("leads_won", sql.raw(`"stage" = 'won' or ("won_at" is null and "value_paise" is null)`)),
+      check("leads_value", nonNegative(t.valuePaise)),
+      check("leads_contact_key", matches(t.contactKey, CONTACT_KEY_PATTERN)),
+      check("leads_no_email_ref", sql.raw(`position('@' in "lead_ref") = 0`)),
+      ...[t.leadRef, t.sourceLabel, t.utmSource, t.utmMedium, t.utmCampaign, t.referrerDomain, t.campaignId].map(
+        (column) => idBound("leads", column),
+      ),
+      check("leads_campaign_name_bytes", maxBytes(t.campaignName, LIMITS.externalTextBytes)),
+      index("leads_created_at").on(t.createdAt),
+    ],
+  );
+
+  const leadAttribution = clean.table(
+    "lead_attribution",
+    {
+      recordSource: text("record_source", { enum: LEAD_RECORD_SOURCES }).notNull(),
+      leadRef: text("lead_ref").notNull(),
+      method: text("method", { enum: LEAD_MATCH_METHODS }).notNull(),
+      channel: text("channel", { enum: CHANNELS }),
+      platform: text("platform", { enum: PLATFORMS }),
+      campaignId: text("campaign_id"),
+      origin: text("origin", { enum: LEAD_ORIGINS }).notNull(),
+    },
+    (t) => [
+      primaryKey({ name: "lead_attribution_pk", columns: [t.recordSource, t.leadRef] }),
+      foreignKey({
+        name: "lead_attribution_lead_fk",
+        columns: [t.recordSource, t.leadRef],
+        foreignColumns: [leads.recordSource, leads.leadRef],
+      }).onDelete("cascade"),
+      check("lead_attribution_method", oneOf(t.method, LEAD_MATCH_METHODS)),
+      check("lead_attribution_channel", oneOf(t.channel, CHANNELS)),
+      check("lead_attribution_platform", oneOf(t.platform, PLATFORMS)),
+      check("lead_attribution_origin", oneOf(t.origin, LEAD_ORIGINS)),
+      check(
+        "lead_attribution_matched",
+        sql.raw(
+          `("method" = 'none') = ("channel" is null) and ("channel" is null) = ("platform" is null) and ("method" in ('none', 'source')) = ("campaign_id" is null)`,
+        ),
+      ),
+    ],
+  );
+
+  const leadStageMap = clean.table(
+    "lead_stage_map",
+    {
+      word: text("word").primaryKey(),
+      stage: text("stage", { enum: LEAD_STAGES }).notNull(),
+    },
+    (t) => [
+      check("lead_stage_map_stage", oneOf(t.stage, LEAD_STAGES)),
+      check("lead_stage_map_word_length", sql.raw(`char_length("word") between 1 and ${LIMITS.leadStageWordChars}`)),
+    ],
+  );
+
+  const leadImports = clean.table(
+    "lead_imports",
+    {
+      importId: uuid("import_id").primaryKey().defaultRandom(),
+      state: text("state", { enum: REPORT_IMPORT_STATES }).notNull(),
+      rowsRead: integer("rows_read").notNull(),
+      rowsRejected: integer("rows_rejected").notNull(),
+      leadsAdded: integer("leads_added").notNull(),
+      leadsChanged: integer("leads_changed").notNull(),
+      uploadedBy: text("uploaded_by").notNull(),
+      uploadedAt: instant("uploaded_at").notNull().defaultNow(),
+    },
+    (t) => [
+      check("lead_imports_state", oneOf(t.state, REPORT_IMPORT_STATES)),
+      check(
+        "lead_imports_rows",
+        sql.raw(
+          `"rows_rejected" between 0 and "rows_read" and "leads_added" >= 0 and "leads_changed" >= 0 and "leads_added" + "leads_changed" <= "rows_read"`,
+        ),
+      ),
+      idBound("lead_imports", t.uploadedBy),
+      index("lead_imports_uploaded_at").on(t.uploadedAt.desc()),
+    ],
+  );
+
   return {
     orders,
     orderLines,
@@ -626,6 +747,10 @@ export function cleanTables(schemaName: string) {
     marketplaceFees,
     reportImports,
     searchTermDaily,
+    leads,
+    leadAttribution,
+    leadStageMap,
+    leadImports,
   };
 }
 
