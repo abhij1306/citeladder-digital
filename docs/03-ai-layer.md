@@ -187,7 +187,7 @@ Marketers build ad drafts on Creatives (or from a `creative_brief` Action): the 
 2. **Visuals.** Uploaded by people. The `MediaGenerator` slot (install-level `none` (default), `mcp` such as Higgsfield, or `api`) can generate candidates when connected.
 3. **Assemble.** Visual + copy variant + URL with UTM tags (so revenue truth can match its orders) + ad set + placement, status paused.
 4. **Pre-score** 0 to 100 from the client's own past ads with matched orders, basis shown ("based on 46 past ads"); under 20 such ads it shows "not enough history". The model's critique never changes the number. Weak drafts are flagged, never blocked.
-5. **Approve.** "Send for approval" creates one `launch_ads` Action for the batch (1 to 50 ads).
+5. **Approve.** "Send for approval" creates one `launch_ads` Action for the batch (1 to 100 ads, at most 50 in an ad set). Ads can also come from an ad sheet: every row is checked, and the worker job `ad_sets_check` asks Meta about each ad set (read only) before anything is added.
 6. **Launch and measure.** As in "Ad launches" above; measured on matched orders after 14 days.
 
 Generator rules: only a person starts a generation (never a check or skill); the model writes the prompt and the worker calls the generator with the sealed credential, so tokens never reach the model; prompts naming real people, competitor brands or copyrighted characters are refused; a per-client monthly cap (count and paise) disables Generate with the reason; generated assets are marked AI-generated, keep prompt and model, and need a person's acceptance before joining a draft. Google Ads launches stay manual: drafts export responsive search ad headlines and descriptions as CSV.

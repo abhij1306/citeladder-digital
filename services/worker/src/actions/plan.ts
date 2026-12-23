@@ -21,9 +21,11 @@ export type Plan =
   | {
       readonly kind: "meta_launch";
       readonly draftId: string;
-      readonly campaignId: string;
-      readonly adSetId: string;
-      readonly itemIds: readonly string[];
+      readonly adSets: readonly {
+        readonly campaignId: string;
+        readonly adSetId: string;
+        readonly itemIds: readonly string[];
+      }[];
     }
   | { readonly kind: "n8n_flow"; readonly template: FlowTemplate; readonly segmentId: string }
   | { readonly kind: "messaging"; readonly engine: "listmonk" | "chatwoot"; readonly segmentId: string }
@@ -111,12 +113,15 @@ function feedPlan(action: StoredAction): Plan {
 }
 
 function launchPlan(proposal: Extract<Proposal, { type: "launch_ads" }>): Plan {
-  const campaignId = metaId(proposal.campaign);
-  const adSetId = metaId(proposal.ad_set);
-  if (campaignId === null || adSetId === null) {
+  const adSets = proposal.ad_sets.flatMap((adSet) => {
+    const campaignId = metaId(adSet.campaign);
+    const adSetId = metaId(adSet.ad_set);
+    return campaignId === null || adSetId === null ? [] : [{ campaignId, adSetId, itemIds: adSet.items }];
+  });
+  if (adSets.length !== proposal.ad_sets.length) {
     return { kind: "refused", note: "a launch needs a Meta campaign and ad set (meta:<id>)" };
   }
-  return { kind: "meta_launch", draftId: proposal.draft_id, campaignId, adSetId, itemIds: proposal.items };
+  return { kind: "meta_launch", draftId: proposal.draft_id, adSets };
 }
 
 export function planFor(action: StoredAction): Plan {

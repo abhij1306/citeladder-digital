@@ -39,4 +39,5 @@ export function actorOf(scope: ClientScope) {
 }
 
 export const COPY_WAIT_MS = 20_000;
+export const AD_SETS_WAIT_MS = 30_000;
 export const GENERATE_WAIT_MS = 25_000;

@@ -3,7 +3,7 @@ import { createHash, createHmac } from "node:crypto";
 export type S3Credentials = { readonly accessKeyId: string; readonly secretAccessKey: string };
 
 export type SignInput = {
-  readonly method: "GET" | "PUT";
+  readonly method: "GET" | "HEAD" | "PUT";
   readonly url: URL;
   readonly headers: Readonly<Record<string, string>>;
   readonly region: string;

@@ -54,6 +54,17 @@ describe("action contract", () => {
     ]);
   });
 
+  it("rejects a launch that lists one ad set twice", () => {
+    const adSet = (ad_set: string, item: string) => ({ campaign: "meta:1", ad_set, name: null, items: [item] });
+    const [one, two] = ["0a5d1b8e-1111-4c55-8f3e-2a8d4f1c7e90", "0a5d1b8e-2222-4c55-8f3e-2a8d4f1c7e90"] as const;
+    const launch = (ad_sets: readonly unknown[]) => ({
+      ...revenueTruthAction,
+      proposal: { type: "launch_ads", executor: "meta_mcp", draft_id: one, ad_sets },
+    });
+    expect(issuePaths(launch([adSet("meta:2", one), adSet("meta:3", two)]))).toEqual([]);
+    expect(issuePaths(launch([adSet("meta:2", one), adSet("meta:2", two)]))).toEqual(["proposal.ad_sets"]);
+  });
+
   it("rejects an executor the proposal type cannot use", () => {
     const proposal = { ...revenueTruthAction.proposal, executor: "listmonk" };
     expect(issuePaths({ ...revenueTruthAction, proposal })).toEqual(["proposal.executor"]);
