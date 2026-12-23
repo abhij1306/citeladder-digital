@@ -232,7 +232,8 @@ start_stack() {
   log "pulling pinned engine images"
   bash "$root/deploy/apps.sh" pull --quiet
   log "starting $(env_get "$env_file" COMPOSE_PROFILES) and waiting for health (migrations run first)"
-  bash "$root/deploy/apps.sh" up
+  bash "$root/deploy/apps.sh" up ||
+    die "the service named above did not start. Read why with: sudo deploy/apps.sh logs --tail 50 <service>. Then run deploy/install.sh again; it continues where it stopped"
   IFS=, read -r -a engines <<<"$(env_get "$env_file" ENGINES)"
   if [[ ${#engines[@]} -gt 0 ]]; then
     log "bootstrapping engines: ${engines[*]}"
