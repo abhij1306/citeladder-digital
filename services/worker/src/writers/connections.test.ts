@@ -98,7 +98,7 @@ describe.skipIf(adminUrl === undefined)("check_connections writer", () => {
         ref: "properties/300000001",
         state: "attention",
         lastSyncAt: null,
-        lastError: "No GA4 AI referral sessions in the warehouse yet",
+        lastError: "No GA4 sessions in the warehouse yet",
       },
       {
         kind: "listmonk",

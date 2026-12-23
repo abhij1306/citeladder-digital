@@ -9,7 +9,7 @@ import {
 } from "@citeladder/core";
 import { GOOGLE_ADS_SCOPE } from "@citeladder/core/google-assertion";
 import { z } from "zod";
-import { DEFAULT_GOOGLE_TOKEN_URL, type GoogleGrant } from "./google-oauth.ts";
+import { DEFAULT_GOOGLE_TOKEN_URL, type GoogleGrant } from "@citeladder/adapters/google-oauth";
 import {
   byKey,
   definePlatform,

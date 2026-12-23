@@ -14,6 +14,7 @@ export * from "./users.ts";
 export * from "./campaign-board.ts";
 export * from "./client-overview.ts";
 export * from "./insights.ts";
+export * from "./conversion.ts";
 export * from "./goals.ts";
 export * from "./plan.ts";
 export * from "./contact-board.ts";
