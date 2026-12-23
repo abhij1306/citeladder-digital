@@ -67,6 +67,15 @@ const unsetInProduction = new Map<string, string>([
   ["INR_PER_USD", "defaults to 90; only skill cost reads it"],
   ["CONSOLE_ADMIN_EMAIL", "read by db:migrate, which runs in the migrate service"],
   ["WAREHOUSE_READER_PASSWORD", "read by db:migrate, which runs in the migrate service"],
+  ["console:APP_ENCRYPTION_KEY", "read by sealing-key.ts, which install.sh and upgrade.sh run in the migrate image"],
+  [
+    "actions-mcp:APP_ENCRYPTION_KEY",
+    "read by sealing-key.ts, which install.sh and upgrade.sh run in the migrate image",
+  ],
+  [
+    "warehouse-mcp:APP_ENCRYPTION_KEY",
+    "read by sealing-key.ts, which install.sh and upgrade.sh run in the migrate image",
+  ],
   ["worker:WEBHOOK_GATE_PORT", "defaults to the port the Caddy flows site sends /webhook/* to"],
   ["console:META_GRAPH_BASE_URL", "the Console imports only manualSource from competitor-ads"],
   ["console:META_AD_LIBRARY_COUNTRIES", "the Console imports only manualSource from competitor-ads"],
@@ -250,7 +259,8 @@ describe.skipIf(!dockerAvailable)("production compose", () => {
         .sort();
     expect(holders("MCP_RUN_TOKEN_SECRET")).toEqual(["actions-mcp", "platform-mcp", "warehouse-mcp", "worker"]);
     expect(holders("ANTHROPIC_API_KEY")).toEqual(["worker"]);
-    expect(holders("APP_ENCRYPTION_KEY")).toEqual(["console", "platform-mcp", "worker"]);
+    expect(holders("APP_ENCRYPTION_KEY")).toEqual(["platform-mcp", "worker"]);
+    expect(holders("SECRETS_PUBLIC_KEY")).toEqual(["console"]);
     expect(holders("CONTACT_KEY_SECRET")).toEqual(["worker"]);
     expect(holders("CREATOR_CONTACT_KEY")).toEqual(["console"]);
     expect(holders("BACKUP_S3_SECRET_ACCESS_KEY")).toEqual([]);

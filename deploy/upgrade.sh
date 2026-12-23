@@ -79,6 +79,7 @@ log "pulling pinned engine images"
 "${apps[@]}" pull --quiet || rollback
 log "building CiteLadder images (version $next)"
 "${apps[@]}" build || rollback
+public_sealing_key "$env_file" || rollback
 log "starting $(env_get "$env_file" COMPOSE_PROFILES), running migrations and waiting for health"
 "${apps[@]}" up || rollback
 store_platform_tokens "$root" "$env_file" || warn "tokens were not sealed into the store; re-run deploy/upgrade.sh"

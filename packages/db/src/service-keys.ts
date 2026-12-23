@@ -2,7 +2,8 @@ import { SERVICE_KEY_SECRET } from "@citeladder/core";
 import { inArray } from "drizzle-orm";
 import type { Database } from "./connection.ts";
 import { secrets } from "./schema.ts";
-import { loadSecret, SecretUnreadableError, type SecretBox } from "./secrets.ts";
+import { SecretUnreadableError, type SecretBox } from "./sealing.ts";
+import { loadSecret } from "./secrets.ts";
 
 type Values = Readonly<Record<string, string | undefined>>;
 const NAMES = Object.values(SERVICE_KEY_SECRET);

@@ -3,7 +3,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { mediaGeneratorConfig } from "./ad-drafts.ts";
 import { saveRunway, turnOffRunway } from "./runway-settings.ts";
 import { auditLog } from "./schema.ts";
-import { loadSecret, secretBox } from "./secrets.ts";
+import { publicSealingKey, secretBox, secretSealer } from "./sealing.ts";
+import { deleteSecret, loadSecret } from "./secrets.ts";
 import { createTestDatabase, testDatabaseUrl, type TestDatabase } from "./test-database.ts";
 
 const adminUrl = testDatabaseUrl();
@@ -31,9 +32,11 @@ describe("Runway settings form", () => {
 
 describe.skipIf(adminUrl === undefined)("Runway settings", () => {
   let database: TestDatabase;
-  const box = secretBox("test-only-app-encryption-key-0123456789");
+  const encryptionKey = "test-only-app-encryption-key-0123456789";
+  const box = secretBox(encryptionKey);
+  const sealer = secretSealer(publicSealingKey(encryptionKey));
   const save = (change: Partial<typeof form> = {}) =>
-    saveRunway(database.db, { box, actor, settings: runwaySettingsSchema.parse({ ...form, ...change }) });
+    saveRunway(database.db, { box: sealer, actor, settings: runwaySettingsSchema.parse({ ...form, ...change }) });
 
   beforeAll(async () => {
     database = await createTestDatabase(adminUrl ?? "");
@@ -44,9 +47,9 @@ describe.skipIf(adminUrl === undefined)("Runway settings", () => {
     expect(await save({ key: "" })).toBe("no_key");
     expect(await turnOffRunway(database.db, actor)).toBe(false);
     expect(await save()).toBe("saved");
-    const otherBox = secretBox("test-only-other-encryption-key-012345678");
-    const unreadable = { box: otherBox, actor, settings: runwaySettingsSchema.parse({ ...form, key: "" }) };
-    expect(await saveRunway(database.db, unreadable)).toBe("no_key");
+    await deleteSecret(database.db, { name: RUNWAY_SECRET, actor });
+    expect(await save({ key: "" })).toBe("no_key");
+    expect(await save()).toBe("saved");
     const [off] = await Promise.all([turnOffRunway(database.db, actor), save({ key: "" })]);
     expect(off).toBe(true);
     expect(await mediaGeneratorConfig(database.db)).toEqual({ kind: "none" });

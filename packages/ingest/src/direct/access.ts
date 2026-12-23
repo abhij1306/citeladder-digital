@@ -9,7 +9,7 @@ import {
   type Logger,
 } from "@citeladder/core";
 import { defaultSleep, trimSlashes, type Fetch } from "@citeladder/core/http";
-import { loadSecret, type Database, type DirectSourceRow, type SecretBox } from "@citeladder/db";
+import { loadSecret, SecretUnreadableError, type Database, type DirectSourceRow, type SecretBox } from "@citeladder/db";
 import { z } from "zod";
 import { SourceAccessError, type SourceHttp } from "./http.ts";
 
@@ -121,14 +121,23 @@ export async function loadAccess(
   const { box } = deps;
   if (box === null) throw new SourceAccessError("APP_ENCRYPTION_KEY is not set on the worker");
   const missing = () => new SourceAccessError(`Enter the ${SOURCE_NAMES[row.source]} credentials again`);
+  const stored = async (prefix: string): Promise<string | null> => {
+    try {
+      return await loadSecret(deps.db, { box, name: clientEnvName({ prefix, clientSlug: row.clientId }) });
+    } catch (error) {
+      if (!(error instanceof SecretUnreadableError)) throw error;
+      throw new SourceAccessError(
+        `The stored ${SOURCE_NAMES[row.source]} credentials cannot be opened. Run deploy/upgrade.sh on the server, then enter them again`,
+      );
+    }
+  };
   const read = async (prefix: string): Promise<string> => {
-    const name = clientEnvName({ prefix, clientSlug: row.clientId });
-    const value = await loadSecret(deps.db, { box, name }).catch(() => null);
+    const value = await stored(prefix);
     if (value === null) throw missing();
     return value;
   };
-  const shopifyAppSecret = () =>
-    read(SECRET_PREFIXES.shopifyClientSecret).catch(() => read(SHOPIFY_WEBHOOK_SECRET_PREFIX));
+  const shopifyAppSecret = async () =>
+    (await stored(SECRET_PREFIXES.shopifyClientSecret)) ?? read(SHOPIFY_WEBHOOK_SECRET_PREFIX);
   const account = normalizeAccount(row.source, row.account);
   if (account === null) throw new SourceAccessError(`${row.account} is not a ${SOURCE_NAMES[row.source]} account`);
   const appId = () => {

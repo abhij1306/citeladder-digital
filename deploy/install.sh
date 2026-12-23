@@ -228,6 +228,7 @@ start_stack() {
   export CITELADDER_DIR="$dir"
   log "building CiteLadder images (version $(env_get "$env_file" APP_VERSION))"
   bash "$root/deploy/apps.sh" build
+  public_sealing_key "$env_file" || die "SECRETS_PUBLIC_KEY could not be made from APP_ENCRYPTION_KEY"
   log "pulling pinned engine images"
   bash "$root/deploy/apps.sh" pull --quiet
   log "starting $(env_get "$env_file" COMPOSE_PROFILES) and waiting for health (migrations run first)"

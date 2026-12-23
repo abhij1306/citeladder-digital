@@ -16,9 +16,7 @@ export async function POST(request: Request) {
   const store = secretStore(process.env);
   if (store.kind === "denied") return store.response;
   const saved = await saveRunway(database(), { box: store.box, settings: body.data, actor: auth.user.email });
-  return saved === "saved"
-    ? NextResponse.json({ on: true })
-    : refused("Paste your Runway API key. None is saved, or the saved one can't be read.");
+  return saved === "saved" ? NextResponse.json({ on: true }) : refused("Paste your Runway API key. None is saved.");
 }
 
 export async function PATCH(request: Request) {
