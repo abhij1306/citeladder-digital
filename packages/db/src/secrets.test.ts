@@ -9,6 +9,7 @@ import { ensureInstallAdmin, INSTALL_ACTOR } from "./users.ts";
 
 const KEY = "test-only-app-encryption-key-0123456789";
 const TOKEN = "EAAB-meta-token-value";
+const SEALED_BEFORE = "v1.FGyq733TrcEv98t_.s0dLUrVSFjedS8vaSGkYwQ.8x7BAD61fz51X0R0SmZSG6j86kZN";
 
 describe("secret box", () => {
   const box = secretBox(KEY);
@@ -48,6 +49,7 @@ describe("sealing with the public key", () => {
     expect(sealer.seal(name, TOKEN)).not.toBe(sealed);
     expect(box.open(name, sealed)).toBe(TOKEN);
     expect(box.open(name, box.seal(name, TOKEN))).toBe(TOKEN);
+    expect(box.open(name, SEALED_BEFORE)).toBe(TOKEN);
     expect(() => secretBox(publicKey).open(name, sealed)).toThrow(SecretUnreadableError);
     expect(Object.keys(sealer)).toEqual(["seal"]);
   });

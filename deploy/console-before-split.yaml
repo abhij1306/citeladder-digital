@@ -1,0 +1,4 @@
+services:
+  console:
+    environment:
+      APP_ENCRYPTION_KEY: ${APP_ENCRYPTION_KEY:?}

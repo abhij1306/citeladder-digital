@@ -18,7 +18,7 @@ const AFTER_WRITERS = /\/final-reports\.spec\.ts$/;
 
 function sealingKey(): string {
   const env = { ...process.env, ...E2E_STORE };
-  return execFileSync("node", ["packages/db/src/bin/sealing-key.ts"], { env, encoding: "utf8" }).trim();
+  return execFileSync(process.execPath, ["packages/db/src/bin/sealing-key.ts"], { env, encoding: "utf8" }).trim();
 }
 
 export default defineConfig({

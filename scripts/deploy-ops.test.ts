@@ -151,7 +151,9 @@ fi
     expect(env).toContain(`APP_ENCRYPTION_KEY='${KEY}'`);
     const made = calls.findIndex((call) => call.startsWith("run "));
     expect(made).toBeGreaterThan(calls.findIndex((call) => call.endsWith(" build")));
-    expect(made).toBeLessThan(calls.findIndex((call) => call.includes(" up ")));
+    const started = calls.findIndex((call) => call.includes(" up "));
+    expect(made).toBeLessThan(started);
+    expect(calls[started]).not.toContain("console-before-split");
     expect(`${result.stdout}${result.stderr}${calls.join("\n")}`).not.toContain(KEY);
   });
 
@@ -163,5 +165,6 @@ fi
     expect(env).toContain(`APP_ENCRYPTION_KEY='${KEY}'`);
     expect(env).not.toContain("SECRETS_PUBLIC_KEY");
     expect(calls.at(-1)).toContain(" up ");
+    expect(calls.at(-1)).toContain("deploy/console-before-split.yaml");
   });
 });

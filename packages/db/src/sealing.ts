@@ -47,7 +47,10 @@ const base64url = (part: Buffer) => part.toString("base64url");
 const derive = (input: { readonly from: string | Buffer; readonly salt: string | Buffer; readonly info: string }) =>
   Buffer.from(hkdfSync("sha256", input.from, input.salt, input.info, KEY_BYTES));
 
-function encrypt(key: Buffer, name: string, value: string): string {
+type Entry = { readonly name: string; readonly value: string };
+type Parts = readonly [iv: string, tag: string, body: string];
+
+function encrypt(key: Buffer, { name, value }: Entry): string {
   const iv = randomBytes(IV_BYTES);
   const cipher = createCipheriv(CIPHER, key, iv, { authTagLength: TAG_BYTES });
   cipher.setAAD(Buffer.from(name));
@@ -55,7 +58,8 @@ function encrypt(key: Buffer, name: string, value: string): string {
   return [iv, cipher.getAuthTag(), body].map(base64url).join(".");
 }
 
-function decrypt(key: Buffer, name: string, parts: readonly [string, string, string]): string {
+function decrypt(key: Buffer, entry: { readonly name: string; readonly parts: Parts }): string {
+  const { name, parts } = entry;
   const [iv, tag, body] = parts;
   const decipher = createDecipheriv(CIPHER, key, Buffer.from(iv, "base64url"), { authTagLength: TAG_BYTES });
   decipher.setAAD(Buffer.from(name));
@@ -101,7 +105,7 @@ export function secretSealer(publicSealingKeyText: string): SecretSealer {
       const once = generateKeyPairSync("x25519");
       const sender = encoded(once.publicKey);
       const key = agreedKey({ privateKey: once.privateKey, publicKey, sender, receiver });
-      return `${SEALED_PREFIX}${sender}.${encrypt(key, name, value)}`;
+      return `${SEALED_PREFIX}${sender}.${encrypt(key, { name, value })}`;
     },
   };
 }
@@ -111,18 +115,20 @@ export function secretBox(encryptionKey: string): SecretBox {
   const key = derive({ from, salt: "citeladder", info: "secrets:v1" });
   const privateKey = openingKey(from);
   const receiver = encoded(createPublicKey(privateKey));
-  const openPublic = (name: string, sender: string, parts: readonly [string, string, string]) =>
-    decrypt(agreedKey({ privateKey, publicKey: publicKeyOf(sender), sender, receiver }), name, parts);
+  const openPublic = (entry: { readonly name: string; readonly sender: string; readonly parts: Parts }) => {
+    const { sender } = entry;
+    return decrypt(agreedKey({ privateKey, publicKey: publicKeyOf(sender), sender, receiver }), entry);
+  };
   return {
-    seal: (name, value) => SEALED_PREFIX + encrypt(key, name, value),
+    seal: (name, value) => SEALED_PREFIX + encrypt(key, { name, value }),
     open: (name, sealed) => {
       const [first, second, third, fourth, ...rest] = sealed.slice(SEALED_PREFIX.length).split(".");
       if (!sealed.startsWith(SEALED_PREFIX) || rest.length > 0) throw new SecretUnreadableError(name);
       if (first === undefined || second === undefined || third === undefined) throw new SecretUnreadableError(name);
       try {
         return fourth === undefined
-          ? decrypt(key, name, [first, second, third])
-          : openPublic(name, first, [second, third, fourth]);
+          ? decrypt(key, { name, parts: [first, second, third] })
+          : openPublic({ name, sender: first, parts: [second, third, fourth] });
       } catch {
         throw new SecretUnreadableError(name);
       }
