@@ -1,5 +1,5 @@
 import { DEMO_CLIENT_SLUG, localDate } from "@citeladder/core";
-import { marketplacesData } from "@citeladder/db";
+import { marketplaceDataDays, marketplacesData } from "@citeladder/db";
 import {
   Badge,
   Button,
@@ -29,6 +29,7 @@ import { ChannelProductsTable } from "@/components/channel-products";
 import { MarketplaceAdsTable } from "@/components/marketplace-ads";
 import { requireClient } from "@/lib/clients";
 import { database } from "@/lib/db";
+import { PeriodFilter } from "@/components/period-filter";
 import { formatCount, insightWindow } from "@/lib/insights";
 import {
   adRows,
@@ -186,15 +187,13 @@ export default async function MarketplacesPage({
 }: Readonly<PageProps<"/c/[client]/marketplaces">>) {
   const [{ client: slug }, query] = await Promise.all([params, searchParams]);
   const client = await requireClient(slug);
-  const months = insightWindow(single(query["period"]), {
-    today: localDate(new Date(), client.timezone),
-    timeZone: client.timezone,
-  });
-  const data = await marketplacesData(database(), {
-    clientId: client.id,
-    timeZone: client.timezone,
-    period: months.period,
-  });
+  const today = localDate(new Date(), client.timezone);
+  const months = insightWindow(single(query["period"]), { today, timeZone: client.timezone });
+  const scope = { clientId: client.id, timeZone: client.timezone };
+  const [data, history] = await Promise.all([
+    marketplacesData(database(), { ...scope, period: months.period }),
+    marketplaceDataDays(database(), scope),
+  ]);
   const cards = channelCards(data.mix, data.imports);
   const products = channelProductRows(data.products);
   const tabs = [
@@ -208,7 +207,7 @@ export default async function MarketplacesPage({
     { key: "imports", label: "Imports", body: <ImportsTab rows={importRows(data.imports)} /> },
   ];
   const sample = client.id === DEMO_CLIENT_SLUG ? " · Sample data" : "";
-  const filled = cards.length > 0 || data.imports.length > 0 || data.listings.length > 0;
+  const filled = history.length > 0 || cards.length > 0 || data.imports.length > 0 || data.listings.length > 0;
   const upload = `/c/${client.id}/marketplaces/upload`;
   return (
     <PageFrame
@@ -219,9 +218,12 @@ export default async function MarketplacesPage({
           meta={filled ? `${months.label} · margin after fees and ads${sample}` : undefined}
           actions={
             filled ? (
-              <Button asChild>
-                <Link href={upload}>Upload report</Link>
-              </Button>
+              <>
+                <PeriodFilter path={`/c/${client.id}/marketplaces`} window={months} today={today} />
+                <Button asChild>
+                  <Link href={upload}>Upload report</Link>
+                </Button>
+              </>
             ) : undefined
           }
         />

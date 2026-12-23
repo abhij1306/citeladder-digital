@@ -35,7 +35,7 @@ import {
   Zap,
 } from "lucide-react";
 import Link from "next/link";
-import { useParams, usePathname, useRouter } from "next/navigation";
+import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { THEME_COOKIE } from "@/lib/auth/config";
 import { THEMES, themeAttribute, themeSchema, type Theme } from "@/lib/theme";
@@ -56,7 +56,10 @@ type Section =
 const groups: readonly { readonly label: string; readonly sections: readonly Section[] }[] = [
   {
     label: "Plan",
-    sections: [{ kind: "page", path: "goals", label: "Goals and plan", icon: Target }],
+    sections: [
+      { kind: "page", path: "goals", label: "Goals and plan", icon: Target },
+      { kind: "page", path: "skills", label: "Skills", icon: WandSparkles },
+    ],
   },
   {
     label: "Insights",
@@ -65,7 +68,6 @@ const groups: readonly { readonly label: string; readonly sections: readonly Sec
       { kind: "page", path: "products", label: "Products", icon: Package },
       { kind: "page", path: "marketplaces", label: "Marketplaces", icon: Store },
       { kind: "page", path: "creatives", label: "Creatives", icon: Image },
-      { kind: "page", path: "skills", label: "Skills", icon: WandSparkles },
       { kind: "page", path: "competitor-ads", label: "Competitor ads", icon: Binoculars },
       { kind: "external", href: "https://citeladder.com", label: "AI visibility", icon: Sparkles },
     ],
@@ -81,6 +83,8 @@ const groups: readonly { readonly label: string; readonly sections: readonly Sec
   { label: "Settings", sections: [{ kind: "page", path: "settings", label: "Connections and agents", icon: Plug }] },
 ];
 
+const DATED_PATHS: ReadonlySet<string> = new Set(["", "revenue", "products", "marketplaces", "campaigns", "flows"]);
+
 const themeLabels: Record<Theme, string> = { system: "Match system", light: "Light", dark: "Dark" };
 const ONE_YEAR_SECONDS = 31_536_000;
 
@@ -88,13 +92,17 @@ function clientCount(count: number): string {
   return count === 1 ? "1 client" : `${count.toLocaleString("en-IN")} clients`;
 }
 
-function href(client: string, path: string): string {
-  return path === "" ? `/c/${client}` : `/c/${client}/${path}`;
+type SectionLink = { readonly client: string; readonly path: string; readonly period: string | null };
+
+function sectionHref({ client, path, period }: SectionLink): string {
+  const link = path === "" ? `/c/${client}` : `/c/${client}/${path}`;
+  return period !== null && DATED_PATHS.has(path) ? `${link}?${new URLSearchParams({ period })}` : link;
 }
 
 function ClientSwitcher({ clients, current }: Readonly<{ clients: ConsoleSidebarProps["clients"]; current?: string }>) {
   const router = useRouter();
   const section = usePathname().split("/")[3] ?? "";
+  const period = useSearchParams().get("period");
   const selected = clients.find((client) => client.id === current);
   return (
     <Menu>
@@ -103,7 +111,10 @@ function ClientSwitcher({ clients, current }: Readonly<{ clients: ConsoleSidebar
       </MenuTrigger>
       <MenuContent align="start">
         <MenuLabel>Clients</MenuLabel>
-        <MenuRadioGroup value={current ?? ""} onValueChange={(id) => router.push(href(id, section))}>
+        <MenuRadioGroup
+          value={current ?? ""}
+          onValueChange={(id) => router.push(sectionHref({ client: id, path: section, period }))}
+        >
           {clients.map((client) => (
             <MenuRadioItem key={client.id} value={client.id}>
               <span className="min-w-0 truncate">{client.name}</span>
@@ -153,6 +164,7 @@ export function ConsoleSidebar({ clients, user, mode, theme }: Readonly<ConsoleS
   const pathname = usePathname();
   const current = clients.find((client) => client.id === params.client);
   const section = pathname.split("/")[3] ?? "";
+  const period = useSearchParams().get("period");
   return (
     <Sidebar>
       <ClientSwitcher clients={clients} {...(current === undefined ? {} : { current: current.id })} />
@@ -160,10 +172,16 @@ export function ConsoleSidebar({ clients, user, mode, theme }: Readonly<ConsoleS
         {current === undefined ? null : (
           <>
             <SidebarGroup>
-              <SidebarItem as={Link} href={href(current.id, "")} icon={House} label="Home" current={section === ""} />
               <SidebarItem
                 as={Link}
-                href={href(current.id, "actions")}
+                href={sectionHref({ client: current.id, path: "", period })}
+                icon={House}
+                label="Home"
+                current={section === ""}
+              />
+              <SidebarItem
+                as={Link}
+                href={sectionHref({ client: current.id, path: "actions", period })}
                 icon={Zap}
                 label="Actions"
                 count={current.open}
@@ -177,7 +195,7 @@ export function ConsoleSidebar({ clients, user, mode, theme }: Readonly<ConsoleS
                     <SidebarItem
                       key={item.path}
                       as={Link}
-                      href={href(current.id, item.path)}
+                      href={sectionHref({ client: current.id, path: item.path, period })}
                       icon={item.icon}
                       label={item.label}
                       current={section === item.path}
