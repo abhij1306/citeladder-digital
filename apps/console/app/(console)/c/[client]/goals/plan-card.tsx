@@ -1,6 +1,7 @@
-import type { GoalMetric } from "@citeladder/core";
+import { LIMITS, type GoalMetric } from "@citeladder/core";
 import type { PlannableAction } from "@citeladder/db";
 import {
+  Absence,
   Badge,
   Card,
   CardFlush,
@@ -17,6 +18,9 @@ import {
 import type { PlanDraft, PlanRowView } from "@/lib/plan";
 import { AddToPlan, PlanRowMenu } from "./plan-form";
 
+const META = "By due date. Results of Actions are measured.";
+const FULL_META = `The first ${LIMITS.planRows} by due date. Finish or remove some to see later ones.`;
+
 type PlanCardProps = {
   readonly url: string;
   readonly rows: readonly PlanRowView[];
@@ -28,7 +32,7 @@ type PlanCardProps = {
 function PlanRow({ url, row, metrics }: Readonly<{ url: string; row: PlanRowView; metrics: readonly GoalMetric[] }>) {
   return (
     <TableRow>
-      <TableCell identity>
+      <TableCell identity className="py-2">
         {row.href === null ? (
           <span className="block truncate" title={row.title}>
             {row.title}
@@ -36,13 +40,18 @@ function PlanRow({ url, row, metrics }: Readonly<{ url: string; row: PlanRowView
         ) : (
           <TableRowLink href={row.href}>{row.title}</TableRowLink>
         )}
+        {row.why === null ? null : (
+          <span className="block truncate font-normal text-muted-foreground" title={row.why}>
+            {row.why}
+          </span>
+        )}
       </TableCell>
       <TableCell className="whitespace-nowrap text-muted-foreground">{row.helps ?? "No single goal"}</TableCell>
       <TableCell className="whitespace-nowrap tabular-nums">
         {row.overdue ? <Badge tone="warning">{`Overdue, ${row.due}`}</Badge> : row.due}
       </TableCell>
       <TableCell className="max-w-[280px] truncate" title={row.result ?? undefined}>
-        {row.result ?? <span className="text-muted-foreground">No result yet</span>}
+        {row.result ?? <Absence reason={row.edit.kind === "action" ? "not_measured" : "not_set"} />}
       </TableCell>
       <TableCell>
         <Badge tone={row.status.tone}>{row.status.word}</Badge>
@@ -55,12 +64,13 @@ function PlanRow({ url, row, metrics }: Readonly<{ url: string; row: PlanRowView
 }
 
 export function PlanCard({ url, rows, actions, draft, metrics }: Readonly<PlanCardProps>) {
+  const meta = rows.length < LIMITS.planRows ? META : FULL_META;
   return (
     <Card aria-labelledby="growth-plan">
       <CardHeader
         titleId="growth-plan"
         title="Growth plan"
-        meta={rows.length === 0 ? undefined : "By due date. Results of Actions are measured."}
+        meta={rows.length === 0 ? undefined : meta}
         actions={<AddToPlan url={url} actions={actions} draft={draft} metrics={metrics} />}
       />
       {rows.length === 0 ? (

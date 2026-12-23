@@ -39,6 +39,8 @@ const INVALID: Readonly<Record<string, string>> = {
   outcome: `Use up to ${LIMITS.planTextChars} characters.`,
 };
 
+const ADD_TO_PLAN_ID = "add-to-plan";
+
 type PlannableAction = { readonly id: string; readonly title: string };
 
 type PlanFormProps = {
@@ -101,6 +103,7 @@ function PlanForm({ target, draft, metrics, done }: Readonly<PlanFormProps & { d
   const [errors, setErrors] = useState<readonly string[]>([]);
   const [notice, setNotice] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
+  const actionLabel = choices.length < LIMITS.planRows ? "Action" : `Action (the top ${LIMITS.planRows} by impact)`;
   const errorOf = (field: string) => (errors.includes(field) ? INVALID[field] : undefined);
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
@@ -142,7 +145,8 @@ function PlanForm({ target, draft, metrics, done }: Readonly<PlanFormProps & { d
     <form noValidate onSubmit={submit} className="m-0 flex flex-col gap-4">
       {choices.length === 0 ? null : <KindChoice kind={kind} choose={setKind} />}
       {kind === "action" && target.kind === "new" ? (
-        <SelectField id="plan-action" name="actionId" label="Action" error={errorOf("actionId")}>
+        <SelectField id="plan-action" name="actionId" label={actionLabel} defaultValue="" error={errorOf("actionId")}>
+          <option value="">Choose an Action</option>
           {choices.map((action) => (
             <option key={action.id} value={action.id}>
               {action.title}
@@ -179,7 +183,7 @@ function PlanForm({ target, draft, metrics, done }: Readonly<PlanFormProps & { d
         </SelectField>
         <Field id="plan-due" name="dueOn" label="Due" type="date" defaultValue={draft.dueOn} error={errorOf("dueOn")} />
       </div>
-      {kind === "work" && target.kind === "edit" ? <WorkStatus draft={draft} error={errorOf("outcome")} /> : null}
+      {kind === "work" ? <WorkStatus draft={draft} error={errorOf("outcome")} /> : null}
       {notice === undefined ? null : (
         <Text as="p" role="alert" className="m-0 text-negative">
           {notice}
@@ -214,7 +218,7 @@ export function AddToPlan({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button>Add to plan</Button>
+        <Button id={ADD_TO_PLAN_ID}>Add to plan</Button>
       </DialogTrigger>
       <DialogContent title="Add to plan">
         <PlanForm target={{ kind: "new", url, actions }} draft={draft} metrics={metrics} done={() => setOpen(false)} />
@@ -230,6 +234,7 @@ export function PlanRowMenu({
 }: Readonly<{ url: string; draft: PlanDraft; metrics: readonly GoalMetric[] }>) {
   const router = useRouter();
   const trigger = useRef<HTMLButtonElement>(null);
+  const removed = useRef(false);
   const [view, setView] = useState<"closed" | "edit" | "remove">("closed");
   const [notice, setNotice] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
@@ -241,6 +246,7 @@ export function PlanRowMenu({
       setNotice(failureText(sent));
       return;
     }
+    removed.current = true;
     setView("closed");
     router.refresh();
   };
@@ -248,9 +254,10 @@ export function PlanRowMenu({
     setNotice(undefined);
     setView(next);
   };
-  const focusTrigger = (event: Event) => {
+  const restoreFocus = (event: Event) => {
     event.preventDefault();
-    trigger.current?.focus();
+    const next = removed.current ? document.getElementById(ADD_TO_PLAN_ID) : trigger.current;
+    next?.focus();
   };
   return (
     <>
@@ -270,7 +277,7 @@ export function PlanRowMenu({
           <DialogContent
             title="Edit plan item"
             {...(draft.kind === "action" ? { description: draft.title } : {})}
-            onCloseAutoFocus={focusTrigger}
+            onCloseAutoFocus={restoreFocus}
           >
             <PlanForm target={{ kind: "edit", url }} draft={draft} metrics={metrics} done={() => setView("closed")} />
           </DialogContent>
@@ -283,7 +290,7 @@ export function PlanRowMenu({
                 ? `"${draft.title}" leaves the plan. The Action itself stays as it is.`
                 : `"${draft.title}" and its notes are deleted.`
             }
-            onCloseAutoFocus={focusTrigger}
+            onCloseAutoFocus={restoreFocus}
           >
             {notice === undefined ? null : (
               <Text as="p" role="alert" className="m-0 text-negative">

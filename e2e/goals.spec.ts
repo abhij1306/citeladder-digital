@@ -88,6 +88,42 @@ test.describe("Goals on the demo client", () => {
     await page.getByRole("menuitem", { name: "Remove from plan" }).click();
     await page.getByRole("button", { name: "Remove", exact: true }).click();
     await expect(added).toHaveCount(0);
+    await expect(plan.getByRole("button", { name: "Add to plan" })).toBeFocused();
     await clear();
+  });
+
+  test("an Action joins the plan, can be edited there and outlives its plan item", async ({ page }) => {
+    const plan = page.getByRole("region", { name: "Growth plan", exact: true });
+    const [action] = await withSql(
+      (sql) => sql<{ id: string; title: string }[]>`
+        select a.id, a.title from core.actions a
+        left join core.plan_items p on p.client_id = a.client_id and p.action_id = a.id
+        where a.client_id = ${DEMO} and a.status = 'to_review' and p.id is null
+        order by a.created_at limit 1`,
+    );
+    if (action === undefined) throw new Error("The demo client has no Action outside the plan");
+    const linked = plan.getByRole("row").filter({ has: page.locator(`a[href$="/actions/${action.id}"]`) });
+    await signIn(page);
+    await page.goto(goals);
+    await plan.getByRole("button", { name: "Add to plan" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("button", { name: "Add to plan" }).click();
+    await expect(dialog.getByLabel("Action", { exact: true })).toBeFocused();
+    await dialog.getByLabel("Action", { exact: true }).selectOption(action.id);
+    await dialog.getByRole("button", { name: "Add to plan" }).click();
+    await expect(linked).toContainText("not measured");
+
+    await linked.getByRole("button", { name: /^More for/ }).click();
+    await page.getByRole("menuitem", { name: "Edit" }).click();
+    await dialog.getByLabel(/^Why/).fill("Frees money for the sale");
+    await dialog.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(linked).toContainText("Frees money for the sale");
+
+    await linked.getByRole("button", { name: /^More for/ }).click();
+    await page.getByRole("menuitem", { name: "Remove from plan" }).click();
+    await dialog.getByRole("button", { name: "Remove", exact: true }).click();
+    await expect(linked).toHaveCount(0);
+    const [kept] = await withSql((sql) => sql`select status from core.actions where id = ${action.id}`);
+    expect(kept).toMatchObject({ status: "to_review" });
   });
 });
