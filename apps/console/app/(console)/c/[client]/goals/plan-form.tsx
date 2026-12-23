@@ -265,7 +265,7 @@ export function PlanRowMenu({
           <MenuItem onSelect={() => show("remove")}>Remove from plan</MenuItem>
         </MenuContent>
       </Menu>
-      <Dialog open={view !== "closed"} onOpenChange={(open) => (open ? undefined : setView("closed"))}>
+      <Dialog open={view !== "closed"} onOpenChange={(open) => (open || busy ? undefined : setView("closed"))}>
         {view === "edit" ? (
           <DialogContent
             title="Edit plan item"
@@ -292,7 +292,9 @@ export function PlanRowMenu({
             )}
             <div className="flex justify-end gap-2">
               <DialogClose asChild>
-                <Button variant="ghost">Cancel</Button>
+                <Button variant="ghost" disabled={busy}>
+                  Cancel
+                </Button>
               </DialogClose>
               <Button variant="primary" disabled={busy} onClick={remove}>
                 Remove
