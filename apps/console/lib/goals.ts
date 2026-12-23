@@ -187,10 +187,10 @@ export function goalFields(metrics: readonly GoalMetric[], targets: GoalValues):
   });
 }
 
-const SOURCE_NAMES = { orders: "Shopify order", ads: "ad data" } as const;
+const SOURCE_NAMES = { orders: "Shopify order", spend: "spend data" } as const;
 
 export function staleWarnings(metrics: readonly GoalMetric[], spans: SourceSpans): string[] {
-  const used = (["orders", "ads"] as const).filter((source) =>
+  const used = (["orders", "spend"] as const).filter((source) =>
     metrics.some((metric) => GOAL_METRIC_SPECS[metric].sources.includes(source)),
   );
   return used.flatMap((source) => {
@@ -265,7 +265,9 @@ export async function loadGoals(db: Database, scope: GoalScope, requested: strin
     to: month,
   });
   const read = async (each: string) => forMetrics(metrics, await goalMonth(db, { ...scope, month: each, spans }));
-  const past = [...targets].filter(([each]) => each < month).sort(([left], [right]) => right.localeCompare(left));
+  const past = [...targets]
+    .filter(([each]) => each < month && goalMonthAllowed(each, scope.today))
+    .sort(([left], [right]) => right.localeCompare(left));
   const [readings, history] = await Promise.all([
     read(month),
     Promise.all(past.map(async ([each, set]) => ({ month: each, targets: set, readings: await read(each) }))),

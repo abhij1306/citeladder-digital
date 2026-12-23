@@ -52,15 +52,18 @@ const spanSchema = z
 export async function sourceSpans(db: Database, query: GoalClient): Promise<SourceSpans> {
   const orders = cleanObject(query.clientId, "orders");
   const ads = cleanObject(query.clientId, "ad_daily");
+  const messages = cleanObject(query.clientId, "messaging_daily");
   const [orderRows, adRows] = await Promise.all([
     db.execute(sql`
       select (min(created_at) at time zone ${query.timeZone})::date::text as first,
         (max(created_at) at time zone ${query.timeZone})::date::text as last
       from ${orders} where channel = 'shopify'`),
     db.execute(sql`
-      select min(date)::text as first, max(date)::text as last from ${ads} where platform in ('meta', 'google')`),
+      select coalesce(a.first, m.first)::text as first, coalesce(a.last, m.last)::text as last
+      from (select min(date) as first, max(date) as last from ${ads} where platform in ('meta', 'google')) a,
+        (select min(date) as first, max(date) as last from ${messages}) m`),
   ]);
-  return { orders: spanSchema.parse(orderRows[0]), ads: spanSchema.parse(adRows[0]) };
+  return { orders: spanSchema.parse(orderRows[0]), spend: spanSchema.parse(adRows[0]) };
 }
 
 export async function goalTargets(

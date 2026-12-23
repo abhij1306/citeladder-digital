@@ -72,7 +72,7 @@ describe("goalPace", () => {
 
 describe("monthCoverage", () => {
   const span = (first: string, last: string) => ({ first, last });
-  const spans = { orders: span("2026-01-01", "2026-12-18"), ads: span("2026-11-12", "2026-12-17") };
+  const spans = { orders: span("2026-01-01", "2026-12-18"), spend: span("2026-11-12", "2026-12-17") };
   const cover = (metric: "store_revenue" | "spend" | "cost_per_order", month: string, today: string) =>
     monthCoverage({ metric, month, today, spans });
   const none = { elapsedDays: 0, totalDays: 31, startsLate: false, from: null, through: null };
@@ -109,7 +109,7 @@ describe("monthCoverage", () => {
         metric: "cost_per_order",
         month: "2026-12",
         today: "2026-12-23",
-        spans: { ...spans, ads: null },
+        spans: { ...spans, spend: null },
       }),
     ).toEqual(none);
   });
@@ -122,9 +122,11 @@ describe("monthCoverage", () => {
 describe("goal months", () => {
   it("opens the current month, or the newest month with data when a sync has stopped", () => {
     const ending = (day: string) => ({ first: "2026-01-01", last: day });
-    expect(defaultGoalMonth("2026-12-23", { orders: ending("2026-12-22"), ads: null })).toBe("2026-12");
-    expect(defaultGoalMonth("2026-12-23", { orders: ending("2026-11-30"), ads: ending("2026-11-29") })).toBe("2026-11");
-    expect(defaultGoalMonth("2026-12-23", { orders: null, ads: null })).toBe("2026-12");
+    expect(defaultGoalMonth("2026-12-23", { orders: ending("2026-12-22"), spend: null })).toBe("2026-12");
+    expect(defaultGoalMonth("2026-12-23", { orders: ending("2026-11-30"), spend: ending("2026-11-29") })).toBe(
+      "2026-11",
+    );
+    expect(defaultGoalMonth("2026-12-23", { orders: null, spend: null })).toBe("2026-12");
   });
 
   it("steps across years and knows month lengths", () => {

@@ -7,7 +7,7 @@ const full = { first: "2026-01-01", last: "2026-12-15" };
 
 function readings(
   actuals: Partial<Record<GoalMetric, number | null>>,
-  spans: SourceSpans = { orders: full, ads: full },
+  spans: SourceSpans = { orders: full, spend: full },
 ) {
   return new Map(
     GOAL_METRICS.map((metric) => [
@@ -41,7 +41,7 @@ describe("goalCards", () => {
   });
 
   it("gives no verdict when the data starts part of the way through the month", () => {
-    const late = { orders: { ...full, first: "2026-12-05" }, ads: full };
+    const late = { orders: { ...full, first: "2026-12-05" }, spend: full };
     const [sales] = goalCards({ store_revenue: 1_000 }, readings({ store_revenue: 400 }, late));
     expect(sales).toMatchObject({ verdict: { word: "Part of the month" }, note: "Data starts on 5 Dec 2026" });
     expect(sales?.bar?.expected).toBeNull();
@@ -62,13 +62,13 @@ describe("historyRow", () => {
 
 describe("staleWarnings", () => {
   it("warns only about a stopped source that a goal on screen needs", () => {
-    const stopped = { orders: full, ads: { ...full, last: "2026-12-10" } };
+    const stopped = { orders: full, spend: { ...full, last: "2026-12-10" } };
     expect(staleWarnings(["spend"], stopped)).toEqual([
-      "The newest ad data is from 10 Dec 2026. Goals that need it stop at that day.",
+      "The newest spend data is from 10 Dec 2026. Goals that need it stop at that day.",
     ]);
     expect(staleWarnings(["store_revenue"], stopped)).toEqual([]);
-    expect(staleWarnings(["spend"], { orders: full, ads: { ...full, last: "2026-12-13" } })).toEqual([]);
-    expect(staleWarnings(["spend"], { orders: full, ads: null })).toHaveLength(1);
+    expect(staleWarnings(["spend"], { orders: full, spend: { ...full, last: "2026-12-13" } })).toEqual([]);
+    expect(staleWarnings(["spend"], { orders: full, spend: null })).toHaveLength(1);
   });
 });
 

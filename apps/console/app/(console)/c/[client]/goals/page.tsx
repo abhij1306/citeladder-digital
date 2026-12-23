@@ -194,7 +194,7 @@ export default async function GoalsPage({ params, searchParams }: Readonly<PageP
           </EmptyState>
         </Card>
       ) : (
-        <div className="grid min-w-0 grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 lg:auto-cols-fr lg:grid-flow-col lg:grid-cols-none">
           {view.cards.map((goal) => (
             <GoalCard key={goal.metric} goal={goal} />
           ))}

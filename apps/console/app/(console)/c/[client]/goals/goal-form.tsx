@@ -20,7 +20,12 @@ const INVALID = "Enter an amount above 0, or leave it empty for no goal.";
 
 function typedGoals(form: HTMLFormElement, fields: readonly GoalField[]): Partial<Record<GoalMetric, string>> {
   const data = new FormData(form);
-  return Object.fromEntries(fields.map(({ metric }) => [metric, data.get(metric)?.toString() ?? ""]));
+  return Object.fromEntries(
+    fields.map(({ metric }) => {
+      const typed = data.get(metric);
+      return [metric, typeof typed === "string" ? typed : ""];
+    }),
+  );
 }
 
 function GoalForm({ url, month, fields, done }: Readonly<GoalFormProps & { done: () => void }>) {

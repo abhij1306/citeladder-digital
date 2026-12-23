@@ -9,7 +9,7 @@ export type GoalMetric = (typeof GOAL_METRICS)[number];
 
 export type GoalAim = "at_least" | "at_most" | "on_plan";
 export type GoalShape = "total" | "ratio";
-export type GoalSource = "orders" | "ads";
+export type GoalSource = "orders" | "spend";
 
 export type GoalMetricSpec = {
   readonly label: string;
@@ -43,7 +43,7 @@ export const GOAL_METRIC_SPECS: Readonly<Record<GoalMetric, GoalMetricSpec>> = {
     unit: "paise",
     aim: "on_plan",
     shape: "total",
-    sources: ["ads"],
+    sources: ["spend"],
   },
   cost_per_order: {
     label: "Cost per order",
@@ -51,7 +51,7 @@ export const GOAL_METRIC_SPECS: Readonly<Record<GoalMetric, GoalMetricSpec>> = {
     unit: "paise",
     aim: "at_most",
     shape: "ratio",
-    sources: ["orders", "ads"],
+    sources: ["orders", "spend"],
   },
 };
 
@@ -174,8 +174,10 @@ function later(left: string, right: string): string {
 }
 
 function newestDay(spans: SourceSpans): string | null {
-  const days = Object.values(spans).flatMap((span) => (span === null ? [] : [span.last]));
-  return days.length === 0 ? null : days.reduce(later, "");
+  return Object.values(spans).reduce<string | null>(
+    (newest, span) => (span === null ? newest : later(newest ?? "", span.last)),
+    null,
+  );
 }
 
 export function sourceStopped(span: SourceSpan, spans: SourceSpans): boolean {
