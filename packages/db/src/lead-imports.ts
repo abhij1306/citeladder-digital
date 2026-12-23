@@ -5,7 +5,7 @@ import { cleanTablesFor } from "./clean.ts";
 import type { CleanTables } from "./clean-schema.ts";
 import type { Database } from "./connection.ts";
 import { parseLeads, type LeadRow } from "./lead-format.ts";
-import { matchLeads } from "./lead-matching.ts";
+import { lockLeads, matchUploadedLeads, type LeadTx } from "./lead-matching.ts";
 import type { ReportRejection } from "./report-formats.ts";
 import { clients } from "./schema.ts";
 
@@ -34,8 +34,6 @@ export type LeadImportResult =
       readonly rowsRejected: number;
       readonly rejections: readonly ReportRejection[];
     };
-
-type Tx = Parameters<Parameters<Database["transaction"]>[0]>[0];
 
 const RECORD_SOURCE = "csv" as const;
 const REPLACED = [
@@ -76,7 +74,7 @@ function mergedColumns(
 }
 
 async function writeLeads(
-  tx: Tx,
+  tx: LeadTx,
   input: { readonly leads: CleanTables["leads"]; readonly rows: readonly LeadRow[]; readonly now: Date },
 ): Promise<{ readonly added: number; readonly changed: number }> {
   const { leads, now } = input;
@@ -105,12 +103,12 @@ async function writeLeads(
   return { added, changed: written.length - added };
 }
 
-async function stageWords(db: Pick<Database, "select">, tables: CleanTables): Promise<ReadonlyMap<string, LeadStage>> {
-  const rows = await db.select().from(tables.leadStageMap);
+async function stageWords(tx: LeadTx, tables: CleanTables): Promise<ReadonlyMap<string, LeadStage>> {
+  const rows = await tx.select().from(tables.leadStageMap);
   return new Map(rows.map((row) => [row.word, row.stage]));
 }
 
-async function saveStageWords(tx: Tx, tables: CleanTables, chosen: ReadonlyMap<string, LeadStage>): Promise<void> {
+async function saveStageWords(tx: LeadTx, tables: CleanTables, chosen: ReadonlyMap<string, LeadStage>): Promise<void> {
   if (chosen.size === 0) return;
   const table = tables.leadStageMap;
   await tx
@@ -129,31 +127,32 @@ export async function importLeads(db: Database, input: LeadUpload): Promise<Lead
       .map(([word, stage]) => [leadWord(word), stage] as const)
       .filter(([word]) => word !== ""),
   );
-  const parse = parseLeads(upload.csv, {
-    timeZone: client.timezone,
-    now: upload.now,
-    stages: new Map([...(await stageWords(db, tables)), ...chosen]),
-  });
-  switch (parse.kind) {
-    case "unknown_stages":
-      return parse;
-    case "rejected":
-      await db.insert(tables.leadImports).values({
-        state: "rejected",
-        rowsRead: parse.rowsRead,
-        rowsRejected: parse.rowsRejected,
-        leadsAdded: 0,
-        leadsChanged: 0,
-        uploadedBy: upload.uploadedBy,
-        uploadedAt: upload.now,
-      });
-      return parse;
-    case "parsed":
-      return db.transaction(async (tx) => {
-        await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`leads:${upload.clientId}`}, 0))`);
+  return db.transaction(async (tx) => {
+    await lockLeads(tx, upload.clientId);
+    const parse = parseLeads(upload.csv, {
+      timeZone: client.timezone,
+      now: upload.now,
+      stages: new Map([...(await stageWords(tx, tables)), ...chosen]),
+    });
+    const by = { uploadedBy: upload.uploadedBy, uploadedAt: upload.now };
+    switch (parse.kind) {
+      case "unknown_stages":
+        return parse;
+      case "rejected":
+        await tx.insert(tables.leadImports).values({
+          state: "rejected",
+          rowsRead: parse.rowsRead,
+          rowsRejected: parse.rowsRejected,
+          leadsAdded: 0,
+          leadsChanged: 0,
+          ...by,
+        });
+        return parse;
+      case "parsed": {
         await saveStageWords(tx, tables, chosen);
         const { added, changed } = await writeLeads(tx, { leads: tables.leads, rows: parse.rows, now: upload.now });
-        await matchLeads(tx, tables);
+        const refs = parse.rows.map((row) => row.leadRef);
+        await matchUploadedLeads(tx, tables, { recordSource: RECORD_SOURCE, refs });
         const rowsRead = parse.rows.length;
         await tx.insert(tables.leadImports).values({
           state: "imported",
@@ -161,14 +160,14 @@ export async function importLeads(db: Database, input: LeadUpload): Promise<Lead
           rowsRejected: 0,
           leadsAdded: added,
           leadsChanged: changed,
-          uploadedBy: upload.uploadedBy,
-          uploadedAt: upload.now,
+          ...by,
         });
         return { kind: "imported", rowsRead, added, changed };
-      });
-    default: {
-      const unreachable: never = parse;
-      return unreachable;
+      }
+      default: {
+        const unreachable: never = parse;
+        return unreachable;
+      }
     }
-  }
+  });
 }

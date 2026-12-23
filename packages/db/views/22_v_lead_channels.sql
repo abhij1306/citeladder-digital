@@ -18,7 +18,8 @@ as $$
       ('social', null, 5)
   ),
   ads as (
-    select platform, sum(spend_paise)::bigint as spend, sum(clicks)::bigint as clicks, sum(claimed_leads) as claimed
+    select platform, sum(spend_paise)::bigint as spend, sum(clicks)::bigint as clicks,
+      case when bool_and(claimed_leads is not null) then sum(claimed_leads) end as claimed
     from c_template.lead_ad_claims(p_from, p_to)
     group by platform
   ),

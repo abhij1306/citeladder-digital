@@ -1,4 +1,5 @@
 import {
+  hostOf,
   leadStageOf,
   leadWord,
   LIMITS,
@@ -59,10 +60,11 @@ const REQUIRED: Readonly<Record<"leadRef" | "createdAt" | "stage", string>> = {
   stage: "Stage",
 };
 
-const EMAIL = /[^\s@]+@[^\s@]+\.[^\s@]+/;
+const EMAIL = /[^\s@]@[^\s@.]+\.[^\s@]/;
 const MOBILE = /^(?:\+?91|0)?[\s-]?[6-9]\d{4}[\s-]?\d{5}$/;
-const CLOCK =
-  /^(\d{4}-\d{2}-\d{2}|\d{2}[-/]\d{2}[-/]\d{4})(?:[ T]+(\d{1,2}):(\d{2})(?::\d{2}(?:\.\d+)?)?(?:\s*([ap])m)?)?$/i;
+const SERIAL = /^[1-9]\d*$/;
+const CLOCK = /^[ T] ?(\d{1,2}):(\d{2})(?::[0-5]\d(?:\.\d+)?)? ?(am|pm)?$/i;
+const DAY_LENGTH = 10;
 const NOON_HOURS = 12;
 
 function bounded(bytes: number) {
@@ -77,9 +79,19 @@ function bounded(bytes: number) {
 const label = bounded(LIMITS.externalIdBytes);
 const longLabel = bounded(LIMITS.externalTextBytes);
 
-function hourOf(hour: number, half: string | undefined): number {
-  if (half === undefined) return hour;
-  return (hour % NOON_HOURS) + (half.toLowerCase() === "p" ? NOON_HOURS : 0);
+function hourOf(hour: number, half: string | undefined): number | null {
+  if (half === undefined) return hour > 23 ? null : hour;
+  if (hour < 1 || hour > NOON_HOURS) return null;
+  return (hour % NOON_HOURS) + (half.toLowerCase() === "pm" ? NOON_HOURS : 0);
+}
+
+function minutesOf(text: string): number | null {
+  if (text === "") return 0;
+  const clock = CLOCK.exec(text);
+  if (clock === null) return null;
+  const hour = hourOf(Number(clock[1]), clock[3]);
+  const minute = Number(clock[2]);
+  return hour === null || minute > 59 ? null : hour * 60 + minute;
 }
 
 function instantOf(value: string, timeZone: string): Date | null {
@@ -87,12 +99,10 @@ function instantOf(value: string, timeZone: string): Date | null {
     const parsed = z.iso.datetime({ offset: true }).safeParse(value);
     return parsed.success ? new Date(parsed.data) : null;
   }
-  const clock = CLOCK.exec(value);
-  const day = reportDay.safeParse(clock?.[1] ?? "");
-  if (clock === null || !day.success) return null;
-  const hour = hourOf(Number(clock[2] ?? 0), clock[4]);
-  const minute = Number(clock[3] ?? 0);
-  return hour > 23 || minute > 59 ? null : zonedInstant(day.data, hour * 60 + minute, timeZone);
+  const text = value.replaceAll(/\s+/g, " ");
+  const day = reportDay.safeParse(text.slice(0, DAY_LENGTH));
+  const minutes = minutesOf(text.slice(DAY_LENGTH));
+  return day.success && minutes !== null ? zonedInstant(day.data, minutes, timeZone) : null;
 }
 
 function moment(timeZone: string) {
@@ -124,7 +134,9 @@ function rowSchema(reader: Reader) {
   const at = moment(reader.timeZone);
   return z
     .object({
-      leadRef: label.pipe(z.string("is empty")),
+      leadRef: label
+        .pipe(z.string("is empty"))
+        .refine((value) => !value.includes("@"), "holds an @ sign, so it may be an email address"),
       createdAt: at.pipe(z.date("is empty")).refine((value) => value <= reader.now, "is in the future"),
       stage: z.string(),
       qualifiedAt: at,
@@ -134,7 +146,7 @@ function rowSchema(reader: Reader) {
       utmSource: label,
       utmMedium: label,
       utmCampaign: label,
-      referrerDomain: label,
+      referrerDomain: z.string().transform(hostOf).pipe(label.nullable()),
       campaignId: label,
       campaignName: longLabel,
     })
@@ -162,7 +174,7 @@ function qualifiedDate(stage: LeadStage, at: Date | null): Date | null {
 }
 
 function columnPositions(header: readonly string[]): ReadonlyMap<Column, number> {
-  const words = header.map(leadWord);
+  const words = header.map((name) => leadWord(name));
   const entries = Object.entries(COLUMN_WORDS) as [Column, readonly string[]][];
   return new Map(
     entries.map(([column, names]) => [column, names.map((name) => words.indexOf(name)).find((at) => at !== -1) ?? -1]),
@@ -236,6 +248,12 @@ function parseRows(
   };
 }
 
+function holdPhoneNumbers(refs: readonly string[]): boolean {
+  const mobiles = refs.filter((ref) => MOBILE.test(ref)).length;
+  if (mobiles === 0) return false;
+  return mobiles * 2 > refs.length || !refs.every((ref) => SERIAL.test(ref));
+}
+
 export function parseLeads(csvText: string, reader: Reader): LeadParse {
   const csv = parseCsv(csvText);
   if (csv.kind === "unterminated") return rejectedFile(csv.row, "A quoted cell is never closed.");
@@ -253,8 +271,7 @@ export function parseLeads(csvText: string, reader: Reader): LeadParse {
     return rejectedFile(head.row, `Missing columns: ${missing.map(([, name]) => name).join(", ")}`, count);
   }
   const refs = columns.get("leadRef") ?? -1;
-  const mobiles = records.filter((record) => MOBILE.test((record.cells[refs] ?? "").trim())).length;
-  if (mobiles * 2 > count) {
+  if (holdPhoneNumbers(records.map((record) => (record.cells[refs] ?? "").trim()))) {
     return rejectedFile(
       head.row,
       "The lead ID column holds phone numbers. Use the CRM's own record ID so no contact details are stored.",

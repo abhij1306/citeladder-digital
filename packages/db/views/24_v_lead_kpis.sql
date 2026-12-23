@@ -26,7 +26,8 @@ as $$
       coalesce(sum(qualified) filter (where kind = 'channel'), 0)::bigint as channel_qualified,
       coalesce(sum(customers) filter (where kind = 'channel'), 0)::bigint as channel_customers,
       sum(spend_paise)::bigint as spend,
-      sum(claimed_leads) as claimed,
+      case when bool_and(claimed_leads is not null) filter (where source in ('meta_ads', 'google_ads') and clicks is not null)
+        then sum(claimed_leads) end as claimed,
       coalesce(sum(leads) filter (where source in ('meta_ads', 'google_ads')), 0)::bigint as ad_leads
     from c_template.v_lead_channels(p_from, p_to, p_tz)
   )

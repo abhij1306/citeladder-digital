@@ -311,7 +311,7 @@ async function pullEngines(deps: JobDeps, run: ClientRun): Promise<JobCounts> {
 
 async function matchThenStartChecks(deps: JobDeps, run: ClientRun): Promise<JobCounts> {
   const tables = cleanTablesFor(run.clientId);
-  const leads = await matchLeads(deps.db, tables);
+  const leads = await matchLeads(deps.db, run.clientId);
   const matched = await matchOrders(deps.db, tables, {
     lookbackDays: MATCH_LOOKBACK_DAYS,
     now: deps.now(),

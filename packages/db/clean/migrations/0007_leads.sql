@@ -32,7 +32,8 @@ CREATE TABLE "c_template"."lead_stage_map" (
 	"word" text PRIMARY KEY NOT NULL,
 	"stage" text NOT NULL,
 	CONSTRAINT "lead_stage_map_stage" CHECK ("stage" in ('new', 'contacted', 'qualified', 'opportunity', 'won', 'lost')),
-	CONSTRAINT "lead_stage_map_word_length" CHECK (char_length("word") between 1 and 80)
+	CONSTRAINT "lead_stage_map_word_length" CHECK (char_length("word") between 1 and 80),
+	CONSTRAINT "lead_stage_map_word_bytes" CHECK (octet_length("word") <= 320)
 );
 --> statement-breakpoint
 CREATE TABLE "c_template"."leads" (

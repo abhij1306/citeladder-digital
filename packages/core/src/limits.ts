@@ -30,6 +30,7 @@ export const LIMITS = {
   leadRows: 50_000,
   leadStageWords: 50,
   leadStageWordChars: 80,
+  leadStageWordBytes: 320,
   leadBoardRows: 100,
   flipkartPageSize: 20,
   flipkartSkusPerRequest: 10,

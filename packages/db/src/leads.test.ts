@@ -143,6 +143,72 @@ describe.skipIf(adminUrl === undefined)("leads", () => {
     ]);
   });
 
+  it("lists a campaign the platform reports before its details arrive, and calls claims unknown when one day has none", async () => {
+    const tables = cleanTablesFor(client);
+    await database.db.insert(tables.adDaily).values({
+      platform: "meta",
+      campaignId: "m404",
+      adId: "a3",
+      date: "2026-08-05",
+      spendPaise: 100_000,
+      impressions: 10,
+      clicks: 1,
+      platformOrders: 0,
+      platformRevenuePaise: 0,
+    });
+    await database.db.insert(tables.adDaily).values({
+      platform: "google",
+      campaignId: "g1",
+      adId: "a2",
+      date: "2026-08-05",
+      spendPaise: 50_000,
+      impressions: 10,
+      clicks: 1,
+      platformOrders: 3,
+      platformRevenuePaise: 0,
+    });
+    const august = { ...november(), period: periodRange({ kind: "month", month: "2026-08" }, TIME_ZONE) };
+    expect(await leadCampaigns(database.db, august)).toMatchObject([
+      { campaignId: "m404", name: "m404", status: null, spendPaise: 100_000, claimedLeads: null },
+      { campaignId: "g1", name: "Brand search", claimedLeads: 3 },
+    ]);
+    expect(await leadKpis(database.db, august)).toMatchObject({
+      spendPaise: 150_000,
+      claimedLeads: null,
+      overClaimedLeads: null,
+    });
+  });
+
+  it("prices WhatsApp campaigns on their message fees and leaves email without a cost", async () => {
+    const tables = cleanTablesFor(client);
+    await database.db.insert(tables.campaigns).values([
+      { platform: "whatsapp", campaignId: "w1", name: "Open day", status: "ended", utmCampaign: "openday" },
+      { platform: "email", campaignId: "e1", name: "Newsletter", status: "ended" },
+    ]);
+    await database.db.insert(tables.messagingDaily).values([
+      { channel: "whatsapp", campaignRef: "w1", date: "2026-07-05", sent: 100, clicked: 9, costPaise: 40_000 },
+      { channel: "email", campaignRef: "e1", date: "2026-07-05", sent: 100, clicked: 4 },
+    ]);
+    await upload(`${HEADER},UTM Campaign\nW1,2026-07-06,New,openday`);
+    const july = { ...november(), period: periodRange({ kind: "month", month: "2026-07" }, TIME_ZONE) };
+    expect(await leadCampaigns(database.db, july)).toMatchObject([
+      { campaignId: "w1", spendPaise: 40_000, leads: 1, costPerLeadPaise: 40_000 },
+      { campaignId: "e1", spendPaise: null, leads: 0, costPerLeadPaise: null },
+    ]);
+  });
+
+  it("keeps only the host of a referrer link", async () => {
+    await upload(`${HEADER},Referrer\nR1,2026-06-06,New,https://www.google.com/search?email=a@example.com`);
+    expect(await lead("R1")).toMatchObject({ referrer_domain: "google.com" });
+    const rows = await probe.unsafe(`select origin from "c_${client}".lead_attribution where lead_ref = 'R1'`);
+    expect(rows[0]).toEqual({ origin: "organic" });
+  });
+
+  it("accepts long serial numbers as lead IDs even when one looks like a mobile number", async () => {
+    const csv = `${HEADER}\n210945678901,2026-06-01,New\n210945678902,2026-06-01,New\n9876500001,2026-06-01,New`;
+    expect(await upload(csv)).toMatchObject({ kind: "imported", added: 3 });
+  });
+
   it("updates known leads: dates a change it saw, keeps a lost lead qualified and drops the value of a lost sale", async () => {
     const next = `${HEADER},Lead Source\nL1,2026-11-01 00:10,Qualified,Facebook Ads\nL2,2026-11-02 14:30,Lost,Google Ads\nL3,2026-11-03,Lost,Facebook`;
     expect(await upload(next, { now: LATER })).toEqual({ kind: "imported", rowsRead: 3, added: 0, changed: 3 });
@@ -163,9 +229,29 @@ describe.skipIf(adminUrl === undefined)("leads", () => {
   it.each([
     ["a missing column", "Lead ID,Stage\nX1,New", "Missing columns: Created date"],
     ["a bad date", `${HEADER}\nX1,31-31-2026,New`, "Created date is not a date such as 2026-11-30 or 30-11-2026 14:30"],
+    [
+      "an hour that is not on a clock",
+      `${HEADER}\nX1,2026-11-01 13:30 AM,New`,
+      "Created date is not a date such as 2026-11-30 or 30-11-2026 14:30",
+    ],
     ["a future date", `${HEADER}\nX1,2027-01-01,New`, "Created date is in the future"],
     ["an email as lead ID", `${HEADER}\na@example.com,2026-11-01,New`, "Lead ID holds an email address"],
     ["a repeated lead", `${HEADER}\nX1,2026-11-01,New\nX1,2026-11-01,New`, "repeats the lead ID of row 2"],
+    [
+      "an at sign in a lead ID",
+      `${HEADER}\nX1@crm,2026-11-01,New`,
+      "Lead ID holds an @ sign, so it may be an email address",
+    ],
+    [
+      "seconds that are not on a clock",
+      `${HEADER}\nX1,2026-11-01 13:30:99,New`,
+      "Created date is not a date such as 2026-11-30 or 30-11-2026 14:30",
+    ],
+    [
+      "one phone number among CRM lead IDs",
+      `${HEADER}\nX1,2026-11-01,New\nX2,2026-11-01,New\n9876543210,2026-11-01,New`,
+      "The lead ID column holds phone numbers. Use the CRM's own record ID so no contact details are stored.",
+    ],
     [
       "phone numbers as lead IDs",
       `${HEADER}\n+91 98765 43210,2026-11-01,New`,
@@ -184,7 +270,7 @@ describe.skipIf(adminUrl === undefined)("leads", () => {
     await database.db
       .insert(tables.campaigns)
       .values({ platform: "meta", campaignId: "m9", name: "Spring", status: "live", utmCampaign: "spring" });
-    await matchLeads(database.db, tables);
+    await matchLeads(database.db, client);
     const rows = await database.db.select().from(tables.leadAttribution).orderBy(asc(tables.leadAttribution.leadRef));
     expect(rows.find((row) => row.leadRef === "C1")).toMatchObject({ method: "utm", campaignId: "m9" });
   });

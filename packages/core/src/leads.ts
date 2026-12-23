@@ -76,7 +76,8 @@ export function leadStageOf(word: string, chosen: ReadonlyMap<string, LeadStage>
 }
 
 export function isQualifiedStage(stage: LeadStage): boolean {
-  return QUALIFIED_STAGES.some((qualified) => qualified === stage);
+  const qualified: readonly LeadStage[] = QUALIFIED_STAGES;
+  return qualified.includes(stage);
 }
 
 export type LeadCampaign = {

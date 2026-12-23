@@ -80,3 +80,12 @@ export function paidPlatformOf(visit: LandingVisit): AdPlatform | null {
   if (anyDomain(host, ["google.", "youtube.com"])) return "google";
   return null;
 }
+
+export function hostOf(referrer: string | null): string | null {
+  if (referrer === null || referrer.trim() === "") return null;
+  try {
+    return new URL(referrer.includes("://") ? referrer : `https://${referrer}`).hostname.replace(/^www\./, "");
+  } catch {
+    return null;
+  }
+}

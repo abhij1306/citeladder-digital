@@ -1,4 +1,4 @@
-import { AD_PLATFORMS, CHANNELS, LEAD_ORIGINS, PLATFORMS } from "@citeladder/core";
+import { AD_PLATFORMS, CHANNELS, LEAD_ORIGINS, PLATFORMS, type Platform } from "@citeladder/core";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "./connection.ts";
@@ -86,12 +86,14 @@ const channelSchema = z
   });
 export type LeadChannel = z.output<typeof channelSchema>;
 
+const adPlatforms: readonly Platform[] = AD_PLATFORMS;
+
 const campaignSchema = z
   .object({
     platform: z.enum(PLATFORMS),
     campaign_id: z.string(),
     name: z.string(),
-    status: z.string(),
+    status: z.string().nullable(),
     ...outcomes,
     spend_paise: nullableInt,
     claimed_leads: nullableFloat,
@@ -101,13 +103,14 @@ const campaignSchema = z
   })
   .transform((row) => ({
     platform: row.platform,
-    isAd: AD_PLATFORMS.some((platform) => platform === row.platform),
+    isAd: adPlatforms.includes(row.platform),
     campaignId: row.campaign_id,
     name: row.name,
     status: row.status,
     leads: row.leads,
     qualified: row.qualified,
     customers: row.customers,
+    valuedCustomers: row.valued_customers,
     revenuePaise: row.revenue_paise,
     spendPaise: row.spend_paise,
     claimedLeads: row.claimed_leads,

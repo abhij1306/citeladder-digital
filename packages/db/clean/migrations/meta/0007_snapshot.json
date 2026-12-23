@@ -1,5 +1,5 @@
 {
-  "id": "8bd4f110-3c5f-4102-b13b-d4769981ce43",
+  "id": "22eafc32-fdfb-4b17-80c1-7d99a46eccd9",
   "prevId": "c48bfa98-a756-49e3-a842-6eac84f35059",
   "version": "7",
   "dialect": "postgresql",
@@ -1080,6 +1080,10 @@
         "lead_stage_map_word_length": {
           "name": "lead_stage_map_word_length",
           "value": "char_length(\"word\") between 1 and 80"
+        },
+        "lead_stage_map_word_bytes": {
+          "name": "lead_stage_map_word_bytes",
+          "value": "octet_length(\"word\") <= 320"
         }
       },
       "isRLSEnabled": false

@@ -696,6 +696,7 @@ export function cleanTables(schemaName: string) {
     (t) => [
       check("lead_stage_map_stage", oneOf(t.stage, LEAD_STAGES)),
       check("lead_stage_map_word_length", sql.raw(`char_length("word") between 1 and ${LIMITS.leadStageWordChars}`)),
+      check("lead_stage_map_word_bytes", maxBytes(t.word, LIMITS.leadStageWordBytes)),
     ],
   );
 
