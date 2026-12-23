@@ -247,8 +247,9 @@ describe.skipIf(!dockerAvailable)("production compose", () => {
         .sort();
     expect(holders("MCP_RUN_TOKEN_SECRET")).toEqual(["actions-mcp", "platform-mcp", "warehouse-mcp", "worker"]);
     expect(holders("ANTHROPIC_API_KEY")).toEqual(["worker"]);
-    expect(holders("APP_ENCRYPTION_KEY")).toEqual(["platform-mcp", "worker"]);
+    expect(holders("APP_ENCRYPTION_KEY")).toEqual(["console", "platform-mcp", "worker"]);
     expect(holders("CONTACT_KEY_SECRET")).toEqual(["worker"]);
+    expect(holders("CREATOR_CONTACT_KEY")).toEqual(["console"]);
     expect(holders("BACKUP_S3_SECRET_ACCESS_KEY")).toEqual([]);
     expect(holders("ASSET_S3_SECRET_ACCESS_KEY")).toEqual(["console", "worker"]);
     expect(holders("WAREHOUSE_READER_PASSWORD")).toEqual(["migrate"]);

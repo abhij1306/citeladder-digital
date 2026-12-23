@@ -26,6 +26,7 @@ import {
   DIRECT_AUTHS,
   DIRECT_SOURCES,
   FB_PAGE_ID_PATTERN,
+  GOAL_METRICS,
   IG_HANDLE_PATTERN,
   IMPACT_KINDS,
   LIMITS,
@@ -639,6 +640,9 @@ export const adAssets = core.table(
     acceptedBy: uuid("accepted_by").references(() => users.id),
     acceptedAt: timestamp("accepted_at", { withTimezone: true }),
     discardedAt: timestamp("discarded_at", { withTimezone: true }),
+    fileName: text("file_name"),
+    coverRef: text("cover_ref"),
+    platformVideoId: text("platform_video_id"),
     createdAt: createdAt(),
   },
   (t) => [
@@ -662,6 +666,13 @@ export const adAssets = core.table(
     ),
     check("ad_assets_accepted", sql.raw(`("accepted_by" is null) = ("accepted_at" is null)`)),
     check("ad_assets_accepted_or_discarded", sql.raw(`"accepted_at" is null or "discarded_at" is null`)),
+    check("ad_assets_file_name_length", sql.raw(`char_length("file_name") between 1 and ${LIMITS.adFileNameChars}`)),
+    check("ad_assets_cover_ref", sql.raw(`"cover_ref" ~ ${literal(ASSET_KEY_PATTERN.source)}`)),
+    check(
+      "ad_assets_video_fields",
+      sql.raw(`"kind" = 'video' or ("cover_ref" is null and "platform_video_id" is null)`),
+    ),
+    check("ad_assets_platform_video_id", maxBytes(t.platformVideoId, LIMITS.externalIdBytes)),
     check("ad_assets_prompt_length", sql.raw(`char_length("prompt") <= ${LIMITS.adPromptChars}`)),
     check("ad_assets_model_length", sql.raw(`char_length("model") <= ${LIMITS.actionRefChars}`)),
   ],
@@ -746,5 +757,27 @@ export const mediaGenerator = core.table(
       "media_generator_caps",
       sql.raw(`"monthly_count_cap" >= 0 and "monthly_paise_cap" >= 0 and "cost_per_generation_paise" >= 0`),
     ),
+  ],
+);
+
+export const goals = core.table(
+  "goals",
+  {
+    clientId: text("client_id")
+      .notNull()
+      .references(() => clients.id),
+    month: date("month").notNull(),
+    metric: text("metric", { enum: GOAL_METRICS }).notNull(),
+    value: bigint("value", { mode: "number" }).notNull(),
+    setBy: uuid("set_by")
+      .notNull()
+      .references(() => users.id),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ name: "goals_pk", columns: [t.clientId, t.month, t.metric] }),
+    check("goals_metric", oneOf(t.metric, GOAL_METRICS)),
+    check("goals_value_positive", sql.raw(`"value" > 0`)),
+    check("goals_month_first_day", sql.raw(`extract(day from "month") = 1`)),
   ],
 );

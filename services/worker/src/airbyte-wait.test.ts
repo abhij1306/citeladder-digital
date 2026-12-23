@@ -18,6 +18,7 @@ const RUN = { connectionId: "6f1c9a9e-4f53-4f5e-9b7f-0a5f0d7d8c11", jobId: "41" 
 function syncs(statuses: SyncStatus["kind"][], notStarted: readonly string[] = []): AirbyteSyncs {
   const queue = [...statuses];
   return {
+    loads: ({ target }) => target === "ads",
     start: ({ target }) =>
       Promise.resolve(
         target === "ads"

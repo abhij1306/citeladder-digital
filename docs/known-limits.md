@@ -29,6 +29,7 @@ Flow attribution matches by offer code or UTM within 7 days of a send day, not p
 - **Connection checks** for GA4 and WhatsApp use warehouse freshness; nothing writes `ai_referrals_daily` yet, so a GA4 connection shows Needs attention until a GA4 reader exists. Shopify and Google Ads also use freshness, so a store with no orders for 3 days shows Needs attention.
 - **Price mismatches:** "not measured" until the `audit_feed` job writes `feed_issues` for a real feed.
 - **Competitor ads:** API pulls store no asset files (the Ad Library returns snapshot links, not media). Tagging re-runs on ads with empty tags. The screen's as-of date and the worker's as-of date are not aligned. `creatives.first_seen` is not filled.
+- **Direct pulls** (Shopify, Meta, Google Ads) were tested against the mock server only, built from the platforms' documentation. No real store or ad account has been read yet. Compare the first real load of each platform with the platform's own reports. Only INR accounts are accepted. Shopify test orders are skipped.
 - The Airbyte path (`INGEST_MODE=airbyte`) was tested against recorded API shapes only. Watch the first real sync of each client in the worker logs.
 
 ## Console features deferred
@@ -39,7 +40,7 @@ Flow attribution matches by offer code or UTM within 7 days of a send day, not p
 - Token rotation badge on Connections (data and CLI exist).
 - No job history page (Bull Board). Use the worker logs (`deploy/apps.sh logs worker`). Adding it safely needs an admin-only route in the Console and Redis access from the Console process.
 - Skills: a marketer on/off switch per skill; picker search for clients with more than 200 campaigns or products; landing page load time is not measured.
-- Ad drafts: video ads and per-ad placement in launches; editing copy or dropping ads while a launch is in review; video byte-range responses; thumbnails; deleting stored files from capped generate runs.
+- Ad drafts: videos over 20 MB (Meta's chunked upload); per-ad placement in launches; editing copy or dropping ads while a launch is in review; video byte-range responses; deleting stored files from capped generate runs; an unused creative or video can stay in the Meta library when an answer is lost or a launch waits between the creative and its ad (it runs nothing and spends nothing).
 - Competitor ads: "Use in a brief" from the ad drawer.
 - Flows: editing the WhatsApp send window (10:00 to 20:00 IST is fixed); the step card lacks template and Meta approval.
 - Campaigns: Postiz schedule and pause from the Campaigns screen; ads calendar items arrive only with Actions.

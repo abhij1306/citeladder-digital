@@ -1,6 +1,20 @@
 import type { AssetStore } from "@citeladder/adapters/asset-store";
-import { createAds, type MetaAdsConfig, type NewAd, type PlacedAd, type Progress } from "@citeladder/adapters/meta-ads";
-import { finishLaunch, launchBatch, recordPlacedAd, type Database, type LaunchItem } from "@citeladder/db";
+import {
+  createAds,
+  type AdMedia,
+  type MetaAdsConfig,
+  type NewAd,
+  type PlacedAd,
+  type Progress,
+} from "@citeladder/adapters/meta-ads";
+import {
+  finishLaunch,
+  launchBatch,
+  recordPlacedAd,
+  recordUploadedVideo,
+  type Database,
+  type LaunchItem,
+} from "@citeladder/db";
 import type { Plan } from "./plan.ts";
 
 export type LaunchStep = {
@@ -12,6 +26,7 @@ export type LaunchStep = {
 
 export type LaunchOutcome =
   | { readonly kind: "executed"; readonly steps: readonly LaunchStep[] }
+  | { readonly kind: "waiting"; readonly note: string }
   | {
       readonly kind: "aborted";
       readonly outcome: "drifted" | "refused";
@@ -32,31 +47,62 @@ export type LaunchRun = {
 };
 
 type Loaded =
-  { readonly kind: "loaded"; readonly ads: readonly NewAd[] } | { readonly kind: "refused"; readonly note: string };
+  | { readonly kind: "loaded"; readonly media: ReadonlyMap<string, AdMedia> }
+  | { readonly kind: "refused"; readonly note: string };
 
-async function loadImages(assets: AssetStore, items: readonly LaunchItem[]): Promise<Loaded> {
-  const video = items.find((item) => item.assetKind !== "image");
-  if (video !== undefined)
-    return { kind: "refused", note: `ad ${video.id} uses a video; video ads are launched by hand` };
-  const refs = [...new Set(items.map((item) => item.storageRef))];
-  const stored = await Promise.all(refs.map(async (ref) => [ref, await assets.get(ref)] as const));
-  const bodies = new Map(stored.flatMap(([ref, asset]) => (asset === null ? [] : [[ref, asset.body] as const])));
-  const ads: NewAd[] = [];
-  for (const item of items) {
-    const image = bodies.get(item.storageRef);
-    if (image === undefined) {
-      return { kind: "refused", note: `the visual of ad ${item.id} is missing from the asset store` };
+type AssetFields = Pick<LaunchItem, "assetId" | "assetKind" | "storageRef" | "coverRef" | "platformVideoId">;
+
+async function mediaOf(assets: AssetStore, item: AssetFields): Promise<AdMedia | null> {
+  const [file, cover] = await Promise.all([
+    assets.get(item.storageRef),
+    item.coverRef === null ? null : assets.get(item.coverRef),
+  ]);
+  if (file === null) return null;
+  if (item.assetKind === "image") return { kind: "image", key: item.assetId, image: file.body };
+  if (cover === null) return null;
+  return {
+    kind: "video",
+    key: item.assetId,
+    video: file.body,
+    contentType: file.contentType,
+    cover: cover.body,
+    uploadedId: item.platformVideoId,
+  };
+}
+
+async function loadMedia(assets: AssetStore, items: readonly LaunchItem[]): Promise<Loaded> {
+  const unique = [...new Map(items.map((item) => [item.assetId, item])).values()];
+  const media = new Map<string, AdMedia>();
+  for (const item of unique) {
+    const loaded = await mediaOf(assets, item);
+    if (loaded === null) {
+      return { kind: "refused", note: `the visual or cover of ad ${item.id} is missing from the asset store` };
     }
-    ads.push({
-      key: item.id,
-      image,
-      primaryText: item.primaryText,
-      headline: item.headline,
-      description: item.description,
-      link: item.url,
-    });
+    media.set(item.assetId, loaded);
   }
-  return { kind: "loaded", ads };
+  return { kind: "loaded", media };
+}
+
+function newAds(
+  plan: LaunchPlan,
+  input: { readonly items: readonly LaunchItem[]; readonly media: ReadonlyMap<string, AdMedia> },
+): NewAd[] {
+  return input.items.flatMap((item) => {
+    const media = input.media.get(item.assetId);
+    if (media === undefined) return [];
+    return [
+      {
+        key: item.id,
+        campaignId: plan.campaignId,
+        adSetId: plan.adSetId,
+        media,
+        primaryText: item.primaryText,
+        headline: item.headline,
+        description: item.description,
+        link: item.url,
+      },
+    ];
+  });
 }
 
 function listed(ads: readonly PlacedAd[]): string {
@@ -67,7 +113,7 @@ export async function launchAds(run: LaunchRun, plan: LaunchPlan): Promise<Launc
   const scope = { clientId: run.clientId, draftId: plan.draftId, actionId: run.actionId };
   const batch = await launchBatch(run.db, { ...scope, itemIds: plan.itemIds });
   if (batch.kind === "drifted") return { kind: "aborted", outcome: "drifted", note: batch.note, steps: [] };
-  const loaded = await loadImages(run.assets, batch.items);
+  const loaded = await loadMedia(run.assets, batch.items);
   if (loaded.kind === "refused") return { kind: "aborted", outcome: "refused", note: loaded.note, steps: [] };
   const steps: LaunchStep[] = [];
   const onProgress = async ({ ad, live }: Progress) => {
@@ -80,16 +126,18 @@ export async function launchAds(run: LaunchRun, plan: LaunchPlan): Promise<Launc
     run.step(step);
   };
   const result = await createAds(run.meta, {
-    campaignId: plan.campaignId,
-    adSetId: plan.adSetId,
-    ads: loaded.ads,
+    ads: newAds(plan, { items: batch.items, media: loaded.media }),
     idempotencyKey: run.key,
+    onVideo: ({ mediaKey, videoId }) =>
+      recordUploadedVideo(run.db, { clientId: run.clientId, assetId: mediaKey, videoId }),
     onProgress,
   });
   switch (result.kind) {
     case "drifted":
     case "refused":
       return { kind: "aborted", outcome: result.kind, note: result.note, steps: [] };
+    case "waiting":
+      return { kind: "waiting", note: result.note };
     case "launched":
       await finishLaunch(run.db, { ...scope, complete: true });
       return { kind: "executed", steps };

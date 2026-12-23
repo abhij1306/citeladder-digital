@@ -16,6 +16,7 @@ export type ConnectionRow = {
   readonly id: string;
   readonly kind: ConnectionKind;
   readonly externalRef: string;
+  readonly method: string;
   readonly state: (typeof connections.$inferSelect)["state"];
   readonly lastSyncAt: Date | null;
   readonly lastError: string | null;
@@ -29,6 +30,7 @@ export async function clientConnections(db: Database, clientId: string): Promise
       id: connections.id,
       kind: connections.kind,
       externalRef: connections.externalRef,
+      method: connections.method,
       state: connections.state,
       lastSyncAt: connections.lastSyncAt,
       lastError: connections.lastError,

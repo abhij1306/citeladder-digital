@@ -3,7 +3,7 @@
 import { COPY_FIELD_NAMES, COPY_FIELDS, LIMITS, type CopyField, type CopyVariants } from "@citeladder/core";
 import { Button, Choice, Field, Text } from "@citeladder/ui";
 import { useRouter } from "next/navigation";
-import { useState, type ChangeEvent, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import type { z } from "zod";
 import { copyOutcomeSchema, formText, generateOutcomeSchema } from "@/lib/ad-drafts";
 import { failureText, notSentText, postJson, sendJson, type Answer } from "@/lib/send-json";
@@ -52,65 +52,6 @@ export function WriteCopy({ scope, again }: Readonly<{ scope: Scope; again: bool
         {busy ? "Writing copy" : idle}
       </Button>
       <Said text={message?.text ?? null} alert={message?.alert ?? false} />
-    </div>
-  );
-}
-
-const ACCEPTED_TYPES = "image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm";
-
-function base64Of(buffer: ArrayBuffer): string {
-  const bytes = new Uint8Array(buffer);
-  const chunk = 0x8000;
-  const parts: string[] = [];
-  for (let start = 0; start < bytes.length; start += chunk) {
-    parts.push(String.fromCodePoint(...bytes.subarray(start, start + chunk)));
-  }
-  return btoa(parts.join(""));
-}
-
-export function UploadVisual({ scope }: Readonly<{ scope: Scope }>) {
-  const router = useRouter();
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
-  const upload = async (event: ChangeEvent<HTMLInputElement>) => {
-    const input = event.currentTarget;
-    const file = input.files?.[0];
-    if (file === undefined) return;
-    if (file.size > LIMITS.adAssetBytes) {
-      setMessage(`The file is over ${LIMITS.adAssetBytes / 1_048_576} MB. Export a smaller one.`);
-      return;
-    }
-    setBusy(true);
-    setMessage(null);
-    const result = await sendJson({
-      url: `${base(scope)}/assets`,
-      method: "POST",
-      body: { content_type: file.type, data: base64Of(await file.arrayBuffer()) },
-    });
-    setBusy(false);
-    input.value = "";
-    if (result.kind === "ok") router.refresh();
-    else setMessage(failureText(result));
-  };
-  return (
-    <div className="flex flex-col items-start gap-2">
-      <label className="relative inline-flex">
-        <span className="sr-only">Upload a visual</span>
-        <input
-          type="file"
-          accept={ACCEPTED_TYPES}
-          disabled={busy}
-          onChange={upload}
-          className="peer absolute inset-0 cursor-pointer opacity-0 disabled:cursor-default"
-        />
-        <span
-          aria-hidden
-          className="pointer-events-none inline-flex h-8 items-center rounded-md bg-card px-3 text-sm leading-5 font-medium text-foreground shadow-control peer-hover:bg-muted peer-focus-visible:outline-2 peer-focus-visible:outline-ring"
-        >
-          {busy ? "Uploading" : "Upload visual"}
-        </span>
-      </label>
-      <Said text={message} alert />
     </div>
   );
 }
@@ -307,8 +248,7 @@ export function AddAd({
   );
 }
 
-const UNLAUNCHABLE =
-  "Only ads with an accepted image can launch from a draft. Launch video ads by hand in Ads Manager.";
+const UNLAUNCHABLE = "An ad uses a video with no cover image. Add a cover to that video, then send again.";
 
 function adCount(count: number): string {
   return count === 1 ? "1 ad" : `${count} ads`;

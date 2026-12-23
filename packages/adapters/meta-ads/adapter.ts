@@ -124,12 +124,22 @@ export async function listEdge<T>(
   return page(null, 1);
 }
 
-export async function postNode(cfg: MetaAdsConfig, input: { path: string; body: unknown; idempotencyKey: string }) {
+type MetaPost = { readonly path: string; readonly body: unknown; readonly idempotencyKey: string };
+
+export async function postNode(cfg: MetaAdsConfig, input: MetaPost) {
+  return requestJson(cfg.http, { method: "POST", ...input, schema: z.unknown() });
+}
+
+export async function createNodeOnce(cfg: MetaAdsConfig, input: MetaPost) {
+  return requestJson(cfg.http, { method: "POST", ...input, once: true, schema: z.unknown() });
+}
+
+export async function uploadOnce(cfg: MetaAdsConfig, input: { readonly path: string; readonly form: FormData }) {
   return requestJson(cfg.http, {
     method: "POST",
-    path: input.path,
-    body: input.body,
-    idempotencyKey: input.idempotencyKey,
+    ...input,
+    once: true,
+    timeoutMs: LIMITS.metaVideoUploadMs,
     schema: z.unknown(),
   });
 }

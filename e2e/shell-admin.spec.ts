@@ -67,7 +67,9 @@ test.describe("shell, dev sign-in and admin", () => {
 
     await dialog.getByLabel("Client ID").fill(created.id);
     await dialog.getByRole("button", { name: "Add client" }).click();
-    await expect(dialog).toBeHidden();
+    await expect(page).toHaveURL(new RegExp(`/c/${created.id}$`));
+    await expect(page.getByRole("region", { name: "Connect accounts" })).toBeVisible();
+    await page.getByRole("link", { name: "Admin" }).click();
     const row = page.getByRole("row").filter({ hasText: created.name });
     await expect(row).toContainText(created.id);
     await expect(row).toContainText("Asia/Kolkata");
@@ -156,6 +158,7 @@ test("every sidebar link opens its built screen and an unknown address is not fo
   expect(sections.map((section) => section.href)).toEqual([
     `/c/${demo.id}`,
     `/c/${demo.id}/actions`,
+    `/c/${demo.id}/goals`,
     `/c/${demo.id}/skills`,
     `/c/${demo.id}/revenue`,
     `/c/${demo.id}/products`,
@@ -176,7 +179,7 @@ test("every sidebar link opens its built screen and an unknown address is not fo
     await expect.poll(async () => section.label.startsWith(await heading.innerText())).toBe(true);
   }
 
-  await page.goto(`/c/${demo.id}/reports`);
+  await page.goto(`/c/${demo.id}/nowhere`);
   await expect(page.getByRole("heading", { level: 1, name: "Page not found" })).toBeVisible();
   await expect(page.locator('meta[name="robots"][content*="noindex"]').first()).toBeAttached();
   await expect(page.getByText("There is no page at this address")).toBeVisible();
