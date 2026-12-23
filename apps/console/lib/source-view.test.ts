@@ -52,6 +52,8 @@ describe("account status as people read it", () => {
       detail: "1,23,456 records so far",
       settled: false,
     });
+    expect(shopify({ pullState: "waiting", test: null }).status.settled).toBe(true);
+    expect(shopify({ pullState: "waiting", pulledAt: null }).status.settled).toBe(false);
     expect(shopify({ pullState: "failed", pullNote: "Shopify is limiting requests" }).status.detail).toBe(
       "Shopify is limiting requests",
     );

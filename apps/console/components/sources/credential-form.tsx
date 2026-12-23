@@ -3,6 +3,7 @@
 import { credentialProblems, type DirectAuth, type DirectSource } from "@citeladder/core";
 import { Button, Choice, Field, Text, TextAreaField } from "@citeladder/ui";
 import { useId, useState, type FormEvent, type ReactNode } from "react";
+import { formText } from "@/lib/form-text";
 import { failureText, postJson } from "@/lib/send-json";
 import { SOURCE_FORMS, sourcesPath, type SignIn, type SourceField } from "@/lib/source-forms";
 import { sourceAnswerSchema, type SourceAnswer } from "@/lib/source-view";
@@ -111,9 +112,8 @@ export function CredentialForm(props: CredentialFormProps) {
     event.preventDefault();
     const element = event.currentTarget;
     const entered = new FormData(element);
-    const textOf = (name: string) => String(entered.get(name) ?? "");
-    const target = account ?? textOf("account");
-    const values = Object.fromEntries(signIn.fields.map((field) => [field.name, textOf(field.name)]));
+    const target = account ?? formText(entered, "account");
+    const values = Object.fromEntries(signIn.fields.map((field) => [field.name, formText(entered, field.name)]));
     const body = { source, auth, account: target, ...values };
     setTyped(target);
     const invalid = credentialProblems(body);

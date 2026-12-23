@@ -1,11 +1,11 @@
 import { CONNECTION_QUEUE, directSourceJobSchema, TEST_SOURCE_JOB } from "@citeladder/core";
 import { Queue, Worker, type ConnectionOptions } from "bullmq";
-import { pullSource, testSource, type DirectJobDeps } from "./direct-sources.ts";
+import { pullSource, testSource, type DirectJobDeps } from "../direct-sources.ts";
 
 const LOAD_QUEUE = "ingest";
 type Settings = { readonly connection: ConnectionOptions; readonly prefix: string };
 
-export function createDirectWorkers(
+export function createE2eDirectWorkers(
   settings: Settings,
   deps: Omit<DirectJobDeps, "enqueue" | "followUp">,
 ): readonly Worker[] {

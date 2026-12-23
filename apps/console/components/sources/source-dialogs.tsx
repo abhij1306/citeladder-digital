@@ -98,17 +98,26 @@ function Disconnect({
   view,
   back,
   close,
-}: Readonly<{ clientId: string; view: SourceView; back: () => void; close: () => void }>) {
+  setBusy,
+}: Readonly<{
+  clientId: string;
+  view: SourceView;
+  back: () => void;
+  close: () => void;
+  setBusy: (busy: boolean) => void;
+}>) {
   const [sending, setSending] = useState(false);
   const [notice, setNotice] = useState<string | undefined>();
   const disconnect = async () => {
     setSending(true);
+    setBusy(true);
     const sent = await sendJson({
       url: `${sourcesPath(clientId)}/${view.source}/disconnect`,
       method: "POST",
       body: {},
     });
     setSending(false);
+    setBusy(false);
     if (sent.kind === "ok") {
       close();
       return;
@@ -183,7 +192,7 @@ export function ManageSource({
           />
         ) : null}
         {mode === "disconnect" ? (
-          <Disconnect clientId={clientId} view={view} back={() => setMode("details")} close={close} />
+          <Disconnect clientId={clientId} view={view} back={() => setMode("details")} close={close} setBusy={setBusy} />
         ) : null}
       </DialogContent>
     </Dialog>

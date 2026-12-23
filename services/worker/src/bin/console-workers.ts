@@ -6,9 +6,9 @@ import { connect } from "@citeladder/db";
 import { directDepsFromEnv } from "@citeladder/ingest";
 import { z } from "zod";
 import { adJobDepsFromEnv, createAdWorker } from "../ads/worker.ts";
-import { createDirectWorkers } from "../direct-worker.ts";
 import { createEngineWriteWorker, engineWriteDepsFromEnv } from "../engine-writes/worker.ts";
 import { boxFromEnv, withStoredSecrets } from "../secret-env.ts";
+import { createE2eDirectWorkers } from "./e2e-direct-worker.ts";
 
 const logger = createLogger("worker:console-jobs");
 const env = z
@@ -27,7 +27,7 @@ const runtime = createRuntime({
 });
 const now = () => new Date();
 const workers = [
-  ...createDirectWorkers(settings, {
+  ...createE2eDirectWorkers(settings, {
     db: connection.db,
     now,
     tracking: { kind: "fixture" },

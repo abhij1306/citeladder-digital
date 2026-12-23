@@ -63,7 +63,8 @@ const count = (value: number) => value.toLocaleString("en-IN");
 
 function directStatus(row: DirectSourceRow, facts: SourceFacts): Status {
   const records = count(facts.records.get(row.source) ?? 0);
-  if (row.test === null) return { tone: "info", word: "Testing", detail: "The first test is running", settled: false };
+  const settled = row.pulledAt !== null;
+  if (row.test === null) return { tone: "info", word: "Testing", detail: "The test is running", settled };
   if (!testPassed(row.test)) {
     const step = row.test.steps.find((entry) => entry.state === "failed");
     const detail = step === undefined ? "The test did not finish" : `${step.name}: ${step.detail}`;
@@ -71,10 +72,10 @@ function directStatus(row: DirectSourceRow, facts: SourceFacts): Status {
   }
   switch (row.pullState) {
     case "waiting":
-      return { tone: "info", word: "Waiting to load", detail: "The first load starts in a moment", settled: false };
+      return { tone: "info", word: "Waiting to load", detail: "The load starts in a moment", settled };
     case "running": {
-      const detail = `${records} records so far${row.pullNote === null ? "" : `. ${row.pullNote}`}`;
-      return { tone: "info", word: "Loading", detail, settled: row.pulledAt !== null };
+      const detail = [`${records} records so far`, ...(row.pullNote === null ? [] : [row.pullNote])].join(". ");
+      return { tone: "info", word: "Loading", detail, settled };
     }
     case "failed":
       return { tone: "negative", word: "Load failed", detail: row.pullNote ?? "The load stopped", settled: false };
