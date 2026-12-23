@@ -9,6 +9,7 @@ export function manualRunJobId(run: { readonly clientId: string; readonly checkK
   return `${AGENT_RUN_JOB}--${run.clientId}--${run.checkKey}--now-${minute}`;
 }
 
+export const PULL_SOURCE_JOB = "pull_source";
 export const CONNECTION_QUEUE = "connections";
 export const CHECK_CONNECTIONS_JOB = "check_connections";
 

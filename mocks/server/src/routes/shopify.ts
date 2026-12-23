@@ -7,7 +7,8 @@ import type { MockStore, ShopifyWebhook } from "../store.ts";
 
 export const shopifyPlatform: Platform = {
   prefix: "/shopify",
-  authorized: (c) => (c.req.header("x-shopify-access-token") ?? "").length > 0,
+  authorized: (c) =>
+    c.req.path.endsWith("/admin/oauth/access_token") || (c.req.header("x-shopify-access-token") ?? "").length > 0,
   error: (status, message) => ({ errors: status === 401 ? "[API] Invalid API key or access token" : message }),
 };
 
@@ -39,7 +40,7 @@ function gid(kind: string, id: string): string {
   return `gid://shopify/${kind}/${id}`;
 }
 
-function orderUpdatedAt(order: ShopifyOrder): string {
+export function orderUpdatedAt(order: ShopifyOrder): string {
   return [order.cancelledAt, order.closedAt, ...order.refunds.map((refund) => refund.createdAt)]
     .filter((value): value is string => value !== null)
     .reduce((latest, value) => (Date.parse(value) > Date.parse(latest) ? value : latest), order.createdAt);
@@ -78,7 +79,7 @@ function lineTotalPaise(order: ShopifyOrder): number {
   return sumBy(order.lines, (line) => line.pricePaise * line.quantity);
 }
 
-function orderTotalPaise(order: ShopifyOrder): number {
+export function orderTotalPaise(order: ShopifyOrder): number {
   return lineTotalPaise(order) - sumBy(order.discountCodes, (code) => code.amountPaise);
 }
 

@@ -13,3 +13,5 @@ export function pgErrorConstraint(error: unknown): string | undefined {
   const parsed = pgErrorSchema.safeParse(error);
   return parsed.success ? parsed.data.constraint_name : undefined;
 }
+
+export const UNIQUE_VIOLATION = "23505";

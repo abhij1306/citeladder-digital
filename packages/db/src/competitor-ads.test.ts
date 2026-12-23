@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createClient } from "./clients.ts";
+import { competitorAdsBoard } from "./competitor-board.ts";
 import {
+  addCompetitor,
   captureCompetitorAd,
   competitorAdAssetRef,
   CompetitorAdDateError,
@@ -8,6 +10,7 @@ import {
   CompetitorNotFoundError,
   recordCompetitorAdCheck,
   savePulledCompetitorAds,
+  updateCompetitor,
   upsertCompetitors,
 } from "./competitor-ads.ts";
 import { createTestDatabase, pgErrorCode, testDatabaseUrl, type TestDatabase } from "./test-database.ts";
@@ -62,6 +65,26 @@ describe.skipIf(adminUrl === undefined)("competitor ad records", () => {
     startDate: "2026-11-01",
     copyText: "Winter quilts at a lighter price.",
     landingUrl: null,
+  });
+
+  it("adds and edits a competitor inside its own client, one row per name", async () => {
+    const slug = `${database.prefix}_c`;
+    await createClient(database.db, { client: { slug, name: slug }, actor: "test" });
+    const profile = { name: "Cosy Weave", fbPageId: null, igHandle: "cosyweave", website: "https://cosyweave.example" };
+    const id = (await addCompetitor(database.db, { clientId: slug, profile })) ?? "";
+    expect(await addCompetitor(database.db, { clientId: slug, profile })).toBeNull();
+    const other = (await addCompetitor(database.db, { clientId: slug, profile: { ...profile, name: "Nest" } })) ?? "";
+    const edited = { ...profile, fbPageId: "300000000002", igHandle: null };
+    const edit = (clientId: string, competitorId: string) =>
+      updateCompetitor(database.db, { clientId, competitorId, profile: edited });
+    expect(await edit(clientA, id)).toBe("not_found");
+    expect(await edit(slug, other)).toBe("name_taken");
+    expect(await edit(slug, id)).toBe("saved");
+    const board = await competitorAdsBoard(database.db, { clientId: slug, today: "2026-11-30" });
+    expect(board.competitors).toEqual([
+      { id, ...edited },
+      { id: other, ...profile, name: "Nest" },
+    ]);
   });
 
   it("captures a manual ad with its first check on the client's local day", async () => {
