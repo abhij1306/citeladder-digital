@@ -7,7 +7,7 @@ import {
   type UsageRights,
 } from "@citeladder/core";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
-import type { DraftScope } from "./ad-drafts.ts";
+import type { AdAssetRow, AdDraftDetail, DraftScope } from "./ad-drafts.ts";
 import type { Database } from "./connection.ts";
 import { creatorAdAssets, creatorBookings, creatorDeliverables, creators } from "./creator-schema.ts";
 import { adAssets, adDraftItems, clients } from "./schema.ts";
@@ -88,6 +88,18 @@ export async function deliverableForAds(
   }
   const reason = rightsRefusal(adRights(storedRights(deliverable), localDateSchema.parse(row.today)));
   return reason === null ? { kind: "ready", assetRef: deliverable.assetRef } : { kind: "refused", reason };
+}
+
+const START_PICTURE = /\.(?:png|jpe?g|webp)$/;
+
+export function startPictures(
+  draft: Pick<AdDraftDetail, "assets">,
+  creatorContent: ReadonlyMap<string, CreatorVisual>,
+): readonly AdAssetRow[] {
+  return draft.assets.filter(
+    (asset) =>
+      asset.accepted && !asset.discarded && START_PICTURE.test(asset.storageRef) && !creatorContent.has(asset.id),
+  );
 }
 
 export type CreatorVisual = { readonly creator: string; readonly rights: AdRights };

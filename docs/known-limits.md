@@ -41,7 +41,8 @@ Flow attribution matches by offer code or UTM within 7 days of a send day, not p
 - Client reports print English and Hindi. Other scripts and emoji are refused in the summary and the agency details, because the PDF has no font for them. An Action or plan title in another script prints without those letters.
 - The demo data and its screen tests use fixed dates up to 30 November 2026, while the Console reads the real clock. Goals and reports offer the last six months, so their tests need newer demo dates by June 2027.
 - Client reports are downloaded and sent by hand. The Console does not email them.
-- Generator settings screen and generator health on Connections (CLI `media-generator.ts` only).
+- AI videos: never run against a real Runway account, so quality and speed are unproven. A video that fails or times out is not counted in the monthly cap, though Runway may still charge for it; the draft says so when it knows. Videos are always vertical (720 × 1280).
+- Generator health on Connections, and a settings screen for generators other than Runway (CLI `media-generator.ts` only).
 - Token rotation badge on Connections (data and CLI exist).
 - No job history page (Bull Board). Use the worker logs (`deploy/apps.sh logs worker`). Adding it safely needs an admin-only route in the Console and Redis access from the Console process.
 - Skills: a marketer on/off switch per skill; picker search for clients with more than 200 campaigns or products; landing page load time is not measured.
