@@ -5,7 +5,7 @@ import { cleanTablesFor } from "./clean.ts";
 import type { CleanTables } from "./clean-schema.ts";
 import type { Database } from "./connection.ts";
 import { parseLeads } from "./lead-format.ts";
-import { lockLeads, matchUploadedLeads, type LeadTx } from "./lead-matching.ts";
+import { campaignIndex, lockLeads, matchUploadedLeads, type LeadTx } from "./lead-matching.ts";
 import { writeLeads } from "./lead-writes.ts";
 import type { ReportRejection } from "./report-formats.ts";
 import { clients } from "./schema.ts";
@@ -38,8 +38,11 @@ export type LeadImportResult =
 
 const RECORD_SOURCE = "csv" as const;
 
-export async function stageWords(tx: LeadTx, tables: CleanTables): Promise<ReadonlyMap<string, LeadStage>> {
-  const rows = await tx.select().from(tables.leadStageMap);
+export async function stageWords(
+  db: Pick<Database, "select">,
+  tables: CleanTables,
+): Promise<ReadonlyMap<string, LeadStage>> {
+  const rows = await db.select().from(tables.leadStageMap);
   return new Map(rows.map((row) => [row.word, row.stage]));
 }
 
@@ -92,7 +95,8 @@ export async function importLeads(db: Database, input: LeadUpload): Promise<Lead
           now: upload.now,
         });
         const refs = parse.rows.map((row) => row.leadRef);
-        await matchUploadedLeads(tx, tables, { recordSource: RECORD_SOURCE, refs });
+        const known = await campaignIndex(tx, tables.campaigns);
+        await matchUploadedLeads(tx, tables, { recordSource: RECORD_SOURCE, refs, known });
         const rowsRead = parse.rows.length;
         await tx.insert(tables.leadImports).values({
           state: "imported",

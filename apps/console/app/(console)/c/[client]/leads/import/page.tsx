@@ -50,8 +50,8 @@ export default async function ImportLeadsPage({ params }: Readonly<PageProps<"/c
         <CardBody>
           {fromCrm ? (
             <Text as="p" className="mt-0 mb-4">
-              This client&apos;s leads already arrive from Twenty every hour. Import only leads that are not in Twenty:
-              the same lead in both counts twice.
+              This client already has leads from Twenty. Import only leads that are not in Twenty: the same lead in both
+              counts twice.
             </Text>
           ) : null}
           <LeadForm clientId={client.id} />

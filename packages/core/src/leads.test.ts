@@ -79,4 +79,14 @@ describe("pipelineStages", () => {
     const chosen = new Map([["sitevisit", "qualified" as const]]);
     expect(pipelineStages(pipeline, chosen).get("SITE_VISIT")).toBe("qualified");
   });
+
+  it("reads a step by its label before its value", () => {
+    const pipeline = [step("OPTION_1", "Screening"), step("CUSTOMER", "Meeting"), step("WON", "Proposal")];
+    expect([...pipelineStages(pipeline, new Map()).values()]).toEqual(["contacted", "qualified", "opportunity"]);
+  });
+
+  it("puts the client's own choice for a step's value before what its label usually means", () => {
+    const chosen = new Map([["sitevisit", "contacted" as const]]);
+    expect(pipelineStages([step("SITE_VISIT", "Qualified")], chosen).get("SITE_VISIT")).toBe("contacted");
+  });
 });

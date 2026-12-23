@@ -76,9 +76,20 @@ export function leadStageOf(word: string, chosen: ReadonlyMap<string, LeadStage>
 }
 
 const PIPELINE_WORDS: ReadonlyMap<string, LeadStage> = new Map([
+  ...STAGE_WORDS,
   ["screening", "contacted"],
   ["meeting", "qualified"],
 ]);
+
+function pipelineStageOf(
+  { value, label }: PipelineStep,
+  chosen: ReadonlyMap<string, LeadStage>,
+): LeadStage | undefined {
+  const words = [leadWord(label), leadWord(value)];
+  return [chosen, PIPELINE_WORDS]
+    .flatMap((stages) => words.map((word) => stages.get(word)))
+    .find((stage) => stage !== undefined);
+}
 
 type PipelineStep = { readonly value: string; readonly label: string };
 
@@ -88,11 +99,9 @@ export function pipelineStages(
 ): ReadonlyMap<string, LeadStage> {
   const stages = new Map<string, LeadStage>();
   let reached: LeadStage = "new";
-  for (const { value, label } of pipeline) {
-    const named: LeadStage | undefined =
-      leadStageOf(label, chosen) ?? leadStageOf(value, chosen) ?? PIPELINE_WORDS.get(leadWord(value));
-    const stage: LeadStage = named ?? reached;
-    stages.set(value, stage);
+  for (const step of pipeline) {
+    const stage: LeadStage = pipelineStageOf(step, chosen) ?? reached;
+    stages.set(step.value, stage);
     if (stage !== "lost") reached = stage;
   }
   return stages;

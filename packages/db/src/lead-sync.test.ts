@@ -1,3 +1,4 @@
+import { LIMITS } from "@citeladder/core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { cleanTablesFor } from "./clean.ts";
 import { createClient } from "./clients.ts";
@@ -47,7 +48,10 @@ describe.skipIf(adminUrl === undefined)("leads synced from a CRM", () => {
     const tables = cleanTablesFor(clientId);
     await database.db
       .insert(tables.campaigns)
-      .values({ platform: "meta", campaignId: "m1", name: "Enquiries", status: "ACTIVE" });
+      .values([
+        { platform: "meta", campaignId: "m1", name: "Enquiries", status: "ACTIVE" },
+        { platform: "google", campaignId: "9123456780", name: "Search", status: "ENABLED" },
+      ]);
     await database.db
       .insert(tables.leads)
       .values({ recordSource: "csv", leadRef: "S-1", createdAt: FIRST, stage: "new", qualified: false });
@@ -88,5 +92,36 @@ describe.skipIf(adminUrl === undefined)("leads synced from a CRM", () => {
     expect([...rows.keys()].toSorted()).toEqual(["S-1", "a"]);
     expect(rows.get("a")).toMatchObject({ stage: "opportunity", qualified: true, qualifiedAt: LATER });
     expect(await sync([lead("a", { stage: "PROPOSAL", campaignId: "m1" })], LATER)).toMatchObject({ changed: 0 });
+  });
+
+  it("keeps a campaign ID only when it cannot be someone's contact", async () => {
+    await sync(
+      [
+        lead("known", { campaignId: "9123456780" }),
+        lead("later", { campaignId: "120210000000000001" }),
+        lead("email", { campaignId: "asha@example.test" }),
+        lead("phone", { campaignId: "9876543210" }),
+      ],
+      FIRST,
+    );
+    const rows = await stored();
+    expect(["known", "later", "email", "phone"].map((ref) => rows.get(ref)?.campaignId)).toEqual([
+      "9123456780",
+      "120210000000000001",
+      null,
+      null,
+    ]);
+  });
+
+  it("writes and removes more leads than one turn holds", async () => {
+    const many = Array.from({ length: LIMITS.writeBatchRows * 2 + 5 }, (_, at) => lead(`many-${at}`));
+    expect(await sync(many, FIRST)).toEqual({ leads: many.length, added: many.length, changed: 0, removed: 4 });
+    expect(await sync([lead("many-0")], FIRST)).toEqual({
+      leads: 1,
+      added: 0,
+      changed: 0,
+      removed: many.length - 1,
+    });
+    expect([...(await stored()).keys()].toSorted()).toEqual(["S-1", "many-0"]);
   });
 });
