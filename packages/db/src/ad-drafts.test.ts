@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
-  addAdItem,
+  addAdItems,
   adDraftById,
   adHistory,
   createAdDraft,
@@ -159,6 +159,9 @@ describe.skipIf(adminUrl === undefined)("ad drafts", () => {
     const item = {
       id: "0a5d1b8e-4444-4c55-8f3e-2a8d4f1c7e90",
       assetId: ASSET_B,
+      campaignRef: "meta:120000001001",
+      adSetRef: "meta:120000002001",
+      adSetName: null,
       primaryText: "Soft cotton",
       headline: "Sleep cooler",
       description: "Free delivery",
@@ -167,7 +170,9 @@ describe.skipIf(adminUrl === undefined)("ad drafts", () => {
       score: { kind: "not_enough_history" as const, ads: 0 },
       critique: null,
     };
-    expect(await addAdItem(database.db, { clientId: clientA, draftId, actor, item })).toBe("asset_not_ready");
+    expect(await addAdItems(database.db, { clientId: clientA, draftId, actor, items: [item], replace: false })).toBe(
+      "asset_not_ready",
+    );
     expect(await decideAdAsset(database.db, { clientId: clientB, assetId: ASSET_B, actor, decision: "accept" })).toBe(
       "not_found",
     );
@@ -177,11 +182,21 @@ describe.skipIf(adminUrl === undefined)("ad drafts", () => {
     expect(await decideAdAsset(database.db, { clientId: clientA, assetId: ASSET_C, actor, decision: "discard" })).toBe(
       "decided",
     );
-    expect(await addAdItem(database.db, { clientId: clientA, draftId, actor, item })).toBe("added");
+    expect(await addAdItems(database.db, { clientId: clientA, draftId, actor, items: [item], replace: false })).toBe(
+      "added",
+    );
     expect(
-      await addAdItem(database.db, { clientId: clientA, draftId, actor, item: { ...item, assetId: ASSET_C } }),
+      await addAdItems(database.db, {
+        clientId: clientA,
+        draftId,
+        actor,
+        items: [{ ...item, assetId: ASSET_C }],
+        replace: false,
+      }),
     ).toBe("asset_not_ready");
-    expect(await addAdItem(database.db, { clientId: clientB, draftId, actor, item })).toBe("not_found");
+    expect(await addAdItems(database.db, { clientId: clientB, draftId, actor, items: [item], replace: false })).toBe(
+      "not_found",
+    );
     const draft = await adDraftById(database.db, { clientId: clientA, draftId });
     expect(draft?.assets.map((asset) => asset.id)).toEqual([ASSET_A, ASSET_B, ASSET_C]);
     expect(draft?.assets.map((asset) => [asset.origin, asset.accepted, asset.discarded])).toEqual([
