@@ -95,6 +95,7 @@ function settingsOf(credentials: DirectCredentials): DirectSettings {
   return {
     clientId: "clientId" in credentials ? credentials.clientId : null,
     managerId: "managerId" in credentials ? credentials.managerId : null,
+    pageId: "pageId" in credentials ? credentials.pageId : null,
   };
 }
 

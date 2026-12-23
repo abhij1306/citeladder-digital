@@ -61,7 +61,7 @@ Do these in order. The details for each step are in `operator-guide.md`.
 
    | Setting | Needed for | Default |
    | --- | --- | --- |
-   | `META_ACCESS_TOKEN_<SLUG>`, `META_AD_ACCOUNT_<SLUG>`, `META_PAGE_ID_<SLUG>` | Approved Meta Actions (budget, pause, retire) and `launch_ads`. A launch is refused without the page id | unset: Meta writes refused |
+   | `META_ACCESS_TOKEN_<SLUG>`, `META_AD_ACCOUNT_<SLUG>`, `META_PAGE_ID_<SLUG>` (not needed for an account connected in the Console) | Approved Meta Actions (budget, pause, retire) and `launch_ads`. A launch is refused without the page id | unset: Meta writes refused |
    | `META_GRAPH_BASE_URL` | Meta writes and the Ad Library. Set it to `https://graph.facebook.com/v27.0` | unset: Meta writes and the Ad Library are off |
    | `META_AD_LIBRARY_TOKEN`, `META_AD_LIBRARY_COUNTRIES` | Competitor ads from the Meta Ad Library. The token comes from an identity-verified Meta app | off |
    | `SEARCHAPI_API_KEY`, `SEARCHAPI_COUNTRY`, `SEARCHAPI_ENABLED` | Competitor ads that run in one country, such as India, from SearchApi (paid). Replaces the Meta Ad Library feed while set. Read the terms note in the operator guide first | off, country `IN` |
@@ -70,7 +70,7 @@ Do these in order. The details for each step are in `operator-guide.md`.
    | `ASSET_S3_ACCESS_KEY_ID`, `ASSET_S3_SECRET_ACCESS_KEY` | Competitor-ad and ad-draft assets in the backup bucket under `<BACKUP_S3_PREFIX>-assets/`, with a key scoped to that prefix | local volume `competitor-assets` |
    | Media generator | Generate visuals on ad drafts: pipe the credential into `sudo deploy/apps.sh exec worker node src/bin/media-generator.ts set '<json>' --token-stdin` (`show`, `off`, `token` to rotate). The credential is sealed in `core.secrets` only; do not put it in `.env` | `none` (Upload only) |
    | `SHOPIFY_CLIENT_SECRET_<SLUG>` | Flow webhooks: the Shopify app's client secret, which signs webhooks. Without it every webhook for that client is refused | unset: webhooks refused |
-   | Google Ads: `GOOGLE_ADS_DEVELOPER_TOKEN`, `GOOGLE_ADS_CLIENT_ID`, `GOOGLE_ADS_CLIENT_SECRET`, per client `GOOGLE_ADS_CUSTOMER_ID_<SLUG>` and `GOOGLE_ADS_REFRESH_TOKEN_<SLUG>`. GA4: `GA4_CLIENT_ID`, `GA4_CLIENT_SECRET`, `GA4_PROPERTY_ID_<SLUG>`, `GA4_REFRESH_TOKEN_<SLUG>`. CiteLadder: `CITELADDER_API_BASE`, `CITELADDER_API_TOKEN`, `CITELADDER_PROJECT_ID_<SLUG>` | Platform reads by agents through the gateway (Meta uses the Meta row above) | unset: that platform's tools answer "not connected" for the client |
+   | Google Ads (not needed for an account connected in the Console): `GOOGLE_ADS_CLIENT_ID`, `GOOGLE_ADS_CLIENT_SECRET`, per client `GOOGLE_ADS_CUSTOMER_ID_<SLUG>` and `GOOGLE_ADS_REFRESH_TOKEN_<SLUG>`. GA4: `GA4_CLIENT_ID`, `GA4_CLIENT_SECRET`, `GA4_PROPERTY_ID_<SLUG>`, `GA4_REFRESH_TOKEN_<SLUG>`. CiteLadder: `CITELADDER_API_BASE`, `CITELADDER_API_TOKEN`, `CITELADDER_PROJECT_ID_<SLUG>` | Platform reads by agents through the gateway (Meta uses the Meta row above) | unset: that platform's tools answer "not connected" for the client |
    | `INGEST_MODE=airbyte` and `AIRBYTE_*` | Real ingestion (`deploy/airbyte/README.md`) | `fixture` |
    | `EXTRA_CA_FILE` | Image builds behind a TLS-intercepting proxy. Keep the CA file inside the checkout: a path outside it only works if compose is allowed to read that path at build time | empty |
 
