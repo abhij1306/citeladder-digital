@@ -9,7 +9,7 @@ import {
   type PeriodRange,
   type Platform,
 } from "@citeladder/core";
-import { desc, sql } from "drizzle-orm";
+import { desc, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { cleanTablesFor } from "./clean.ts";
 import type { CleanTables } from "./clean-schema.ts";
@@ -271,6 +271,11 @@ export async function leadTruth(db: Database, query: InsightQuery): Promise<Lead
     leadChannels(db, query),
   ]);
   return { hasLeads: found, kpis, channels };
+}
+
+export async function hasCrmLeads(db: Database, clientId: string): Promise<boolean> {
+  const { leads } = cleanTablesFor(clientId);
+  return (await db.$count(leads, ne(leads.recordSource, "csv"))) > 0;
 }
 
 export type LeadImportRow = CleanTables["leadImports"]["$inferSelect"];

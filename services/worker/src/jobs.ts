@@ -44,6 +44,7 @@ import { hasAdData } from "./agents/as-of.ts";
 import { checksNeverRun, runAgentCheck, type AgentDeps } from "./agents/run.ts";
 import { runSkillJob } from "./skills/run.ts";
 import { activeClient, clientTimeZone } from "./clients.ts";
+import { pullCrmLeads, type CrmLeadsResult } from "./crm-leads.ts";
 import { tagCompetitorAd, tagUntaggedCompetitorAdsInTurn } from "./competitors.ts";
 import { fixtureCrmSocial, pullCrmSocial, type CrmSocialResult, type CrmSocialSources } from "./crm-social.ts";
 import {
@@ -294,7 +295,7 @@ async function ingestAmazon(deps: JobDeps, run: ClientRun): Promise<JobCounts> {
   );
 }
 
-type Loaded = readonly [EnginePullResult, CrmSocialResult];
+type Loaded = readonly [EnginePullResult, CrmSocialResult, JobCounts];
 
 async function loadEngines(deps: JobDeps, run: ClientRun, tables: CleanTables): Promise<Loaded> {
   const fixture = deps.engineFixtures(run.clientId);
@@ -305,18 +306,28 @@ async function loadEngines(deps: JobDeps, run: ClientRun, tables: CleanTables): 
       since: deps.now(),
       logger: deps.logger,
     });
-    return [loaded, flows];
+    return [loaded, flows, {}];
   }
   const timeZone = await clientTimeZone(deps.db, run.clientId);
   const client = { clientId: run.clientId, timeZone };
   const since = engineLookbackStart(deps.now(), timeZone);
-  const crmSocial = await pullCrmSocial(deps.db, tables, {
-    source: deps.crmSocialSources(client),
-    since,
+  const source = deps.crmSocialSources(client);
+  const crmSocial = await pullCrmSocial(deps.db, tables, { source, since, logger: deps.logger });
+  const crmLeads = await pullCrmLeads(deps.db, {
+    clientId: run.clientId,
+    source: source.leads,
+    now: deps.now(),
     logger: deps.logger,
   });
   const messaging = await pullMessaging(deps.db, tables, { sources: deps.messagingSources(client), since });
-  return [messaging, crmSocial];
+  return [messaging, crmSocial, crmLeadCounts(crmLeads)];
+}
+
+function crmLeadCounts(result: CrmLeadsResult): JobCounts {
+  if (result.kind === "not_a_lead_client") return {};
+  if (typeof result.outcome === "string") return { crmLeads: result.outcome };
+  const { leads, added, changed, removed } = result.outcome;
+  return { crmLeads: leads, crmLeadsAdded: added, crmLeadsChanged: changed, crmLeadsRemoved: removed };
 }
 
 function countsOf(result: EnginePullResult | CrmSocialResult): JobCounts {
@@ -327,7 +338,7 @@ function countsOf(result: EnginePullResult | CrmSocialResult): JobCounts {
 async function pullEngines(deps: JobDeps, run: ClientRun): Promise<JobCounts> {
   const tables = cleanTablesFor(run.clientId);
   const before = await campaignFingerprint(deps.db, tables);
-  const [messaging, crmSocial] = await loadEngines(deps, run, tables);
+  const [messaging, crmSocial, crmLeads] = await loadEngines(deps, run, tables);
   if (messaging.kind === "skipped" && crmSocial.kind === "skipped") return { skipped: messaging.reason };
   if (run.retried || before !== (await campaignFingerprint(deps.db, tables))) {
     await deps.enqueue("match_orders", { clientId: run.clientId, after: run.id, rematchAll: true });
@@ -338,7 +349,7 @@ async function pullEngines(deps: JobDeps, run: ClientRun): Promise<JobCounts> {
     ),
   );
   const result = messaging.kind === "skipped" ? crmSocial.kind : messaging.kind;
-  return { ...countsOf(messaging), ...countsOf(crmSocial), result };
+  return { ...countsOf(messaging), ...countsOf(crmSocial), ...crmLeads, result };
 }
 
 async function matchThenStartChecks(deps: JobDeps, run: ClientRun): Promise<JobCounts> {

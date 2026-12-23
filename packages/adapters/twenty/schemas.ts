@@ -21,9 +21,22 @@ export const CONSENT_FIELDS = [
   { name: "consentSource", label: "Consent source", type: "TEXT" },
 ] as const;
 
+export const LEAD_FIELDS = [
+  { name: "leadSource", label: "Lead source", type: "TEXT" },
+  { name: "utmSource", label: "UTM source", type: "TEXT" },
+  { name: "utmMedium", label: "UTM medium", type: "TEXT" },
+  { name: "utmCampaign", label: "UTM campaign", type: "TEXT" },
+  { name: "adCampaignId", label: "Ad campaign ID", type: "TEXT" },
+] as const;
+
 const timestamp = z.iso.datetime({ offset: true });
 
-export const fieldSchema = z.object({ id: z.string(), name: z.string(), type: z.string() });
+export const fieldSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  type: z.string(),
+  options: z.unknown().optional(),
+});
 export type TwentyField = z.infer<typeof fieldSchema>;
 
 export const objectSchema = z.object({
@@ -85,3 +98,29 @@ export const peopleResponseSchema = z.object({
 });
 
 export const updatePersonResponseSchema = z.object({ data: z.object({ updatePerson: personSchema }) });
+
+export const opportunitySchema = z.object({
+  id: z.string(),
+  createdAt: timestamp,
+  createdBy: z.object({ source: z.string() }).nullish(),
+  stage: z.string(),
+  closeDate: timestamp.nullish(),
+  amount: z
+    .object({
+      amountMicros: z.union([z.number(), z.string().transform(Number)]).nullable(),
+      currencyCode: nullableText,
+    })
+    .nullish(),
+  pointOfContact: personSchema.nullish(),
+  leadSource: nullableText,
+  utmSource: nullableText,
+  utmMedium: nullableText,
+  utmCampaign: nullableText,
+  adCampaignId: nullableText,
+});
+export type TwentyOpportunity = z.infer<typeof opportunitySchema>;
+
+export const opportunitiesResponseSchema = z.object({
+  data: z.object({ opportunities: z.array(opportunitySchema) }),
+  pageInfo: pageInfoSchema,
+});

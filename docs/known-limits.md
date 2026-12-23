@@ -61,6 +61,7 @@ Flow attribution matches by offer code or UTM within 7 days of a send day, not p
 - Consent checks: flows re-read consent from Shopify before each send; Listmonk scheduling needs an email consent check over the campaign's reachable subscribers; messaging Actions execute only within 90 minutes of `send_at`. Verify them on the first real campaign of each channel.
 - Per-client n8n credentials are created by hand in n8n (operator guide).
 - Real Postiz recordings for contract tests need a connected channel.
+- Twenty has no Lost step by default. Add one named Lost to the opportunity stages, or lost deals stay in their last stage and keep counting as open.
 - Client offboarding (delete schemas, engine data and backups older than 30 days) is a manual procedure. Archive marks the client inactive and turns off its checks; it deletes nothing.
 - Alert and summary sending has run only against test doubles. No email or WhatsApp message has reached a real inbox or phone yet. Send yourself a test after setup.
 - Alerts read Meta, Google and Shopify days. Marketplace sales raise no alert yet. A lead generation client gets the spend, connection, goal and Action rules. Goals for qualified leads, customers won and cost per qualified lead raise no alert, because a recent month keeps filling up. A goal alert also waits while the orders, leads or spend behind it are more than a day behind.

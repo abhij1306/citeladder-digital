@@ -1,5 +1,5 @@
 import { formatLocalDateTime, LIMITS } from "@citeladder/core";
-import { leadImportHistory } from "@citeladder/db";
+import { hasCrmLeads, leadImportHistory } from "@citeladder/db";
 import {
   Badge,
   Card,
@@ -15,6 +15,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  Text,
 } from "@citeladder/ui";
 import type { Metadata } from "next";
 import { requireClientWith } from "@/lib/clients";
@@ -27,7 +28,10 @@ export const metadata: Metadata = { title: "Import leads" };
 
 export default async function ImportLeadsPage({ params }: Readonly<PageProps<"/c/[client]/leads/import">>) {
   const client = await requireClientWith((await params).client, "leads");
-  const imports = await leadImportHistory(database(), client.id);
+  const [imports, fromCrm] = await Promise.all([
+    leadImportHistory(database(), client.id),
+    hasCrmLeads(database(), client.id),
+  ]);
   return (
     <PageFrame
       header={
@@ -44,6 +48,12 @@ export default async function ImportLeadsPage({ params }: Readonly<PageProps<"/c
       <Card aria-labelledby="import-form">
         <CardHeader titleId="import-form" title="CRM export" />
         <CardBody>
+          {fromCrm ? (
+            <Text as="p" className="mt-0 mb-4">
+              This client already has leads from Twenty. Import only leads that are not in Twenty: the same lead in both
+              counts twice.
+            </Text>
+          ) : null}
           <LeadForm clientId={client.id} />
         </CardBody>
       </Card>

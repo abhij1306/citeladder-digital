@@ -3,7 +3,7 @@ import { memoryLedger, type EngineHttp, type HttpSettings } from "@citeladder/ad
 import { listmonk, listmonkHttpFromEnv } from "@citeladder/adapters/listmonk";
 import { listFlows, n8n, n8nHttpFromEnv, type N8nConfig } from "@citeladder/adapters/n8n";
 import { postiz, postizHttpFromEnv } from "@citeladder/adapters/postiz";
-import { twenty, twentyHttpFromEnv } from "@citeladder/adapters/twenty";
+import { pullLeads, twenty, twentyHttpFromEnv } from "@citeladder/adapters/twenty";
 import { contactKeyer } from "@citeladder/db";
 import { configured, type Configured } from "./configured.ts";
 import type { CrmSocialSources, FlowRecord } from "./crm-social.ts";
@@ -92,6 +92,13 @@ export function crmSocialSourcesFromEnv(
               withHttp(n8nHttp, (http) =>
                 n8nRecords({ http, clientSlug: clientId, timeZone, now: settings.now }, since),
               ),
+      leads:
+        twentyHttp.kind === "not_configured"
+          ? null
+          : () =>
+              twentyHttp.kind === "invalid"
+                ? Promise.reject(new Error(twentyHttp.reason))
+                : pullLeads({ http: twentyHttp.value, contactKey }),
     };
   };
 }

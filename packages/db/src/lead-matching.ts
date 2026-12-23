@@ -16,7 +16,7 @@ import type { Database } from "./connection.ts";
 export type LeadTx = Parameters<Parameters<Database["transaction"]>[0]>[0];
 type Executor = Pick<Database, "select" | "insert">;
 type Lead = CleanTables["leads"]["$inferSelect"];
-type CampaignIndex = ReturnType<typeof indexLeadCampaigns>;
+export type CampaignIndex = ReturnType<typeof indexLeadCampaigns>;
 
 const campaignSchema = z.object({
   platform: z.enum(PLATFORMS),
@@ -59,10 +59,14 @@ export async function matchLeads(db: Database, clientId: string): Promise<number
 export async function matchUploadedLeads(
   tx: LeadTx,
   tables: CleanTables,
-  uploaded: { readonly recordSource: LeadRecordSource; readonly refs: readonly string[] },
+  uploaded: {
+    readonly recordSource: LeadRecordSource;
+    readonly refs: readonly string[];
+    readonly known: CampaignIndex;
+  },
 ): Promise<void> {
   const { leads } = tables;
-  const known = await campaignIndex(tx, tables.campaigns);
+  const { known } = uploaded;
   await inBatches(uploaded.refs, async (refs) => {
     const rows = await tx
       .select()
@@ -104,7 +108,10 @@ async function writeMatches(
     });
 }
 
-async function campaignIndex(db: Executor, campaigns: CleanTables["campaigns"]): Promise<CampaignIndex> {
+export async function campaignIndex(
+  db: Executor,
+  campaigns: CleanTables["campaigns"],
+): Promise<CampaignIndex> {
   const rows = await db
     .select({
       platform: campaigns.platform,

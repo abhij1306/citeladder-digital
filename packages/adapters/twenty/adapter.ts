@@ -55,7 +55,6 @@ export type CrmRecord = ContactRecord | SegmentRecord;
 export const PEOPLE_PAGE_SIZE = 200;
 export const VIEWS_PAGE_SIZE = 200;
 export const SEGMENT_VIEW_PREFIX = "Segment: ";
-const PERSON = "person";
 
 export function twentyHttpFromEnv(
   env: NodeJS.ProcessEnv,
@@ -82,7 +81,7 @@ export function segmentSlug(name: string): string {
     .join("_");
 }
 
-async function* cursorPages<T>(
+export async function* cursorPages<T>(
   fetchPage: (cursor: string | null) => Promise<{ rows: readonly T[]; next: string | null }>,
 ): AsyncGenerator<readonly T[]> {
   let cursor: string | null = null;
@@ -95,34 +94,45 @@ async function* cursorPages<T>(
   throw new Error(`Twenty returned more than ${LIMITS.engineListPages} pages`);
 }
 
-async function personObject(cfg: TwentyConfig): Promise<TwentyObject> {
+async function objectNamed(cfg: TwentyConfig, name: string): Promise<TwentyObject> {
   const listed = await requestJson(cfg.http, {
     method: "GET",
     path: "/rest/metadata/objects",
     schema: objectsResponseSchema,
   });
-  const person = listed.data.find((object) => object.nameSingular === PERSON);
-  if (person === undefined) throw new Error("Twenty workspace has no person object");
-  return requestJson(cfg.http, { method: "GET", path: `/rest/metadata/objects/${person.id}`, schema: objectSchema });
+  const found = listed.data.find((object) => object.nameSingular === name);
+  if (found === undefined) throw new Error(`Twenty workspace has no ${name} object`);
+  return requestJson(cfg.http, { method: "GET", path: `/rest/metadata/objects/${found.id}`, schema: objectSchema });
 }
 
-export async function ensureConsentFields(cfg: TwentyConfig): Promise<TwentyObject> {
-  const person = await personObject(cfg);
-  const present = new Set(person.fields.map((field) => field.name));
-  const missing = CONSENT_FIELDS.filter((field) => !present.has(field.name));
+type WantedFields = {
+  readonly object: "person" | "opportunity";
+  readonly fields: readonly { readonly name: string; readonly label: string; readonly type: string }[];
+};
+
+export async function ensureFields(cfg: TwentyConfig, wanted: WantedFields): Promise<TwentyObject> {
+  const object = await objectNamed(cfg, wanted.object);
+  const present = new Set(object.fields.map((field) => field.name));
+  const missing = wanted.fields.filter((field) => !present.has(field.name));
   const created = await Promise.all(
     missing.map((field) =>
       requestJson(cfg.http, {
         method: "POST",
         path: "/rest/metadata/fields",
-        body: { objectMetadataId: person.id, ...field, isNullable: true },
-        idempotencyKey: `consent-field:${field.name}`,
+        body: { objectMetadataId: object.id, ...field, isNullable: true },
+        idempotencyKey: `${wanted.object}-field:${field.name}`,
         schema: createdSchema.extend({ name: z.string(), type: z.string() }),
       }),
     ),
   );
-  if (created.length > 0) cfg.http.logger.info("twenty consent fields created", { count: created.length });
-  return { ...person, fields: [...person.fields, ...created] };
+  if (created.length > 0) {
+    cfg.http.logger.info("twenty fields created", { object: wanted.object, count: created.length });
+  }
+  return { ...object, fields: [...object.fields, ...created] };
+}
+
+export function ensureConsentFields(cfg: TwentyConfig): Promise<TwentyObject> {
+  return ensureFields(cfg, { object: "person", fields: CONSENT_FIELDS });
 }
 
 async function segmentViews(cfg: TwentyConfig, personId: string): Promise<TwentyView[]> {
@@ -165,13 +175,13 @@ function segmentsOf(views: readonly TwentyView[], fields: ReadonlyMap<string, Tw
   });
 }
 
-function phoneValue(person: TwentyPerson): string | null {
+export function phoneValue(person: TwentyPerson): string | null {
   const number = person.phones?.primaryPhoneNumber ?? null;
   if (number === null || !/\d/.test(number)) return null;
   return `${person.phones?.primaryPhoneCallingCode ?? ""}${number}`;
 }
 
-function emailValue(person: TwentyPerson): string | null {
+export function emailValue(person: TwentyPerson): string | null {
   const email = person.emails?.primaryEmail ?? null;
   return email !== null && email.includes("@") ? email : null;
 }

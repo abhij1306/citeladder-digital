@@ -114,7 +114,7 @@ describe.skipIf(adminUrl === undefined)("pull_engines from Twenty and Postiz", (
         size: 2,
       },
     ];
-    const source = { contacts: crm(records), social: null, flows: null };
+    const source = { contacts: crm(records), social: null, flows: null, leads: null };
 
     await expect(pullCrmSocial(db, tables, { source, since: SINCE, logger })).resolves.toEqual({
       kind: "synced",
@@ -182,12 +182,14 @@ describe.skipIf(adminUrl === undefined)("pull_engines from Twenty and Postiz", (
     const first = {
       contacts: null,
       flows: null,
+      leads: null,
       social: social([post("cm-p1", { kind: "measured", reach: 1_840, clicks: 75 })]),
     };
     await pullCrmSocial(db, tables, { source: first, since: SINCE, logger });
     const later = {
       contacts: null,
       flows: null,
+      leads: null,
       social: social(
         [post("cm-p1", { kind: "not_fetched" }), post("cm-p2", { kind: "measured", reach: null, clicks: 3 })],
         seen,
@@ -229,6 +231,7 @@ describe.skipIf(adminUrl === undefined)("pull_engines from Twenty and Postiz", (
       },
       social: social([post("cm-p9", { kind: "not_fetched" })]),
       flows: null,
+      leads: null,
     };
     await expect(pullCrmSocial(demo.database.db, tables, { source: broken, since: SINCE, logger })).resolves.toEqual({
       kind: "synced",
@@ -247,6 +250,7 @@ describe.skipIf(adminUrl === undefined)("pull_engines from Twenty and Postiz", (
         contacts: null,
         social: social([post("cm-p3", { kind: "not_fetched" })]),
         flows: null,
+        leads: null,
       }),
       enqueue: () => Promise.resolve(),
       followUp: () => Promise.resolve(),
@@ -282,12 +286,12 @@ describe.skipIf(adminUrl === undefined)("pull_engines from Twenty and Postiz", (
         yield* rows;
       };
     const long = { ...day(1, 1), stepRef: "x".repeat(200) };
-    const first = { contacts: null, social: null, flows: flows([day(3, 2), long]) };
+    const first = { contacts: null, social: null, flows: flows([day(3, 2), long]), leads: null };
     await expect(pullCrmSocial(db, tables, { source: first, since: SINCE, logger })).resolves.toMatchObject({
       flowSteps: 1,
     });
     await db.update(tables.flowStepsDaily).set({ orders: 2, revenuePaise: 150_000 });
-    const later = { contacts: null, social: null, flows: flows([day(5, 4)]) };
+    const later = { contacts: null, social: null, flows: flows([day(5, 4)]), leads: null };
     await pullCrmSocial(db, tables, { source: later, since: SINCE, logger });
     expect(await db.select().from(tables.flowStepsDaily)).toEqual([
       {
@@ -325,6 +329,7 @@ describe.skipIf(adminUrl === undefined)("pull_engines from Twenty and Postiz", (
       flows: async function* () {
         yield record;
       },
+      leads: null,
     });
     await pullCrmSocial(db, tables, { source: source(listed(true, "CART5")), since: SINCE, logger });
     await pullCrmSocial(db, tables, { source: source(listed(false, "CART7")), since: SINCE, logger });
