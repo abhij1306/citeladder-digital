@@ -1,4 +1,3 @@
-import { DEMO_CLIENT_SLUG } from "@citeladder/core";
 import { pageAuditById, type PageAuditRow, type PageFindingRow } from "@citeladder/db";
 import { Badge, Card, CardBody, CardHeader, EmptyState, PageFrame, PageHeader, Text } from "@citeladder/ui";
 import type { Metadata } from "next";
@@ -8,6 +7,7 @@ import { LiveRefresh } from "@/components/live-refresh";
 import { requireClient } from "@/lib/clients";
 import { database } from "@/lib/db";
 import { AREA_LABELS, byArea, checkedOn, measuredLines, pagePath, partlyRead, SEVERITY_LOOK } from "@/lib/page-audits";
+import { screenMeta } from "@/lib/screen-meta";
 import { CheckPage } from "../check-page";
 
 export const metadata: Metadata = { title: "Page check" };
@@ -121,7 +121,7 @@ export default async function PageAuditPage({ params }: Readonly<PageProps<"/c/[
             { label: "Landing pages", href: `/c/${client.id}/conversion` },
             { label: "Page checks", href: `/c/${client.id}/conversion/audits` },
           ]}
-          meta={client.id === DEMO_CLIENT_SLUG ? `${checked} · Sample data` : checked}
+          meta={screenMeta(client, checked)}
         />
       }
     >

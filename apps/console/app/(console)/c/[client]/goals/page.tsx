@@ -1,4 +1,4 @@
-import { DEMO_CLIENT_SLUG, GOAL_METRIC_SPECS, localDate } from "@citeladder/core";
+import { GOAL_METRIC_SPECS, localDate } from "@citeladder/core";
 import {
   Badge,
   Button,
@@ -32,6 +32,7 @@ import { loadGoals, type GoalCardView, type GoalHistoryRow, type GoalsView } fro
 import { single } from "@/lib/search-params";
 import { actionsNotPlanned, planItemsFrom } from "@citeladder/db";
 import { newPlanDraft, planRows } from "@/lib/plan";
+import { screenMeta } from "@/lib/screen-meta";
 import { PlanCard } from "./plan-card";
 import { GoalDialog } from "./goal-form";
 
@@ -170,7 +171,6 @@ export default async function GoalsPage({ params, searchParams }: Readonly<PageP
     actionsNotPlanned(db, client.id),
   ]);
   const path = `/c/${client.id}/goals`;
-  const sample = client.id === DEMO_CLIENT_SLUG ? " · Sample data" : "";
   const dialog = (
     <GoalDialog
       key={view.month}
@@ -187,7 +187,7 @@ export default async function GoalsPage({ params, searchParams }: Readonly<PageP
         <PageHeader
           title="Goals and plan"
           crumbs={[{ label: client.name, href: `/c/${client.id}` }, { label: "Plan" }]}
-          meta={`${view.meta}${sample}`}
+          meta={screenMeta(client, view.meta)}
           actions={
             <>
               <MonthMenu path={path} view={view} />

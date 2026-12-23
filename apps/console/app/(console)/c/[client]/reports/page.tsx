@@ -1,4 +1,4 @@
-import { DEMO_CLIENT_SLUG, defaultGoalMonth, formatLocalDate, localDate } from "@citeladder/core";
+import { defaultGoalMonth, formatLocalDate, localDate } from "@citeladder/core";
 import { agencyDetails, clientReportRows, sourceSpans, type ReportRow } from "@citeladder/db";
 import {
   Card,
@@ -21,6 +21,7 @@ import { requireClient } from "@/lib/clients";
 import { database } from "@/lib/db";
 import { monthTitle } from "@/lib/goals";
 import { reportMonths } from "@/lib/reports";
+import { screenMeta } from "@/lib/screen-meta";
 import { NewReport } from "./new-report";
 
 export const metadata: Metadata = { title: "Reports" };
@@ -79,7 +80,7 @@ export default async function ReportsPage({ params }: Readonly<PageProps<"/c/[cl
         <PageHeader
           title="Reports"
           crumbs={[{ label: client.name, href: `/c/${client.id}` }, { label: "Plan" }]}
-          meta={client.id === DEMO_CLIENT_SLUG ? "Sample data" : undefined}
+          meta={screenMeta(client)}
           actions={rows.length === 0 ? null : create}
         />
       }

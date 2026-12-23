@@ -1,4 +1,4 @@
-import { DEMO_CLIENT_SLUG, localDate, type MarketplaceChannel, type SalesChannel } from "@citeladder/core";
+import { localDate, type MarketplaceChannel, type SalesChannel } from "@citeladder/core";
 import { channelProducts, hasProducts, productsData, type ChannelMix, type InsightQuery } from "@citeladder/db";
 import {
   Badge,
@@ -41,6 +41,7 @@ import {
   type ChannelProductView,
 } from "@/lib/marketplaces";
 import { single } from "@/lib/search-params";
+import { screenMeta } from "@/lib/screen-meta";
 
 export const metadata: Metadata = { title: "Products" };
 
@@ -193,7 +194,6 @@ export default async function ProductsPage({ params, searchParams }: Readonly<Pa
     loadProducts(scope, channel),
     channelScope(database(), { ...scope, channel }),
   ]);
-  const sample = client.id === DEMO_CLIENT_SLUG ? " · Sample data" : "";
   const view =
     products.kind === "shopify" && products.hasProducts
       ? productsView(products.data, { clientId: client.id, timeZone: client.timezone, window: months })
@@ -208,7 +208,7 @@ export default async function ProductsPage({ params, searchParams }: Readonly<Pa
         <PageHeader
           title="Products"
           crumbs={[{ label: client.name, href: `/c/${client.id}` }, { label: "Insights" }]}
-          meta={meta === undefined ? undefined : `${meta}${sample}`}
+          meta={screenMeta(client, meta)}
           actions={
             <>
               {products.kind === "marketplace" || products.hasProducts ? (

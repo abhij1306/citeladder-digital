@@ -1,4 +1,3 @@
-import { DEMO_CLIENT_SLUG } from "@citeladder/core";
 import { actionBoard } from "@citeladder/db";
 import {
   Badge,
@@ -29,6 +28,7 @@ import Link from "next/link";
 import { boardView, tabFrom, type TabView } from "@/lib/actions";
 import { requireClient } from "@/lib/clients";
 import { database } from "@/lib/db";
+import { screenMeta } from "@/lib/screen-meta";
 import { RunChecks } from "./run-checks";
 
 export const metadata: Metadata = { title: "Actions" };
@@ -110,7 +110,6 @@ export default async function ActionsPage({ params, searchParams }: Readonly<Pag
   const [{ client: slug }, query] = await Promise.all([params, searchParams]);
   const client = await requireClient(slug);
   const view = boardView(await actionBoard(database(), { clientId: client.id, now: new Date() }), client.timezone);
-  const sample = client.id === DEMO_CLIENT_SLUG && view.meta !== undefined ? " · Sample data" : "";
   const requested = tabFrom(Array.isArray(query["tab"]) ? query["tab"][0] : query["tab"]);
   const current = view.tabs.some((tab) => tab.key === requested) ? requested : "review";
   return (
@@ -120,7 +119,7 @@ export default async function ActionsPage({ params, searchParams }: Readonly<Pag
         <PageHeader
           title="Actions"
           crumbs={[{ label: client.name, href: `/c/${client.id}` }]}
-          meta={view.meta === undefined ? undefined : `${view.meta}${sample}`}
+          meta={screenMeta(client, view.meta)}
           actions={view.empty ? undefined : <RunChecks clientId={client.id} />}
         />
       }

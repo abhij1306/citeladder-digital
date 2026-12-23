@@ -20,6 +20,7 @@ import { alertsView, type AlertView } from "@/lib/alerts";
 import { requireUser } from "@/lib/auth/viewer";
 import { requireClient } from "@/lib/clients";
 import { database } from "@/lib/db";
+import { screenMeta } from "@/lib/screen-meta";
 import { RecipientsCard } from "./recipients-card";
 import { RulesCard } from "./rules-card";
 
@@ -78,7 +79,15 @@ export default async function AlertsPage({ params }: Readonly<PageProps<"/c/[cli
   });
   const admin = viewer.user.role === "admin";
   return (
-    <PageFrame header={<PageHeader title="Alerts" crumbs={[{ label: client.name, href: `/c/${client.id}` }]} />}>
+    <PageFrame
+      header={
+        <PageHeader
+          title="Alerts"
+          crumbs={[{ label: client.name, href: `/c/${client.id}` }]}
+          meta={screenMeta(client)}
+        />
+      }
+    >
       <RecentAlerts alerts={view.recent} timeZone={client.timezone} />
       <RecipientsCard clientId={client.id} recipients={view.recipients} admin={admin} />
       <RulesCard clientId={client.id} rules={view.rules} admin={admin} />

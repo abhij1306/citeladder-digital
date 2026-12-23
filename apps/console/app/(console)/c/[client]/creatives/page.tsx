@@ -1,4 +1,3 @@
-import { DEMO_CLIENT_SLUG } from "@citeladder/core";
 import {
   competitorBriefs,
   creativeHistory,
@@ -37,6 +36,7 @@ import { requireClient } from "@/lib/clients";
 import { worksView } from "@/lib/creative-scores";
 import { creativesView, type CreativeCard } from "@/lib/creatives";
 import { database } from "@/lib/db";
+import { screenMeta } from "@/lib/screen-meta";
 import { DraftBrief } from "./draft-brief";
 import { RunSkillLink } from "@/components/run-skill-link";
 import { NewDraft } from "./new-draft";
@@ -197,7 +197,6 @@ export default async function CreativesPage({ params }: Readonly<PageProps<"/c/[
     );
   const view = creativesView(data, { clientId: client.id, timeZone: client.timezone });
   const filled = view.cards.length > 0;
-  const sample = client.id === DEMO_CLIENT_SLUG ? " · Sample data" : "";
   const draftsCard =
     drafts.length === 0 ? null : <DraftsCard drafts={drafts} clientId={client.id} timeZone={client.timezone} />;
   return (
@@ -206,7 +205,7 @@ export default async function CreativesPage({ params }: Readonly<PageProps<"/c/[
         <PageHeader
           title="Creatives"
           crumbs={[{ label: client.name, href: `/c/${client.id}` }, { label: "Insights" }]}
-          meta={filled ? `${view.meta}${sample}` : undefined}
+          meta={screenMeta(client, filled ? view.meta : undefined)}
           actions={
             <>
               <RunSkillLink clientId={client.id} />

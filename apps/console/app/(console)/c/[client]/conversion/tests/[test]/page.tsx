@@ -1,4 +1,4 @@
-import { DEMO_CLIENT_SLUG, localDate } from "@citeladder/core";
+import { localDate } from "@citeladder/core";
 import { pageTestById } from "@citeladder/db";
 import {
   Badge,
@@ -23,6 +23,7 @@ import { z } from "zod";
 import { requireClient } from "@/lib/clients";
 import { database } from "@/lib/db";
 import { pageTestView, TEST_LOOK, type PageTestView } from "@/lib/page-tests";
+import { screenMeta } from "@/lib/screen-meta";
 import { CancelTest, DecideTest, EnterResults } from "./update-test";
 
 export const metadata: Metadata = { title: "Page test" };
@@ -149,7 +150,7 @@ export default async function PageTestPage({ params }: Readonly<PageProps<"/c/[c
             { label: "Landing pages", href: `/c/${client.id}/conversion` },
             { label: "Tests", href: `/c/${client.id}/conversion/tests` },
           ]}
-          meta={client.id === DEMO_CLIENT_SLUG ? `${test.page} · Sample data` : test.page}
+          meta={screenMeta(client, test.page)}
         />
       }
     >

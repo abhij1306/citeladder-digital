@@ -43,6 +43,13 @@ test("a new test is checked, saved and can be cancelled before its last day", as
   await expect(page.getByText("This test was cancelled before its last day")).toBeVisible();
 });
 
+test("a month without visits still says that the numbers are sample data", async ({ page }) => {
+  await signIn(page);
+  await page.goto(`/c/${DEMO}/conversion?period=2025-01`);
+  await expect(page.getByRole("heading", { level: 1, name: "Landing pages" })).toBeVisible();
+  await expect(page.getByRole("banner").getByText("Sample data")).toBeVisible();
+});
+
 test("the section links keep the chosen month", async ({ page }) => {
   await signIn(page);
   await page.goto(`/c/${DEMO}/conversion?period=2026-10`);
