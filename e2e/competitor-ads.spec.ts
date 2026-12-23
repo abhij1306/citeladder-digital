@@ -82,7 +82,7 @@ test.describe("Competitor ads on the demo client", () => {
       const drawer = page.getByRole("dialog", { name: "Rival Linen Co" });
       await expect(drawer).toContainText("Free shipping on every towel set this month.");
       await expect(drawer).toContainText(/Days running\s*2 days/);
-      await drawer.evaluate("(element) => Promise.all(element.getAnimations().map((animation) => animation.finished))");
+      await page.evaluate("Promise.all(document.getAnimations().map((animation) => animation.finished))");
       await expectNoAxeViolations(page);
       await page.screenshot({ path: `${shots}/competitor-ads-drawer-light.png` });
       await drawer.getByRole("button", { name: "Stopped" }).click();

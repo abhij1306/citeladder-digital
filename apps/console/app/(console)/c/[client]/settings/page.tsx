@@ -2,7 +2,9 @@ import { CHECK_KEYS, formatLocalDate, LIMITS, localDate, zonedMidnight } from "@
 import {
   agentBoard,
   clientConnections,
+  directSourcesOf,
   marketplaceDataDays,
+  sourceRecords,
   type AgentRow,
   type ChannelDay,
   type ConnectionList,
@@ -39,6 +41,16 @@ import {
   shortDateTime,
 } from "@/lib/settings";
 import { CHANNEL_LEVELS, channelName } from "@/lib/marketplaces";
+import { SetupCard } from "@/components/sources/setup-card";
+import { ManageSource } from "@/components/sources/source-dialogs";
+import {
+  setupFor,
+  sourceView,
+  throughLabel,
+  type SourceFacts,
+  type SourceView,
+  type StoredSource,
+} from "@/lib/source-view";
 import { AddConnection } from "./add-connection";
 import { AgentsCard, type AgentView } from "./agents-card";
 
@@ -76,7 +88,19 @@ function agentView(row: AgentRow, timeZone: string): AgentView {
   };
 }
 
-function ConnectionsTable({ rows, timeZone }: Readonly<{ rows: readonly ConnectionRow[]; timeZone: string }>) {
+function managedSource(row: ConnectionRow, facts: SourceFacts): (SourceView & { stored: StoredSource }) | null {
+  const direct = facts.direct.find((entry) => entry.connectionId === row.id);
+  if (direct === undefined) return null;
+  const view = sourceView(direct.source, facts);
+  return view.stored === null ? null : { ...view, stored: view.stored };
+}
+
+function ConnectionsTable({
+  clientId,
+  facts,
+  admin,
+}: Readonly<{ clientId: string; facts: SourceFacts; admin: boolean }>) {
+  const { connections: rows, timeZone } = facts;
   return (
     <Table minWidth={720}>
       <TableHeader>
@@ -86,6 +110,9 @@ function ConnectionsTable({ rows, timeZone }: Readonly<{ rows: readonly Connecti
           <TableHead>Access</TableHead>
           <TableHead>Last sync</TableHead>
           <TableHead>State</TableHead>
+          <TableHead>
+            <span className="sr-only">Manage</span>
+          </TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -93,6 +120,7 @@ function ConnectionsTable({ rows, timeZone }: Readonly<{ rows: readonly Connecti
           .sort((a, b) => sourceRank(a) - sourceRank(b))
           .map((row) => {
             const info = CONNECTION_INFO[row.kind];
+            const managed = managedSource(row, facts);
             return (
               <TableRow key={row.id}>
                 <TableCell identity>
@@ -106,7 +134,7 @@ function ConnectionsTable({ rows, timeZone }: Readonly<{ rows: readonly Connecti
                   </span>
                 </TableCell>
                 <TableCell className="whitespace-nowrap">
-                  <Text tone="secondary">{info.through}</Text>
+                  <Text tone="secondary">{throughLabel(row, info.through)}</Text>
                 </TableCell>
                 <TableCell className="whitespace-nowrap">
                   <Text tone="secondary">{info.access}</Text>
@@ -120,6 +148,11 @@ function ConnectionsTable({ rows, timeZone }: Readonly<{ rows: readonly Connecti
                 </TableCell>
                 <TableCell title={row.lastError ?? undefined}>
                   <Badge tone={STATE_TONE[row.state]}>{CONNECTION_STATE_WORDS[row.state]}</Badge>
+                </TableCell>
+                <TableCell className="w-0">
+                  {managed === null ? null : (
+                    <ManageSource clientId={clientId} view={managed} stored={managed.stored} admin={admin} size="sm" />
+                  )}
                 </TableCell>
               </TableRow>
             );
@@ -171,7 +204,7 @@ export default async function SettingsPage({ params }: Readonly<PageProps<"/c/[c
   const [client, viewer] = await Promise.all([requireClient((await params).client), requireUser()]);
   const now = new Date();
   const db = database();
-  const [connections, board, channelDays] = await Promise.all([
+  const [connections, board, channelDays, direct, records] = await Promise.all([
     clientConnections(db, client.id),
     agentBoard(db, {
       clientId: client.id,
@@ -179,7 +212,11 @@ export default async function SettingsPage({ params }: Readonly<PageProps<"/c/[c
       todayFrom: zonedMidnight(localDate(now, client.timezone), client.timezone),
     }),
     marketplaceDataDays(db, { clientId: client.id, timeZone: client.timezone }),
+    directSourcesOf(db, client.id),
+    sourceRecords(db, client.id),
   ]);
+  const facts: SourceFacts = { connections: connections.rows, direct, records, timeZone: client.timezone };
+  const setup = setupFor(client.businessModel, facts);
   const admin = viewer.user.role === "admin";
   const agents = [...board.agents]
     .sort((a, b) => CHECK_KEYS.indexOf(a.checkKey) - CHECK_KEYS.indexOf(b.checkKey))
@@ -196,6 +233,7 @@ export default async function SettingsPage({ params }: Readonly<PageProps<"/c/[c
         />
       }
     >
+      {setup.ready ? null : <SetupCard clientId={client.id} setup={setup} admin={admin} />}
       <Card aria-labelledby="connections-title">
         <CardHeader
           titleId="connections-title"
@@ -204,12 +242,11 @@ export default async function SettingsPage({ params }: Readonly<PageProps<"/c/[c
         />
         {connections.rows.length === 0 ? (
           <EmptyState title="No connections yet">
-            Add the client&apos;s store and ad accounts with Add connection. Each one turns healthy after its first
-            sync.
+            Accounts you connect are listed here with the time of their last sync.
           </EmptyState>
         ) : (
           <CardFlush>
-            <ConnectionsTable rows={connections.rows} timeZone={client.timezone} />
+            <ConnectionsTable clientId={client.id} facts={facts} admin={admin} />
           </CardFlush>
         )}
       </Card>
