@@ -210,12 +210,6 @@ export function scheduleLabel(cron: string): string {
   return cron;
 }
 
-const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 2 });
-
-export function formatUsdMicros(micros: number): string {
-  return usd.format(micros / 1_000_000);
-}
-
 const yearIn = (instant: Date, timeZone: string) =>
   new Intl.DateTimeFormat("en-IN", { timeZone, year: "numeric" }).format(instant);
 

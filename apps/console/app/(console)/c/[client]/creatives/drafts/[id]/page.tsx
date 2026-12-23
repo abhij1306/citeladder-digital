@@ -45,6 +45,7 @@ import { visualLabel } from "@/lib/ad-sheet";
 import { requireClient } from "@/lib/clients";
 import { rightsText } from "@/lib/creators";
 import { database } from "@/lib/db";
+import { screenMeta } from "@/lib/screen-meta";
 import {
   AddAd,
   AssetDecision,
@@ -405,7 +406,7 @@ export default async function AdDraftPage({ params }: Readonly<PageProps<"/c/[cl
             { label: client.name, href: `/c/${client.id}` },
             { label: "Creatives", href: `/c/${client.id}/creatives` },
           ]}
-          meta={DRAFT_STATUS_WORDS[draft.status]}
+          meta={screenMeta(client, DRAFT_STATUS_WORDS[draft.status])}
           actions={
             exportable ? (
               <Button asChild>

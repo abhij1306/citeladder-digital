@@ -1,4 +1,4 @@
-import { daysInSpan, DEMO_CLIENT_SLUG, LEAD_GOAL, localDate, STORE_GOAL } from "@citeladder/core";
+import { daysInSpan, LEAD_GOAL, localDate, STORE_GOAL } from "@citeladder/core";
 import { conversionData } from "@citeladder/db";
 import { Button, Card, EmptyState, PageFrame, PageHeader } from "@citeladder/ui";
 import type { Metadata } from "next";
@@ -9,6 +9,7 @@ import { conversionView } from "@/lib/conversion";
 import { database } from "@/lib/db";
 import { insightWindow } from "@/lib/insights";
 import { single } from "@/lib/search-params";
+import { screenMeta } from "@/lib/screen-meta";
 import { Funnel } from "./funnel";
 import { SectionNav } from "./section-nav";
 
@@ -51,14 +52,13 @@ export default async function ConversionPage({ params, searchParams }: Readonly<
     goal: goal.event,
   });
   const filled = data.coverage !== null;
-  const sample = client.id === DEMO_CLIENT_SLUG ? " · Sample data" : "";
   return (
     <PageFrame
       header={
         <PageHeader
           title="Landing pages"
           crumbs={[{ label: client.name, href: `/c/${client.id}` }, { label: "Insights" }]}
-          meta={filled ? `${window.label}${sample}` : undefined}
+          meta={screenMeta(client, filled ? window.label : undefined)}
           actions={
             data.connected ? (
               <PeriodFilter path={`/c/${client.id}/conversion`} window={window} today={today} />

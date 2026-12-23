@@ -8,7 +8,9 @@ export const metadata: Metadata = { title: "Page not found", robots: { index: fa
 export default async function UnknownSectionPage({ params }: Readonly<PageProps<"/c/[client]/[...section]">>) {
   const client = await requireClient((await params).client);
   return (
-    <PageFrame header={<PageHeader title="Page not found" crumbs={[{ label: client.name }]} />}>
+    <PageFrame
+      header={<PageHeader title="Page not found" crumbs={[{ label: client.name, href: `/c/${client.id}` }]} />}
+    >
       <Card>
         <EmptyState
           title="There is no page at this address"
