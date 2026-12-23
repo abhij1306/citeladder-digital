@@ -1,4 +1,4 @@
-import { alertSchema, schema } from "@citeladder/db";
+import { alertSchema, recordSend, schema } from "@citeladder/db";
 import { testDatabaseUrl } from "@citeladder/db/testing";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -99,7 +99,7 @@ describe.skipIf(adminUrl === undefined)("alert and summary jobs", () => {
     expect(await sendDailySummary(deps(), demo.clientId)).toMatchObject({ queued: 1, sent: 1 });
     expect(await sendDailySummary(deps(), demo.clientId)).toMatchObject({ queued: 0, sent: 0 });
     expect(sent[0]?.url).toBe(`https://console.example.com/c/${demo.clientId}`);
-    expect(sent[0]?.message.lines[0]).toMatch(/^Shopify: ₹.* orders?, 14-day average ₹/);
+    expect(sent[0]?.message.lines[0]).toMatch(/^Shopify: ₹.* orders? loaded so far, 14-day average ₹/);
     expect(sent[0]?.message.lines[1]).toMatch(/^Ads: ₹.* spent on Meta and Google/);
   });
 
@@ -108,8 +108,8 @@ describe.skipIf(adminUrl === undefined)("alert and summary jobs", () => {
     const busy: TeamSender = () => Promise.resolve({ kind: "retry", reason: "Mailbox busy" });
     await evaluateClientAlerts(deps({ email: busy }), demo.clientId);
     expect(await messages()).toEqual([{ state: "queued", attempts: 1, error: "Mailbox busy" }]);
-    await sendTeamMessages(deps({ email: busy }), demo.clientId);
-    await sendTeamMessages(deps({ email: busy }), demo.clientId);
+    expect(await sendTeamMessages(deps({ email: busy }), demo.clientId)).toMatchObject({ failed: 0, waiting: 1 });
+    expect(await sendTeamMessages(deps({ email: busy }), demo.clientId)).toMatchObject({ failed: 1, waiting: 0 });
     expect(await messages()).toEqual([{ state: "failed", attempts: 3, error: "Mailbox busy" }]);
     expect(await sendTeamMessages(deps(), demo.clientId)).toMatchObject({ sent: 0 });
   });
@@ -130,6 +130,51 @@ describe.skipIf(adminUrl === undefined)("alert and summary jobs", () => {
     await addRecipient({ address: "a@example.com" });
     await evaluateClientAlerts(deps({ email: null }), demo.clientId);
     expect(await messages()).toEqual([{ state: "failed", attempts: 1, error: "Email is not set up on this server." }]);
+  });
+
+  it("raises a sixth new Action in the next round, and never the first five again", async () => {
+    const { db } = demo.database;
+    await db.insert(schema.actions).values(
+      Array.from({ length: 6 }, (_, index) => ({
+        clientId: demo.clientId,
+        checkKey: "revenue_truth" as const,
+        title: `Finding ${index}`,
+        priority: "high" as const,
+        impactKind: "revenue" as const,
+        confidence: "high" as const,
+        finding: "Meta claims more than it sold.",
+        evidence: [],
+        reasoning: [],
+        proposal: { kind: "manual" },
+        measurement: {},
+        fingerprint: `alert-cap-${index}`,
+        createdAt: new Date("2026-12-01T04:00:00Z"),
+      })),
+    );
+    const raised = () => db.$count(alerts, eq(alerts.rule, "high_priority_action"));
+    await evaluateClientAlerts(deps(), demo.clientId);
+    expect(await raised()).toBe(5);
+    await evaluateClientAlerts(deps({ now: new Date("2026-12-01T06:00:00Z") }), demo.clientId);
+    expect(await raised()).toBe(6);
+  });
+
+  it("records a send only for the client it belongs to", async () => {
+    await addRecipient({ address: "a@example.com" });
+    await evaluateClientAlerts(deps(), demo.clientId);
+    const { db } = demo.database;
+    const [row] = await db.update(teamMessages).set({ state: "sending" }).returning();
+    if (row === undefined) throw new Error("no message queued");
+    const claimed = {
+      id: row.id,
+      channel: "email" as const,
+      address: "a@example.com",
+      message: row.message,
+      attempts: 1,
+    };
+    await recordSend(db, { clientId: "another_client", claimed, outcome: { kind: "sent" }, now: NOW });
+    expect((await messages())[0]?.state).toBe("sending");
+    await recordSend(db, { clientId: demo.clientId, claimed, outcome: { kind: "sent" }, now: NOW });
+    expect((await messages())[0]?.state).toBe("sent");
   });
 
   it("raises nothing for a switched-off rule", async () => {

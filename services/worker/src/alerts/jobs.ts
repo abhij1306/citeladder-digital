@@ -1,4 +1,4 @@
-import { dailySummary, localDate, type Logger, type TeamMessage } from "@citeladder/core";
+import { dailySummary, localDate, type Logger, type TeamMessage, type TeamMessageState } from "@citeladder/core";
 import {
   activeClientById,
   claimMessages,
@@ -36,25 +36,25 @@ function linkTo(team: TeamDeps, clientId: string, message: TeamMessage): string 
   return `${team.consoleUrl}/c/${clientId}${path}`;
 }
 
-async function sendOne(deps: AlertDeps, clientId: string, claimed: ClaimedMessage): Promise<SendOutcome["kind"]> {
+async function sendOne(deps: AlertDeps, clientId: string, claimed: ClaimedMessage): Promise<TeamMessageState> {
   const sender = deps.team.senders[claimed.channel];
   const outcome: SendOutcome =
     sender === null
       ? { kind: "refused", reason: NOT_SET_UP[claimed.channel] }
       : await sender({ ...claimed, url: linkTo(deps.team, clientId, claimed.message) });
-  await recordSend(deps.db, { claimed, outcome, now: deps.now() });
+  const state = await recordSend(deps.db, { clientId, claimed, outcome, now: deps.now() });
   if (outcome.kind !== "sent") {
     deps.logger.warn("team message not sent", { clientId, messageId: claimed.id, outcome: outcome.kind });
   }
-  return outcome.kind;
+  return state;
 }
 
 export async function sendTeamMessages(deps: AlertDeps, clientId: string): Promise<DeliveryCounts> {
   const closed = await closeUnfinishedMessages(deps.db, clientId, deps.now());
   const claimed = await claimMessages(deps.db, clientId, deps.now());
-  const outcomes = await Promise.all(claimed.map((message) => sendOne(deps, clientId, message)));
-  const count = (kind: SendOutcome["kind"]) => outcomes.filter((outcome) => outcome === kind).length;
-  return { sent: count("sent"), failed: closed + count("refused") + count("unknown"), waiting: count("retry") };
+  const states = await Promise.all(claimed.map((message) => sendOne(deps, clientId, message)));
+  const count = (state: TeamMessageState) => states.filter((ended) => ended === state).length;
+  return { sent: count("sent"), failed: closed + count("failed"), waiting: count("queued") };
 }
 
 async function alertClient(db: Database, clientId: string): Promise<AlertClient | null> {

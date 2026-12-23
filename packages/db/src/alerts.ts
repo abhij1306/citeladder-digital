@@ -4,6 +4,7 @@ import {
   ALERT_RULES,
   alertMessage,
   alertSettings,
+  cappedPerRule,
   clippedText,
   evaluateAlerts,
   LIMITS,
@@ -16,7 +17,7 @@ import {
   type TeamMessage,
   type TeamMessageKind,
 } from "@citeladder/core";
-import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, notExists, sql } from "drizzle-orm";
 import { z } from "zod";
 import { alertRecipients, alertRules, alerts, teamMessages } from "./alert-schema.ts";
 import type { Database } from "./connection.ts";
@@ -43,13 +44,32 @@ const orderDaySchema = z
   .object({ date: z.string(), orders: whole, revenue_paise: whole })
   .transform((row) => ({ date: row.date, orders: row.orders, revenuePaise: row.revenue_paise }));
 const lowStockSchema = z
-  .object({ channel: z.enum(SALES_CHANNELS), product_id: z.string(), title: z.string(), days_cover: z.number() })
+  .object({
+    channel: z.enum(SALES_CHANNELS),
+    product_id: z.string(),
+    title: z.string(),
+    days_cover: z.number(),
+    observed_on: z.string(),
+  })
   .transform((row) => ({
     channel: row.channel,
     productId: row.product_id,
     title: row.title,
     daysCover: row.days_cover,
+    observedOn: row.observed_on,
   }));
+
+const seenSchema = z.object({ seen_on: z.string().nullable() });
+
+async function ordersSeenOn(db: Database, client: AlertClient): Promise<string | null> {
+  const [row] = await db.execute(sql`
+    select (greatest(
+      (select max(created_at) from ${cleanObject(client.id, "orders")} where channel = 'shopify'),
+      (select max(${connections.lastSyncAt}) from ${connections}
+        where ${connections.clientId} = ${client.id} and ${connections.kind} = 'shopify')
+    ) at time zone ${client.timeZone})::date::text as seen_on`);
+  return seenSchema.parse(row).seen_on;
+}
 
 async function dailyFacts(db: Database, client: AlertClient, today: string) {
   const from = addDays(today, -LIMITS.alertHistoryDays);
@@ -57,7 +77,7 @@ async function dailyFacts(db: Database, client: AlertClient, today: string) {
     AD_PLATFORMS.map((platform) => sql`${platform}`),
     sql`, `,
   );
-  const [spend, orders, adsThrough] = await Promise.all([
+  const [spend, orders, adsThrough, seenOn] = await Promise.all([
     db.execute(sql`
       select date::text as date, sum(spend_paise) as spend_paise from ${cleanObject(client.id, "ad_daily")}
       where platform in (${platforms}) and date >= ${from}::date and date < ${today}::date
@@ -68,11 +88,13 @@ async function dailyFacts(db: Database, client: AlertClient, today: string) {
       from ${cleanObject(client.id, "period_orders")}(${from}::date, ${today}::date, ${client.timeZone})
       group by 1 order by 1`),
     adDataThrough(db, client.id),
+    ordersSeenOn(db, client),
   ]);
   return {
     today,
     sellsOnline: client.sellsOnline,
     adsThrough,
+    ordersThrough: seenOn === null ? null : addDays(seenOn, -1),
     spend: spend.map((row) => spendDaySchema.parse(row)),
     orders: orders.map((row) => orderDaySchema.parse(row)),
   };
@@ -82,12 +104,14 @@ export async function alertFacts(db: Database, client: AlertClient, at: AlertMom
   const [daily, lowStock, broken, urgent] = await Promise.all([
     dailyFacts(db, client, at.today),
     db.execute(sql`
-      select channel, product_id, title, days_cover
+      select c.channel, c.product_id, c.title, c.days_cover,
+        (l.observed_at at time zone ${client.timeZone})::date::text as observed_on
       from ${cleanObject(client.id, "v_stock_cover")}(
         ${at.today}::date, ${LIMITS.alertStockWindowDays}::integer, ${client.timeZone}
-      )
-      where ads_running and days_cover is not null
-      order by days_cover, channel, product_id`),
+      ) c
+      join ${cleanObject(client.id, "listings")} l on l.channel = c.channel and l.product_id = c.product_id
+      where c.ads_running and c.days_cover is not null
+      order by c.days_cover, c.channel, c.product_id`),
     db
       .select({ id: connections.id, kind: connections.kind, error: connections.lastError })
       .from(connections)
@@ -102,11 +126,23 @@ export async function alertFacts(db: Database, client: AlertClient, at: AlertMom
           eq(actions.clientId, client.id),
           eq(actions.status, "to_review"),
           eq(actions.priority, "high"),
+          notExists(
+            db
+              .select({ id: alerts.id })
+              .from(alerts)
+              .where(
+                and(
+                  eq(alerts.clientId, client.id),
+                  eq(alerts.rule, "high_priority_action"),
+                  eq(alerts.subject, sql`${actions.id}::text`),
+                ),
+              ),
+          ),
           gte(actions.createdAt, new Date(at.now.getTime() - LIMITS.alertActionLookbackHours * HOUR_MS)),
         ),
       )
       .orderBy(desc(actions.createdAt))
-      .limit(LIMITS.actionsPerRun),
+      .limit(LIMITS.alertCandidates),
   ]);
   return {
     ...daily,
@@ -204,7 +240,7 @@ export async function raiseAlerts(db: Database, client: AlertClient, at: AlertMo
   }));
   return db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`alerts:${client.id}`}))`);
-    const fresh = await notRaisedYet(tx, drafts, { clientId: client.id, now: at.now });
+    const fresh = cappedPerRule(await notRaisedYet(tx, drafts, { clientId: client.id, now: at.now }));
     const message = alertMessage(client.name, fresh);
     if (message === null) return { raised: 0, queued: 0 };
     const [first] = await tx

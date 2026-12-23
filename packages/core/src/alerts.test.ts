@@ -20,6 +20,7 @@ const FACTS: AlertFacts = {
   today: TODAY,
   sellsOnline: true,
   adsThrough: "2026-11-30",
+  ordersThrough: "2026-11-30",
   spend: steadySpend,
   orders: steadyOrders,
   lowStock: [],
@@ -34,6 +35,8 @@ const ordersOn = (date: string, over: { orders: number; revenuePaise: number }) 
   steadyOrders.map((day) => (day.date === date ? { date, ...over } : day));
 const rules = (facts: Partial<AlertFacts>, settings = DEFAULTS) =>
   evaluateAlerts({ ...FACTS, ...facts }, settings).map((alert) => alert.rule);
+
+const LOW_DAY = { date: "2026-11-30", orders: 1, revenuePaise: 100_000 };
 
 describe("evaluateAlerts", () => {
   it("stays quiet on steady numbers", () => {
@@ -73,6 +76,16 @@ describe("evaluateAlerts", () => {
     expect(alert).toMatchObject({ rule: "cost_per_order_rise", title: "Ad cost per order up 43%" });
   });
 
+  it("does not judge a week or an average that the data does not cover", () => {
+    const oneDay = steadyOrders.filter((day) => day.date < "2026-11-24" || day.date === "2026-11-30");
+    const burst = oneDay.map((day) => (day.date === "2026-11-30" ? { ...day, orders: 12 } : day));
+    expect(rules({ orders: burst })).toEqual([]);
+    const nineDays = steadyOrders.slice(-10).map((day) => ({ ...day, orders: 30 }));
+    expect(rules({ orders: [...nineDays.slice(0, -1), LOW_DAY] })).toEqual([]);
+    const newAccount = spendOn("2026-11-30", 800_000).slice(-12);
+    expect(rules({ spend: newAccount })).toEqual([]);
+  });
+
   it("reports a revenue drop, and says the sync may have stopped when there are no orders", () => {
     const low = evaluateAlerts(
       { ...FACTS, orders: ordersOn("2026-11-30", { orders: 4, revenuePaise: 800_000 }) },
@@ -84,14 +97,26 @@ describe("evaluateAlerts", () => {
     expect(none[0]?.detail).toContain("or the Shopify sync may have");
   });
 
+  it("holds back order figures while Shopify is behind, but still says when a day has no orders", () => {
+    const stalled = steadyOrders.filter((day) => day.date <= "2026-11-27");
+    expect(rules({ orders: stalled, ordersThrough: "2026-11-26" })).toEqual(["revenue_drop"]);
+    const partDay = ordersOn("2026-11-30", { orders: 4, revenuePaise: 800_000 });
+    expect(rules({ orders: partDay, ordersThrough: "2026-11-29" })).toEqual([]);
+  });
+
+  it("ignores a stock count that is older than three days", () => {
+    const old = { channel: "amazon", productId: "1", title: "Bed cover", daysCover: 2, observedOn: "2026-11-20" };
+    expect(rules({ lowStock: [{ ...old, channel: "amazon" }] })).toEqual([]);
+  });
+
   it("never judges a lead generation client on orders", () => {
     expect(rules({ sellsOnline: false, orders: steadyOrders.slice(0, -1) })).toEqual([]);
   });
 
   it("reports low stock under the limit, broken connections and high priority Actions", () => {
     const lowStock: AlertFacts["lowStock"] = [
-      { channel: "amazon", productId: "1", title: "Bed cover", daysCover: 3.6 },
-      { channel: "amazon", productId: "2", title: "Blanket", daysCover: 7 },
+      { channel: "amazon", productId: "1", title: "Bed cover", daysCover: 3.6, observedOn: "2026-11-30" },
+      { channel: "amazon", productId: "2", title: "Blanket", daysCover: 7, observedOn: "2026-11-30" },
     ];
     const found = evaluateAlerts(
       {
@@ -151,6 +176,17 @@ describe("dailySummary", () => {
       "Actions: 12 to review, 5 high priority.",
       "Alerts: Ad spend up 60%.",
     ]);
+  });
+
+  it("names the last order day when none came in, and leaves out an average it cannot know", () => {
+    const quiet = dailySummary("Acme", { ...facts, orders: steadyOrders.slice(0, -3) });
+    expect(quiet.lines[0]).toMatch(
+      /^Shopify: no orders loaded for the day\. The last one is from .*27.*, 14-day average ₹/,
+    );
+    const partDay = dailySummary("Acme", { ...facts, ordersThrough: "2026-11-29" });
+    expect(partDay.lines[0]).toMatch(/from 10 orders loaded so far, 14-day/);
+    const young = dailySummary("Acme", { ...facts, orders: steadyOrders.slice(-3) });
+    expect(young.lines[0]).toBe("Shopify: ₹20,000 from 10 orders.");
   });
 
   it("says when ad data is behind and leaves out what a client does not have", () => {

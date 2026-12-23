@@ -1,4 +1,11 @@
-import { clippedText, LIMITS, teamMessageSchema, type AlertChannel, type TeamMessage } from "@citeladder/core";
+import {
+  clippedText,
+  LIMITS,
+  teamMessageSchema,
+  type AlertChannel,
+  type TeamMessage,
+  type TeamMessageState,
+} from "@citeladder/core";
 import { and, asc, eq, inArray, lt, sql } from "drizzle-orm";
 import type { Database } from "./connection.ts";
 import { alertRecipients, teamMessages } from "./alert-schema.ts";
@@ -90,17 +97,26 @@ function outcomeNote(outcome: SendOutcome): string | null {
 
 export async function recordSend(
   db: Database,
-  sent: { readonly claimed: ClaimedMessage; readonly outcome: SendOutcome; readonly now: Date },
-): Promise<void> {
+  sent: {
+    readonly clientId: string;
+    readonly claimed: ClaimedMessage;
+    readonly outcome: SendOutcome;
+    readonly now: Date;
+  },
+): Promise<TeamMessageState> {
   const { claimed, outcome } = sent;
   const again = outcome.kind === "retry" && claimed.attempts < LIMITS.teamMessageAttempts;
-  const failed = again ? ("queued" as const) : ("failed" as const);
+  const unsent = again ? "queued" : "failed";
+  const state = outcome.kind === "sent" ? "sent" : unsent;
   await db
     .update(teamMessages)
     .set({
-      state: outcome.kind === "sent" ? "sent" : failed,
+      state,
       error: outcomeNote(outcome),
       updatedAt: sent.now,
     })
-    .where(and(eq(teamMessages.id, claimed.id), eq(teamMessages.state, "sending")));
+    .where(
+      and(eq(teamMessages.clientId, sent.clientId), eq(teamMessages.id, claimed.id), eq(teamMessages.state, "sending")),
+    );
+  return state;
 }

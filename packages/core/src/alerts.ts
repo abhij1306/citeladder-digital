@@ -96,6 +96,7 @@ export type AlertFacts = {
   readonly today: string;
   readonly sellsOnline: boolean;
   readonly adsThrough: string | null;
+  readonly ordersThrough: string | null;
   readonly spend: readonly SpendDay[];
   readonly orders: readonly OrderDay[];
   readonly lowStock: readonly {
@@ -103,6 +104,7 @@ export type AlertFacts = {
     readonly productId: string;
     readonly title: string;
     readonly daysCover: number;
+    readonly observedOn: string;
   }[];
   readonly brokenConnections: readonly {
     readonly id: string;
@@ -149,6 +151,11 @@ function total(values: readonly number[]): number {
   return values.reduce((sum, value) => sum + value, 0);
 }
 
+function startsBy(rows: readonly { readonly date: string }[], window: Window): boolean {
+  const first = rows[0]?.date;
+  return first !== undefined && first <= addDays(window.through, 1 - window.days);
+}
+
 function percentChange(now: number, before: number): number {
   return Math.round((now / before - 1) * 100);
 }
@@ -163,7 +170,9 @@ function freshAdDay(facts: AlertFacts): string | null {
 function spendSpike(facts: AlertFacts, threshold: number): AlertDraft[] {
   const through = freshAdDay(facts);
   if (through === null) return [];
-  const before = inWindow(facts.spend, { days: 14, through: addDays(through, -1) });
+  const history = { days: 14, through: addDays(through, -1) };
+  const before = inWindow(facts.spend, history);
+  if (!startsBy(facts.spend, history)) return [];
   const latest = total(inWindow(facts.spend, { days: 1, through }).map((day) => day.spendPaise));
   const average = Math.round(total(before.map((day) => day.spendPaise)) / 14);
   if (before.length < LIMITS.alertSpendHistoryDays || average < LIMITS.alertMinDailySpendPaise) return [];
@@ -181,10 +190,15 @@ function spendSpike(facts: AlertFacts, threshold: number): AlertDraft[] {
 }
 
 function costPerOrderRise(facts: AlertFacts, threshold: number): AlertDraft[] {
-  const through = freshAdDay(facts);
-  if (through === null) return [];
+  const adDay = freshAdDay(facts);
+  if (adDay === null || facts.ordersThrough === null) return [];
+  const through = adDay < facts.ordersThrough ? adDay : facts.ordersThrough;
+  if (through < addDays(facts.today, -LIMITS.alertAdDataMaxAgeDays)) return [];
   const recent = { days: 7, through };
   const earlier = { days: 28, through: addDays(through, -7) };
+  if (!startsBy(facts.spend, earlier) || !startsBy(facts.orders, earlier)) return [];
+  if (inWindow(facts.spend, recent).length < recent.days) return [];
+  if (inWindow(facts.orders, recent).length < LIMITS.alertMinWeeklyOrderDays) return [];
   const spendDays = inWindow(facts.spend, earlier);
   const orders = (window: Window) => total(inWindow(facts.orders, window).map((day) => day.orders));
   const spend = (window: Window) => total(inWindow(facts.spend, window).map((day) => day.spendPaise));
@@ -206,9 +220,15 @@ function costPerOrderRise(facts: AlertFacts, threshold: number): AlertDraft[] {
   ];
 }
 
+function ordersReach(facts: Pick<AlertFacts, "ordersThrough">, day: string): boolean {
+  return facts.ordersThrough !== null && facts.ordersThrough >= day;
+}
+
 function revenueDrop(facts: AlertFacts, threshold: number): AlertDraft[] {
   const yesterday = addDays(facts.today, -1);
-  const before = inWindow(facts.orders, { days: 14, through: addDays(yesterday, -1) });
+  const history = { days: 14, through: addDays(yesterday, -1) };
+  const before = inWindow(facts.orders, history);
+  if (!startsBy(facts.orders, history)) return [];
   const latest = inWindow(facts.orders, { days: 1, through: yesterday })[0];
   if (total(before.map((day) => day.orders)) < LIMITS.alertMinDailyOrders * 14) return [];
   const average = Math.round(total(before.map((day) => day.revenuePaise)) / 14);
@@ -217,6 +237,7 @@ function revenueDrop(facts: AlertFacts, threshold: number): AlertDraft[] {
   const drop = -percentChange(revenue, average);
   if (drop < threshold) return [];
   const none = latest === undefined || latest.orders === 0;
+  if (!none && !ordersReach(facts, yesterday)) return [];
   return [
     {
       rule: "revenue_drop",
@@ -232,8 +253,7 @@ function revenueDrop(facts: AlertFacts, threshold: number): AlertDraft[] {
 
 function adsOnLowStock(facts: AlertFacts, threshold: number): AlertDraft[] {
   return facts.lowStock
-    .filter((row) => row.daysCover < threshold)
-    .slice(0, LIMITS.alertsPerRule)
+    .filter((row) => row.daysCover < threshold && row.observedOn >= addDays(facts.today, -LIMITS.alertStockMaxAgeDays))
     .map((row) => ({
       rule: "ads_on_low_stock",
       subject: `${row.channel}:${row.productId}`,
@@ -244,7 +264,7 @@ function adsOnLowStock(facts: AlertFacts, threshold: number): AlertDraft[] {
 }
 
 function brokenConnections(facts: AlertFacts): AlertDraft[] {
-  return facts.brokenConnections.slice(0, LIMITS.alertsPerRule).map((row) => ({
+  return facts.brokenConnections.map((row) => ({
     rule: "connection_down",
     subject: row.id,
     title: `${CONNECTION_NAMES[row.kind]} needs attention`,
@@ -254,7 +274,7 @@ function brokenConnections(facts: AlertFacts): AlertDraft[] {
 }
 
 function highPriorityActions(facts: AlertFacts): AlertDraft[] {
-  return facts.highPriorityActions.slice(0, LIMITS.alertsPerRule).map((row) => ({
+  return facts.highPriorityActions.map((row) => ({
     rule: "high_priority_action",
     subject: row.id,
     title: row.title,
@@ -290,6 +310,10 @@ export function evaluateAlerts(facts: AlertFacts, settings: AlertSettings): Aler
   ).flatMap((rule) => draftsFor(rule, facts, settings[rule].threshold ?? 0));
 }
 
+export function cappedPerRule(drafts: readonly AlertDraft[]): AlertDraft[] {
+  return ALERT_RULES.flatMap((rule) => drafts.filter((draft) => draft.rule === rule).slice(0, LIMITS.alertsPerRule));
+}
+
 export const TEAM_MESSAGE_KINDS = ["alert", "daily_summary", "test"] as const;
 export type TeamMessageKind = (typeof TEAM_MESSAGE_KINDS)[number];
 
@@ -312,30 +336,47 @@ export function alertMessage(clientName: string, alerts: readonly AlertDraft[]):
   };
 }
 
-export type SummaryFacts = Pick<AlertFacts, "today" | "sellsOnline" | "adsThrough" | "spend" | "orders"> & {
+export type SummaryFacts = Pick<
+  AlertFacts,
+  "today" | "sellsOnline" | "adsThrough" | "ordersThrough" | "spend" | "orders"
+> & {
   readonly toReview: number;
   readonly highPriority: number;
   readonly alertTitles: readonly string[];
 };
 
+type DayValue = { readonly date: string; readonly paise: number };
+
+function averageNote(rows: readonly DayValue[], yesterday: string): string {
+  const history = { days: 14, through: addDays(yesterday, -1) };
+  if (!startsBy(rows, history)) return "";
+  return `, 14-day average ${formatInr(Math.round(total(inWindow(rows, history).map((day) => day.paise)) / 14))}`;
+}
+
 function revenueLine(facts: SummaryFacts, yesterday: string): string[] {
-  if (!facts.sellsOnline || facts.orders.length === 0) return [];
-  const day = inWindow(facts.orders, { days: 1, through: yesterday })[0];
-  const before = inWindow(facts.orders, { days: 14, through: addDays(yesterday, -1) });
-  const average = Math.round(total(before.map((row) => row.revenuePaise)) / 14);
-  const orders = day?.orders ?? 0;
-  return [
-    `Shopify: ${formatInr(day?.revenuePaise ?? 0)} from ${orders === 1 ? "1 order" : `${orders} orders`}, 14-day average ${formatInr(average)}.`,
-  ];
+  const last = facts.orders.findLast((day) => day.date <= yesterday);
+  if (!facts.sellsOnline || last === undefined) return [];
+  const average = averageNote(
+    facts.orders.map((day) => ({ date: day.date, paise: day.revenuePaise })),
+    yesterday,
+  );
+  if (last.date < yesterday) {
+    return [`Shopify: no orders loaded for the day. The last one is from ${formatLocalDate(last.date)}${average}.`];
+  }
+  const orders = last.orders === 1 ? "1 order" : `${last.orders} orders`;
+  const soFar = ordersReach(facts, yesterday) ? "" : " loaded so far";
+  return [`Shopify: ${formatInr(last.revenuePaise)} from ${orders}${soFar}${average}.`];
 }
 
 function spendLine(facts: SummaryFacts, yesterday: string): string[] {
   if (facts.adsThrough === null) return [];
   if (facts.adsThrough < yesterday) return [`Ads: data reaches ${formatLocalDate(facts.adsThrough)}.`];
   const spent = total(inWindow(facts.spend, { days: 1, through: yesterday }).map((day) => day.spendPaise));
-  const before = inWindow(facts.spend, { days: 14, through: addDays(yesterday, -1) });
-  const average = Math.round(total(before.map((day) => day.spendPaise)) / 14);
-  return [`Ads: ${formatInr(spent)} spent on Meta and Google, 14-day average ${formatInr(average)}.`];
+  const average = averageNote(
+    facts.spend.map((day) => ({ date: day.date, paise: day.spendPaise })),
+    yesterday,
+  );
+  return [`Ads: ${formatInr(spent)} spent on Meta and Google${average}.`];
 }
 
 export function dailySummary(clientName: string, facts: SummaryFacts): TeamMessage {
