@@ -19,6 +19,7 @@ import {
   CONFIDENCES,
   CONNECTION_KINDS,
   CONNECTION_STATES,
+  CONVERSION_EVENTS,
   DEFAULT_BUSINESS_MODEL,
   DEFAULT_CURRENCY,
   DEFAULT_SKILL_DAILY_CAP_PAISE,
@@ -32,6 +33,8 @@ import {
   LIMITS,
   LOGO_TYPES,
   OPEN_ACTION_STATUSES,
+  PAGE_TEST_DECISIONS,
+  PAGE_TEST_DESIGNS,
   PLAN_STATUSES,
   PRIORITIES,
   PULL_STATES,
@@ -593,6 +596,9 @@ export const adDrafts = core.table(
     copyState: text("copy_state", { enum: AD_COPY_STATES }).notNull().default("none"),
     copyVariants: jsonb("copy_variants").$type<CopyVariants>(),
     copyError: text("copy_error"),
+    visualRequestId: uuid("visual_request_id"),
+    visualRequestedAt: timestamp("visual_requested_at", { withTimezone: true }),
+    visualError: text("visual_error"),
     createdBy: uuid("created_by")
       .notNull()
       .references(() => users.id),
@@ -621,6 +627,9 @@ export const adDrafts = core.table(
     check("ad_drafts_brief_object", sql.raw(`jsonb_typeof("brief") = 'object'`)),
     check("ad_drafts_copy_ready", sql.raw(`"copy_state" <> 'ready' or "copy_variants" is not null`)),
     check("ad_drafts_copy_error", sql.raw(`("copy_state" = 'failed') = ("copy_error" is not null)`)),
+    check("ad_drafts_visual_request", sql.raw(`("visual_request_id" is null) = ("visual_requested_at" is null)`)),
+    check("ad_drafts_visual_error", sql.raw(`"visual_error" is null or "visual_request_id" is null`)),
+    check("ad_drafts_visual_error_bytes", maxBytes(t.visualError, LIMITS.externalTextBytes)),
     check("ad_drafts_copy_error_bytes", maxBytes(t.copyError, LIMITS.externalTextBytes)),
   ],
 );
@@ -665,7 +674,7 @@ export const adAssets = core.table(
     check(
       "ad_assets_origin_fields",
       sql.raw(
-        `("origin" = 'upload' and "generator_kind" is null and "prompt" is null and "cost_paise" = 0) or ("origin" = 'generated' and "generator_kind" in ('mcp', 'api') and "model" is not null and "prompt" is not null and "cost_paise" >= 0)`,
+        `("origin" = 'upload' and "generator_kind" is null and "prompt" is null and "cost_paise" = 0) or ("origin" = 'generated' and "generator_kind" in ('mcp', 'api', 'runway') and "model" is not null and "prompt" is not null and "cost_paise" >= 0)`,
       ),
     ),
     check("ad_assets_accepted", sql.raw(`("accepted_by" is null) = ("accepted_at" is null)`)),
@@ -747,6 +756,7 @@ export const mediaGenerator = core.table(
     endpoint: text("endpoint"),
     tool: text("tool"),
     model: text("model"),
+    seconds: smallint("seconds"),
     secretRef: text("secret_ref"),
     monthlyCountCap: integer("monthly_count_cap").notNull().default(0),
     monthlyPaiseCap: bigint("monthly_paise_cap", { mode: "number" }).notNull().default(0),
@@ -760,7 +770,7 @@ export const mediaGenerator = core.table(
     check(
       "media_generator_connected",
       sql.raw(
-        `"kind" = 'none' or ("endpoint" is not null and "model" is not null and "secret_ref" is not null and ("kind" <> 'mcp' or "tool" is not null))`,
+        `"kind" = 'none' or ("endpoint" is not null and "model" is not null and "secret_ref" is not null and ("kind" <> 'mcp' or "tool" is not null) and ("kind" = 'runway') = ("seconds" is not null))`,
       ),
     ),
     check(
@@ -878,5 +888,60 @@ export const planItems = core.table(
         `(char_length("why") <= ${LIMITS.planTextChars}) is not false and (char_length("outcome") <= ${LIMITS.planTextChars}) is not false`,
       ),
     ),
+  ],
+);
+
+export const pageTests = core.table(
+  "page_tests",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    clientId: text("client_id")
+      .notNull()
+      .references(() => clients.id),
+    hypothesis: text("hypothesis").notNull(),
+    change: text("change").notNull(),
+    page: text("page").notNull(),
+    variantPage: text("variant_page"),
+    goal: text("goal", { enum: CONVERSION_EVENTS }).notNull(),
+    design: text("design", { enum: PAGE_TEST_DESIGNS }).notNull(),
+    startsOn: date("starts_on", { mode: "string" }).notNull(),
+    endsOn: date("ends_on", { mode: "string" }).notNull(),
+    liftPercent: integer("lift_percent").notNull(),
+    resultSource: text("result_source"),
+    controlSessions: integer("control_sessions"),
+    controlConversions: integer("control_conversions"),
+    variantSessions: integer("variant_sessions"),
+    variantConversions: integer("variant_conversions"),
+    decision: text("decision", { enum: PAGE_TEST_DECISIONS }),
+    decisionNote: text("decision_note"),
+    decidedBy: uuid("decided_by").references(() => users.id),
+    decidedAt: timestamp("decided_at", { withTimezone: true }),
+    cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+    createdBy: uuid("created_by")
+      .notNull()
+      .references(() => users.id),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    unique("page_tests_client_id").on(t.clientId, t.id),
+    index("page_tests_client_starts").on(t.clientId, t.startsOn.desc()),
+    check("page_tests_goal", oneOf(t.goal, CONVERSION_EVENTS)),
+    check("page_tests_design", oneOf(t.design, PAGE_TEST_DESIGNS)),
+    check("page_tests_decision", oneOf(t.decision, PAGE_TEST_DECISIONS)),
+    check("page_tests_dates", sql.raw(`"ends_on" >= "starts_on"`)),
+    check("page_tests_lift", sql.raw(`"lift_percent" between 1 and ${LIMITS.pageTestLiftPercent}`)),
+    check("page_tests_page_bytes", maxBytes(t.page, LIMITS.landingPathBytes)),
+    check(
+      "page_tests_variant_page",
+      sql.raw(`("design" = 'two_pages') = ("variant_page" is not null) and "variant_page" is distinct from "page"`),
+    ),
+    check("page_tests_result_source", sql.raw(`("design" = 'entered') = ("result_source" is not null)`)),
+    check(
+      "page_tests_results",
+      sql.raw(
+        `num_nonnulls("control_sessions", "control_conversions", "variant_sessions", "variant_conversions") = 0 or ("design" = 'entered' and num_nonnulls("control_sessions", "control_conversions", "variant_sessions", "variant_conversions") = 4 and "control_conversions" between 0 and "control_sessions" and "variant_conversions" between 0 and "variant_sessions")`,
+      ),
+    ),
+    check("page_tests_decided", sql.raw(`num_nonnulls("decision", "decided_by", "decided_at") in (0, 3)`)),
   ],
 );

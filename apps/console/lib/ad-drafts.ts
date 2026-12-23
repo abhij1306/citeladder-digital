@@ -83,6 +83,7 @@ export const generateSchema = z
       .trim()
       .max(LIMITS.adPromptNoteChars)
       .transform((note) => (note === "" ? null : note)),
+    start_asset_id: z.uuid().nullable(),
   })
   .strict();
 
@@ -102,7 +103,13 @@ export function assetKind(contentType: AssetContentType): AdAssetKind {
 }
 
 export type GeneratorView =
-  { readonly kind: "off" } | { readonly kind: "on"; readonly usage: string; readonly disabled: string | null };
+  | { readonly kind: "off" }
+  | {
+      readonly kind: "on";
+      readonly usage: string;
+      readonly disabled: string | null;
+      readonly video: string | null;
+    };
 
 export function generatorView(config: MediaGeneratorConfig, usage: GenerationUsage): GeneratorView {
   if (config.kind === "none") return { kind: "off" };
@@ -113,6 +120,10 @@ export function generatorView(config: MediaGeneratorConfig, usage: GenerationUsa
     kind: "on",
     usage: `${counts} · ${money}`,
     disabled: allowance.kind === "capped" ? allowance.reason : null,
+    video:
+      config.kind === "runway"
+        ? `Makes one vertical ${config.seconds}-second video for ${formatInr(config.cost_per_generation_paise)}.`
+        : null,
   };
 }
 

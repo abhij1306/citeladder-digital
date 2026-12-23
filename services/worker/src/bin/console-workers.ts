@@ -5,7 +5,7 @@ import { createLogger, QUEUE_PREFIX } from "@citeladder/core";
 import { connect } from "@citeladder/db";
 import { directDepsFromEnv } from "@citeladder/ingest";
 import { z } from "zod";
-import { adJobDepsFromEnv, createAdWorker } from "../ads/worker.ts";
+import { adJobDepsFromEnv, createAdVisualWorker, createAdWorker } from "../ads/worker.ts";
 import { createEngineWriteWorker, engineWriteDepsFromEnv } from "../engine-writes/worker.ts";
 import { boxFromEnv, withStoredSecrets } from "../secret-env.ts";
 import { createE2eDirectWorkers } from "./e2e-direct-worker.ts";
@@ -26,6 +26,7 @@ const runtime = createRuntime({
   fakeScripts: () => undefined,
 });
 const now = () => new Date();
+const adJobDeps = adJobDepsFromEnv(connection.db, { env: withSecrets, logger, runtime });
 const workers = [
   ...createE2eDirectWorkers(settings, {
     db: connection.db,
@@ -36,7 +37,8 @@ const workers = [
       seededOnly: () => false,
     },
   }),
-  createAdWorker(settings, adJobDepsFromEnv(connection.db, { env: withSecrets, logger, runtime })),
+  createAdWorker(settings, adJobDeps),
+  createAdVisualWorker(settings, adJobDeps),
   createEngineWriteWorker(
     settings,
     engineWriteDepsFromEnv(connection.db, {

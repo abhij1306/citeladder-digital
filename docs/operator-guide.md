@@ -169,6 +169,18 @@ Platform and engine tokens are sealed in `core.secrets` with `APP_ENCRYPTION_KEY
 
    A value put this way is not overwritten by later `upgrade.sh` imports from `.env`. `upgrade.sh` and `install.sh` import every token name the worker stores (`META`, `GOOGLE_ADS`, `SHOPIFY`, `GA4`, `LISTMONK`, `CHATWOOT`, `N8N`, `TWENTY`, `POSTIZ`, `WHATSAPP` and `CITELADDER`). Also update or delete the old line in `.env` so the two do not disagree.
    The media generator credential (for Higgsfield, the sign-in token) is never kept in `.env`. Rotate it with `printf '%s' '<new token>' | sudo deploy/apps.sh exec worker node src/bin/media-generator.ts token`. The next generation uses it; no restart is needed. When the provider's sign-in expires, sign in again and pipe the new token the same way.
+   To turn on AI videos with Runway, create an API key at dev.runwayml.com, buy credits there, then open Admin, Service keys, AI videos and enter the key, the model, the length, what one video costs you and the limits for each client. It works from the next video, with no restart. Turn off in the same place removes the key. Runway charged US$0.01 a credit on 2026-12-23, plus tax:
+
+   | Model | Seconds allowed | Credits a second at 720 × 1280 |
+   | --- | --- | --- |
+   | `gemini_omni_flash_1.2` | 3 to 15 | 7, plus 1 for a starting picture |
+   | `gen4.5` | 2 to 10 | 12 |
+   | `kling3.0_standard` | 3 to 15 | 13, with sound |
+   | `seedance2_mini` | 4 to 15 | 15 |
+   | `veo3.1_fast` | 4, 6 or 8 | 15, with sound |
+   | `seedance2_fast` | 4 to 15 | 24 |
+
+   Check the current prices at docs.dev.runwayml.com/guides/pricing before you set the cost and limits.
 3. For an account connected in the Console, use Manage → Replace credentials. For tokens Airbyte uses (Shopify, Google, Meta), update `values.json` and re-run `airbyte:connect` for that source. The re-run updates the existing source.
 4. Engine credentials (Chatwoot WhatsApp token, n8n credentials, Postiz channels) are rotated in the engine's own UI.
 5. Revoke the old token. Check the next run of the worker job that uses it in the logs.
