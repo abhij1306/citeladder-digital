@@ -31,13 +31,14 @@ import { seedDemoCompetitors } from "../demo/competitors.ts";
 import { seedDemoMarketplaces } from "../demo/marketplaces.ts";
 import { MISSING_CLIENT, runJob, type JobDeps, type JobName, type WriterSources } from "../jobs.ts";
 import { NO_PROBE } from "../writers/connections.ts";
+import { ga4ConnectFromEnv } from "../writers/sources.ts";
 
 const DEMO_ONLY_SECRET = "demo-fixture-contact-key-secret";
 const DEMO_CONNECTIONS = [
   { kind: "shopify", externalRef: "demo-home-textiles.myshopify.com", method: "airbyte", scopes: ["read"] },
   { kind: "google_ads", externalRef: "123-456-7890", method: "airbyte+mcp", scopes: ["read", "assets"] },
   { kind: "meta_ads", externalRef: "act_1234567890", method: "airbyte+mcp", scopes: ["read", "manage"] },
-  { kind: "ga4", externalRef: "properties/123456789", method: "mcp", scopes: ["read"] },
+  { kind: "ga4", externalRef: "properties/300000001", method: "mcp", scopes: ["read"] },
   { kind: "citeladder", externalRef: "demo_home_textiles", method: "mcp", scopes: ["read"] },
   { kind: "whatsapp", externalRef: "demo-waba", method: "engine", scopes: ["send_templates"] },
   { kind: "listmonk", externalRef: "client:demo_home_textiles", method: "engine", scopes: ["send"] },
@@ -48,12 +49,13 @@ const LOAD_JOBS: readonly JobName[] = [
   "ingest_ads",
   "pull_engines",
   "pull_citeladder",
+  "pull_ga4",
   "refresh",
   "update_segments",
   "attribute_flows",
 ];
 const CHECK_JOBS: readonly JobName[] = ["match_orders"];
-const DEMO_CLOCK_JOBS: ReadonlySet<JobName> = new Set(["attribute_flows"]);
+const DEMO_CLOCK_JOBS: ReadonlySet<JobName> = new Set(["attribute_flows", "pull_ga4"]);
 const HOST = "127.0.0.1";
 const AGENT_RUN_LIMIT_MS = 10 * 60_000;
 
@@ -137,6 +139,18 @@ type SeedOptions = { readonly now: () => Date; readonly targets: ExecutionTarget
 
 const INLINE_FOLLOW_UPS: ReadonlySet<JobName> = new Set(["agent_run", "execute_action", "measure_action"]);
 
+function demoGa4Settings(mocksOrigin: string) {
+  const suffix = DEMO_CLIENT_SLUG.toUpperCase();
+  return {
+    GA4_API_BASE: `${mocksOrigin}/ga4/v1beta`,
+    GOOGLE_OAUTH_TOKEN_URL: `${mocksOrigin}/google/oauth2/token`,
+    GA4_CLIENT_ID: "demo-mock",
+    GA4_CLIENT_SECRET: "demo-mock",
+    [`GA4_PROPERTY_ID_${suffix}`]: "300000001",
+    [`GA4_REFRESH_TOKEN_${suffix}`]: "demo-mock",
+  };
+}
+
 function demoWriters(mocksOrigin: string): WriterSources {
   const http = citeladderHttpFromEnv(
     { CITELADDER_API_BASE: `${mocksOrigin}/citeladder`, CITELADDER_API_TOKEN: "demo-mock-token" },
@@ -147,6 +161,7 @@ function demoWriters(mocksOrigin: string): WriterSources {
     citeladder: http === null ? null : ({ projectId, week }) => visibilityRun({ http, projectId }, week),
     competitorPulls: [],
     amazonSp: () => null,
+    ga4: ga4ConnectFromEnv(demoGa4Settings(mocksOrigin), { fetch, logger, now: () => DEMO_DATA_END }),
   };
 }
 

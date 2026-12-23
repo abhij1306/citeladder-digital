@@ -4,7 +4,7 @@ import { DEFAULT_MCP_PORT, RUN_TOKEN_SECRET_MIN_BYTES } from "@citeladder/mcp-ho
 import { serve } from "@hono/node-server";
 import { z } from "zod";
 import { createGatewayFetch } from "./gateway.ts";
-import { googleTokens } from "./google-oauth.ts";
+import { googleTokens } from "@citeladder/adapters/google-oauth";
 import { createRateLimiter } from "./host.ts";
 import { cachedSettings, storedSecretsLoader } from "./settings.ts";
 

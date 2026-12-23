@@ -165,6 +165,7 @@ test("every sidebar link opens its built screen and an unknown address is not fo
     `/c/${demo.id}/campaigns`,
     `/c/${demo.id}/flows`,
     `/c/${demo.id}/contacts`,
+    `/c/${demo.id}/conversion`,
     `/c/${demo.id}/settings`,
     "/admin",
   ]);

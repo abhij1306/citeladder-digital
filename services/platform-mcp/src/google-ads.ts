@@ -1,7 +1,7 @@
 import { blankToNull, engineHttp, parseBaseUrl, requestJson, type EngineHttp } from "@citeladder/adapters/kit";
 import { cappedRows, LIMITS, toolRatio, type ToolWindow, clientEnvName } from "@citeladder/core";
 import { z } from "zod";
-import { DEFAULT_GOOGLE_TOKEN_URL } from "./google-oauth.ts";
+import { DEFAULT_GOOGLE_TOKEN_URL } from "@citeladder/adapters/google-oauth";
 import {
   byKey,
   definePlatform,

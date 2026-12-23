@@ -26,8 +26,9 @@ What is open as of 2026-12-05, with what would close it. Choices that need the o
 Flow attribution matches by offer code or UTM within 7 days of a send day, not per-recipient send logs (n8n reports step counts only); a changed `offer_code` credits older orders only through a UTM. Rules on CRM-only fields stay engine-owned. `pull_competitor_ads` reads at most 100 competitors per client (page ids first).
 
 - **Segment AI notes:** none. Contacts shows "not measured".
-- **Connection checks** for GA4 and WhatsApp use warehouse freshness; nothing writes `ai_referrals_daily` yet, so a GA4 connection shows Needs attention until a GA4 reader exists. Shopify and Google Ads also use freshness, so a store with no orders for 3 days shows Needs attention.
+- **Connection checks** for GA4 and WhatsApp use warehouse freshness. Nothing writes `ai_referrals_daily` yet. Shopify and Google Ads also use freshness, so a store with no orders for 3 days shows Needs attention.
 - **Price mismatches:** "not measured" until the `audit_feed` job writes `feed_issues` for a real feed.
+- **Conversion funnel:** `pull_ga4` has read only the mock GA4 API. Whether GA4 accepts sessions by landing page, device and event name in one report has to be confirmed on a real property. Steps count visits where the event happened at least once, in any order. GA4 misses visits with ad blockers or without consent, so the screen shows the counted Shopify orders next to the GA4 purchases. Days follow the GA4 property's time zone.
 - **Competitor ads:** API pulls store no asset files (the Ad Library returns snapshot links, not media). Tagging re-runs on ads with empty tags. The screen's as-of date and the worker's as-of date are not aligned. `creatives.first_seen` is not filled.
 - The Airbyte path (`INGEST_MODE=airbyte`) was tested against recorded API shapes only. Watch the first real sync of each client in the worker logs.
 

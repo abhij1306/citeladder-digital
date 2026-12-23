@@ -23,4 +23,5 @@ export const {
   marketplaceFees,
   reportImports,
   searchTermDaily,
+  landingPageEventsDaily,
 } = cleanTables(CLEAN_TEMPLATE_SCHEMA);

@@ -35,7 +35,7 @@
 
 ## Shell
 
-- Left sidebar (232 px, an owner ruling that overrides the 248 px `sidebar-width` token, collapses to icon rail under 1280 px): client switcher (top), Home, Actions (count), **Insights**: Revenue truth, Products, Creatives, Skills, Competitor ads, AI visibility (deep link to CiteLadder); **Run**: Campaigns, Flows, Contacts and segments; **Settings**: Connections and agents.
+- Left sidebar (232 px, an owner ruling that overrides the 248 px `sidebar-width` token, collapses to icon rail under 1280 px): client switcher (top), Home, Actions (count), **Insights**: Revenue truth, Products, Creatives, Skills, Competitor ads, AI visibility (deep link to CiteLadder); **Run**: Campaigns, Flows, Contacts and segments, Conversion; **Settings**: Connections and agents.
 - Top bar 56 px: breadcrumbs, page title (20/28 regular display face), period selector where relevant, page actions identical on every tab of a page.
 - Client switcher scopes every page and API call (`/c/[client]/...`). Last client remembered per user.
 
@@ -56,6 +56,7 @@ This table fixes each screen's content (facts, columns, labels); demo numbers ar
 | `/c/[client]/campaigns` | Tabs by channel with counts; week calendar; campaigns table; actions: schedule, pause, send test (adapters); "Open in Listmonk/Postiz" deep links | campaigns, messaging_daily, social_posts |
 | `/c/[client]/flows/[id]` | Steps with counts; results by step; step settings (wait times, offer values editable); on/off; "Open in n8n" | flow_steps_daily + n8n adapter |
 | `/c/[client]/contacts` | KPIs; segments table with AI notes; contacts table (hashed IDs shown as "Customer 10482"; plain details fetched on demand from Twenty for admins only) | contacts, segments |
+| `/c/[client]/conversion` | KPIs (visits, conversion rate, mobile and desktop rate); steps from visit to order, or to enquiry for a lead generation client, with the biggest loss marked and mobile next to desktop; landing pages with their rate against the other pages; a gap is named only when it is larger than chance | `landing_page_events_daily`, orders |
 | `/c/[client]/skills` | Skill cards (title, description, last run, Run with an inputs dialog), daily cap reason when Run is disabled, run history (Skill, Inputs, Run by, Started, Status, Cost) | skills, skill_runs |
 | `/c/[client]/skills/runs/[run]` | Reading page: status, inputs, answer, cost, run time, findings, evidence, Actions raised, caveats; queued/running live line, failed and budget-stopped notice with Retry; Export (copy Markdown, download Markdown, save as PDF through print) | skill_runs, actions |
 | `/c/[client]/settings` | Data connections with state; agents table (schedule, last run, Actions 30 d, accepted, on/off); add connection wizard | connections, checks, agent_runs |

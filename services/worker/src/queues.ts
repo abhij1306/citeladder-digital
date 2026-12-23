@@ -32,6 +32,7 @@ const QUEUE_OF: Readonly<Record<JobName, QueueName>> = {
   execute_action: "actions",
   measure_action: "actions",
   ingest_amazon_sp: "ingest",
+  pull_ga4: "ingest",
 };
 
 const CONCURRENCY: Readonly<Record<QueueName, number>> = {

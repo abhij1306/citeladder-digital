@@ -52,6 +52,7 @@ import { attributeFlows } from "./writers/flow-attribution.ts";
 import { updateSegmentMembership } from "./writers/segments.ts";
 import { pullVisibility, type VisibilityReader } from "./writers/visibility.ts";
 import { ingestAmazonSp, type AmazonSpConnect } from "./writers/amazon-sp.ts";
+import { pullLandingPages, type Ga4Connect } from "./writers/landing-pages.ts";
 
 export const JOB_NAMES = [
   "ingest_shopify",
@@ -72,6 +73,7 @@ export const JOB_NAMES = [
   "execute_action",
   "measure_action",
   "ingest_amazon_sp",
+  "pull_ga4",
 ] as const;
 export type JobName = (typeof JOB_NAMES)[number];
 
@@ -109,6 +111,7 @@ export type WriterSources = {
   readonly citeladder: VisibilityReader | null;
   readonly competitorPulls: readonly PullSource[];
   readonly amazonSp: AmazonSpConnect;
+  readonly ga4: Ga4Connect;
 };
 
 export type JobDeps = {
@@ -381,6 +384,8 @@ async function dispatch(deps: JobDeps, run: ClientRun): Promise<JobCounts> {
       return measureAction(deps, actionJobPayloadSchema.parse(run.payload));
     case "ingest_amazon_sp":
       return ingestAmazon(deps, run);
+    case "pull_ga4":
+      return pullLandingPages({ db: deps.db, ga4: deps.writers.ga4, now: deps.now }, run.clientId);
     default: {
       const unreachable: never = run.name;
       return unreachable;

@@ -156,6 +156,12 @@ export const LIMITS = {
   amazonAdsReportPollMs: 5_000,
   amazonAdsReportBytes: 52_428_800,
   writeBatchRows: 1_000,
+  landingPathBytes: 512,
+  landingPagesShown: 25,
+  ga4PageRows: 10_000,
+  ga4PullRows: 200_000,
+  ga4LookbackDays: 4,
+  ga4BackfillDays: 90,
   errorChars: 500,
   failedJobsKept: 1_000,
 } as const;

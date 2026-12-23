@@ -5,6 +5,8 @@ import {
   COST_SOURCES,
   CONTACT_KEY_PATTERN,
   DEFAULT_CURRENCY,
+  LANDING_DEVICES,
+  LANDING_EVENTS,
   LANDING_SOURCES,
   LIMITS,
   LISTING_STATUSES,
@@ -603,6 +605,25 @@ export function cleanTables(schemaName: string) {
     ],
   );
 
+  const landingPageEventsDaily = clean.table(
+    "landing_page_events_daily",
+    {
+      date: day("date").notNull(),
+      landingPage: text("landing_page").notNull(),
+      device: text("device", { enum: LANDING_DEVICES }).notNull(),
+      event: text("event", { enum: LANDING_EVENTS }).notNull(),
+      sessions: bigint("sessions", { mode: "number" }).notNull(),
+    },
+    (t) => [
+      primaryKey({ name: "landing_page_events_daily_pk", columns: [t.date, t.landingPage, t.device, t.event] }),
+      check("landing_page_events_daily_device", oneOf(t.device, LANDING_DEVICES)),
+      check("landing_page_events_daily_event", oneOf(t.event, LANDING_EVENTS)),
+      check("landing_page_events_daily_page_bytes", maxBytes(t.landingPage, LIMITS.landingPathBytes)),
+      check("landing_page_events_daily_sessions", nonNegative(t.sessions)),
+      index("landing_page_events_daily_page").on(t.landingPage, t.date),
+    ],
+  );
+
   return {
     orders,
     orderLines,
@@ -626,6 +647,7 @@ export function cleanTables(schemaName: string) {
     marketplaceFees,
     reportImports,
     searchTermDaily,
+    landingPageEventsDaily,
   };
 }
 
