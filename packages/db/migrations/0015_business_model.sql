@@ -1,0 +1,2 @@
+ALTER TABLE "core"."clients" ADD COLUMN "business_model" text DEFAULT 'ecommerce' NOT NULL;--> statement-breakpoint
+ALTER TABLE "core"."clients" ADD CONSTRAINT "clients_business_model" CHECK ("business_model" in ('ecommerce', 'lead_gen'));

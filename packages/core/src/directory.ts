@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { USER_ROLES, clientSlugSchema } from "./domain.ts";
+import { BUSINESS_MODELS, DEFAULT_BUSINESS_MODEL, USER_ROLES, clientSlugSchema } from "./domain.ts";
 import { LIMITS } from "./limits.ts";
 import { DEFAULT_TIMEZONE, timeZoneSchema } from "./time.ts";
 
@@ -7,6 +7,7 @@ export const newClientSchema = z.object({
   slug: clientSlugSchema,
   name: z.string().trim().min(1).max(LIMITS.clientNameChars),
   timezone: timeZoneSchema.default(DEFAULT_TIMEZONE),
+  businessModel: z.enum(BUSINESS_MODELS).default(DEFAULT_BUSINESS_MODEL),
 });
 export type NewClient = z.input<typeof newClientSchema>;
 
