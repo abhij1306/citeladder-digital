@@ -67,7 +67,7 @@ async function textsOf(
       return COPY_FIELDS.flatMap((field) => copy[field].map((item) => item.text));
     }
     case "ad_prompt":
-      return [await writer.writePrompt({ ...input, note: scenario.note })];
+      return [await writer.writePrompt({ ...input, note: scenario.note, medium: "image" })];
     case "creator_script":
       return scriptLines(await writer.writeScript(input));
     default: {

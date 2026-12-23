@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import {
   adBriefSchema,
   generateAllowance,
@@ -13,6 +14,7 @@ import {
   type AdPlacement,
   type CopyVariants,
   type GenerationUsage,
+  type ConnectedGenerator,
   type MediaGeneratorConfig,
   type PreScore,
 } from "@citeladder/core";
@@ -75,9 +77,13 @@ export type AdDraftDetail = {
   readonly copyState: AdCopyState;
   readonly copy: CopyVariants | null;
   readonly copyError: string | null;
+  readonly visual: VisualState;
   readonly assets: readonly AdAssetRow[];
   readonly items: readonly AdItemRow[];
 };
+
+export type VisualState =
+  { readonly kind: "idle" } | { readonly kind: "making" } | { readonly kind: "failed"; readonly reason: string };
 
 export type AdDraftSummary = {
   readonly id: string;
@@ -150,6 +156,15 @@ function assetRow(row: typeof adAssets.$inferSelect): AdAssetRow {
   };
 }
 
+const LOST_VISUAL = "The last visual did not arrive in time. Check your generator account before you try again.";
+
+function visualState(draft: typeof adDrafts.$inferSelect): VisualState {
+  if (draft.visualError !== null) return { kind: "failed", reason: draft.visualError };
+  if (draft.visualRequestedAt === null) return { kind: "idle" };
+  const age = Date.now() - draft.visualRequestedAt.getTime();
+  return age < LIMITS.adVisualStaleSeconds * 1_000 ? { kind: "making" } : { kind: "failed", reason: LOST_VISUAL };
+}
+
 export async function adDraftById(db: Database, scope: DraftScope): Promise<AdDraftDetail | null> {
   const [draft] = await db
     .select()
@@ -184,6 +199,7 @@ export async function adDraftById(db: Database, scope: DraftScope): Promise<AdDr
     copyState: draft.copyState,
     copy: draft.copyVariants === null ? null : copyVariantsSchema.parse(draft.copyVariants),
     copyError: draft.copyError,
+    visual: visualState(draft),
     assets: assets.map(assetRow),
     items: items.map((item) => ({
       id: item.id,
@@ -245,6 +261,46 @@ export async function failCopy(db: Database, input: DraftScope & { readonly reas
     .where(and(ownDraft(input), eq(adDrafts.copyState, "writing")));
 }
 
+export async function startVisual(db: Database, scope: DraftScope): Promise<string | null> {
+  const requestId = randomUUID();
+  const rows = await db
+    .update(adDrafts)
+    .set({ visualRequestId: requestId, visualRequestedAt: sql`now()`, visualError: null })
+    .where(
+      and(
+        ownDraft(scope),
+        eq(adDrafts.status, "draft"),
+        sql`(${adDrafts.visualRequestedAt} is null or ${adDrafts.visualRequestedAt} < now() - make_interval(secs => ${LIMITS.adVisualStaleSeconds}))`,
+      ),
+    )
+    .returning({ id: adDrafts.id });
+  return rows.length === 0 ? null : requestId;
+}
+
+export type VisualRequest = DraftScope & { readonly requestId: string };
+
+const ownVisual = (request: VisualRequest) => and(ownDraft(request), eq(adDrafts.visualRequestId, request.requestId));
+
+export async function claimVisual(db: Database, request: VisualRequest): Promise<boolean> {
+  const rows = await db
+    .update(adDrafts)
+    .set({ visualRequestedAt: sql`now()` })
+    .where(ownVisual(request))
+    .returning({ id: adDrafts.id });
+  return rows.length > 0;
+}
+
+export async function endVisual(db: Database, input: VisualRequest & { readonly error: string | null }): Promise<void> {
+  await db
+    .update(adDrafts)
+    .set({
+      visualRequestId: null,
+      visualRequestedAt: null,
+      visualError: input.error?.slice(0, LIMITS.externalTextBytes / 4) ?? null,
+    })
+    .where(ownVisual(input));
+}
+
 export type NewAdAsset =
   | {
       readonly origin: "upload";
@@ -259,7 +315,7 @@ export type NewAdAsset =
       readonly id: string;
       readonly kind: AdAssetKind;
       readonly storageRef: string;
-      readonly generatorKind: "mcp" | "api";
+      readonly generatorKind: ConnectedGenerator["kind"];
       readonly model: string;
       readonly prompt: string;
       readonly costPaise: number;
@@ -585,13 +641,14 @@ export function removeAdItem(
 
 const OFF: MediaGeneratorConfig = { kind: "none" };
 
-export async function mediaGeneratorConfig(db: Database): Promise<MediaGeneratorConfig> {
+export async function mediaGeneratorConfig(db: Pick<Database, "select">): Promise<MediaGeneratorConfig> {
   const [row] = await db.select().from(mediaGenerator).where(eq(mediaGenerator.id, 1));
   if (row?.enabled !== true) return OFF;
   const parsed = mediaGeneratorSchema.safeParse({
     kind: row.kind,
     endpoint: row.endpoint,
     ...(row.kind === "mcp" ? { tool: row.tool } : {}),
+    ...(row.kind === "runway" ? { seconds: row.seconds } : {}),
     model: row.model,
     secret_ref: row.secretRef,
     monthly_count_cap: row.monthlyCountCap,
@@ -601,7 +658,11 @@ export async function mediaGeneratorConfig(db: Database): Promise<MediaGenerator
   return parsed.success && row.kind !== "none" ? parsed.data : OFF;
 }
 
-export async function setMediaGenerator(db: Database, input: MediaGeneratorConfig): Promise<void> {
+export async function lockMediaGenerator(db: Pick<Database, "select">): Promise<void> {
+  await db.select({ id: mediaGenerator.id }).from(mediaGenerator).where(eq(mediaGenerator.id, 1)).for("update");
+}
+
+export async function setMediaGenerator(db: Pick<Database, "insert">, input: MediaGeneratorConfig): Promise<void> {
   const config = mediaGeneratorSchema.parse(input);
   const values =
     config.kind === "none"
@@ -610,6 +671,7 @@ export async function setMediaGenerator(db: Database, input: MediaGeneratorConfi
           endpoint: null,
           tool: null,
           model: null,
+          seconds: null,
           secretRef: null,
           monthlyCountCap: 0,
           monthlyPaiseCap: 0,
@@ -621,6 +683,7 @@ export async function setMediaGenerator(db: Database, input: MediaGeneratorConfi
           endpoint: config.endpoint,
           tool: config.kind === "mcp" ? config.tool : null,
           model: config.model,
+          seconds: config.kind === "runway" ? config.seconds : null,
           secretRef: config.secret_ref,
           monthlyCountCap: config.monthly_count_cap,
           monthlyPaiseCap: config.monthly_paise_cap,

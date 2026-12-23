@@ -2,11 +2,12 @@ import { z } from "zod";
 import { csvText } from "./csv.ts";
 import { clientSlugSchema } from "./domain.ts";
 import { LIMITS } from "./limits.ts";
+import { RUNWAY_ENDPOINT, RUNWAY_MODEL_NAMES, RUNWAY_SECONDS, runwaySecondsText } from "./runway.ts";
 
 export const AD_DRAFT_STATUSES = ["draft", "in_review", "launched", "declined"] as const;
 export const AD_ASSET_KINDS = ["image", "video"] as const;
 export const AD_ASSET_ORIGINS = ["upload", "generated"] as const;
-export const MEDIA_GENERATOR_KINDS = ["none", "mcp", "api"] as const;
+export const MEDIA_GENERATOR_KINDS = ["none", "mcp", "api", "runway"] as const;
 export const AD_PLACEMENTS = ["automatic", "feeds", "stories_reels"] as const;
 export const AD_COPY_STATES = ["none", "writing", "ready", "failed"] as const;
 export const AD_ITEM_STATUSES = ["paused", "active"] as const;
@@ -85,6 +86,11 @@ const endpoint = z.url({ protocol: /^https?$/ }).refine((url) => {
 const secretRef = z.string().regex(/^MEDIA_GENERATOR_(?:[A-Z0-9]+_)*(?:TOKEN|API_KEY)$/);
 const model = z.string().trim().min(1).max(LIMITS.actionRefChars);
 
+function secondsText(input: unknown): string {
+  const parsed = z.object({ model: z.enum(RUNWAY_MODEL_NAMES) }).safeParse(input);
+  return parsed.success ? runwaySecondsText(parsed.data.model) : "another number of";
+}
+
 export const mediaGeneratorSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("none") }).strict(),
   z
@@ -98,6 +104,20 @@ export const mediaGeneratorSchema = z.discriminatedUnion("kind", [
     })
     .strict(),
   z.object({ kind: z.literal("api"), endpoint, model, secret_ref: secretRef, ...caps }).strict(),
+  z
+    .object({
+      kind: z.literal("runway"),
+      endpoint: endpoint.default(RUNWAY_ENDPOINT),
+      model: z.enum(RUNWAY_MODEL_NAMES),
+      seconds: z.number().int(),
+      secret_ref: secretRef,
+      ...caps,
+    })
+    .strict()
+    .refine((config) => RUNWAY_SECONDS[config.model].includes(config.seconds), {
+      path: ["seconds"],
+      error: ({ input }) => `this model makes videos of ${secondsText(input)} seconds`,
+    }),
 ]);
 export type MediaGeneratorConfig = z.infer<typeof mediaGeneratorSchema>;
 export type ConnectedGenerator = Exclude<MediaGeneratorConfig, { kind: "none" }>;
@@ -119,7 +139,8 @@ export function generateAllowance(config: MediaGeneratorConfig, usage: Generatio
     config.cost_per_generation_paise === 0
       ? LIMITS.adGeneratorCandidates
       : Math.floor((config.monthly_paise_cap - usage.paise) / config.cost_per_generation_paise);
-  const candidates = Math.min(LIMITS.adGeneratorCandidates, byCount, byMoney);
+  const perRun = config.kind === "runway" ? 1 : LIMITS.adGeneratorCandidates;
+  const candidates = Math.min(perRun, byCount, byMoney);
   if (candidates > 0) return { kind: "allowed", candidates };
   return {
     kind: "capped",
@@ -259,6 +280,7 @@ export function rsaCsv(input: {
 }
 
 export const AD_QUEUE = "ads";
+export const AD_VISUAL_QUEUE = "ad_visuals";
 export const AD_COPY_JOB = "ad_copy";
 export const AD_GENERATE_JOB = "ad_generate";
 export const AD_SETS_JOB = "ad_sets_check";
@@ -269,7 +291,9 @@ export const adGeneratePayloadSchema = z
     clientId: clientSlugSchema,
     draftId: z.uuid(),
     userId: z.uuid(),
+    requestId: z.uuid().optional(),
     note: z.string().trim().min(1).max(LIMITS.adPromptNoteChars).nullable(),
+    startAssetId: z.uuid().nullable().default(null),
   })
   .strict();
 export type AdCopyPayload = z.infer<typeof adCopyPayloadSchema>;

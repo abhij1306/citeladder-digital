@@ -596,6 +596,9 @@ export const adDrafts = core.table(
     copyState: text("copy_state", { enum: AD_COPY_STATES }).notNull().default("none"),
     copyVariants: jsonb("copy_variants").$type<CopyVariants>(),
     copyError: text("copy_error"),
+    visualRequestId: uuid("visual_request_id"),
+    visualRequestedAt: timestamp("visual_requested_at", { withTimezone: true }),
+    visualError: text("visual_error"),
     createdBy: uuid("created_by")
       .notNull()
       .references(() => users.id),
@@ -624,6 +627,9 @@ export const adDrafts = core.table(
     check("ad_drafts_brief_object", sql.raw(`jsonb_typeof("brief") = 'object'`)),
     check("ad_drafts_copy_ready", sql.raw(`"copy_state" <> 'ready' or "copy_variants" is not null`)),
     check("ad_drafts_copy_error", sql.raw(`("copy_state" = 'failed') = ("copy_error" is not null)`)),
+    check("ad_drafts_visual_request", sql.raw(`("visual_request_id" is null) = ("visual_requested_at" is null)`)),
+    check("ad_drafts_visual_error", sql.raw(`"visual_error" is null or "visual_request_id" is null`)),
+    check("ad_drafts_visual_error_bytes", maxBytes(t.visualError, LIMITS.externalTextBytes)),
     check("ad_drafts_copy_error_bytes", maxBytes(t.copyError, LIMITS.externalTextBytes)),
   ],
 );
@@ -668,7 +674,7 @@ export const adAssets = core.table(
     check(
       "ad_assets_origin_fields",
       sql.raw(
-        `("origin" = 'upload' and "generator_kind" is null and "prompt" is null and "cost_paise" = 0) or ("origin" = 'generated' and "generator_kind" in ('mcp', 'api') and "model" is not null and "prompt" is not null and "cost_paise" >= 0)`,
+        `("origin" = 'upload' and "generator_kind" is null and "prompt" is null and "cost_paise" = 0) or ("origin" = 'generated' and "generator_kind" in ('mcp', 'api', 'runway') and "model" is not null and "prompt" is not null and "cost_paise" >= 0)`,
       ),
     ),
     check("ad_assets_accepted", sql.raw(`("accepted_by" is null) = ("accepted_at" is null)`)),
@@ -750,6 +756,7 @@ export const mediaGenerator = core.table(
     endpoint: text("endpoint"),
     tool: text("tool"),
     model: text("model"),
+    seconds: smallint("seconds"),
     secretRef: text("secret_ref"),
     monthlyCountCap: integer("monthly_count_cap").notNull().default(0),
     monthlyPaiseCap: bigint("monthly_paise_cap", { mode: "number" }).notNull().default(0),
@@ -763,7 +770,7 @@ export const mediaGenerator = core.table(
     check(
       "media_generator_connected",
       sql.raw(
-        `"kind" = 'none' or ("endpoint" is not null and "model" is not null and "secret_ref" is not null and ("kind" <> 'mcp' or "tool" is not null))`,
+        `"kind" = 'none' or ("endpoint" is not null and "model" is not null and "secret_ref" is not null and ("kind" <> 'mcp' or "tool" is not null) and ("kind" = 'runway') = ("seconds" is not null))`,
       ),
     ),
     check(

@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -11,9 +12,11 @@ import {
   adDraftById,
   createAdDraft,
   generationUsage,
+  insertAdAssets,
   schema,
   setCopyWriting,
   setMediaGenerator,
+  startVisual,
   upsertCompetitors,
   type Actor,
 } from "@citeladder/db";
@@ -45,6 +48,15 @@ const MCP: ConnectedGenerator = {
   tool: "generate_image",
   model: "mock-mcp-image",
   secret_ref: "MEDIA_GENERATOR_TOKEN",
+  ...caps,
+  monthly_count_cap: 10,
+};
+const RUNWAY: ConnectedGenerator = {
+  kind: "runway",
+  endpoint: "https://mocks.test/media/runway",
+  model: "gen4.5",
+  seconds: 5,
+  secret_ref: "MEDIA_GENERATOR_API_KEY",
   ...caps,
   monthly_count_cap: 10,
 };
@@ -112,6 +124,7 @@ describe.skipIf(adminUrl === undefined)("ad draft jobs", () => {
         clientId === demo.clientId ? { kind: "ok", value: metaConfig(app) } : { kind: "not_configured" },
       secret: async (name) => SEALED.get(name) ?? null,
       fetch: async (input, init) => app.fetch(new Request(input, init)),
+      sleep: () => Promise.resolve(),
       logger: createLogger("test"),
       now: () => TEST_NOW,
     };
@@ -123,8 +136,13 @@ describe.skipIf(adminUrl === undefined)("ad draft jobs", () => {
   });
 
   const scope = () => ({ clientId: demo.clientId, draftId });
-  const generate = (note: string | null = null) =>
-    runAdJob(deps, { name: "ad_generate", data: { ...scope(), userId: actor.id, note } });
+  const generate = async (note: string | null = null, startAssetId: string | null = null) => {
+    const requestId = await startVisual(deps.db, scope());
+    return runAdJob(deps, {
+      name: "ad_generate",
+      data: { ...scope(), userId: actor.id, requestId, note, startAssetId },
+    });
+  };
 
   it("writes 3 copy variants of each field with the fake writer", async () => {
     await setCopyWriting(deps.db, scope());
@@ -151,6 +169,10 @@ describe.skipIf(adminUrl === undefined)("ad draft jobs", () => {
 
   it("generates AI-marked candidates with the api generator and stops at the monthly cap", async () => {
     await setMediaGenerator(deps.db, API);
+    expect(await generate(null, randomUUID())).toMatchObject({
+      kind: "failed",
+      reason: expect.stringContaining("can't start from a picture"),
+    });
     expect(await generate()).toEqual({ kind: "generated", assets: 2 });
     expect(await generate()).toEqual({ kind: "generated", assets: 1 });
     expect(await generate()).toEqual({ kind: "capped", reason: "This client reached its monthly generation cap." });
@@ -181,15 +203,67 @@ describe.skipIf(adminUrl === undefined)("ad draft jobs", () => {
 
   it("fails without counting when the credential is missing", async () => {
     const before = await generationUsage(deps.db, { clientId: demo.clientId, at: TEST_NOW });
+    const requestId = await startVisual(deps.db, scope());
     expect(
       await runAdJob(
         { ...deps, secret: async () => null },
-        { name: "ad_generate", data: { ...scope(), userId: actor.id, note: null } },
+        { name: "ad_generate", data: { ...scope(), userId: actor.id, requestId, note: null, startAssetId: null } },
       ),
     ).toEqual({
       kind: "failed",
       reason: "The generator credential MEDIA_GENERATOR_TOKEN is not stored.",
     });
+    expect(await generationUsage(deps.db, { clientId: demo.clientId, at: TEST_NOW })).toEqual(before);
+    await setMediaGenerator(deps.db, { kind: "none" });
+  });
+
+  it("makes a Runway video, from words or the marketer's own picture, and keeps the reason when it fails", async () => {
+    await setMediaGenerator(deps.db, RUNWAY);
+    expect(await startVisual(deps.db, scope())).not.toBeNull();
+    expect(await startVisual(deps.db, scope())).toBeNull();
+    expect((await adDraftById(deps.db, scope()))?.visual).toEqual({ kind: "making" });
+    await deps.db.update(schema.adDrafts).set({ visualRequestId: null, visualRequestedAt: null });
+
+    expect(await generate()).toEqual({ kind: "generated", assets: 1 });
+    const pictureId = randomUUID();
+    const storageRef = `ad-assets/${demo.clientId}/${pictureId}.png`;
+    await deps.store.put(storageRef, { body: new Uint8Array([1, 2, 3]), contentType: "image/png" });
+    const picture = {
+      origin: "upload",
+      id: pictureId,
+      kind: "image",
+      storageRef,
+      fileName: null,
+      coverRef: null,
+    } as const;
+    expect(await insertAdAssets(deps.db, { ...scope(), actor, assets: [picture] })).toBe("saved");
+    expect(await generate(null, pictureId)).toEqual({ kind: "generated", assets: 1 });
+    const draft = await adDraftById(deps.db, scope());
+    const videos = draft?.assets.filter((asset) => asset.model === "gen4.5") ?? [];
+    expect(videos.map((asset) => [asset.kind, asset.accepted])).toEqual([
+      ["video", false],
+      ["video", false],
+    ]);
+    expect(draft?.visual).toEqual({ kind: "idle" });
+
+    expect(await generate(null, randomUUID())).toMatchObject({ kind: "failed" });
+    expect(await generate("unsafe scene")).toMatchObject({ kind: "failed" });
+    expect((await adDraftById(deps.db, scope()))?.visual).toEqual({
+      kind: "failed",
+      reason: expect.stringContaining("Runway still charged 60 credits."),
+    });
+  });
+
+  it("runs a request queued before an upgrade, which has no id of its own", async () => {
+    const data = { ...scope(), userId: actor.id, note: null };
+    expect(await runAdJob(deps, { name: "ad_generate", data })).toEqual({ kind: "generated", assets: 1 });
+    expect((await adDraftById(deps.db, scope()))?.visual).toEqual({ kind: "idle" });
+  });
+
+  it("does not spend on a request that a newer one replaced", async () => {
+    const before = await generationUsage(deps.db, { clientId: demo.clientId, at: TEST_NOW });
+    const data = { ...scope(), userId: actor.id, requestId: randomUUID(), note: null, startAssetId: null };
+    expect(await runAdJob(deps, { name: "ad_generate", data })).toMatchObject({ kind: "failed" });
     expect(await generationUsage(deps.db, { clientId: demo.clientId, at: TEST_NOW })).toEqual(before);
     await setMediaGenerator(deps.db, { kind: "none" });
   });

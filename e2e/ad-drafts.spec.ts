@@ -326,6 +326,64 @@ test.describe("Ad drafts on the demo client", () => {
     await page.screenshot({ path: `${shots}/ad-draft-generator-light.png`, fullPage: true });
   });
 
+  test("Runway makes one vertical video from a chosen picture and it waits for acceptance", async ({ page }) => {
+    await setGenerator({
+      id: 1,
+      kind: "runway",
+      endpoint: `${media}/runway`,
+      tool: null,
+      model: "gen4.5",
+      seconds: 5,
+      secret_ref: "MEDIA_GENERATOR_API_KEY",
+      ...caps,
+      monthly_count_cap: 10,
+    });
+    await signIn(page);
+    await page.goto("/admin");
+    await page.getByRole("tab", { name: "Service keys" }).click();
+    const videos = page.getByRole("region", { name: "AI videos" });
+    await expect(videos).toContainText(
+      "On with gen4.5: 5-second videos, up to 10 and ₹500 for each client in a month.",
+    );
+    await videos.getByRole("button", { name: "Change" }).click();
+    const setup = page.getByRole("dialog", { name: "Set up AI videos with Runway" });
+    await setup.getByLabel("Seconds in each video").fill("12");
+    await setup.getByRole("button", { name: "Save" }).click();
+    await expect(setup.getByText("Enter a length this model makes, shown next to its name.")).toBeVisible();
+    await expectNoAxeViolations(page);
+    await page.screenshot({ path: `${shots}/admin-runway-light.png` });
+    await setup.getByLabel("Seconds in each video").fill("6");
+    await setup.getByRole("button", { name: "Save" }).click();
+    await expect(videos).toContainText("6-second videos");
+
+    await page.goto(draftUrl);
+    await expect(page.getByText("Makes one vertical 6-second video for ₹50.")).toBeVisible();
+    await page.getByLabel("Start from a picture").selectOption({ index: 1 });
+    await page.getByRole("button", { name: "Generate" }).click();
+    await expect(page.getByText("1 candidate arrived. Accept it to use it.")).toBeVisible({ timeout: 25_000 });
+    const video = page.getByRole("listitem").filter({ hasText: "gen4.5" });
+    await expect(video).toContainText("AI-generated");
+    await expect
+      .poll(() => video.locator("video").evaluate((node: HTMLVideoElement) => node.videoWidth))
+      .toBeGreaterThan(0);
+    await expect(video.getByRole("button", { name: "Accept" })).toBeVisible();
+
+    await page.getByLabel("Direction for the prompt").fill("unsafe scene");
+    await page.getByRole("button", { name: "Generate" }).click();
+    await expect(page.getByText("Runway still charged 60 credits.")).toBeVisible({ timeout: 25_000 });
+    await expectNoAxeViolations(page);
+    await page.screenshot({ path: `${shots}/ad-draft-runway-light.png`, fullPage: true });
+
+    await page.goto("/admin");
+    await page.getByRole("tab", { name: "Service keys" }).click();
+    await videos.getByRole("button", { name: "More for AI videos" }).click();
+    await page.getByRole("menuitem", { name: "Turn off" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Turn off" }).click();
+    await expect(videos).toContainText("Off. With your own Runway account");
+    await page.goto(draftUrl);
+    await expect(page.getByRole("button", { name: "Generate" })).toHaveCount(0);
+  });
+
   test.describe("dark theme", () => {
     test.use({ colorScheme: "dark" });
 

@@ -58,6 +58,16 @@ describe("mediaGeneratorSchema", () => {
     expect(mediaGeneratorSchema.safeParse({ ...api, secret_ref: "META_TOKEN" }).success).toBe(false);
   });
 
+  it("takes a Runway model only with a length that model makes", () => {
+    const rest = { ...api, kind: "runway" as const, model: "veo3.1_fast", endpoint: undefined };
+    expect(mediaGeneratorSchema.parse({ ...rest, seconds: 8 })).toMatchObject({
+      endpoint: "https://api.dev.runwayml.com",
+    });
+    const refused = mediaGeneratorSchema.safeParse({ ...rest, seconds: 5 });
+    expect(refused.error?.issues[0]?.message).toBe("this model makes videos of 4, 6, 8 seconds");
+    expect(mediaGeneratorSchema.safeParse({ ...rest, model: "another", seconds: 8 }).success).toBe(false);
+  });
+
   it("needs https except on the loopback host", () => {
     expect(mediaGeneratorSchema.safeParse({ ...api, endpoint: "http://media.example.com" }).success).toBe(false);
     expect(mediaGeneratorSchema.safeParse({ ...api, endpoint: "http://127.0.0.1:4733/media" }).success).toBe(true);
