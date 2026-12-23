@@ -3,7 +3,7 @@
 ## Design system
 
 - **shadcn/ui on Radix UI** (`npx shadcn@latest init --base radix`), Tailwind, components in `packages/ui`.
-- Theme = CiteLadder tokens from `docs/design/tokens.json`, adjusted by the design rulings in `docs/decisions.md` (decision 2026-12-04; they win where the two differ). Map them to shadcn CSS variables in `packages/ui/styles/theme.css`, light and dark:
+- Theme = CiteLadder tokens from `docs/design/tokens.json`, adjusted by the owner rulings in the `design-head` skill (decision 2026-12-04; they win where the two differ). Map them to shadcn CSS variables in `packages/ui/styles/theme.css`, light and dark:
 
 | shadcn variable | CiteLadder token |
 | --- | --- |

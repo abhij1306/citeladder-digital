@@ -6,7 +6,7 @@ An internal Console where agency marketers see every client's marketing in one p
 
 ## Why it exists
 
-Google, Meta and Amazon already automate bidding, targeting, placement and creative variation inside their own platforms. Anyone can connect tools and run ads. The edge is analysis across channels against the client's real orders, margin, stock and AI-answer visibility, which no single platform sees. This product is that layer, plus one UI over the open-source tools an agency uses to execute.
+Google, Meta and Amazon already automate bidding, targeting, placement and creative variation inside their own platforms. Anyone can connect tools and run ads. The edge is analysis across channels against the client's real orders, margin, stock and AI-answer visibility, which no single platform sees. This product is that layer, plus one UI over the self-hosted tools an agency uses to execute.
 
 ## Users
 
@@ -51,7 +51,7 @@ No client logins. No public access: everything sits behind Cloudflare Access.
 | Term | Meaning |
 | --- | --- |
 | Client | A brand your team runs marketing for |
-| Engine | A self-hosted open-source tool doing the actual work (Listmonk, Chatwoot, …) |
+| Engine | A self-hosted tool doing the actual work (Listmonk, Chatwoot, …) |
 | Check | One AI agent definition that looks for one kind of opportunity |
 | Action | A proposed change with evidence, impact, proposal and measurement plan |
 | Matched order | A Shopify order attributed to a campaign by coupon or UTM |
