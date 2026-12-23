@@ -89,7 +89,14 @@ describe.skipIf(adminUrl === undefined)("warehouse refresh", () => {
     const customer = await addNewerVersion("shopify_raw__stream_customers", { default_address: { city: "Shillong" } });
     const item = await addNewerVersion("shopify_raw__stream_inventory_items", { cost: "4321.00" });
     const campaign = await addNewerVersion("facebook_marketing_raw__stream_campaigns", { name: "Renamed on Meta" });
-    const metaDay = await addNewerVersion("facebook_marketing_raw__stream_ads_insights", { spend: 987.65 });
+    const metaDay = await addNewerVersion("facebook_marketing_raw__stream_ads_insights", {
+      spend: 987.65,
+      actions: [
+        { action_type: "onsite_conversion.lead_grouped", value: "2" },
+        { action_type: "lead", value: "7" },
+        { action_type: "purchase", value: "3" },
+      ],
+    });
     const google = await addNewerVersion("google_ads_raw__stream_campaign", { "campaign.name": "Renamed on Google" });
     const googleDay = await addNewerVersion("google_ads_raw__stream_ad_group_ad", {
       "metrics.cost_micros": 123_450_000,
@@ -116,6 +123,13 @@ describe.skipIf(adminUrl === undefined)("warehouse refresh", () => {
         { id: String(google["campaign.id"]), name: "Renamed on Google" },
       ]),
     );
+    const [claimed] = await db
+      .select({ leads: tables.adDaily.platformLeads, orders: tables.adDaily.platformOrders })
+      .from(tables.adDaily)
+      .where(
+        and(eq(tables.adDaily.adId, String(metaDay["ad_id"])), eq(tables.adDaily.date, String(metaDay["date_start"]))),
+      );
+    expect(claimed).toEqual({ leads: 7, orders: 3 });
     const spendOn = async (adId: unknown, date: unknown) => {
       const [day] = await db
         .select({ spend: tables.adDaily.spendPaise })

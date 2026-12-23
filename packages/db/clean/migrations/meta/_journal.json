@@ -50,6 +50,13 @@
       "when": 1798031034279,
       "tag": "0006_contact_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798042732275,
+      "tag": "0007_leads",
+      "breakpoints": true
     }
   ]
 }

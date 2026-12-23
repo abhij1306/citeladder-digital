@@ -14,7 +14,7 @@ export const DESCRIPTIONS: Readonly<Record<string, string>> = {
   campaigns:
     "Ad and messaging campaigns per platform (including amazon_ads and flipkart_ads) with status, daily budget and UTM campaign.",
   ad_daily:
-    "Daily ad metrics per platform, campaign and ad: spend, impressions, clicks, platform-claimed orders and revenue; product_id is the advertised product on marketplace ad platforms.",
+    "Daily ad metrics per platform, campaign and ad: spend, impressions, clicks, platform-claimed orders and revenue, and leads the platform claims (platform_leads: Meta only; for Google, platform_orders holds every conversion action, which may include more than leads); product_id is the advertised product on marketplace ad platforms.",
   creatives: "Ad creatives with platform, format, channel and first seen date.",
   creative_daily: "Daily spend, impressions and clicks per creative.",
   order_attribution: "How each order was matched to a channel and campaign (method, landing source).",
@@ -37,6 +37,20 @@ export const DESCRIPTIONS: Readonly<Record<string, string>> = {
     "Uploaded marketplace portal reports: channel, report type, period, rows read and rejected with reasons, uploader.",
   search_term_daily:
     "Daily search-term results per ad platform and campaign: spend, impressions, clicks, platform-claimed orders and revenue (marketplace figures are attributed by the marketplace).",
+  leads:
+    "One row per lead in the client's own records (lead generation clients): created time, stage (new, contacted, qualified, opportunity, won, lost), whether it ever qualified, customer value, and the source fields it came with.",
+  lead_attribution:
+    "How each lead was matched: method (campaign_id, utm, campaign_name, source = ad platform known but not the campaign, none), channel, campaign and origin.",
+  lead_stage_map: "The client's own stage words and the stage each one stands for.",
+  lead_imports: "Lead file uploads: rows read and rejected, leads added and changed, uploader.",
+  period_leads: "Leads created in the period with their current stage, value, channel, campaign and origin.",
+  lead_ad_claims: "Per Meta and Google campaign for the period: spend, clicks and the leads the platform claims.",
+  v_lead_channels:
+    "Per channel, and per origin for leads with no channel (kind unmatched): spend, clicks, claimed leads, and for leads created in the period how many qualified, became customers and their value.",
+  v_lead_campaigns:
+    "Per campaign for the period: spend, claimed leads, recorded leads, qualified leads, customers, value and the cost of each.",
+  v_lead_kpis:
+    "Headline lead figures for the period: leads, qualified, customers, value, spend, costs over leads matched to a channel, and over-claimed leads (an estimate).",
   product_returns_90d: "Units sold, returned and return rate per product over the last 90 days.",
   v_segment_summary: "Segments with size, email and WhatsApp reachable counts, ad audience and flows.",
   period_orders: "Counted Shopify orders (not cancelled, refunded or voided) created in the period.",
