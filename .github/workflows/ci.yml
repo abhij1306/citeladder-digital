@@ -110,7 +110,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3]
     env:
       CONSOLE_BASE_URL: http://localhost:3000
       NEXT_TELEMETRY_DISABLED: "1"
@@ -145,13 +145,17 @@ jobs:
           pnpm --filter @citeladder/console build
           nohup pnpm --filter @citeladder/console start > console.log 2>&1 &
           curl --silent --show-error --fail --output /dev/null --retry 30 --retry-delay 1 --retry-connrefused "$CONSOLE_BASE_URL/ui"
-      - name: Read-only specs, one shard per job
+      - name: Read-only specs, half per job
+        if: ${{ matrix.shard != 3 }}
         run: pnpm exec playwright test --project=chromium --shard=${{ matrix.shard }}/2
+      - name: Every screen in both themes
+        if: ${{ matrix.shard == 3 }}
+        run: pnpm exec playwright test --project=screens
       - name: Specs that change the demo client
-        if: ${{ matrix.shard == 2 }}
+        if: ${{ matrix.shard == 3 }}
         run: pnpm exec playwright test --project=demo-writers --no-deps
       - name: Specs that read what those left
-        if: ${{ matrix.shard == 2 }}
+        if: ${{ matrix.shard == 3 }}
         run: pnpm exec playwright test --project=after-writers --no-deps
       - name: Show the Console log on failure
         if: failure()

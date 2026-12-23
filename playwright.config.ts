@@ -10,6 +10,7 @@ const chromium = {
   deviceScaleFactor: 1,
   ...(chromiumPath ? { launchOptions: { executablePath: chromiumPath } } : {}),
 };
+const SCREENS = /\/final-screens\.spec\.ts$/;
 const DEMO_WRITERS = /\/(skills|ad-drafts)\.spec\.ts$/;
 const AFTER_WRITERS = /\/final-reports\.spec\.ts$/;
 
@@ -24,8 +25,9 @@ export default defineConfig({
     trace: "retain-on-failure",
   },
   projects: [
-    { name: "chromium", testIgnore: [DEMO_WRITERS, AFTER_WRITERS], use: chromium },
-    { name: "demo-writers", testMatch: DEMO_WRITERS, dependencies: ["chromium"], use: chromium },
+    { name: "chromium", testIgnore: [SCREENS, DEMO_WRITERS, AFTER_WRITERS], use: chromium },
+    { name: "screens", testMatch: SCREENS, use: chromium },
+    { name: "demo-writers", testMatch: DEMO_WRITERS, dependencies: ["chromium", "screens"], use: chromium },
     { name: "after-writers", testMatch: AFTER_WRITERS, dependencies: ["demo-writers"], use: chromium },
   ],
   ...(externalBaseUrl

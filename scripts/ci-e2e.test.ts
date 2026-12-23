@@ -16,12 +16,17 @@ function listTests(args: readonly string[]): string[] {
     .map((line) => line.trim());
 }
 
+function shardedArgs(args: string): string[] {
+  const count = /--shard=\$\{\{ matrix\.shard \}\}\/(\d+)/.exec(args)?.[1];
+  if (count === undefined) return [args];
+  return Array.from({ length: Number(count) }, (_, index) => args.replace(SHARD, String(index + 1)));
+}
+
 function ciRuns(): string[][] {
   const workflow = readFileSync(join(root, ".github/workflows/ci.yml"), "utf8");
-  const shards = (/^ {8}shard: \[([\d, ]+)\]$/m.exec(workflow)?.[1] ?? "").split(",").map((shard) => shard.trim());
   return [...workflow.matchAll(/run: pnpm exec playwright test (.+)$/gm)]
     .map((match) => match[1] ?? "")
-    .flatMap((args) => (args.includes(SHARD) ? shards.map((shard) => args.replace(SHARD, shard)) : [args]))
+    .flatMap((args) => shardedArgs(args))
     .map((args) => args.split(" "));
 }
 

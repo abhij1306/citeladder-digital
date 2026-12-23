@@ -34,7 +34,11 @@ ARG PACKAGE_DIR
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1
 RUN install -d -o node -g node /data/competitor-assets
 COPY --from=production-dependencies --chown=node:node /app /app
-COPY --chown=node:node . /app
+COPY --chown=node:node packages /app/packages
+COPY --chown=node:node services /app/services
+COPY --chown=node:node apps /app/apps
+COPY --chown=node:node deploy/airbyte /app/deploy/airbyte
+COPY --chown=node:node deploy/n8n /app/deploy/n8n
 WORKDIR /app/${PACKAGE_DIR}
 USER node
 

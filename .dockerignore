@@ -14,4 +14,5 @@ playwright-report
 test-results
 .env
 .env.*
+**/client-settings.env
 !.env.example
