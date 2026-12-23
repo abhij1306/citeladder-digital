@@ -1,8 +1,7 @@
 import { newCampaignUrl } from "@citeladder/adapters/listmonk";
-import { DEMO_CLIENT_SLUG, localDate, type BusinessModel } from "@citeladder/core";
-import { adDataThrough, clientConnections, directSourcesOf, homeData, sourceRecords } from "@citeladder/db";
+import { localDate } from "@citeladder/core";
+import { adDataThrough, homeData } from "@citeladder/db";
 import {
-  Badge,
   Button,
   Card,
   CardFlush,
@@ -18,7 +17,6 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-  TableRowLink,
   Value,
 } from "@citeladder/ui";
 import type { Metadata } from "next";
@@ -28,115 +26,19 @@ import { requireClient } from "@/lib/clients";
 import { database } from "@/lib/db";
 import { homeView, type HomeView, type KpiView } from "@/lib/home";
 import { comparedPeriod, insightWindow, type InsightWindow } from "@/lib/insights";
-import { SetupCard } from "@/components/sources/setup-card";
-import { requireUser } from "@/lib/auth/viewer";
-import { setupFor, type Setup } from "@/lib/source-view";
 import { NewCampaignMenu } from "./campaigns/campaign-actions";
+import { ReviewCard, RunningCard } from "./home-cards";
+import { LeadHome } from "./lead-home";
+import { FirstSteps, RemainingSteps } from "./setup-steps";
 import { RunSkillLink } from "@/components/run-skill-link";
 import { ChannelFilter } from "@/components/channel-filter";
 import { PeriodFilter } from "@/components/period-filter";
 import { channelScope } from "@/lib/channel-scope";
 import { channelKpis, channelParam, isMarketplace } from "@/lib/marketplaces";
 import { single } from "@/lib/search-params";
+import { screenMeta } from "@/lib/screen-meta";
 
 export const metadata: Metadata = { title: "Home" };
-
-const REVIEW_HEADS = ["Priority", "Action", "Check", "Estimated impact a month"];
-const RUNNING_HEADS = ["Channel", "Campaign", "Revenue"];
-
-function HiddenHead({ heads }: Readonly<{ heads: readonly string[] }>) {
-  return (
-    <TableHeader className="sr-only">
-      <TableRow>
-        {heads.map((head) => (
-          <TableHead key={head}>{head}</TableHead>
-        ))}
-      </TableRow>
-    </TableHeader>
-  );
-}
-
-function ReviewCard({ clientId, review }: Readonly<{ clientId: string; review: HomeView["review"] }>) {
-  return (
-    <Card aria-labelledby="home-review" className="xl:col-span-2">
-      <CardHeader
-        titleId="home-review"
-        title="AI found this week"
-        meta={review.open === 0 ? undefined : review.meta}
-        actions={
-          review.open === 0 ? undefined : (
-            <Button asChild>
-              <Link href={`/c/${clientId}/actions`}>Review all</Link>
-            </Button>
-          )
-        }
-      />
-      {review.open === 0 ? (
-        <EmptyState title="Nothing to review">
-          The checks found nothing to change at their last run. New Actions appear here after the next run.
-        </EmptyState>
-      ) : (
-        <CardFlush>
-          <Table>
-            <HiddenHead heads={REVIEW_HEADS} />
-            <TableBody>
-              {review.top.map((action) => (
-                <TableRow key={action.id}>
-                  <TableCell className="w-0">
-                    <Badge tone={action.priority.tone}>{action.priority.word}</Badge>
-                  </TableCell>
-                  <TableCell identity>
-                    <TableRowLink href={`/c/${clientId}/actions/${action.id}`}>{action.title}</TableRowLink>
-                  </TableCell>
-                  <TableCell className="whitespace-nowrap text-muted-foreground max-md:hidden">
-                    {action.check}
-                  </TableCell>
-                  <TableCell numeric className="font-medium">
-                    <Value value={action.impact} />
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </CardFlush>
-      )}
-    </Card>
-  );
-}
-
-function RunningCard({ view, window }: Readonly<{ view: HomeView; window: InsightWindow }>) {
-  return (
-    <Card aria-labelledby="home-running">
-      <CardHeader titleId="home-running" title="Running now" meta={`Live, revenue ${window.during}`} />
-      {view.running.length === 0 ? (
-        <EmptyState title="Nothing is live">Live campaigns and flows appear here.</EmptyState>
-      ) : (
-        <CardFlush>
-          <Table>
-            <HiddenHead heads={RUNNING_HEADS} />
-            <TableBody>
-              {view.running.map((row) => (
-                <TableRow key={row.key}>
-                  <TableCell className="w-0">
-                    <Badge tone="neutral">{row.channel}</Badge>
-                  </TableCell>
-                  <TableCell identity>
-                    <span className="block truncate" title={row.name}>
-                      {row.name}
-                    </span>
-                  </TableCell>
-                  <TableCell numeric className="font-medium">
-                    <Value value={row.revenue} />
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </CardFlush>
-      )}
-    </Card>
-  );
-}
 
 const CHANNEL_HEADS = ["Spend", "Reach or sent", "Clicks", "Orders", "Revenue", "Return"];
 
@@ -207,47 +109,11 @@ function SegmentsCard({ clientId, view }: Readonly<{ clientId: string; view: Hom
   );
 }
 
-type StepsProps = Readonly<{ clientId: string; model: BusinessModel; timeZone: string }>;
-
-async function openSetup({ clientId, model, timeZone }: StepsProps): Promise<Setup | null> {
-  const db = database();
-  const [connections, direct] = await Promise.all([clientConnections(db, clientId), directSourcesOf(db, clientId)]);
-  const facts = { connections: connections.rows, direct, timeZone };
-  if (setupFor(model, { ...facts, records: new Map() }).ready) return null;
-  return setupFor(model, { ...facts, records: await sourceRecords(db, clientId) });
-}
-
-async function RemainingSteps(props: StepsProps) {
-  const { user } = await requireUser();
-  if (user.role !== "admin") return null;
-  const setup = await openSetup(props);
-  return setup === null ? null : <SetupCard clientId={props.clientId} setup={setup} admin />;
-}
-
-async function FirstSteps(props: StepsProps) {
-  const { clientId } = props;
-  const [viewer, setup] = await Promise.all([requireUser(), openSetup(props)]);
-  if (setup !== null) return <SetupCard clientId={clientId} setup={setup} admin={viewer.user.role === "admin"} />;
-  return (
-    <Card>
-      <EmptyState
-        title="No orders yet"
-        action={
-          <Button asChild>
-            <Link href={`/c/${clientId}/settings`}>Open Connections and agents</Link>
-          </Button>
-        }
-      >
-        The accounts are connected. Revenue, spend and Actions appear here once their first orders are in.
-      </EmptyState>
-    </Card>
-  );
-}
-
 export default async function ClientHomePage({ params, searchParams }: Readonly<PageProps<"/c/[client]">>) {
   const [{ client: slug }, query] = await Promise.all([params, searchParams]);
   const client = await requireClient(slug);
   const period = single(query["period"]);
+  if (client.businessModel === "lead_gen") return <LeadHome client={client} period={period} />;
   const channel = channelParam(single(query["channel"]));
   const today = localDate(new Date(), client.timezone);
   const months = insightWindow(period, { today, timeZone: client.timezone });
@@ -267,18 +133,18 @@ export default async function ClientHomePage({ params, searchParams }: Readonly<
   const kpis: readonly KpiView[] = isMarketplace(channel)
     ? channelKpis(menu.row, { channel, window: months.label })
     : view.kpis;
-  const sample = client.id === DEMO_CLIENT_SLUG ? " · Sample data" : "";
   return (
     <PageFrame
       header={
         <PageHeader
           title="Home"
           crumbs={[{ label: client.name }]}
-          meta={
+          meta={screenMeta(
+            client,
             data.hasOrders || isMarketplace(channel)
-              ? `${comparedPeriod(months, isMarketplace(channel) ? null : adsThrough)}${sample}`
-              : undefined
-          }
+              ? comparedPeriod(months, isMarketplace(channel) ? null : adsThrough)
+              : undefined,
+          )}
           actions={
             <>
               {data.hasOrders || isMarketplace(channel) ? (
@@ -322,13 +188,26 @@ export default async function ClientHomePage({ params, searchParams }: Readonly<
           </KpiRow>
           <div className="grid min-w-0 grid-cols-1 items-start gap-4 xl:grid-cols-3">
             <ReviewCard clientId={client.id} review={view.review} />
-            <RunningCard view={view} window={months} />
+            <RunningCard rows={view.running} result="Revenue" meta={`Live, revenue ${months.during}`} />
           </div>
           <ChannelCard view={view} window={months} />
           <SegmentsCard clientId={client.id} view={view} />
         </>
       ) : (
-        <FirstSteps clientId={client.id} model={client.businessModel} timeZone={client.timezone} />
+        <FirstSteps clientId={client.id} model={client.businessModel} timeZone={client.timezone}>
+          <Card>
+            <EmptyState
+              title="No orders yet"
+              action={
+                <Button asChild>
+                  <Link href={`/c/${client.id}/settings`}>Open Connections and agents</Link>
+                </Button>
+              }
+            >
+              The accounts are connected. Revenue, spend and Actions appear here once their first orders are in.
+            </EmptyState>
+          </Card>
+        </FirstSteps>
       )}
     </PageFrame>
   );

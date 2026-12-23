@@ -22,7 +22,7 @@ export type SendFailure =
 export type SendResult = { readonly kind: "ok" } | SendFailure;
 export type Answer<T> = { readonly kind: "ok"; readonly data: T } | SendFailure;
 
-type JsonRequest = { readonly url: string; readonly method: "POST" | "PATCH"; readonly body: unknown };
+type JsonRequest = { readonly url: string; readonly method: "POST" | "PATCH" | "DELETE"; readonly body: unknown };
 
 const problemSchema = z.object({
   error: z.object({ code: z.enum(PROBLEM_CODES), fields: z.array(z.string()).default([]) }),

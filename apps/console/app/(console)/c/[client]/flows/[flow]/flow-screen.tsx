@@ -38,6 +38,7 @@ import {
   writeFailureText,
   type Notice,
 } from "@/lib/send-write";
+import { screenMeta } from "@/lib/screen-meta";
 
 export type FlowScreenProps = {
   readonly client: { readonly id: string; readonly name: string };
@@ -229,10 +230,15 @@ export function FlowScreen({ client, flow, steps, period }: Readonly<FlowScreenP
         <PageHeader
           title={flow.name}
           crumbs={[
-            { label: client.name },
+            { label: client.name, href: `/c/${client.id}` },
             { label: "Flows", href: `/c/${client.id}/flows?period=${period.window.param}` },
           ]}
-          meta={flow.active ? <Badge tone="positive">Live</Badge> : <Badge tone="neutral">Paused</Badge>}
+          meta={
+            <span className="inline-flex min-w-0 items-center gap-2">
+              {flow.active ? <Badge tone="positive">Live</Badge> : <Badge tone="neutral">Paused</Badge>}
+              <span className="min-w-0 truncate">{screenMeta(client)}</span>
+            </span>
+          }
           actions={
             <>
               <PeriodFilter path={flowPath(client.id, flow.ref)} window={period.window} today={period.today} />

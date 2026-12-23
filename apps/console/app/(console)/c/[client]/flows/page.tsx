@@ -21,15 +21,16 @@ import type { Metadata } from "next";
 import { PeriodFilter } from "@/components/period-filter";
 import { insightWindow } from "@/lib/insights";
 import { single } from "@/lib/search-params";
-import { requireClient } from "@/lib/clients";
+import { requireClientWith } from "@/lib/clients";
 import { database } from "@/lib/db";
 import { entered, flowPath, flowSteps } from "@/lib/flows";
+import { screenMeta } from "@/lib/screen-meta";
 
 export const metadata: Metadata = { title: "Flows" };
 
 export default async function FlowsPage({ params, searchParams }: Readonly<PageProps<"/c/[client]/flows">>) {
   const [{ client: slug }, query] = await Promise.all([params, searchParams]);
-  const client = await requireClient(slug);
+  const client = await requireClientWith(slug, "flows");
   const today = localDate(new Date(), client.timezone);
   const window = insightWindow(single(query["period"]), { today, timeZone: client.timezone });
   const board = await flowBoard(database(), { clientId: client.id, range: window.period });
@@ -38,8 +39,8 @@ export default async function FlowsPage({ params, searchParams }: Readonly<PageP
       header={
         <PageHeader
           title="Flows"
-          crumbs={[{ label: client.name }]}
-          meta={window.label}
+          crumbs={[{ label: client.name, href: `/c/${client.id}` }, { label: "Run" }]}
+          meta={screenMeta(client, window.label)}
           actions={
             board.flows.length === 0 ? undefined : (
               <PeriodFilter path={`/c/${client.id}/flows`} window={window} today={today} />

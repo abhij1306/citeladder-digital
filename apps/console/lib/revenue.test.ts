@@ -136,16 +136,16 @@ describe("Revenue truth view", () => {
         { kind: "absent" },
       ],
     ]);
-    expect(overClaim(channel({ channel: "email", claimedOrders: 0, orders: 0 }))).toEqual({
+    expect(overClaim({ claimed: 0, recorded: 0 })).toEqual({
       kind: "measured",
       tone: "positive",
       text: "0%",
     });
-    expect(overClaim(channel({ channel: "email", claimedOrders: 3, orders: 0 }))).toEqual({
+    expect(overClaim({ claimed: 3, recorded: 0 })).toEqual({
       kind: "measured",
       tone: "warning",
       text: "None matched",
     });
-    expect(overClaim(channel({ channel: "email", claimedOrders: 20, orders: 22 }))).toMatchObject({ text: "0%" });
+    expect(overClaim({ claimed: 20, recorded: 22 })).toMatchObject({ text: "0%" });
   });
 });

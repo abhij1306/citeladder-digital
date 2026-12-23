@@ -1,6 +1,6 @@
 import type { SkillFinding, SkillInputs } from "@citeladder/core";
 import { describe, expect, it } from "vitest";
-import { actionLook, choiceNames, evidenceItems, findingSources, inputsSummary, runTime, skillCost } from "./skills";
+import { actionLook, choiceNames, evidenceItems, findingSources, inputsSummary, runTime, agentCost } from "./skills";
 import { NOT_SENT, refusalText } from "./skill-run";
 
 const names = choiceNames({
@@ -59,8 +59,8 @@ describe("skill run view", () => {
   });
 
   it("turns agent cost in dollar micros into rupees at the configured rate", () => {
-    expect(skillCost(1_000_000, 90)).toBe("₹90");
-    expect(skillCost(0, 90)).toBe("₹0");
+    expect(agentCost(1_000_000, 90)).toBe("₹90");
+    expect(agentCost(0, 90)).toBe("₹0");
   });
 
   it("lists each query or platform read once across findings", () => {

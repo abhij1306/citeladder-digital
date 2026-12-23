@@ -54,15 +54,15 @@ const SOURCE_LABELS = new Map<string, string>([
 const PAISE_PER_RUPEE = 100;
 const PAID_CHANNELS = new Set(["meta_ads", "google_ads"]);
 
-export function overClaim(row: ChannelSummary): OverClaim {
-  if (row.claimedOrders === null) return { kind: "absent" };
-  const claimed = Math.round(row.claimedOrders);
-  if (row.orders === 0) {
+export function overClaim(row: { readonly claimed: number | null; readonly recorded: number }): OverClaim {
+  if (row.claimed === null) return { kind: "absent" };
+  const claimed = Math.round(row.claimed);
+  if (row.recorded === 0) {
     return claimed === 0
       ? { kind: "measured", tone: "positive", text: "0%" }
       : { kind: "measured", tone: "warning", text: "None matched" };
   }
-  const percent = Math.max(0, Math.round(((claimed - row.orders) / row.orders) * 100));
+  const percent = Math.max(0, Math.round(((claimed - row.recorded) / row.recorded) * 100));
   return percent === 0
     ? { kind: "measured", tone: "positive", text: "0%" }
     : { kind: "measured", tone: "warning", text: `+${percent}%` };
@@ -160,7 +160,7 @@ export function revenueView(
       elsewhere: PAID_CHANNELS.has(row.channel)
         ? display(data.totals.overClaimedOrders, { format: formatCount, whenNull: "not_measured" })
         : { kind: "absent", reason: "not_applicable" },
-      overClaim: overClaim(row),
+      overClaim: overClaim({ claimed: row.claimedOrders, recorded: row.orders }),
     })),
   };
 }

@@ -6,7 +6,7 @@ import {
   type TeamMessage,
   type TeamMessageState,
 } from "@citeladder/core";
-import { and, asc, eq, inArray, lt, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, lt, or, sql } from "drizzle-orm";
 import type { Database } from "./connection.ts";
 import { alertRecipients, teamMessages } from "./alert-schema.ts";
 
@@ -19,6 +19,12 @@ export type ClaimedMessage = {
 };
 
 const minutesBefore = (now: Date, minutes: number) => new Date(now.getTime() - minutes * 60_000);
+
+const stillWanted = or(
+  eq(teamMessages.kind, "test"),
+  and(eq(teamMessages.kind, "alert"), alertRecipients.alerts),
+  and(eq(teamMessages.kind, "daily_summary"), alertRecipients.dailySummary),
+);
 
 export async function closeUnfinishedMessages(db: Database, clientId: string, now: Date): Promise<number> {
   const interrupted = await db
@@ -47,7 +53,20 @@ export async function closeUnfinishedMessages(db: Database, clientId: string, no
       ),
     )
     .returning({ id: teamMessages.id });
-  return interrupted.length + expired.length;
+  const unwanted = await db
+    .update(teamMessages)
+    .set({ state: "failed", error: "Switched off before it was sent.", updatedAt: now })
+    .from(alertRecipients)
+    .where(
+      and(
+        eq(teamMessages.clientId, clientId),
+        eq(teamMessages.state, "queued"),
+        eq(alertRecipients.id, teamMessages.recipientId),
+        sql`not (${stillWanted})`,
+      ),
+    )
+    .returning({ id: teamMessages.id });
+  return interrupted.length + expired.length + unwanted.length;
 }
 
 export async function claimMessages(db: Database, clientId: string, now: Date): Promise<ClaimedMessage[]> {
@@ -62,7 +81,7 @@ export async function claimMessages(db: Database, clientId: string, now: Date): 
     .update(teamMessages)
     .set({ state: "sending", attempts: sql`${teamMessages.attempts} + 1`, updatedAt: now })
     .from(alertRecipients)
-    .where(and(inArray(teamMessages.id, open), eq(alertRecipients.id, teamMessages.recipientId)))
+    .where(and(inArray(teamMessages.id, open), eq(alertRecipients.id, teamMessages.recipientId), stillWanted))
     .returning({
       id: teamMessages.id,
       channel: alertRecipients.channel,

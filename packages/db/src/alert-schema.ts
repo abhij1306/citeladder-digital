@@ -110,6 +110,7 @@ export const teamMessages = core.table(
     check("team_messages_kind", oneOf(t.kind, TEAM_MESSAGE_KINDS)),
     check("team_messages_state", oneOf(t.state, TEAM_MESSAGE_STATES)),
     check("team_messages_message_bytes", sql.raw(`octet_length("message"::text) <= ${LIMITS.teamMessageBytes}`)),
+    index("team_messages_latest").on(t.recipientId, t.createdAt),
     index("team_messages_open")
       .on(t.clientId, t.createdAt)
       .where(oneOf(t.state, ["queued", "sending"])),

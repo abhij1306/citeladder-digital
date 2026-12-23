@@ -6,7 +6,6 @@ import { queueRuns } from "./agent-queue";
 import {
   CHECK_INFO,
   connectionRequestSchema,
-  formatUsdMicros,
   runRequestSchema,
   scheduleLabel,
   shortDate,
@@ -35,12 +34,6 @@ describe("agent schedules and costs as marketers read them", () => {
     expect(scheduleLabel("*/15 * * * *")).toBe("*/15 * * * *");
     expect(scheduleLabel("0 6 * * 1-5")).toBe("0 6 * * 1-5");
     expect(scheduleLabel("30 9 * * 0")).toBe("Weekly, Sun 09:30");
-  });
-
-  it("formats agent cost in dollars with cents", () => {
-    expect(formatUsdMicros(0)).toBe("$0.00");
-    expect(formatUsdMicros(1_240_000)).toBe("$1.24");
-    expect(formatUsdMicros(12_345_678_900)).toBe("$12,345.68");
   });
 
   it("shows sync and run times in the client's time zone", () => {

@@ -6,6 +6,14 @@ const HEADER = "Lead ID,Full Name,Phone,Created Date,Lead Status,Lead Source,Cam
 const client = `e2e_l${Date.now().toString(36).slice(-6)}`;
 const leads = `/c/${client}/leads`;
 
+const STORE_SCREENS = [
+  ["Products", "products"],
+  ["Marketplaces", "marketplaces"],
+  ["Contacts and segments", "contacts"],
+  ["Flows", "flows"],
+  ["Creators", "creators"],
+] as const;
+
 const daysAgo = (days: number) =>
   new Date(Date.now() - days * DAY_MS).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
 
@@ -26,10 +34,15 @@ test.describe.configure({ mode: "serial" });
 test.beforeAll(async ({ browser }) => {
   const page = await browser.newPage();
   await signIn(page);
-  const created = await page.request.post("/api/admin/clients", {
-    data: { name: "Example Interiors", slug: client, timezone: "Asia/Kolkata", businessModel: "lead_gen" },
-  });
-  expect(created.ok()).toBe(true);
+  await page.goto("/admin");
+  await page.getByRole("button", { name: "Add client" }).click();
+  const dialog = page.getByRole("dialog", { name: "Add a client" });
+  await expect(dialog.getByRole("radio", { name: "Online store" })).toBeChecked();
+  await dialog.getByLabel("Name").fill("Example Interiors");
+  await dialog.getByLabel("Client ID").fill(client);
+  await dialog.getByRole("radio", { name: "Leads" }).check();
+  await dialog.getByRole("button", { name: "Add client" }).click();
+  await expect(dialog).toBeHidden();
   await withSql(async (sql) => {
     await sql`insert into ${sql(`c_${client}`)}.campaigns (platform, campaign_id, name, status)
       values ('meta', 'm1', 'Kitchen enquiries', 'live')`;
@@ -53,10 +66,14 @@ test("a lead client has Leads in its menu and no store screens", async ({ page }
   await expect(page.getByRole("heading", { name: "No leads yet" })).toBeVisible();
   const menu = page.getByRole("navigation", { name: "Main navigation" });
   await expect(menu.getByRole("link", { name: "Leads" })).toHaveAttribute("aria-current", "page");
-  await expect(menu.getByRole("link", { name: "Products" })).toHaveCount(0);
-  await expect(menu.getByRole("link", { name: "Marketplaces" })).toHaveCount(0);
-  await page.goto(`/c/${client}/products`);
-  await expect(page).toHaveURL(new RegExp(`/c/${client}$`));
+  for (const [name, path] of STORE_SCREENS) {
+    await expect(menu.getByRole("link", { name })).toHaveCount(0);
+    await page.goto(`/c/${client}/${path}`);
+    await expect(page).toHaveURL(new RegExp(`/c/${client}$`));
+  }
+  await expect(page.getByRole("heading", { name: "No leads yet" })).toBeVisible();
+  await page.goto(`/c/${client}/revenue`);
+  await expect(page.getByRole("heading", { name: "No leads yet" })).toBeVisible();
 });
 
 test("a store client has no Leads screen and cannot receive leads", async ({ page }) => {
@@ -106,14 +123,47 @@ test("importing a CRM export asks about new stages, then shows what each lead co
   await expect(page.locator("body")).not.toContainText("Asha");
 });
 
+test("Home, Revenue truth and Campaigns count leads instead of orders", async ({ page }) => {
+  await signIn(page);
+  await page.goto(`/c/${client}?period=30d`);
+  await expect(page.locator("dl > div")).toContainText(["Leads4", "Spend₹6K", "Cost per lead₹3,000", "Customers1"]);
+  await expect(page.getByRole("region", { name: "Running now" })).toContainText("Kitchen enquiries2");
+  await expect(page.locator("main")).not.toContainText(/order|shopify/i);
+
+  await page.goto(`/c/${client}/revenue?period=30d`);
+  await expect(page.locator("dl > div")).toContainText([
+    "Leads recorded4",
+    "Claimed by platforms5 leads",
+    "Over-claimed (estimate)3 leads",
+    "Revenue from customers₹4.5L",
+  ]);
+  const claims = page.getByRole("region", { name: "By channel", exact: true });
+  await expect(claims.getByRole("row").filter({ hasText: "Meta ads" })).toContainText("52+150%");
+  await expect(page.locator("main")).not.toContainText(/order|shopify/i);
+
+  await page.goto(`/c/${client}/campaigns?period=30d`);
+  await expect(page.getByRole("columnheader", { name: "Orders" })).toHaveCount(0);
+  await expect(page.getByRole("row").filter({ hasText: "Kitchen enquiries" })).toContainText("4020");
+
+  await page.goto(`/c/${client}/skills`);
+  await expect(page.getByRole("heading", { name: "Keyword audit" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Product deep dive" })).toHaveCount(0);
+});
+
 for (const theme of SHOT_THEMES) {
   for (const { label, width, height } of SHOT_WIDTHS) {
     test.describe(`${theme}, ${label}`, () => {
       test.use({ colorScheme: theme, viewport: { width, height } });
 
-      test("Leads and Import leads render cleanly", async ({ page }) => {
+      test("the lead screens render cleanly", async ({ page }) => {
         await signIn(page);
         const view = { theme, width, label };
+        const home = { name: "lead-home", path: `/c/${client}?period=30d`, title: "Home" };
+        await checkScreen(page, { screen: home, ...view });
+        const truth = { name: "lead-revenue", path: `/c/${client}/revenue?period=30d`, title: "Revenue truth" };
+        await checkScreen(page, { screen: truth, ...view });
+        const campaigns = { name: "lead-campaigns", path: `/c/${client}/campaigns?period=30d`, title: "Campaigns" };
+        await checkScreen(page, { screen: campaigns, ...view });
         const board = { name: "leads", path: `${leads}?period=30d`, title: "Leads" };
         await checkScreen(page, { screen: board, ...view });
         const form = { name: "leads-import", path: `${leads}/import`, title: "Import leads" };

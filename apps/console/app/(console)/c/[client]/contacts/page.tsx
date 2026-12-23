@@ -18,9 +18,10 @@ import {
   TableRow,
 } from "@citeladder/ui";
 import type { Metadata } from "next";
-import { requireClient } from "@/lib/clients";
+import { requireClientWith } from "@/lib/clients";
 import { contactLabel, optedIn, segmentNames, shareOf, shortDate } from "@/lib/contacts";
 import { database } from "@/lib/db";
+import { screenMeta } from "@/lib/screen-meta";
 import { NewSegmentDialog } from "./new-segment";
 
 export const metadata: Metadata = { title: "Contacts and segments" };
@@ -32,7 +33,7 @@ function Count({ value }: Readonly<{ value: number | null }>) {
 }
 
 export default async function ContactsPage({ params }: Readonly<PageProps<"/c/[client]/contacts">>) {
-  const client = await requireClient((await params).client);
+  const client = await requireClientWith((await params).client, "contacts");
   const board = await contactBoard(database(), client.id);
   const { totals } = board;
   const empty = totals.contacts === 0 && board.segments.length === 0;
@@ -41,8 +42,8 @@ export default async function ContactsPage({ params }: Readonly<PageProps<"/c/[c
       header={
         <PageHeader
           title="Contacts and segments"
-          crumbs={[{ label: client.name }]}
-          meta="Synced from Shopify every hour"
+          crumbs={[{ label: client.name, href: `/c/${client.id}` }, { label: "Run" }]}
+          meta={screenMeta(client, "Synced from Shopify every hour")}
           actions={<NewSegmentDialog clientId={client.id} />}
         />
       }

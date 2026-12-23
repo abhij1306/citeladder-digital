@@ -1,7 +1,8 @@
 import type { LeadBoard, LeadKpis } from "@citeladder/db";
 import { describe, expect, it } from "vitest";
 import { insightWindow } from "./insights";
-import { costPer, leadsView, valueNote } from "./leads";
+import { claimTicks } from "../components/claimed-chart";
+import { costPer, leadHomeView, leadsView, leadTruthView, valueNote } from "./leads";
 
 const window = insightWindow("2026-11", { today: "2026-12-04", timeZone: "Asia/Kolkata" });
 
@@ -99,5 +100,59 @@ describe("leadsView", () => {
 
   it("gives no cost without spend or without outcomes", () => {
     expect([costPer(null, 3), costPer(900, 0), costPer(1000, 3)]).toEqual([null, null, 333]);
+  });
+});
+
+describe("leadHomeView", () => {
+  const home = {
+    hasLeads: true,
+    kpis,
+    previousLeads: 32,
+    channels: board.channels,
+    running: [{ platform: "meta" as const, campaignId: "m1", name: "Kitchen enquiries", leads: 9 }],
+    review: { open: 0, estimated: 0, impactPaise: null, top: [] },
+  };
+
+  it("compares only the lead count with the dates before, because customers keep arriving", () => {
+    const view = leadHomeView(home, window);
+    expect(view.kpis.map((kpi) => [kpi.label, kpi.value, kpi.change?.text])).toEqual([
+      ["Leads", { kind: "shown", text: "40" }, "25%"],
+      ["Spend", { kind: "shown", text: "₹90K" }, undefined],
+      ["Cost per lead", { kind: "shown", text: "₹3,000" }, undefined],
+      ["Customers", { kind: "shown", text: "4" }, undefined],
+    ]);
+    expect(view.running).toEqual([
+      { key: "meta:m1", channel: "Meta ads", name: "Kitchen enquiries", result: { kind: "shown", text: "9" } },
+    ]);
+  });
+
+  it("shows no change when the dates before had no leads", () => {
+    expect(leadHomeView({ ...home, previousLeads: 0 }, window).kpis[0]?.change).toBeUndefined();
+  });
+});
+
+describe("leadTruthView", () => {
+  it("sets platform claims against recorded leads and leaves channels that report nothing without an over-claim", () => {
+    const view = leadTruthView({ hasLeads: true, kpis, channels: board.channels }, window);
+    expect(view.kpis.map((kpi) => [kpi.label, kpi.value])).toEqual([
+      ["Leads recorded", { kind: "shown", text: "40" }],
+      ["Claimed by platforms", { kind: "shown", text: "50 leads" }],
+      ["Over-claimed (estimate)", { kind: "shown", text: "22 leads" }],
+      ["Revenue from customers", { kind: "shown", text: "₹9.0L" }],
+    ]);
+    expect(view.table.map((row) => [row.label, row.overClaim])).toEqual([
+      ["Meta ads", { kind: "measured", tone: "warning", text: "+50%" }],
+      ["Email", { kind: "absent" }],
+    ]);
+    expect(view.chart.matchedTotal).toBe("22");
+    expect(view.chart.description).toBe(
+      "Meta ads claimed 30 leads, 20 in the client's records. Email is not reported by the platform; 2 in the client's records.",
+    );
+    expect(view.unmatched.total).toBe(10);
+  });
+
+  it("never asks the chart for a fraction of a lead", () => {
+    expect(claimTicks([{ channel: "Meta ads", claimed: 1, matched: 2 }], "leads")).toEqual([0, 1, 2]);
+    expect(claimTicks([{ channel: "Meta ads", claimed: 7, matched: 2 }], "leads")).toEqual([0, 3, 6, 9]);
   });
 });

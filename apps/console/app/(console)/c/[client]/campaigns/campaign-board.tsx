@@ -145,8 +145,11 @@ function CampaignTable({
                 <TableHead>Audience</TableHead>
                 <TableHead numeric>Spend</TableHead>
                 <TableHead numeric>Clicks</TableHead>
-                <TableHead numeric>Orders</TableHead>
-                <TableHead numeric>Revenue</TableHead>
+                {view.resultHeads.map((head) => (
+                  <TableHead key={head} numeric>
+                    {head}
+                  </TableHead>
+                ))}
                 <TableHead>
                   <span className="sr-only">Actions</span>
                 </TableHead>
@@ -174,12 +177,11 @@ function CampaignTable({
                   <TableCell numeric>
                     <Value value={row.clicks} />
                   </TableCell>
-                  <TableCell numeric>
-                    <Value value={row.orders} />
-                  </TableCell>
-                  <TableCell numeric>
-                    <Value value={row.revenue} />
-                  </TableCell>
+                  {row.results.map((result, index) => (
+                    <TableCell key={view.resultHeads[index]} numeric>
+                      <Value value={result} />
+                    </TableCell>
+                  ))}
                   <TableCell className="w-0 py-0">
                     <CampaignRowActions
                       clientId={clientId}
