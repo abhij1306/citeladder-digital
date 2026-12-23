@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { createLogger } from "@citeladder/core";
+import { createLogger, LIMITS } from "@citeladder/core";
 import { createClient } from "@citeladder/db";
 import { createTestDatabase, testDatabaseUrl, type TestDatabase } from "@citeladder/db/testing";
 import type { RunContext } from "@citeladder/mcp-host";
@@ -137,6 +137,21 @@ describe.skipIf(adminUrl === undefined)("warehouse-mcp", () => {
     expect(result.structuredContent).toMatchObject({ row_count: 10, truncated: true, masked_hashes: 10 });
     const rows = result.structuredContent?.["rows"] as { customer_key: string }[];
     expect(new Set(rows.map((row) => row.customer_key))).toEqual(new Set(["[hashed]"]));
+  });
+
+  it("returns only the rows that fit the size cap, and says so", async () => {
+    const wide = (rows: number, chars: number) =>
+      call(runFor(a), "sql.query", {
+        sql: `select n, repeat('x', ${chars}) as wide from generate_series(1, ${rows}) n order by n`,
+      });
+    const full = await wide(3, 20_000);
+    expect(full.structuredContent).toMatchObject({ row_count: 3, truncated: false });
+    const cut = await wide(8, 20_000);
+    expect(cut.structuredContent).toMatchObject({ row_count: 4, truncated: true });
+    expect(JSON.stringify(cut.structuredContent?.["rows"]).length).toBeLessThanOrEqual(LIMITS.sqlResultChars);
+    const oversized = await wide(1, 100_000);
+    expect(oversized.isError).toBe(true);
+    expect(oversized.structuredContent).toMatchObject({ code: "result_too_large" });
   });
 
   it("masks hashes inside arrays, JSON, changed case and error messages", async () => {

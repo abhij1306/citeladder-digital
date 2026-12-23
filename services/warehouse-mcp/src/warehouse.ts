@@ -1,4 +1,4 @@
-import { clientSlugSchema, type Logger } from "@citeladder/core";
+import { clientSlugSchema, LIMITS, type Logger } from "@citeladder/core";
 import { pgErrorCode } from "@citeladder/db";
 import type { RunContext } from "@citeladder/mcp-host";
 import postgres from "postgres";
@@ -105,6 +105,15 @@ function errorMessage(error: unknown): string {
   return maskHashes(error instanceof Error ? error.message : String(error));
 }
 
+function rowsWithin(rows: readonly Record<string, Cell>[], maxChars: number): number {
+  let used = 0;
+  const cut = rows.findIndex((row) => {
+    used += JSON.stringify(row).length + 1;
+    return used > maxChars;
+  });
+  return cut === -1 ? rows.length : cut;
+}
+
 export function createWarehouse(options: WarehouseOptions): Warehouse {
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const rowCap = options.rowCap ?? DEFAULT_ROW_CAP;
@@ -145,9 +154,24 @@ export function createWarehouse(options: WarehouseOptions): Warehouse {
         };
       }
       const raw = result.slice(0, rowCap).map((row) => columns.map((name) => rawCell(row[name])));
-      const maskedHashes = raw.flat().filter((cell) => maskCell(cell) !== cell).length;
-      const rows = raw.map((cells) => Object.fromEntries(cells.map((cell, index) => [columns[index], maskCell(cell)])));
-      const truncated = result.length > rowCap;
+      const capped = raw.map((cells) =>
+        Object.fromEntries(cells.map((cell, index) => [columns[index], maskCell(cell)])),
+      );
+      const kept = rowsWithin(capped, LIMITS.sqlResultChars);
+      if (kept === 0 && capped.length > 0) {
+        options.logger.warn("sql.query", { ...log, status: "error", code: "result_too_large" });
+        return {
+          ok: false,
+          code: "result_too_large",
+          error: `One row is larger than ${LIMITS.sqlResultChars} characters. Select fewer columns or aggregate less into one cell.`,
+        };
+      }
+      const rows = capped.slice(0, kept);
+      const maskedHashes = raw
+        .slice(0, kept)
+        .flat()
+        .filter((cell) => maskCell(cell) !== cell).length;
+      const truncated = result.length > kept;
       options.logger.info("sql.query", {
         ...log,
         status: "ok",

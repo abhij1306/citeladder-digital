@@ -33,7 +33,7 @@ The worker picks the runtime from `AGENT_RUNTIME=managed|fake` (default `fake` w
 
 | Tool (MCP) | Server | Scope |
 | --- | --- | --- |
-| `sql.query` | warehouse-mcp | Read-only on `c_<client>`; 30 s timeout; 5,000-row cap; every query logged with row count |
+| `sql.query` | warehouse-mcp | Read-only on `c_<client>`; 30 s timeout; 5,000-row cap and a `LIMITS.sqlResultChars` (100,000 characters) cap on the rows, whichever comes first (`truncated: true`; a first row over the size cap is an error); every query logged with row count |
 | `sql.schema` | warehouse-mcp | Table/column list with descriptions for `c_<client>` |
 | `google_ads.*` | platform-mcp gateway (Google Ads API) or mock | Read only; the run's customer id only |
 | `meta_ads.*` | platform-mcp gateway (Meta Graph API) or mock | Read only; the run's ad account only |
