@@ -1,6 +1,7 @@
 "use client";
 
 import { Button, Dialog, DialogClose, DialogContent, DialogTrigger, Text } from "@citeladder/ui";
+import Link from "next/link";
 import { useState } from "react";
 import { briefOutcomeSchema, type BriefOutcome } from "@/lib/brief";
 
@@ -26,12 +27,13 @@ function Result({ sent, clientId }: Readonly<{ sent: Sent; clientId: string }>) 
       return (
         <Text as="p" role="status" className="m-0">
           A creative brief is already waiting for review.{" "}
-          <a
+          <Link
             href={`/c/${clientId}/actions/${sent.actionId}`}
+            prefetch={false}
             className="font-medium text-foreground underline underline-offset-2"
           >
             Review the brief
-          </a>
+          </Link>
         </Text>
       );
     case "requested":

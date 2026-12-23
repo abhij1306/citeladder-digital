@@ -2,6 +2,7 @@ export { cn } from "./lib/cn";
 export { Text, textClass, textRoles, type TextRole, type TextTone } from "./components/text";
 export { Button, buttonVariants, type ButtonProps } from "./components/button";
 export { Card, CardBody, CardFlush, CardHeader, type CardHeaderProps } from "./components/card";
+export { LinkProvider, type RoutedLink } from "./components/app-link";
 export { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableRowLink } from "./components/table";
 export { Tabs, TabsContent, TabsList, TabsTrigger } from "./components/tabs";
 export { Badge, Delta, type BadgeTone, type Change } from "./components/badge";
