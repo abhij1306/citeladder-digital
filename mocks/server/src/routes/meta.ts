@@ -13,6 +13,7 @@ import {
   readParams,
   rupees,
   shiftDays,
+  slugOf,
   sumBy,
   type Platform,
 } from "../platform.ts";
@@ -149,6 +150,14 @@ export function creativeJson(creative: Meta["creatives"][number]): Json {
     body: creative.body,
     thumbnail_url: creative.thumbnailUrl,
   };
+}
+
+function adWithCreative(meta: Meta, ad: Meta["ads"][number], account: string): Json {
+  const creative = meta.creatives.find((entry) => entry.id === ad.creativeId);
+  const campaign = meta.campaigns.find((entry) => entry.id === ad.campaignId);
+  if (creative === undefined) return adJson(ad, account);
+  const tags = `utm_source=facebook&utm_medium=paid_social&utm_campaign=${slugOf(campaign?.name ?? "")}`;
+  return { ...adJson(ad, account), creative: { ...creativeJson(creative), url_tags: tags } };
 }
 
 function audienceJson(audience: Meta["customAudiences"][number], account: string): Json {
@@ -399,6 +408,12 @@ export function metaRoutes(store: MockStore) {
     return c.json(paged(c, rows, ["id", ...splitFields(c.req.query("fields"), [])]));
   });
 
+  app.get("/:version/me/permissions", (c) =>
+    c.json({
+      data: ["ads_read", "ads_management"].map((permission) => ({ permission, status: "granted" })),
+    }),
+  );
+
   app.get("/:version/:node/:edge", (c) => {
     const data = store.state().data;
     const adset = data.meta.adsets.find((row) => row.id === c.req.param("node"));
@@ -410,6 +425,10 @@ export function metaRoutes(store: MockStore) {
     }
     const account = accountOf(c, data);
     if (account === undefined) return missing(c, c.req.param("node"));
+    if (c.req.param("edge") === "ads" && (c.req.query("fields") ?? "").includes("creative{")) {
+      const rows = data.meta.ads.map((ad) => adWithCreative(data.meta, ad, account));
+      return c.json(paged(c, rows, ["id", ...splitFields(c.req.query("fields"), [])]));
+    }
     if (c.req.param("edge") === "insights") {
       const query = insightsQuery.safeParse(c.req.query());
       if (!query.success) return c.json(metaError(400, "Invalid parameter"), 400);
@@ -425,6 +444,16 @@ export function metaRoutes(store: MockStore) {
 
   app.get("/:version/:node", (c) => {
     const data = store.state().data;
+    if (accountOf(c, data) !== undefined) {
+      const account = {
+        id: c.req.param("node"),
+        name: "Demo Home Textiles",
+        currency: data.currency,
+        timezone_name: data.timeZone,
+        account_status: 1,
+      };
+      return c.json(pick(account, ["id", ...splitFields(c.req.query("fields"), [])]));
+    }
     const id = c.req.param("node");
     const row = nodeJson(data.meta, id, data.accounts.metaAdAccountId) ?? readVideo(store, id);
     if (row === undefined) return missing(c, c.req.param("node"));

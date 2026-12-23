@@ -1,5 +1,5 @@
 {
-  "id": "5e8fdaa7-3264-45f5-89cc-ff868b6d07cc",
+  "id": "b3aa6281-2ac6-4521-b658-782c405ea24f",
   "prevId": "f344d3da-674b-4fd3-82eb-82d0fae6f2fe",
   "version": "7",
   "dialect": "postgresql",
@@ -509,24 +509,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "file_name": {
-          "name": "file_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "cover_ref": {
-          "name": "cover_ref",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "platform_video_id": {
-          "name": "platform_video_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -669,22 +651,6 @@
         "ad_assets_accepted_or_discarded": {
           "name": "ad_assets_accepted_or_discarded",
           "value": "\"accepted_at\" is null or \"discarded_at\" is null"
-        },
-        "ad_assets_file_name_length": {
-          "name": "ad_assets_file_name_length",
-          "value": "char_length(\"file_name\") between 1 and 255"
-        },
-        "ad_assets_cover_ref": {
-          "name": "ad_assets_cover_ref",
-          "value": "\"cover_ref\" ~ '^[a-z0-9_-]+(?:\\/[a-z0-9_-]+)*\\.(?:png|jpg|webp|gif|mp4|webm)$'"
-        },
-        "ad_assets_video_fields": {
-          "name": "ad_assets_video_fields",
-          "value": "\"kind\" = 'video' or (\"cover_ref\" is null and \"platform_video_id\" is null)"
-        },
-        "ad_assets_platform_video_id": {
-          "name": "ad_assets_platform_video_id",
-          "value": "octet_length(\"platform_video_id\") <= 128"
         },
         "ad_assets_prompt_length": {
           "name": "ad_assets_prompt_length",
@@ -2202,6 +2168,14 @@
             "kind",
             "external_ref"
           ]
+        },
+        "connections_client_id": {
+          "name": "connections_client_id",
+          "nullsNotDistinct": false,
+          "columns": [
+            "client_id",
+            "id"
+          ]
         }
       },
       "policies": {},
@@ -2213,6 +2187,186 @@
         "connections_state": {
           "name": "connections_state",
           "value": "\"state\" in ('healthy', 'attention', 'off')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "core.direct_sources": {
+      "name": "direct_sources",
+      "schema": "core",
+      "columns": {
+        "client_id": {
+          "name": "client_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "connection_id": {
+          "name": "connection_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "auth": {
+          "name": "auth",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "settings": {
+          "name": "settings",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "credentials_set_at": {
+          "name": "credentials_set_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "test": {
+          "name": "test",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "tested_at": {
+          "name": "tested_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "pull_state": {
+          "name": "pull_state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'waiting'"
+        },
+        "pull_note": {
+          "name": "pull_note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "run_id": {
+          "name": "run_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "pulled_at": {
+          "name": "pulled_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "progress_at": {
+          "name": "progress_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "lease_holder": {
+          "name": "lease_holder",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "lease_until": {
+          "name": "lease_until",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "direct_sources_client_id_clients_id_fk": {
+          "name": "direct_sources_client_id_clients_id_fk",
+          "tableFrom": "direct_sources",
+          "tableTo": "clients",
+          "schemaTo": "core",
+          "columnsFrom": [
+            "client_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "direct_sources_connection_fk": {
+          "name": "direct_sources_connection_fk",
+          "tableFrom": "direct_sources",
+          "tableTo": "connections",
+          "schemaTo": "core",
+          "columnsFrom": [
+            "client_id",
+            "connection_id"
+          ],
+          "columnsTo": [
+            "client_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "direct_sources_pk": {
+          "name": "direct_sources_pk",
+          "columns": [
+            "client_id",
+            "source"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "direct_sources_source": {
+          "name": "direct_sources_source",
+          "value": "\"source\" in ('shopify', 'facebook_marketing', 'google_ads')"
+        },
+        "direct_sources_auth": {
+          "name": "direct_sources_auth",
+          "value": "\"auth\" in ('app', 'token', 'service_account', 'oauth')"
+        },
+        "direct_sources_pull_state": {
+          "name": "direct_sources_pull_state",
+          "value": "\"pull_state\" in ('waiting', 'running', 'done', 'failed')"
+        },
+        "direct_sources_settings_object": {
+          "name": "direct_sources_settings_object",
+          "value": "jsonb_typeof(\"settings\") = 'object'"
+        },
+        "direct_sources_tested": {
+          "name": "direct_sources_tested",
+          "value": "(\"test\" is null) = (\"tested_at\" is null)"
+        },
+        "direct_sources_lease": {
+          "name": "direct_sources_lease",
+          "value": "(\"lease_holder\" is null) = (\"lease_until\" is null)"
+        },
+        "direct_sources_note_bytes": {
+          "name": "direct_sources_note_bytes",
+          "value": "octet_length(\"pull_note\") <= 2048"
         }
       },
       "isRLSEnabled": false
@@ -2787,6 +2941,99 @@
         "skills_inputs_object": {
           "name": "skills_inputs_object",
           "value": "jsonb_typeof(\"inputs_schema\") = 'object'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "core.source_cursors": {
+      "name": "source_cursors",
+      "schema": "core",
+      "columns": {
+        "client_id": {
+          "name": "client_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "stream": {
+          "name": "stream",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "state": {
+          "name": "state",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "records": {
+          "name": "records",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "run_id": {
+          "name": "run_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "done": {
+          "name": "done",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "saved_at": {
+          "name": "saved_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "source_cursors_source_fk": {
+          "name": "source_cursors_source_fk",
+          "tableFrom": "source_cursors",
+          "tableTo": "direct_sources",
+          "schemaTo": "core",
+          "columnsFrom": [
+            "client_id",
+            "source"
+          ],
+          "columnsTo": [
+            "client_id",
+            "source"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "source_cursors_pk": {
+          "name": "source_cursors_pk",
+          "columns": [
+            "client_id",
+            "source",
+            "stream"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "source_cursors_state_object": {
+          "name": "source_cursors_state_object",
+          "value": "jsonb_typeof(\"state\") = 'object'"
         }
       },
       "isRLSEnabled": false

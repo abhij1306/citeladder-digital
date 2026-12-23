@@ -29,6 +29,14 @@ export function readParams(c: Context): Promise<unknown> {
   return Promise.resolve(c.req.query());
 }
 
+export function slugOf(name: string): string {
+  return name
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((word) => word !== "")
+    .join("_");
+}
+
 export function rupees(paise: number): string {
   return (paise / 100).toFixed(2);
 }

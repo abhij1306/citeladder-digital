@@ -144,9 +144,10 @@ describe("google ads search mock", () => {
     });
   });
 
-  it("requires a developer token", async () => {
+  it("needs a signed-in caller but no developer token", async () => {
     const { send } = mockApp();
-    const response = await send(search, { headers: AUTH.bearer, json: { query: "SELECT campaign.id FROM campaign" } });
-    expect(response.status).toBe(401);
+    const json = { query: "SELECT campaign.id FROM campaign" };
+    expect((await send(search, { headers: AUTH.bearer, json })).status).toBe(200);
+    expect((await send(search, { headers: {}, json })).status).toBe(401);
   });
 });
