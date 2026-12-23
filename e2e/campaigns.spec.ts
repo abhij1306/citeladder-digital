@@ -4,7 +4,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 const shots = "test-results/screens/M4";
 const demo = "demo_home_textiles";
-const board = `/c/${demo}/campaigns?week=2026-11-30&month=2026-11`;
+const board = `/c/${demo}/campaigns?week=2026-11-30&period=2026-11`;
 const WEEK_CARD = /^(This week|Week)$/;
 
 async function signIn(page: Page) {
@@ -115,7 +115,7 @@ test.describe("campaigns on the demo client", () => {
     await page.getByRole("link", { name: "Next week" }).click();
     await expect(page.getByRole("region", { name: /week/i }).first()).toContainText("7–13 Dec 2026");
     await expect(page.getByText("Nothing is scheduled this week.").first()).toBeVisible();
-    await page.goto(`/c/${demo}/campaigns?week=2027-06-07&month=2026-11`);
+    await page.goto(`/c/${demo}/campaigns?week=2027-06-07&period=2026-11`);
     await expect(page.getByRole("button", { name: /^Next week/ }).first()).toBeDisabled();
   });
 });

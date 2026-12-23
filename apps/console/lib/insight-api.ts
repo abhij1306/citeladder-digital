@@ -46,7 +46,7 @@ export async function insightResponse<T>(
     today: localDate(new Date(), client.timeZone),
     timeZone: client.timeZone,
   });
-  if (query.data.period !== undefined && months.period.from !== `${query.data.period}-01`) {
+  if (query.data.period !== undefined && months.param !== query.data.period) {
     return problem("invalid", ["period"]);
   }
   const data = await read({ ...scoped.scope, months });
