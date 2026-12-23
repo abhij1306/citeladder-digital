@@ -185,8 +185,7 @@ test.describe("Ad drafts on the demo client", () => {
     await page.getByLabel("Destination URL").fill("https://demo-home-textiles.example/products/ac-blanket");
     await page.getByRole("button", { name: "Add ad" }).click();
     const row = page.getByRole("region", { name: "Ads in this draft" }).getByRole("row").nth(1);
-    await expect(row).toContainText("Not enough history");
-    await expect(row).toContainText("7 past ads with matched orders, 20 needed");
+    await expect(row).toContainText(/Likely \d+ to \d+\. Image \d+ \(8 ads\)/);
     await expect(row).toContainText("Not launched");
     await expect(page.getByRole("heading", { name: "Ads (1)" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Export Google RSA CSV" })).toBeVisible();
