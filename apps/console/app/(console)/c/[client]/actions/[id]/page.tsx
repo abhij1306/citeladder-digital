@@ -301,7 +301,7 @@ export default async function ActionDetailPage({ params }: Readonly<PageProps<"/
             { label: client.name, href: `/c/${client.id}` },
             { label: "Actions", href: `/c/${client.id}/actions` },
           ]}
-          meta={screenMeta(client.id)}
+          meta={screenMeta(client)}
         />
       }
     >

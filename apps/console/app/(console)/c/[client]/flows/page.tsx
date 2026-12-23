@@ -40,7 +40,7 @@ export default async function FlowsPage({ params, searchParams }: Readonly<PageP
         <PageHeader
           title="Flows"
           crumbs={[{ label: client.name, href: `/c/${client.id}` }, { label: "Run" }]}
-          meta={screenMeta(client.id, window.label)}
+          meta={screenMeta(client, window.label)}
           actions={
             board.flows.length === 0 ? undefined : (
               <PeriodFilter path={`/c/${client.id}/flows`} window={window} today={today} />

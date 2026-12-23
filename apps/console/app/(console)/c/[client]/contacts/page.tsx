@@ -43,7 +43,7 @@ export default async function ContactsPage({ params }: Readonly<PageProps<"/c/[c
         <PageHeader
           title="Contacts and segments"
           crumbs={[{ label: client.name, href: `/c/${client.id}` }, { label: "Run" }]}
-          meta={screenMeta(client.id, "Synced from Shopify every hour")}
+          meta={screenMeta(client, "Synced from Shopify every hour")}
           actions={<NewSegmentDialog clientId={client.id} />}
         />
       }

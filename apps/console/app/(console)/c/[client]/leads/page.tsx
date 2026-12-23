@@ -90,7 +90,7 @@ export default async function LeadsPage({ params, searchParams }: Readonly<PageP
           title="Leads"
           crumbs={[{ label: client.name, href: `/c/${client.id}` }, { label: "Insights" }]}
           meta={screenMeta(
-            client.id,
+            client,
             board.hasLeads
               ? `${window.label} · by the day each lead came in${adDataNote(adsThrough, window)}`
               : undefined,

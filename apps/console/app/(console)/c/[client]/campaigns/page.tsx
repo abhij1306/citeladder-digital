@@ -45,7 +45,7 @@ export default async function CampaignsPage({ params, searchParams }: Readonly<P
         <PageHeader
           title="Campaigns"
           crumbs={[{ label: client.name, href: `/c/${client.id}` }, { label: "Run" }]}
-          meta={screenMeta(client.id)}
+          meta={screenMeta(client)}
           actions={
             <>
               {empty ? null : (

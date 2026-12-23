@@ -134,7 +134,7 @@ export default async function CreatorCampaignPage({ params }: Readonly<PageProps
             { label: client.name, href: `/c/${client.id}` },
             { label: "Creators", href: `/c/${client.id}/creators` },
           ]}
-          meta={screenMeta(client.id, campaignMeta(campaign))}
+          meta={screenMeta(client, campaignMeta(campaign))}
           actions={
             free.length === 0 ? undefined : (
               <BookCreator clientId={client.id} campaignId={campaign.id} creators={free} variant="primary" />

@@ -229,7 +229,7 @@ export default async function SettingsPage({ params }: Readonly<PageProps<"/c/[c
         <PageHeader
           title="Connections and agents"
           crumbs={[{ label: client.name, href: `/c/${client.id}` }, { label: "Settings" }]}
-          meta={screenMeta(client.id, `Agent cost today ${agentCost(board.todayCostUsdMicros, inrPerUsd())}`)}
+          meta={screenMeta(client, `Agent cost today ${agentCost(board.todayCostUsdMicros, inrPerUsd())}`)}
           actions={<AddConnection clientId={client.id} allowed={admin} />}
         />
       }

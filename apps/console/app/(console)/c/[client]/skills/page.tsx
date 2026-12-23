@@ -206,7 +206,7 @@ export default async function SkillsPage({ params, searchParams }: Readonly<Page
           title="Skills"
           crumbs={[{ label: client.name, href: `/c/${client.id}` }, { label: "Plan" }]}
           meta={screenMeta(
-            client.id,
+            client,
             `Spent today ${formatInr(board.cap.spentPaise)} of the ${formatInr(board.cap.capPaise)} daily cap`,
           )}
         />

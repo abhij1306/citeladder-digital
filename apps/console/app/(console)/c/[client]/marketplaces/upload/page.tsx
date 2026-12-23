@@ -61,7 +61,7 @@ export default async function UploadReportPage({ params }: Readonly<PageProps<"/
             { label: client.name, href: `/c/${client.id}` },
             { label: "Marketplaces", href: `/c/${client.id}/marketplaces` },
           ]}
-          meta={screenMeta(client.id)}
+          meta={screenMeta(client)}
         />
       }
     >

@@ -80,7 +80,7 @@ export default async function ReportsPage({ params }: Readonly<PageProps<"/c/[cl
         <PageHeader
           title="Reports"
           crumbs={[{ label: client.name, href: `/c/${client.id}` }, { label: "Plan" }]}
-          meta={screenMeta(client.id)}
+          meta={screenMeta(client)}
           actions={rows.length === 0 ? null : create}
         />
       }

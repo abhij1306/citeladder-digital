@@ -199,7 +199,7 @@ export default async function CreatorsPage({ params }: Readonly<PageProps<"/c/[c
         <PageHeader
           title="Creators"
           crumbs={[{ label: client.name, href: `/c/${client.id}` }, { label: "Run" }]}
-          meta={filled ? screenMeta(client.id, "All campaigns to date") : undefined}
+          meta={screenMeta(client, filled ? "All campaigns to date" : undefined)}
           actions={
             filled ? (
               <>

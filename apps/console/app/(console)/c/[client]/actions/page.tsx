@@ -119,7 +119,7 @@ export default async function ActionsPage({ params, searchParams }: Readonly<Pag
         <PageHeader
           title="Actions"
           crumbs={[{ label: client.name, href: `/c/${client.id}` }]}
-          meta={screenMeta(client.id, view.meta)}
+          meta={screenMeta(client, view.meta)}
           actions={view.empty ? undefined : <RunChecks clientId={client.id} />}
         />
       }

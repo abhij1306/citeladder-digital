@@ -187,7 +187,7 @@ export default async function GoalsPage({ params, searchParams }: Readonly<PageP
         <PageHeader
           title="Goals and plan"
           crumbs={[{ label: client.name, href: `/c/${client.id}` }, { label: "Plan" }]}
-          meta={screenMeta(client.id, view.meta)}
+          meta={screenMeta(client, view.meta)}
           actions={
             <>
               <MonthMenu path={path} view={view} />

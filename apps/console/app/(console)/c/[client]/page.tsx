@@ -139,11 +139,12 @@ export default async function ClientHomePage({ params, searchParams }: Readonly<
         <PageHeader
           title="Home"
           crumbs={[{ label: client.name }]}
-          meta={
+          meta={screenMeta(
+            client,
             data.hasOrders || isMarketplace(channel)
-              ? screenMeta(client.id, comparedPeriod(months, isMarketplace(channel) ? null : adsThrough))
-              : undefined
-          }
+              ? comparedPeriod(months, isMarketplace(channel) ? null : adsThrough)
+              : undefined,
+          )}
           actions={
             <>
               {data.hasOrders || isMarketplace(channel) ? (

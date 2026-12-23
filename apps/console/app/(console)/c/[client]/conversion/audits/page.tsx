@@ -1,4 +1,3 @@
-import { DEMO_CLIENT_SLUG } from "@citeladder/core";
 import { listClientSites, listPageAudits, type PageAuditSummary } from "@citeladder/db";
 import {
   Badge,
@@ -22,6 +21,7 @@ import type { Metadata } from "next";
 import { requireClient } from "@/lib/clients";
 import { database } from "@/lib/db";
 import { auditLook, checkedOn, pagePath } from "@/lib/page-audits";
+import { screenMeta } from "@/lib/screen-meta";
 import { SectionNav } from "../section-nav";
 import { CheckPage, RemoveSite } from "./check-page";
 
@@ -100,7 +100,7 @@ export default async function PageAuditsPage({ params }: Readonly<PageProps<"/c/
             { label: client.name, href: `/c/${client.id}` },
             { label: "Landing pages", href: `/c/${client.id}/conversion` },
           ]}
-          meta={client.id === DEMO_CLIENT_SLUG ? "Sample data" : undefined}
+          meta={screenMeta(client)}
         />
       }
     >

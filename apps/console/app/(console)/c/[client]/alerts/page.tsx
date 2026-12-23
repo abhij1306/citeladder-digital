@@ -84,7 +84,7 @@ export default async function AlertsPage({ params }: Readonly<PageProps<"/c/[cli
         <PageHeader
           title="Alerts"
           crumbs={[{ label: client.name, href: `/c/${client.id}` }]}
-          meta={screenMeta(client.id)}
+          meta={screenMeta(client)}
         />
       }
     >

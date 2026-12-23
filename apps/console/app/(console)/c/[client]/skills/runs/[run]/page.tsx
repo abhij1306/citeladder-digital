@@ -229,7 +229,7 @@ export default async function SkillReportPage({ params }: Readonly<PageProps<"/c
             { label: client.name, href: `/c/${client.id}` },
             { label: "Skills", href: `/c/${client.id}/skills` },
           ]}
-          meta={screenMeta(client.id, `Run by ${run.startedBy} · ${started}`)}
+          meta={screenMeta(client, `Run by ${run.startedBy} · ${started}`)}
           actions={
             run.reportMd === null ? undefined : (
               <ExportReport markdown={run.reportMd} href={`/api/skill-runs/${run.id}/markdown`} />

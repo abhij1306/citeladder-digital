@@ -215,7 +215,7 @@ export default async function MarketplacesPage({
         <PageHeader
           title="Marketplaces"
           crumbs={[{ label: client.name, href: `/c/${client.id}` }, { label: "Insights" }]}
-          meta={filled ? screenMeta(client.id, `${months.label} · margin after fees and ads`) : undefined}
+          meta={screenMeta(client, filled ? `${months.label} · margin after fees and ads` : undefined)}
           actions={
             filled ? (
               <>

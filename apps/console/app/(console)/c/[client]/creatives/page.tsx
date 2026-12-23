@@ -205,7 +205,7 @@ export default async function CreativesPage({ params }: Readonly<PageProps<"/c/[
         <PageHeader
           title="Creatives"
           crumbs={[{ label: client.name, href: `/c/${client.id}` }, { label: "Insights" }]}
-          meta={filled ? screenMeta(client.id, view.meta) : undefined}
+          meta={screenMeta(client, filled ? view.meta : undefined)}
           actions={
             <>
               <RunSkillLink clientId={client.id} />

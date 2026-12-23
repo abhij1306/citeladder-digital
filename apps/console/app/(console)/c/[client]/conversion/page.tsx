@@ -58,7 +58,7 @@ export default async function ConversionPage({ params, searchParams }: Readonly<
         <PageHeader
           title="Landing pages"
           crumbs={[{ label: client.name, href: `/c/${client.id}` }, { label: "Insights" }]}
-          meta={filled ? screenMeta(client.id, window.label) : undefined}
+          meta={screenMeta(client, filled ? window.label : undefined)}
           actions={
             data.connected ? (
               <PeriodFilter path={`/c/${client.id}/conversion`} window={window} today={today} />

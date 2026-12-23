@@ -406,7 +406,7 @@ export default async function AdDraftPage({ params }: Readonly<PageProps<"/c/[cl
             { label: client.name, href: `/c/${client.id}` },
             { label: "Creatives", href: `/c/${client.id}/creatives` },
           ]}
-          meta={screenMeta(client.id, DRAFT_STATUS_WORDS[draft.status])}
+          meta={screenMeta(client, DRAFT_STATUS_WORDS[draft.status])}
           actions={
             exportable ? (
               <Button asChild>

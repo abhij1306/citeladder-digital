@@ -37,7 +37,7 @@ export default async function ImportLeadsPage({ params }: Readonly<PageProps<"/c
             { label: client.name, href: `/c/${client.id}` },
             { label: "Leads", href: `/c/${client.id}/leads` },
           ]}
-          meta={screenMeta(client.id)}
+          meta={screenMeta(client)}
         />
       }
     >

@@ -133,11 +133,10 @@ export default async function CompetitorAdsPage({ params }: Readonly<PageProps<"
         <PageHeader
           title="Competitor ads"
           crumbs={[{ label: client.name, href: `/c/${client.id}` }, { label: "Insights" }]}
-          meta={
-            filled
-              ? screenMeta(client.id, `${view.ads.length} ads from ${board.competitors.length} competitors`)
-              : undefined
-          }
+          meta={screenMeta(
+            client,
+            filled ? `${view.ads.length} ads from ${board.competitors.length} competitors` : undefined,
+          )}
           actions={
             <>
               <CompetitorList clientId={client.id} competitors={board.competitors} />

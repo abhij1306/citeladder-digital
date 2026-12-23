@@ -208,14 +208,12 @@ export default async function RevenueTruthPage({ params, searchParams }: Readonl
         <PageHeader
           title="Revenue truth"
           crumbs={[{ label: client.name, href: `/c/${client.id}` }, { label: "Insights" }]}
-          meta={
+          meta={screenMeta(
+            client,
             filled
-              ? screenMeta(
-                  client.id,
-                  `${months.label} · ${basis}${truth.kind === "shopify" ? adDataNote(adsThrough, months) : ""}`,
-                )
-              : undefined
-          }
+              ? `${months.label} · ${basis}${truth.kind === "shopify" ? adDataNote(adsThrough, months) : ""}`
+              : undefined,
+          )}
           actions={
             <>
               {filled ? (

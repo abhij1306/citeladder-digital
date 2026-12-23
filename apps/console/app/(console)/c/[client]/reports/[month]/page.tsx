@@ -105,7 +105,7 @@ export default async function ReportPage({ params }: Readonly<PageProps<"/c/[cli
             { label: client.name, href: `/c/${client.id}` },
             { label: "Reports", href: list },
           ]}
-          meta={screenMeta(client.id)}
+          meta={screenMeta(client)}
           actions={
             <>
               <ReportActions url={url} list={list} title={`The report for ${view.title}`} />

@@ -234,9 +234,9 @@ export function FlowScreen({ client, flow, steps, period }: Readonly<FlowScreenP
             { label: "Flows", href: `/c/${client.id}/flows?period=${period.window.param}` },
           ]}
           meta={
-            <span className="inline-flex items-center gap-2">
+            <span className="inline-flex min-w-0 items-center gap-2">
               {flow.active ? <Badge tone="positive">Live</Badge> : <Badge tone="neutral">Paused</Badge>}
-              {screenMeta(client.id)}
+              <span className="min-w-0 truncate">{screenMeta(client)}</span>
             </span>
           }
           actions={

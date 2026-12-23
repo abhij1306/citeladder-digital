@@ -89,7 +89,7 @@ export default async function PageTestsPage({ params }: Readonly<PageProps<"/c/[
             { label: client.name, href: `/c/${client.id}` },
             { label: "Landing pages", href: `/c/${client.id}/conversion` },
           ]}
-          meta={screenMeta(client.id)}
+          meta={screenMeta(client)}
           actions={tests.length === 0 ? undefined : add}
         />
       }

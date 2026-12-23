@@ -208,7 +208,7 @@ export default async function ProductsPage({ params, searchParams }: Readonly<Pa
         <PageHeader
           title="Products"
           crumbs={[{ label: client.name, href: `/c/${client.id}` }, { label: "Insights" }]}
-          meta={meta === undefined ? undefined : screenMeta(client.id, meta)}
+          meta={screenMeta(client, meta)}
           actions={
             <>
               {products.kind === "marketplace" || products.hasProducts ? (
