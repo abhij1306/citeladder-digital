@@ -41,6 +41,7 @@ export function ga4FromEnv(
   if (missing.length > 0) return { kind: "not_connected", missing };
   const baseUrl = parseBaseUrl("GA4_API_BASE", blankToNull(env["GA4_API_BASE"]) ?? DEFAULT_GA4_API_BASE);
   const grant = {
+    kind: "refresh_token" as const,
     tokenUrl: blankToNull(env["GOOGLE_OAUTH_TOKEN_URL"]) ?? DEFAULT_GOOGLE_TOKEN_URL,
     clientId: value("GA4_CLIENT_ID"),
     clientSecret: value("GA4_CLIENT_SECRET"),

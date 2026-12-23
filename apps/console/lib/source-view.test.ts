@@ -12,7 +12,7 @@ const connected: DirectSourceRow = {
   connectionId: "1",
   account: "acme.myshopify.com",
   auth: "app",
-  settings: { clientId: "id", managerId: null },
+  settings: { clientId: "id", managerId: null, pageId: null },
   credentialsSetAt: AT,
   test: { steps: [{ name: "Sign-in", state: "ok", detail: "Acme" }] },
   testedAt: AT,
@@ -89,7 +89,7 @@ describe("credential entry", () => {
       for (const signIn of form.signIns) {
         const names = signIn.fields.map((field) => field.name);
         const body = { source, auth: signIn.auth, account: "", ...Object.fromEntries(names.map((name) => [name, ""])) };
-        const required = names.filter((name) => name !== "managerId");
+        const required = names.filter((name) => name !== "managerId" && name !== "pageId");
         expect([...credentialProblems(body)].sort()).toEqual(["account", ...required].sort());
       }
     }

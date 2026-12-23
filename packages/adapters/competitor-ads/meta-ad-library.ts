@@ -1,10 +1,4 @@
-import {
-  COMPETITOR_AD_PLATFORMS,
-  LIMITS,
-  localDate,
-  type CompetitorAdPlatform,
-  type PulledCompetitorAd,
-} from "@citeladder/core";
+import { LIMITS, localDate, type PulledCompetitorAd } from "@citeladder/core";
 import { z } from "zod";
 import {
   blankToNull,
@@ -14,7 +8,17 @@ import {
   type EngineHttp,
   type HttpSettings,
 } from "../kit/index.ts";
-import { disabledSource, type CompetitorRef, type PullResult, type PullSource, type PullWindow } from "./source.ts";
+import {
+  adPlatformFrom,
+  disabledSource,
+  laterDay,
+  NO_PAGE_ID,
+  storableCopy,
+  type CompetitorRef,
+  type PullResult,
+  type PullSource,
+  type PullWindow,
+} from "./source.ts";
 
 export const META_AD_LIBRARY_FIELDS = [
   "id",
@@ -30,7 +34,6 @@ export const META_AD_LIBRARY_FIELDS = [
 
 export const NO_AD_LIBRARY_TOKEN =
   "Meta Ad Library is off: set META_AD_LIBRARY_TOKEN (an identity-verified Meta app token) and META_GRAPH_BASE_URL";
-export const NO_PAGE_ID = "Competitor has no Facebook page id";
 
 const PAGE_SIZE = 500;
 const numericId = z.string().regex(/^\d{1,30}$/);
@@ -79,34 +82,26 @@ export function metaAdLibraryConfigFromEnv(env: NodeJS.ProcessEnv, settings: Htt
   return { http, countries: countriesSchema.parse(blankToNull(env["META_AD_LIBRARY_COUNTRIES"]) ?? "ALL") };
 }
 
-function platformOf(ad: ArchivedAd): CompetitorAdPlatform {
-  const first = ad.publisher_platforms?.[0]?.toLowerCase() ?? "other";
-  return COMPETITOR_AD_PLATFORMS.find((platform) => platform === first) ?? "other";
-}
-
 function copyOf(ad: ArchivedAd): string | null {
   const body = ad.ad_creative_bodies?.find((text) => text.trim() !== "")?.trim();
   return body ?? null;
 }
 
-function laterDay(left: string, right: string): string {
-  if (left < right) return right;
-  return left;
-}
-
 export function toPulledAd(ad: ArchivedAd, window: PullWindow): PulledCompetitorAd {
   const stop = ad.ad_delivery_stop_time;
   const running = stop === undefined || stop > window.now;
-  const copy = copyOf(ad);
   const startDate = localDate(ad.ad_delivery_start_time, window.timeZone);
   const seen = localDate(running ? window.now : stop, window.timeZone);
   return {
     externalRef: ad.id,
-    platform: platformOf(ad),
+    platform: adPlatformFrom(ad.publisher_platforms ?? []),
+    format: null,
     startDate,
     lastSeenActive: laterDay(seen, startDate),
     status: running ? "running" : "stopped",
-    copyText: copy !== null && Buffer.byteLength(copy) <= LIMITS.competitorAdCopyBytes ? copy : null,
+    copyText: storableCopy(copyOf(ad)),
+    landingUrl: null,
+    imageUrl: null,
   };
 }
 
@@ -144,7 +139,12 @@ export async function pullMetaAdLibrary(
   await page(null, 1);
   const ads = collected.map((ad) => toPulledAd(ad, input.window));
   const withCopy = collected.filter((ad) => copyOf(ad) !== null).length;
-  return { kind: "pulled", ads, copyDropped: withCopy - ads.filter((ad) => ad.copyText !== null).length };
+  return {
+    kind: "pulled",
+    ads,
+    copyDropped: withCopy - ads.filter((ad) => ad.copyText !== null).length,
+    coverage: "partial",
+  };
 }
 
 export function metaAdLibrarySource(cfg: MetaAdLibraryConfig | null): PullSource {

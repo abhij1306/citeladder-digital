@@ -67,6 +67,7 @@ export function demoDeps(demo: DemoClient, agents: AgentDeps = NO_AGENTS): Omit<
       connectionProbe: NO_PROBE,
       citeladder: null,
       competitorPulls: [],
+      saveCompetitorImage: () => Promise.reject(new Error("no image store")),
       amazonSp: () => null,
       ga4: () => NOT_CONFIGURED,
     },

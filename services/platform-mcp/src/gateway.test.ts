@@ -1,5 +1,5 @@
 import type { AddressInfo } from "node:net";
-import { randomUUID } from "node:crypto";
+import { generateKeyPairSync, randomUUID } from "node:crypto";
 import { createLogger, PLATFORM_MCP_SERVERS, PLATFORM_TOOLS, type PlatformMcpServer } from "@citeladder/core";
 import { signRunToken, type RunContext } from "@citeladder/mcp-host";
 import { createApp } from "@citeladder/mocks-server";
@@ -48,6 +48,16 @@ function clientSettings(suffix: string, accounts: { google: string; meta: string
   };
 }
 
+const SERVICE_KEY = JSON.stringify({
+  type: "service_account",
+  client_email: "reader@agency.iam.gserviceaccount.com",
+  private_key: generateKeyPairSync("rsa", {
+    modulusLength: 2048,
+    privateKeyEncoding: { type: "pkcs8", format: "pem" },
+    publicKeyEncoding: { type: "spki", format: "pem" },
+  }).privateKey,
+});
+
 function settings(): Settings {
   return {
     GOOGLE_ADS_API_BASE: `${mocks}/google-ads/v26`,
@@ -73,6 +83,9 @@ function settings(): Settings {
       ga4: "555000003",
       project: "bravo_project",
     }),
+    GOOGLE_ADS_CUSTOMER_ID_ECHO: "123-456-7890",
+    GOOGLE_ADS_LOGIN_CUSTOMER_ID_ECHO: "",
+    GOOGLE_ADS_SERVICE_ACCOUNT_ECHO: SERVICE_KEY,
     ...clientSettings("DELTA", { google: "12/34", meta: "12a", ga4: "properties/x1", project: "delta" }),
   };
 }
@@ -253,6 +266,12 @@ describe("client scoping", () => {
       expect(url).toMatch(/5550000001|act_555000000002|555000003|bravo_project/);
       expect(url).not.toMatch(/1234567890|100000000001|300000001|demo_home_textiles/);
     }
+  });
+
+  it("signs in to Google Ads with a client's own service account", async () => {
+    const result = await call("google-ads", { run: runFor("echo"), tool: "google_ads.campaign_performance" });
+    expect(result.isError).toBe(false);
+    expect(upstream.some((url) => url.includes("/customers/1234567890/"))).toBe(true);
   });
 
   it("answers not connected for a client without settings and never calls the platform", async () => {

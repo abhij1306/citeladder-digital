@@ -19,6 +19,7 @@ import {
 import type { LucideIcon } from "lucide-react";
 import {
   Binoculars,
+  Clapperboard,
   Funnel,
   House,
   Image,
@@ -80,6 +81,7 @@ const groups: readonly { readonly label: string; readonly sections: readonly Sec
       { kind: "page", path: "campaigns", label: "Campaigns", icon: Megaphone },
       { kind: "page", path: "flows", label: "Flows", icon: Workflow },
       { kind: "page", path: "contacts", label: "Contacts and segments", icon: Users },
+      { kind: "page", path: "creators", label: "Creators", icon: Clapperboard },
     ],
   },
   { label: "Settings", sections: [{ kind: "page", path: "settings", label: "Connections and agents", icon: Plug }] },

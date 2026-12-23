@@ -162,6 +162,7 @@ function demoWriters(mocksOrigin: string): WriterSources {
     connectionProbe: NO_PROBE,
     citeladder: http === null ? null : ({ projectId, week }) => visibilityRun({ http, projectId }, week),
     competitorPulls: [],
+    saveCompetitorImage: () => Promise.reject(new Error("no image store")),
     amazonSp: () => null,
     ga4: ga4ConnectFromEnv(demoGa4Settings(mocksOrigin), { fetch, logger, now: () => DEMO_DATA_END }),
   };

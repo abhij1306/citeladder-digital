@@ -16,6 +16,7 @@ export const STORED_SECRET_OWNERS = [
   "CITELADDER",
   "FLIPKART",
   "AMAZON",
+  "SEARCHAPI",
 ] as const;
 export const CLIENT_SETTING_PREFIXES = [
   "META_AD_ACCOUNT",

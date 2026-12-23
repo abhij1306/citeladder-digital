@@ -1,7 +1,15 @@
 import { blankToNull, engineHttp, parseBaseUrl, requestJson, type EngineHttp } from "@citeladder/adapters/kit";
-import { cappedRows, LIMITS, toolRatio, type ToolWindow, clientEnvName } from "@citeladder/core";
+import {
+  cappedRows,
+  LIMITS,
+  toolRatio,
+  type ToolWindow,
+  clientEnvName,
+  parseServiceAccountKey,
+} from "@citeladder/core";
+import { GOOGLE_ADS_SCOPE } from "@citeladder/core/google-assertion";
 import { z } from "zod";
-import { DEFAULT_GOOGLE_TOKEN_URL } from "@citeladder/adapters/google-oauth";
+import { DEFAULT_GOOGLE_TOKEN_URL, type GoogleGrant } from "@citeladder/adapters/google-oauth";
 import {
   byKey,
   definePlatform,
@@ -43,31 +51,54 @@ const rowSchema = z.object({
 type Row = z.infer<typeof rowSchema>;
 const streamSchema = z.array(z.object({ results: z.array(rowSchema).optional() }));
 
-function connect(env: Settings, context: ConnectContext) {
-  const customer = clientEnvName({ prefix: "GOOGLE_ADS_CUSTOMER_ID", clientSlug: context.clientId });
-  const refresh = clientEnvName({ prefix: "GOOGLE_ADS_REFRESH_TOKEN", clientSlug: context.clientId });
-  const settings = requireSettings(
-    {
-      GOOGLE_ADS_DEVELOPER_TOKEN: env["GOOGLE_ADS_DEVELOPER_TOKEN"],
-      GOOGLE_ADS_CLIENT_ID: env["GOOGLE_ADS_CLIENT_ID"],
-      GOOGLE_ADS_CLIENT_SECRET: env["GOOGLE_ADS_CLIENT_SECRET"],
-      [customer]: env[customer],
-      [refresh]: env[refresh],
+type Login =
+  | { readonly kind: "ready"; readonly grant: GoogleGrant }
+  | { readonly kind: "missing"; readonly missing: readonly string[] };
+
+function loginFrom(env: Settings, clientSlug: string): Login {
+  const named = (prefix: string) => clientEnvName({ prefix, clientSlug });
+  const tokenUrl = blankToNull(env["GOOGLE_OAUTH_TOKEN_URL"]) ?? DEFAULT_GOOGLE_TOKEN_URL;
+  const key = parseServiceAccountKey(env[named("GOOGLE_ADS_SERVICE_ACCOUNT")] ?? "");
+  if (key !== null) {
+    const service = { email: key.client_email, privateKey: key.private_key, scope: GOOGLE_ADS_SCOPE };
+    return { kind: "ready", grant: { kind: "service_account", tokenUrl, service } };
+  }
+  const own = (prefix: string) => blankToNull(env[named(prefix)]) ?? env[prefix];
+  const refresh = named("GOOGLE_ADS_REFRESH_TOKEN");
+  const settings = requireSettings({
+    GOOGLE_ADS_CLIENT_ID: own("GOOGLE_ADS_CLIENT_ID"),
+    GOOGLE_ADS_CLIENT_SECRET: own("GOOGLE_ADS_CLIENT_SECRET"),
+    [refresh]: env[refresh],
+  });
+  if (settings.missing.length > 0) return { kind: "missing", missing: settings.missing };
+  return {
+    kind: "ready",
+    grant: {
+      kind: "refresh_token",
+      tokenUrl,
+      clientId: settings.value("GOOGLE_ADS_CLIENT_ID"),
+      clientSecret: settings.value("GOOGLE_ADS_CLIENT_SECRET"),
+      refreshToken: settings.value(refresh),
     },
-    [customer],
-  );
-  if (settings.missing.length > 0) return { kind: "not_connected" as const, missing: settings.missing };
+  };
+}
+
+function connect(env: Settings, context: ConnectContext) {
+  const named = (prefix: string) => clientEnvName({ prefix, clientSlug: context.clientId });
+  const customer = named("GOOGLE_ADS_CUSTOMER_ID");
+  const settings = requireSettings({ [customer]: env[customer] }, [customer]);
+  const login = loginFrom(env, context.clientId);
+  if (settings.missing.length > 0 || login.kind === "missing") {
+    const missing = [...(login.kind === "missing" ? login.missing : []), ...settings.missing];
+    return { kind: "not_connected" as const, missing };
+  }
+  const { grant } = login;
   const baseUrl = parseBaseUrl(
     "GOOGLE_ADS_API_BASE",
     blankToNull(env["GOOGLE_ADS_API_BASE"]) ?? DEFAULT_GOOGLE_ADS_API_BASE,
   );
-  const loginCustomer = blankToNull(env["GOOGLE_ADS_LOGIN_CUSTOMER_ID"]);
-  const grant = {
-    tokenUrl: blankToNull(env["GOOGLE_OAUTH_TOKEN_URL"]) ?? DEFAULT_GOOGLE_TOKEN_URL,
-    clientId: settings.value("GOOGLE_ADS_CLIENT_ID"),
-    clientSecret: settings.value("GOOGLE_ADS_CLIENT_SECRET"),
-    refreshToken: settings.value(refresh),
-  };
+  const manager = blankToNull(env[named("GOOGLE_ADS_LOGIN_CUSTOMER_ID")] ?? env["GOOGLE_ADS_LOGIN_CUSTOMER_ID"]);
+  const developerToken = blankToNull(env["GOOGLE_ADS_DEVELOPER_TOKEN"]);
   const http = async () =>
     engineHttp(
       {
@@ -75,8 +106,8 @@ function connect(env: Settings, context: ConnectContext) {
         baseUrl,
         headers: {
           authorization: `Bearer ${await context.tokens.accessToken(grant, context.http)}`,
-          "developer-token": settings.value("GOOGLE_ADS_DEVELOPER_TOKEN"),
-          ...(loginCustomer === null ? {} : { "login-customer-id": loginCustomer.replaceAll("-", "") }),
+          ...(developerToken === null ? {} : { "developer-token": developerToken }),
+          ...(manager === null ? {} : { "login-customer-id": manager.replaceAll("-", "") }),
         },
       },
       context.http,
