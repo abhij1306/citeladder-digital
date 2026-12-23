@@ -8,15 +8,12 @@ import { engineLinks } from "@/lib/engine-links";
 import { boardView, monthWindow, weekWindow } from "@/lib/campaigns";
 import { requireClient } from "@/lib/clients";
 import { database } from "@/lib/db";
+import { single } from "@/lib/search-params";
 import { CampaignBoard } from "./campaign-board";
 import { NewCampaignMenu } from "./campaign-actions";
 import { RunSkillLink } from "@/components/run-skill-link";
 
 export const metadata: Metadata = { title: "Campaigns" };
-
-function single(value: string | string[] | undefined): string | undefined {
-  return Array.isArray(value) ? value[0] : value;
-}
 
 export default async function CampaignsPage({ params, searchParams }: Readonly<PageProps<"/c/[client]/campaigns">>) {
   const [{ client: slug }, query] = await Promise.all([params, searchParams]);
