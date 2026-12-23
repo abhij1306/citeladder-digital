@@ -1,7 +1,11 @@
 import { CONNECTION_QUEUE, directSourceJobSchema, TEST_SOURCE_JOB } from "@citeladder/core";
+import { cleanTablesFor, contactKeyer } from "@citeladder/db";
 import { Queue, Worker, type ConnectionOptions } from "bullmq";
+import { refreshAds } from "../refresh/ads.ts";
+import { refreshContacts, refreshOrders, refreshProducts, type RefreshScope } from "../refresh/shopify.ts";
 import { pullSource, testSource, type DirectJobDeps } from "../direct-sources.ts";
 
+const CONTACT_SECRET = "e2e-only-contact-key-secret";
 const LOAD_QUEUE = "ingest";
 type Settings = { readonly connection: ConnectionOptions; readonly prefix: string };
 
@@ -12,7 +16,19 @@ export function createE2eDirectWorkers(
   const loads = new Queue(LOAD_QUEUE, settings);
   const full: DirectJobDeps = {
     ...deps,
-    enqueue: () => Promise.resolve(),
+    enqueue: async (name, { clientId }) => {
+      if (name !== "refresh") return;
+      const scope: RefreshScope = {
+        db: deps.db,
+        clientId,
+        tables: cleanTablesFor(clientId),
+        contactKey: contactKeyer(CONTACT_SECRET, clientId),
+      };
+      await refreshProducts(scope);
+      await refreshOrders(scope);
+      await refreshContacts(scope);
+      await refreshAds(scope);
+    },
     followUp: async (job) => {
       await loads.add(job.name, job.payload, { jobId: job.jobId, delay: "delayMs" in job ? job.delayMs : 0 });
     },

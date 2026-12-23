@@ -105,16 +105,16 @@ function Wizard({ clientId, done, setBusy, close }: WizardProps) {
         source={direct}
         setBusy={setBusy}
         close={close}
-        leave={
+        leave={(sending) => (
           <>
-            <Button variant="ghost" onClick={() => setViaAirbyte(true)}>
+            <Button variant="ghost" disabled={sending} onClick={() => setViaAirbyte(true)}>
               Use Airbyte
             </Button>
-            <Button variant="ghost" onClick={() => setStep(0)}>
+            <Button variant="ghost" disabled={sending} onClick={() => setStep(0)}>
               Back
             </Button>
           </>
-        }
+        )}
       >
         <StepMarks step={step} names={DIRECT_STEPS} />
       </CredentialForm>

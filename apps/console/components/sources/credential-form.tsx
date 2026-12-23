@@ -15,7 +15,7 @@ export type CredentialFormProps = Readonly<{
   account?: string | undefined;
   setBusy: (busy: boolean) => void;
   close: () => void;
-  leave: ReactNode;
+  leave: (sending: boolean) => ReactNode;
   children?: ReactNode;
 }>;
 
@@ -198,7 +198,7 @@ export function CredentialForm(props: CredentialFormProps) {
         </Text>
       )}
       <div className="flex items-center justify-end gap-2">
-        {props.leave}
+        {props.leave(sending)}
         <Button type="submit" variant="primary" disabled={sending}>
           {sending ? "Testing" : "Save and test"}
         </Button>

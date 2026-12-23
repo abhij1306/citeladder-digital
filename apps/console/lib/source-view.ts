@@ -119,7 +119,8 @@ export function sourceView(source: DirectSource, facts: SourceFacts): SourceView
       },
     };
   }
-  const recorded = facts.connections.find((row) => row.kind === SOURCE_KIND[source]);
+  const accounts = facts.connections.filter((row) => row.kind === SOURCE_KIND[source]);
+  const recorded = accounts.find((row) => row.state === "healthy") ?? accounts[0];
   const status: Status =
     recorded === undefined
       ? { tone: "neutral", word: "Not connected", detail: "", settled: false }

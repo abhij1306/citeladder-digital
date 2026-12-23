@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 const shots = "test-results/screens/M8";
 const SECRET = "shpss_e2e_client_secret";
+const NEW_SECRET = "shpss_e2e_replaced_secret";
 const TOKEN = "EAAB-e2e-system-user-token";
 
 async function signIn(page: Page, name: RegExp) {
@@ -63,6 +64,7 @@ test("an admin connects the store and an ad account from an empty client", async
     await expect(async () => {
       await page.reload();
       await expect(step(page, "Shopify")).toContainText(/Loaded .* records.*Connected/, { timeout: 1_000 });
+      await expect(page.getByRole("button", { name: "Share report" })).toBeVisible({ timeout: 1_000 });
     }).toPass({ timeout: 30_000 });
 
     await page.goto(`/c/${id}/settings`);
@@ -92,7 +94,16 @@ test("an admin connects the store and an ad account from an empty client", async
     const replace = page.getByRole("dialog", { name: "Replace Shopify credentials" });
     await expect(replace.getByLabel("Client secret")).toHaveValue("");
     await expect(replace.getByLabel("Shop domain")).toHaveCount(0);
-    await replace.getByRole("button", { name: "Cancel" }).click();
+    await replace.getByLabel("Client ID").fill("e2e-client-id-2");
+    await replace.getByLabel("Client secret").fill(NEW_SECRET);
+    await replace.getByRole("button", { name: "Save and test" }).click();
+    await expect(replace.getByRole("status")).toContainText("Shopify is connected.");
+    await replace.getByRole("button", { name: "Done" }).click();
+    await expect(async () => {
+      await page.reload();
+      await expect(row).toContainText("Healthy", { timeout: 1_000 });
+    }).toPass({ timeout: 30_000 });
+    expect(await page.content()).not.toContain(NEW_SECRET);
 
     const invited = await page.request.post("/api/admin/users", {
       data: { name: `Marketer ${id}`, email: `${id}@example.com`, role: "marketer" },

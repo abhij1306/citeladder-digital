@@ -30,7 +30,7 @@ import { homeView, type HomeView, type KpiView } from "@/lib/home";
 import { comparedPeriod, insightWindow, type InsightWindow } from "@/lib/insights";
 import { SetupCard } from "@/components/sources/setup-card";
 import { requireUser } from "@/lib/auth/viewer";
-import { setupFor } from "@/lib/source-view";
+import { setupFor, type Setup } from "@/lib/source-view";
 import { NewCampaignMenu } from "./campaigns/campaign-actions";
 import { ShareReport } from "./share-report";
 import { RunSkillLink } from "@/components/run-skill-link";
@@ -208,20 +208,27 @@ function SegmentsCard({ clientId, view }: Readonly<{ clientId: string; view: Hom
   );
 }
 
-async function FirstSteps({
-  clientId,
-  model,
-  timeZone,
-}: Readonly<{ clientId: string; model: BusinessModel; timeZone: string }>) {
+type StepsProps = Readonly<{ clientId: string; model: BusinessModel; timeZone: string }>;
+
+async function openSetup({ clientId, model, timeZone }: StepsProps): Promise<Setup | null> {
   const db = database();
-  const [viewer, connections, direct, records] = await Promise.all([
-    requireUser(),
-    clientConnections(db, clientId),
-    directSourcesOf(db, clientId),
-    sourceRecords(db, clientId),
-  ]);
-  const setup = setupFor(model, { connections: connections.rows, direct, records, timeZone });
-  if (!setup.ready) return <SetupCard clientId={clientId} setup={setup} admin={viewer.user.role === "admin"} />;
+  const [connections, direct] = await Promise.all([clientConnections(db, clientId), directSourcesOf(db, clientId)]);
+  const facts = { connections: connections.rows, direct, timeZone };
+  if (setupFor(model, { ...facts, records: new Map() }).ready) return null;
+  return setupFor(model, { ...facts, records: await sourceRecords(db, clientId) });
+}
+
+async function RemainingSteps(props: StepsProps) {
+  const { user } = await requireUser();
+  if (user.role !== "admin") return null;
+  const setup = await openSetup(props);
+  return setup === null ? null : <SetupCard clientId={props.clientId} setup={setup} admin />;
+}
+
+async function FirstSteps(props: StepsProps) {
+  const { clientId } = props;
+  const [viewer, setup] = await Promise.all([requireUser(), openSetup(props)]);
+  if (setup !== null) return <SetupCard clientId={clientId} setup={setup} admin={viewer.user.role === "admin"} />;
   return (
     <Card>
       <EmptyState
@@ -298,6 +305,9 @@ export default async function ClientHomePage({ params, searchParams }: Readonly<
     >
       {data.hasOrders || isMarketplace(channel) ? (
         <>
+          {isMarketplace(channel) ? null : (
+            <RemainingSteps clientId={client.id} model={client.businessModel} timeZone={client.timezone} />
+          )}
           <KpiRow>
             {kpis.map((kpi) => (
               <Stat

@@ -12,9 +12,11 @@ import { answerText, TestSteps } from "./test-result";
 type DialogProps = Readonly<{ clientId: string; view: SourceView; admin: boolean }>;
 type Mode = "details" | "replace" | "disconnect";
 
-const CANCEL = (
+const cancel = (sending: boolean) => (
   <DialogClose asChild>
-    <Button variant="ghost">Cancel</Button>
+    <Button variant="ghost" disabled={sending}>
+      Cancel
+    </Button>
   </DialogClose>
 );
 
@@ -188,7 +190,7 @@ export function ManageSource({
             account={stored.account}
             setBusy={setBusy}
             close={close}
-            leave={CANCEL}
+            leave={cancel}
           />
         ) : null}
         {mode === "disconnect" ? (
@@ -228,7 +230,7 @@ export function ConnectSource({ clientId, view, admin, first }: DialogProps & Re
           source={view.source}
           setBusy={setBusy}
           close={() => change(false)}
-          leave={CANCEL}
+          leave={cancel}
         />
       </DialogContent>
     </Dialog>

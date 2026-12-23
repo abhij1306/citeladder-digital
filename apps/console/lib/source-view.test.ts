@@ -39,6 +39,12 @@ const facts = (direct: readonly DirectSourceRow[], connections: readonly Connect
 const shopify = (change: Partial<DirectSourceRow>) => sourceView("shopify", facts([{ ...connected, ...change }]));
 
 describe("account status as people read it", () => {
+  it("uses the working account when another one of the same platform is off", () => {
+    const off: ConnectionRow = { ...recorded, id: "1", externalRef: "act_0", method: "direct", state: "off" };
+    const view = sourceView("facebook_marketing", facts([], [off, recorded]));
+    expect(view.status).toMatchObject({ word: "Connected", settled: true });
+  });
+
   it("says what each state means and shows the reason of a failure", () => {
     expect(sourceView("shopify", facts([])).status.word).toBe("Not connected");
     expect(shopify({ test: null, testedAt: null }).status.word).toBe("Testing");
