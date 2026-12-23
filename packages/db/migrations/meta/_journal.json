@@ -131,8 +131,15 @@
     {
       "idx": 18,
       "version": "7",
-      "when": 1798044316783,
-      "tag": "0018_competitor_ad_tagged_at",
+      "when": 1798044184973,
+      "tag": "0018_client_goals",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798044620118,
+      "tag": "0019_competitor_ad_tagged_at",
       "breakpoints": true
     }
   ]
