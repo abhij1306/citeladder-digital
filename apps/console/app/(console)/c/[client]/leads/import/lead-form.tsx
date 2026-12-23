@@ -5,21 +5,21 @@ import { Button, Field, SelectField, Text } from "@citeladder/ui";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { flushSync } from "react-dom";
 import { formatCount } from "@/lib/insights";
 import { leadResultSchema, stageAnswers, type LeadResult } from "@/lib/lead-upload";
 import { rejectionText } from "@/lib/report-upload";
 import { notSentText, postJson } from "@/lib/send-json";
 
 type Finished = Exclude<LeadResult, { kind: "unknown_stages" }>;
-type State = {
-  readonly busy: boolean;
-  readonly words: readonly string[];
-  readonly missing: readonly string[];
-  readonly error?: string;
-  readonly result?: Finished;
-};
+type State =
+  | { readonly kind: "idle" }
+  | { readonly kind: "asking"; readonly words: readonly string[]; readonly missing: readonly string[] }
+  | { readonly kind: "sending"; readonly words: readonly string[] }
+  | { readonly kind: "failed"; readonly words: readonly string[]; readonly error: string }
+  | { readonly kind: "done"; readonly result: Finished };
 
-const IDLE: State = { busy: false, words: [], missing: [] };
+const IDLE: State = { kind: "idle" };
 const FAILED = "The file was not sent. Check your connection and try again.";
 const TOO_BIG = `The file is over ${Math.floor(LIMITS.leadFileBytes / 1_000_000)} MB. Export fewer leads and import each part.`;
 const HELP =
@@ -29,6 +29,19 @@ function chosenFile(form: FormData): File | string {
   const file = form.get("file");
   if (!(file instanceof File) || file.size === 0) return "Choose the CSV file exported from the CRM.";
   return file.size > LIMITS.leadFileBytes ? TOO_BIG : file;
+}
+
+function wordsOf(state: State): readonly string[] {
+  return "words" in state ? state.words : [];
+}
+
+function answered(form: FormData, index: number): string {
+  const value = form.get(`stage-${index}`);
+  return typeof value === "string" ? value : "";
+}
+
+function focusStage(form: HTMLFormElement, index: number) {
+  form.querySelector<HTMLSelectElement>(`[name="stage-${index}"]`)?.focus();
 }
 
 function Outcome({ clientId, result }: Readonly<{ clientId: string; result: Finished }>) {
@@ -56,7 +69,7 @@ function Outcome({ clientId, result }: Readonly<{ clientId: string; result: Fini
   );
 }
 
-function StageQuestions({ words, missing }: Readonly<Pick<State, "words" | "missing">>) {
+function StageQuestions({ words, missing }: Readonly<{ words: readonly string[]; missing: readonly string[] }>) {
   return (
     <fieldset className="m-0 flex min-w-0 flex-col gap-3 border-0 p-0">
       <Text as="legend" variant="label" className="p-0">
@@ -91,45 +104,45 @@ function StageQuestions({ words, missing }: Readonly<Pick<State, "words" | "miss
 export function LeadForm({ clientId }: Readonly<{ clientId: string }>) {
   const router = useRouter();
   const [state, setState] = useState<State>(IDLE);
+  const words = wordsOf(state);
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const target = event.currentTarget;
     const form = new FormData(target);
-    const { words } = state;
     const file = chosenFile(form);
     if (typeof file === "string") {
-      setState({ ...IDLE, words, error: file });
+      setState({ kind: "failed", words, error: file });
       target.querySelector<HTMLInputElement>('[name="file"]')?.focus();
       return;
     }
-    const answers = stageAnswers(
-      words,
-      new Map(words.map((word, index) => [word, String(form.get(`stage-${index}`))])),
-    );
+    const answers = stageAnswers(words, new Map(words.map((word, index) => [word, answered(form, index)])));
     if (answers.kind === "missing") {
-      setState({ ...IDLE, words, missing: answers.words });
-      const first = words.findIndex((word) => answers.words.includes(word));
-      target.querySelector<HTMLSelectElement>(`[name="stage-${first}"]`)?.focus();
+      setState({ kind: "asking", words, missing: answers.words });
+      focusStage(
+        target,
+        words.findIndex((word) => answers.words.includes(word)),
+      );
       return;
     }
-    setState({ ...IDLE, words, busy: true });
+    setState({ kind: "sending", words });
     const csv = await file.text().catch(() => null);
     if (csv === null) {
-      setState({ ...IDLE, words, error: "The file could not be read. Choose it again." });
+      setState({ kind: "failed", words, error: "The file could not be read. Choose it again." });
       return;
     }
     const answer = await postJson(`/api/c/${clientId}/lead-imports`, { csv, stages: answers.stages }, leadResultSchema);
     if (answer.kind !== "ok") {
-      setState({ ...IDLE, words, error: notSentText(answer, FAILED) });
+      setState({ kind: "failed", words, error: notSentText(answer, FAILED) });
       return;
     }
     const { result } = answer.data;
     if (result.kind === "unknown_stages") {
-      setState({ ...IDLE, words: result.words });
+      flushSync(() => setState({ kind: "asking", words: result.words, missing: [] }));
+      focusStage(target, 0);
       return;
     }
-    setState({ ...IDLE, result });
+    setState({ kind: "done", result });
     router.refresh();
   };
 
@@ -143,13 +156,16 @@ export function LeadForm({ clientId }: Readonly<{ clientId: string }>) {
         label="Leads file"
         className="py-1"
         help={HELP}
-        error={state.error}
+        error={state.kind === "failed" ? state.error : undefined}
+        disabled={state.kind === "sending"}
         onChange={() => setState(IDLE)}
       />
-      {state.words.length === 0 ? null : <StageQuestions words={state.words} missing={state.missing} />}
-      {state.result === undefined ? null : <Outcome clientId={clientId} result={state.result} />}
+      {words.length === 0 ? null : (
+        <StageQuestions words={words} missing={state.kind === "asking" ? state.missing : []} />
+      )}
+      {state.kind === "done" ? <Outcome clientId={clientId} result={state.result} /> : null}
       <div className="flex justify-end">
-        <Button type="submit" variant="primary" disabled={state.busy}>
+        <Button type="submit" variant="primary" disabled={state.kind === "sending"}>
           Import leads
         </Button>
       </div>

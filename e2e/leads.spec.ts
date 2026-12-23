@@ -81,7 +81,7 @@ test("importing a CRM export asks about new stages, then shows what each lead co
   await choose(page, FILE);
   await importButton(page).click();
   const question = page.getByLabel("Site visit done");
-  await expect(question).toBeVisible();
+  await expect(question).toBeFocused();
   await importButton(page).click();
   await expect(question).toBeFocused();
   await expect(question).toHaveAttribute("aria-invalid", "true");
