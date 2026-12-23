@@ -12,6 +12,7 @@ import { createEngineWriteWorker, engineWriteDepsFromEnv } from "./engine-writes
 import { crmSocialSourcesFromEnv, messagingSourcesFromEnv } from "./engine-sources.ts";
 import { listenHealth } from "./health.ts";
 import { ingestModeDeps, NOT_INGESTED, seededOnlyFor } from "./ingest-mode.ts";
+import { createPageAuditWorker } from "./page-audits/worker.ts";
 import { boxFromEnv, withStoredSecrets } from "./secret-env.ts";
 import { closeAll, createQueues, createWorkers } from "./queues.ts";
 import { syncSchedules } from "./schedules.ts";
@@ -100,6 +101,7 @@ const workers = createWorkers(
 );
 const consoleWorkers = [
   createAdWorker(settings, adJobDepsFromEnv(connection.db, { env: engineEnv, logger, runtime })),
+  createPageAuditWorker(settings, { db: connection.db, logger, now: () => new Date() }),
   createEngineWriteWorker(
     settings,
     engineWriteDepsFromEnv(connection.db, { env: engineEnv, logger, fetch, contactKeySecret: config.contactKeySecret }),

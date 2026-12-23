@@ -31,8 +31,11 @@ import {
   IG_HANDLE_PATTERN,
   IMPACT_KINDS,
   LIMITS,
+  FINDING_AREAS,
+  FINDING_SEVERITIES,
   LOGO_TYPES,
   OPEN_ACTION_STATUSES,
+  PAGE_AUDIT_STATUSES,
   PAGE_TEST_DECISIONS,
   PAGE_TEST_DESIGNS,
   PLAN_STATUSES,
@@ -49,6 +52,7 @@ import {
   type CompetitorAdTags,
   type CopyVariants,
   type DirectSettings,
+  type PageReport,
   type PreScore,
   type SkillInputs,
   type SkillInputValues,
@@ -936,5 +940,73 @@ export const pageTests = core.table(
       ),
     ),
     check("page_tests_decided", sql.raw(`num_nonnulls("decision", "decided_by", "decided_at") in (0, 3)`)),
+  ],
+);
+
+export const clientSites = core.table(
+  "client_sites",
+  {
+    clientId: text("client_id")
+      .notNull()
+      .references(() => clients.id),
+    host: text("host").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.clientId, t.host] }),
+    check("client_sites_host", sql.raw(`"host" ~ '^[a-z0-9.-]{4,253}$'`)),
+  ],
+);
+
+export const pageAudits = core.table(
+  "page_audits",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    clientId: text("client_id")
+      .notNull()
+      .references(() => clients.id),
+    url: text("url").notNull(),
+    status: text("status", { enum: PAGE_AUDIT_STATUSES }).notNull().default("running"),
+    error: text("error"),
+    report: jsonb("report").$type<PageReport>(),
+    requestedBy: uuid("requested_by")
+      .notNull()
+      .references(() => users.id),
+    createdAt: createdAt(),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+  },
+  (t) => [
+    unique("page_audits_client_id").on(t.clientId, t.id),
+    index("page_audits_client_created").on(t.clientId, t.createdAt.desc()),
+    check("page_audits_status", oneOf(t.status, PAGE_AUDIT_STATUSES)),
+    check("page_audits_url_length", sql.raw(`char_length("url") <= ${LIMITS.pageUrlChars}`)),
+    check(
+      "page_audits_finished",
+      sql.raw(
+        `("status" = 'done') = ("report" is not null) and ("status" = 'failed') = ("error" is not null) and ("status" = 'running') = ("finished_at" is null)`,
+      ),
+    ),
+  ],
+);
+
+export const pageFindings = core.table(
+  "page_findings",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    clientId: text("client_id").notNull(),
+    auditId: uuid("audit_id").notNull(),
+    position: integer("position").notNull(),
+    key: text("key").notNull(),
+    area: text("area", { enum: FINDING_AREAS }).notNull(),
+    severity: text("severity", { enum: FINDING_SEVERITIES }).notNull(),
+    problem: text("problem").notNull(),
+    evidence: text("evidence").notNull(),
+    fix: text("fix").notNull(),
+  },
+  (t) => [
+    unique("page_findings_audit_key").on(t.auditId, t.key),
+    foreignKey({ columns: [t.clientId, t.auditId], foreignColumns: [pageAudits.clientId, pageAudits.id] }),
+    check("page_findings_area", oneOf(t.area, FINDING_AREAS)),
+    check("page_findings_severity", oneOf(t.severity, FINDING_SEVERITIES)),
   ],
 );

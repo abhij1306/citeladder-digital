@@ -26,6 +26,7 @@ import {
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { z } from "zod";
+import { LiveRefresh } from "@/components/live-refresh";
 import { requireClient } from "@/lib/clients";
 import { database } from "@/lib/db";
 import { formatCount } from "@/lib/insights";
@@ -42,7 +43,7 @@ import {
   SKILL_STATUS_LOOK,
   skillCost,
 } from "@/lib/skills";
-import { ExportReport, LiveRefresh, RetryRun } from "./report-controls";
+import { ExportReport, RetryRun } from "./report-controls";
 
 export const metadata: Metadata = { title: "Skill report" };
 

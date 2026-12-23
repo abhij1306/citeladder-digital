@@ -80,6 +80,8 @@ Alerts (migration 0025, all in `core`): `alert_rules` (client_id, rule, enabled,
 
 `core.page_tests` (migration 0026) is the landing page test log: hypothesis, change, page, goal event, dates, the lift hoped for, and a decision. Designs: `before_after` (the days before the change against the same number of days after), `two_pages` (two addresses over the same days) and `entered` (visits and conversions copied from another testing tool, named in `result_source`). Results of the first two are read from `landing_page_events_daily` each time and never stored. `packages/core/src/page-tests.ts` turns them into a verdict.
 
+Page checks (migration 0027): `core.client_sites` lists the hosts that belong to a client; `core.page_audits` holds one check of one page (`running` → `done` with a report, or `failed` with a plain reason); `core.page_findings` holds its problems (area, severity, what was seen, what to change). The Console queues `audit_page` (queue `page-audits`); the worker reads the page and applies the fixed rules in `packages/adapters/page-audit`. No AI step is involved.
+
 ### Skills, competitor ads and ad drafts (core)
 
 `core.skills` (skill_key, title, description, inputs_schema, enabled, token_budget, version) mirrors the installed skill folders. `core.skill_runs` (id, client_id, skill_key, inputs, started_by, status `queued`|`running`|`ok`|`failed`|`budget_stopped`, started_at, finished_at, tokens_in, tokens_out, cost_usd_micros, report jsonb, report_md, error); `clients.skill_daily_cap_paise` (default ₹1,500). `actions.skill_run_id` (nullable, composite FK with `client_id`) says a skill raised the Action.

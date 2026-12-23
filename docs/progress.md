@@ -65,6 +65,7 @@ One row per merged PR (GitHub number in brackets). Builders add their row inside
 | MP-2 | 2026-12-05 | T081: `amazonSp` adapter (LWA token; orders, items, FBA inventory, listings, settlements and events, catalog; no writes), `ingest_amazon_sp` job (hourly :10 IST) filling orders, lines, fees, listings and new ASINs with no buyer data, mock SP-API routes, connection kind `amazon_sp` (migration 0011) |
 | Conversion funnel | 2026-12-23 | GA4 adapter and daily `pull_ga4`, `landing_page_events_daily`, Landing pages screen with steps, devices and landing pages, for stores and lead generation clients |
 | Landing page test log | 2026-12-23 | `page_tests` (migration 0026), Tests tab with new test, result, cautions and decision; measured from GA4 or entered from another tool |
+| Landing page checks | 2026-12-23 | `client_sites`, `page_audits`, `page_findings` (migration 0027), guarded page reader and 23 rules in `packages/adapters/page-audit`, `page-audits` queue, Page checks tab |
 | Video ads and safe retries | 2026-12-23 | Video ads in drafts and launches with a cover image, several visuals per upload, every ad set checked before the first write, no repeated ad creation, waits on Meta limits. Mock Meta only |
 | Bulk launch from an ad sheet | 2026-12-23 | Import up to 100 ads across campaigns and ad sets from one CSV, every row checked and every ad set confirmed with Meta; one approval per batch; readable ad names; covers can be replaced; a launch that gives up lists its live and paused ads. Mock Meta only |
 
