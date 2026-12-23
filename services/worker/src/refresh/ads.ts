@@ -19,6 +19,7 @@ const GOOGLE_CAMPAIGN_DAYS = { source: GOOGLE, stream: "campaign" };
 const PAISE_PER_RUPEE = 100;
 const MICROS_PER_PAISE = 10_000;
 const PURCHASE_ACTIONS = ["purchase", "omni_purchase", "offsite_conversion.fb_pixel_purchase"] as const;
+const LEAD_ACTIONS = ["lead"] as const;
 const STATUS_WORDS = new Map<string, string>([
   ["ACTIVE", "live"],
   ["ENABLED", "live"],
@@ -133,10 +134,10 @@ function statusWord(status: string): string {
   return STATUS_WORDS.get(status.toUpperCase()) ?? status.toLowerCase();
 }
 
-function purchases(actions: z.infer<typeof actionList>): number {
-  const found = PURCHASE_ACTIONS.map((type) => actions.find((action) => action.action_type === type)).find(
-    (action) => action !== undefined,
-  );
+function firstAction(actions: z.infer<typeof actionList>, types: readonly string[]): number {
+  const found = types
+    .map((type) => actions.find((action) => action.action_type === type))
+    .find((action) => action !== undefined);
   return found?.value ?? 0;
 }
 
@@ -285,8 +286,9 @@ async function writeMeta(scope: RefreshScope, read: StreamReader): Promise<RawRe
         impressions: row.impressions,
         reach: row.reach,
         clicks: row.clicks,
-        platformOrders: purchases(row.actions),
-        platformRevenuePaise: Math.round(purchases(row.action_values) * PAISE_PER_RUPEE),
+        platformOrders: firstAction(row.actions, PURCHASE_ACTIONS),
+        platformRevenuePaise: Math.round(firstAction(row.action_values, PURCHASE_ACTIONS) * PAISE_PER_RUPEE),
+        platformLeads: firstAction(row.actions, LEAD_ACTIONS),
         impressionShareLostBudget: null,
       })),
     ),
@@ -365,6 +367,7 @@ async function writeGoogle(scope: RefreshScope, read: StreamReader): Promise<Raw
         clicks: row["metrics.clicks"],
         platformOrders: row["metrics.conversions"],
         platformRevenuePaise: Math.round(row["metrics.conversions_value"] * PAISE_PER_RUPEE),
+        platformLeads: null,
         impressionShareLostBudget: lostShare.get(`${row["campaign.id"]}|${row["segments.date"]}`) ?? null,
       })),
     );
