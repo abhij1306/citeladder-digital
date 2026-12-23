@@ -3,11 +3,13 @@ import {
   UNTAGGED,
   type CompetitorAdSourceKind,
   type CompetitorAdStatus,
+  type CompetitorProfile,
   type ManualCapture,
   type PulledCompetitorAd,
 } from "@citeladder/core";
 import { and, asc, eq, sql } from "drizzle-orm";
 import type { Database } from "./connection.ts";
+import { pgErrorCode, UNIQUE_VIOLATION } from "./errors.ts";
 import { competitorAdChecks, competitorAds, competitors } from "./schema.ts";
 
 type Tx = Parameters<Parameters<Database["transaction"]>[0]>[0];
@@ -67,6 +69,36 @@ export async function upsertCompetitors(
     })
     .returning({ id: competitors.id });
   return saved.length;
+}
+
+export async function addCompetitor(
+  db: Database,
+  input: { readonly clientId: string; readonly profile: CompetitorProfile },
+): Promise<string | null> {
+  const [row] = await db
+    .insert(competitors)
+    .values({ ...input.profile, clientId: input.clientId, source: "manual" })
+    .onConflictDoNothing({ target: [competitors.clientId, competitors.name] })
+    .returning({ id: competitors.id });
+  return row?.id ?? null;
+}
+
+export async function updateCompetitor(
+  db: Database,
+  input: { readonly clientId: string; readonly competitorId: string; readonly profile: CompetitorProfile },
+): Promise<"saved" | "not_found" | "name_taken"> {
+  const { clientId, competitorId, profile } = input;
+  try {
+    const saved = await db
+      .update(competitors)
+      .set(profile)
+      .where(and(eq(competitors.clientId, clientId), eq(competitors.id, competitorId)))
+      .returning({ id: competitors.id });
+    return saved.length > 0 ? "saved" : "not_found";
+  } catch (error) {
+    if (pgErrorCode(error) === UNIQUE_VIOLATION) return "name_taken";
+    throw error;
+  }
 }
 
 export function insertCompetitorAds(

@@ -1,6 +1,6 @@
 import { DEMO_CLIENT_SLUG, localDate } from "@citeladder/core";
 import { competitorAdsBoard } from "@citeladder/db";
-import { Button, Card, CardBody, CardHeader, EmptyState, PageFrame, PageHeader, Text } from "@citeladder/ui";
+import { Card, CardBody, CardHeader, EmptyState, PageFrame, PageHeader, Text } from "@citeladder/ui";
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -10,6 +10,7 @@ import { ANGLE_LABELS } from "@/lib/competitor-labels";
 import { database } from "@/lib/db";
 import { AdBoard } from "./ad-board";
 import { AddAd } from "./add-ad";
+import { CompetitorList } from "./competitor-list";
 
 export const metadata: Metadata = { title: "Competitor ads" };
 
@@ -133,7 +134,12 @@ export default async function CompetitorAdsPage({ params }: Readonly<PageProps<"
           title="Competitor ads"
           crumbs={[{ label: client.name, href: `/c/${client.id}` }, { label: "Insights" }]}
           meta={filled ? `${view.ads.length} ads from ${board.competitors.length} competitors${sample}` : undefined}
-          actions={hasCompetitors ? <AddAd clientId={client.id} competitors={board.competitors} /> : undefined}
+          actions={
+            <>
+              <CompetitorList clientId={client.id} competitors={board.competitors} />
+              {hasCompetitors ? <AddAd clientId={client.id} competitors={board.competitors} /> : null}
+            </>
+          }
         />
       }
     >
@@ -144,19 +150,10 @@ export default async function CompetitorAdsPage({ params }: Readonly<PageProps<"
         </>
       ) : (
         <Card>
-          <EmptyState
-            title={hasCompetitors ? "No competitor ads yet" : "No competitors yet"}
-            action={
-              hasCompetitors ? undefined : (
-                <Button asChild variant="primary">
-                  <Link href={`/c/${client.id}/settings`}>Open Connections and agents</Link>
-                </Button>
-              )
-            }
-          >
+          <EmptyState title={hasCompetitors ? "No competitor ads yet" : "No competitors yet"}>
             {hasCompetitors
-              ? "Add the ads you see in the Meta Ad Library or on Instagram with Add ad. Ads that keep running for weeks become this page's weekly brief."
-              : "Competitors come from the CiteLadder competitor list for this client. Once it syncs, add the ads you see with Add ad."}
+              ? "Open a brand's live ads from Competitors, then save the ones worth keeping with Add ad. Ads that keep running for weeks become this page's weekly brief."
+              : "Add the brands this client competes with. Each one then links to its live ads."}
           </EmptyState>
         </Card>
       )}

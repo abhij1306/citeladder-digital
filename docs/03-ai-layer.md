@@ -170,9 +170,10 @@ The source is a plug (`CompetitorAdSource`, `@citeladder/adapters/competitor-ads
 | Source | Covers | Status |
 | --- | --- | --- |
 | Manual capture (default) | Any ad a marketer sees (Ad Library site, Google Ads Transparency Center, Instagram, YouTube): URL, asset upload, start date, copy | On |
-| Meta Ad Library API (`ads_archive`) | Commercial ads that reached the EU, political ads anywhere; no spend or impressions; needs an identity-verified Meta app | On when `META_AD_LIBRARY_TOKEN` is set; pulled daily by `pull_competitor_ads` |
+| Meta Ad Library API (`ads_archive`) | Commercial ads that reached the EU, the UK or Brazil, political ads anywhere; no spend or impressions; needs an identity-verified Meta app | On when `META_AD_LIBRARY_TOKEN` is set; pulled daily by `pull_competitor_ads` |
 | Licensed provider | Depends on vendor; must state lawful sourcing | Stub, enabled after a trial |
 
+- Marketers add each client's competitors on the Competitor ads screen. A competitor with a Facebook page ID opens that page in the Ad Library and can be pulled by API; without one the link searches the brand name.
 - The model tags each captured ad (format, angle, offer, product category, hook) in the `tag_competitor_ad` job. A weekly reminder lists ads not re-checked in 7 days; the marketer marks each running or stopped. Days running = last seen active minus start date.
 - Assets are private objects in the backup bucket, reachable only through an authenticated Console route; they are references, never reused in our ads.
 - The `competitor_ads` check (table above) writes a weekly brief and up to 2 `creative_brief` Actions. A brief names the angle and the evidence and writes our own concept from the client's products, offer and customer words; it never copies competitor text, visuals or layout. Thin coverage raises nothing.
