@@ -41,6 +41,7 @@ export default defineConfig({
           env: {
             NEXT_TELEMETRY_DISABLED: "1",
             AUTH_MODE: process.env["AUTH_MODE"] ?? "dev",
+            CREATOR_CONTACT_KEY: process.env["CREATOR_CONTACT_KEY"] ?? "dev-only-creator-contact-key",
             APP_ENCRYPTION_KEY: "e2e-only-app-encryption-key",
           },
         },
