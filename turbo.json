@@ -1,12 +1,19 @@
 {
   "$schema": "https://turborepo.com/schema.json",
   "tasks": {
-    "typecheck": {
-      "dependsOn": ["^typecheck"]
+    "transit": {
+      "dependsOn": ["^transit"]
     },
-    "@citeladder/mocks-server#typecheck": {
-      "dependsOn": ["^typecheck"],
+    "@citeladder/mocks-server#transit": {
+      "dependsOn": ["^transit"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/mocks/fixtures/**/*.ts"]
+    },
+    "typecheck": {
+      "dependsOn": ["transit"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/tsconfig.base.json"]
+    },
+    "//#typecheck:node": {
+      "cache": false
     },
     "dev": {
       "cache": false,

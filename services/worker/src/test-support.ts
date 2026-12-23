@@ -86,16 +86,42 @@ export function inlineDeps(base: Omit<JobDeps, "enqueue" | "followUp">): JobDeps
   return deps;
 }
 
+type PlannedJob = { readonly name: JobName; readonly rematchAll: boolean };
+
+async function runInTurn(deps: JobDeps, clientId: string, jobs: readonly PlannedJob[]): Promise<void> {
+  await jobs.reduce<Promise<unknown>>(
+    (previous, { name, rematchAll }) =>
+      previous.then(() =>
+        runJob(deps, { name, id: `${name}-inline`, payload: { clientId, rematchAll }, retried: false }),
+      ),
+    Promise.resolve(),
+  );
+}
+
 export async function runInline(
   demo: DemoClient,
   input: { readonly names: readonly JobName[]; readonly agents?: AgentDeps },
 ): Promise<void> {
-  const deps = inlineDeps(demoDeps(demo, input.agents));
-  await input.names.reduce<Promise<unknown>>(
-    (previous, name) =>
-      previous.then(() =>
-        runJob(deps, { name, id: `${name}-inline`, payload: { clientId: demo.clientId }, retried: false }),
-      ),
-    Promise.resolve(),
+  await runInTurn(
+    inlineDeps(demoDeps(demo, input.agents)),
+    demo.clientId,
+    input.names.map((name) => ({ name, rematchAll: false })),
+  );
+}
+
+export async function seedOnce(
+  demo: DemoClient,
+  sources: readonly ("ingest_shopify" | "ingest_ads" | "pull_engines")[],
+): Promise<void> {
+  const unchained: JobDeps = {
+    ...demoDeps(demo),
+    enqueue: () => Promise.resolve(),
+    followUp: () => Promise.resolve(),
+  };
+  const names: readonly JobName[] = [...sources, "refresh", "match_orders", "update_segments", "attribute_flows"];
+  await runInTurn(
+    unchained,
+    demo.clientId,
+    names.map((name) => ({ name, rematchAll: name === "match_orders" })),
   );
 }

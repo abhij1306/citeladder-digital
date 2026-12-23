@@ -11,6 +11,7 @@ x-engine: &engine
 x-app-build: &app-build
   context: ..
   dockerfile: deploy/docker/node-app.Dockerfile
+  target: service
   secrets: [extra_ca]
 
 x-app-env: &app-env
@@ -172,6 +173,7 @@ services:
       - competitor-assets:/data/competitor-assets
     build:
       <<: *app-build
+      target: console
       args:
         NODE_IMAGE: ${NODE_IMAGE:?set in deploy/versions.env}
         PACKAGE: "@citeladder/console"
@@ -190,6 +192,7 @@ services:
     <<: *app
     profiles: [worker]
     image: citeladder/worker:${APP_VERSION:-local}
+    stop_grace_period: 5m
     env_file: ["${CLIENT_SETTINGS_FILE:-/dev/null}"]
     environment:
       <<: [*mcp-env, *asset-env, *engine-urls]

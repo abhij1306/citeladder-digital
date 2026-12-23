@@ -47,6 +47,8 @@ test.describe("tables wider than their card", () => {
   });
 });
 
+test.describe.configure({ mode: "parallel" });
+
 for (const theme of SHOT_THEMES) {
   for (const size of SHOT_WIDTHS) {
     test.describe(`final screens, ${theme}, ${size.label}`, () => {

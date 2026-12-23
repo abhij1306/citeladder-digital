@@ -22,7 +22,10 @@ const serviceSchema = z.object({
   profiles: z.array(z.string()).optional(),
   healthcheck: z.object({ test: z.array(z.string()) }).optional(),
   ports: z.array(z.object({ host_ip: z.string().optional(), target: z.number().optional() })).optional(),
-  build: z.object({ dockerfile: z.string(), args: z.record(z.string(), z.string()).optional() }).optional(),
+  stop_grace_period: z.string().optional(),
+  build: z
+    .object({ dockerfile: z.string(), target: z.string(), args: z.record(z.string(), z.string()).optional() })
+    .optional(),
   environment: z.record(z.string(), z.string().nullable()).optional(),
 });
 const composeSchema = z.object({
@@ -216,11 +219,23 @@ describe.skipIf(!dockerAvailable)("production compose", () => {
     expect(built.map(([name]) => name).sort()).toEqual([...appServices, "migrate"].sort());
     for (const [name, service] of built) {
       expect(service.build?.dockerfile, name).toBe("deploy/docker/node-app.Dockerfile");
+      expect(service.build?.target, name).toBe(name === "console" ? "console" : "service");
       const dir = service.build?.args?.PACKAGE_DIR ?? "";
       const manifest = join(root, dir, "package.json");
       if (!existsSync(manifest)) continue;
       const pkg = packageSchema.parse(JSON.parse(readFileSync(manifest, "utf8")));
       expect(pkg.name, name).toBe(service.build?.args?.PACKAGE);
+    }
+  });
+
+  it("stops the worker with time for a running refresh, and signals its process directly", () => {
+    expect(appsConfig("worker").worker?.stop_grace_period).toBe("5m0s");
+    const serviceStage = readFileSync(join(root, "deploy/docker/node-app.Dockerfile"), "utf8").split(
+      "FROM runtime AS service\n",
+    )[1];
+    expect(serviceStage).toBe('CMD ["node", "src/main.ts"]\n');
+    for (const app of appServices.filter((name) => name !== "console")) {
+      expect(existsSync(join(root, "services", app, "src/main.ts")), app).toBe(true);
     }
   });
 

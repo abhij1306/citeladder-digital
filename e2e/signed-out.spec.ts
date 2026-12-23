@@ -22,16 +22,16 @@ const visitors = [
 ];
 
 for (const visitor of visitors) {
-  for (const section of sections) {
-    test(`${visitor.name}: ${section === "" ? "/home" : section} needs a sign-in`, async ({ request }) => {
+  test(`every client section needs a sign-in: ${visitor.name}`, async ({ request }) => {
+    for (const section of sections) {
       const response = await request.get(`${root}${section}`, {
         headers: { cookie: visitor.cookie },
         maxRedirects: 0,
       });
       const body = await response.text();
-      expect(response.headers()["location"] ?? body).toContain(visitor.landing);
-      expect(body).not.toContain("₹");
-      expect(body).not.toContain("Demo Home Textiles");
-    });
-  }
+      expect.soft(response.headers()["location"] ?? body, section).toContain(visitor.landing);
+      expect.soft(body, section).not.toContain("₹");
+      expect.soft(body, section).not.toContain("Demo Home Textiles");
+    }
+  });
 }

@@ -2,7 +2,7 @@ import { formatInrCompact, periodRange, type CheckKey, type Priority } from "@ci
 import { createClient, homeData, revenueTruthData, schema } from "@citeladder/db";
 import { testDatabaseUrl } from "@citeladder/db/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createDemoClient, runInline, type DemoClient } from "./test-support.ts";
+import { createDemoClient, seedOnce, type DemoClient } from "./test-support.ts";
 
 const adminUrl = testDatabaseUrl();
 const TZ = "Asia/Kolkata";
@@ -25,7 +25,7 @@ describe.skipIf(adminUrl === undefined)("Home and Revenue truth reads on the dem
 
   beforeAll(async () => {
     demo = await createDemoClient(adminUrl ?? "");
-    await runInline(demo, { names: ["ingest_shopify", "ingest_ads", "pull_engines", "refresh", "match_orders"] });
+    await seedOnce(demo, ["ingest_shopify", "ingest_ads", "pull_engines"]);
     const [run] = await demo.database.db
       .insert(schema.agentRuns)
       .values({

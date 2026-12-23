@@ -3,6 +3,7 @@ import { connect, databaseUrlFromEnv, runMigrations } from "../connection.ts";
 import { installAdminEmail } from "../install-admin.ts";
 import { ensureInstallAdmin } from "../users.ts";
 import { ensureWarehouseReader, WAREHOUSE_READER_ROLE } from "../warehouse-reader.ts";
+import { tuneWarehouse } from "../warehouse-tuning.ts";
 
 const log = createLogger("db:migrate");
 const { db, close } = connect(databaseUrlFromEnv());
@@ -34,6 +35,7 @@ async function warehouseReader(): Promise<void> {
 try {
   await runMigrations(db);
   log.info("migrations applied");
+  await tuneWarehouse(db);
   await warehouseReader();
   await installAdmin();
 } catch (error) {

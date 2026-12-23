@@ -21,7 +21,7 @@ import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { runJob } from "../jobs.ts";
-import { createDemoClient, demoDeps, inlineDeps, runInline, type DemoClient } from "../test-support.ts";
+import { createDemoClient, demoDeps, inlineDeps, seedOnce, type DemoClient } from "../test-support.ts";
 import { NO_TARGETS, type ExecutionTargets } from "./targets.ts";
 
 const adminUrl = testDatabaseUrl();
@@ -173,7 +173,7 @@ describe.skipIf(adminUrl === undefined)("Launching an approved ad draft on Meta"
     assetDir = await mkdtemp(join(tmpdir(), "launch-ads-"));
     await demo.database.db.insert(schema.users).values({ ...actor, name: "Marketer", role: "marketer" });
     await mocks.request("/_admin/scenario/demo", { method: "POST" });
-    await runInline(demo, { names: ["ingest_shopify", "ingest_ads", "refresh", "match_orders"] });
+    await seedOnce(demo, ["ingest_shopify", "ingest_ads"]);
   }, 300_000);
 
   afterAll(async () => {
