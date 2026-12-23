@@ -1,7 +1,8 @@
 import { NO_WAIT } from "@citeladder/adapters/kit/testing";
-import { createLogger, directCredentialsSchema } from "@citeladder/core";
-import { createClient, removeDirectSource, saveDirectSource, secretBox } from "@citeladder/db";
+import { clientSecretName, createLogger, directCredentialsSchema } from "@citeladder/core";
+import { createClient, removeDirectSource, saveDirectSource, schema, secretBox } from "@citeladder/db";
 import { createTestDatabase, testDatabaseUrl } from "@citeladder/db/testing";
+import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { messagingSourcesFromEnv } from "../engine-sources.ts";
 import { connectedTargets, executionTargetsFromEnv } from "./targets.ts";
@@ -71,7 +72,8 @@ describe.skipIf(adminUrl === undefined)("targets of an account connected in the 
       const clientId = `${database.prefix}_t`;
       const box = secretBox("test-only-app-encryption-key-0123456789");
       await createClient(database.db, { client: { slug: clientId, name: "Targets" }, actor: "test" });
-      const source = connectedTargets(database.db, { env: { NODE_ENV: "test" }, box, settings });
+      const env = { NODE_ENV: "test", [clientSecretName("META_PAGE_ID", clientId)]: "555" } as const;
+      const source = connectedTargets(database.db, { env, box, settings });
       const meta = async () => (await source({ ...SCOPE, clientId })).meta;
       expect((await meta()).kind).toBe("not_configured");
       const credentials = directCredentialsSchema.parse({
@@ -83,6 +85,8 @@ describe.skipIf(adminUrl === undefined)("targets of an account connected in the 
       });
       await saveDirectSource(database.db, { box, clientId, credentials, actor: "test" });
       expect(await meta()).toMatchObject({ kind: "ok", value: { adAccountId: "200", pageId: "300" } });
+      await database.db.update(schema.directSources).set({ settings: sql`'{}'::jsonb` });
+      expect(await meta()).toMatchObject({ kind: "ok", value: { adAccountId: "200", pageId: "555" } });
       await removeDirectSource(database.db, { clientId, source: "facebook_marketing", actor: "test" });
       expect((await meta()).kind).toBe("not_configured");
     } finally {

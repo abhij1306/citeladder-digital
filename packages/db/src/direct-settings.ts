@@ -1,6 +1,7 @@
 import {
   clientSecretName,
   DEFAULT_META_GRAPH_BASE,
+  directSettingsSchema,
   normalizeAccount,
   SOURCE_SECRET_PREFIXES,
   type DirectSource,
@@ -34,19 +35,20 @@ export async function directAccounts(db: Database, clientId: string | null): Pro
 function accountSettings(row: DirectAccount): Values {
   const named = (prefix: string, value: string | null) => ({ [clientSecretName(prefix, row.clientId)]: value ?? "" });
   const account = normalizeAccount(row.source, row.account) ?? row.account;
+  const settings = directSettingsSchema.parse(row.settings);
   switch (row.source) {
     case "shopify":
       return {};
     case "facebook_marketing":
       return {
         ...named("META_AD_ACCOUNT", account),
-        ...(row.settings.pageId === null ? {} : named("META_PAGE_ID", row.settings.pageId)),
+        ...(settings.pageId === null ? {} : named("META_PAGE_ID", settings.pageId)),
       };
     case "google_ads":
       return {
         ...named("GOOGLE_ADS_CUSTOMER_ID", account),
-        ...named("GOOGLE_ADS_LOGIN_CUSTOMER_ID", row.settings.managerId),
-        ...named("GOOGLE_ADS_CLIENT_ID", row.settings.clientId),
+        ...named("GOOGLE_ADS_LOGIN_CUSTOMER_ID", settings.managerId),
+        ...named("GOOGLE_ADS_CLIENT_ID", settings.clientId),
       };
     default: {
       const unreachable: never = row.source;
