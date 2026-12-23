@@ -192,6 +192,21 @@ describe.skipIf(adminUrl === undefined)("marketplace channel tables and views", 
     ]);
   });
 
+  it("nets returns and shares the order discount per line of counted orders only", async () => {
+    const schema = `"c_${a}"`;
+    await probe.unsafe(
+      `insert into ${schema}.orders (order_id, created_at, total_paise, discount_paise, financial_status, channel)
+         values ('m1', '2026-07-05T06:00:00Z', 25000, 5000, 'paid', 'myntra'),
+           ('m2', '2026-07-06T06:00:00Z', 10000, 0, 'refunded', 'myntra');
+       insert into ${schema}.order_lines (order_id, line_no, product_id, qty, price_paise, refunded_qty)
+         values ('m1', 1, 'p1', 2, 10000, 1), ('m1', 2, 'p2', 1, 30000, 0), ('m2', 1, 'p1', 1, 10000, 0)`,
+    );
+    expect(await rowsOf(`select * from ${schema}.channel_lines('2026-07-01', '2026-08-01') order by line_no`)).toEqual([
+      { channel: "myntra", order_id: "m1", line_no: 1, product_id: "p1", units: 1, revenue_paise: 8_750 },
+      { channel: "myntra", order_id: "m1", line_no: 2, product_id: "p2", units: 1, revenue_paise: 26_250 },
+    ]);
+  });
+
   it("reports days of stock cover per channel with ad spend on the last day", async () => {
     const rows = await rowsOf(
       `select channel, product_id, stock, units_sold, days_cover, ad_spend_paise, ads_running

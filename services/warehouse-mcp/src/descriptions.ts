@@ -40,7 +40,10 @@ export const DESCRIPTIONS: Readonly<Record<string, string>> = {
   product_returns_90d: "Units sold, returned and return rate per product over the last 90 days.",
   v_segment_summary: "Segments with size, email and WhatsApp reachable counts, ad audience and flows.",
   period_orders: "Counted Shopify orders (not cancelled, refunded or voided) created in the period.",
-  period_channel_orders: "Counted orders of every sales channel created in the period, with their channel.",
+  period_channel_orders:
+    "Counted orders of every sales channel created in the period, with their channel, total and discount.",
+  channel_lines:
+    "Lines of counted orders of every sales channel created in the period: units net of returns and revenue after the order discount share.",
   product_returns: "Shopify units sold, returned and return rate per product up to p_until.",
   ad_channel: "Sales channel an ad platform's spend belongs to (meta and google: shopify).",
   channel_fees:

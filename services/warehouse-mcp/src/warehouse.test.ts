@@ -160,12 +160,13 @@ describe.skipIf(adminUrl === undefined)("warehouse-mcp", () => {
     const listing = result.structuredContent as {
       schema: string;
       relations: { name: string; kind: string; description: string | null }[];
-      functions: { name: string; arguments: string }[];
+      functions: { name: string; arguments: string; description: string | null }[];
     };
     expect(listing.schema).toBe(`c_${a}`);
     expect(listing.relations.find((relation) => relation.name === "orders")).toMatchObject({ kind: "table" });
     expect(listing.relations.find((relation) => relation.name === "v_segment_summary")).toMatchObject({ kind: "view" });
     expect(listing.functions.find((fn) => fn.name === "v_home_kpis")?.arguments).toContain("p_from date");
     expect(listing.relations.every((relation) => relation.description !== null)).toBe(true);
+    expect(listing.functions.find((fn) => fn.name === "channel_lines")?.description).toContain("counted orders");
   });
 });

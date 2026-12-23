@@ -13,21 +13,10 @@ returns table (
 )
 language sql stable
 as $$
-  with gross as (
-    select l.order_id, l.product_id, (l.qty - l.refunded_qty)::bigint as units,
-      ((l.qty - l.refunded_qty) * l.price_paise)::numeric as gross,
-      o.discount_paise,
-      sum((l.qty - l.refunded_qty) * l.price_paise) over (partition by l.order_id) as order_gross
-    from c_template.period_orders(p_from, p_to, p_tz) p
-    join c_template.orders o on o.order_id = p.order_id
-    join c_template.order_lines l on l.order_id = p.order_id
-  ),
-  lines as (
-    select order_id, product_id, units,
-      round(gross - coalesce(o_discount_share, 0))::bigint as revenue
-    from (
-      select *, discount_paise * gross / nullif(order_gross, 0) as o_discount_share from gross
-    ) shared
+  with lines as (
+    select order_id, product_id, units, revenue_paise as revenue
+    from c_template.channel_lines(p_from, p_to, p_tz)
+    where channel = 'shopify'
   ),
   sold as (
     select product_id, sum(units)::bigint as units, sum(revenue)::bigint as revenue
