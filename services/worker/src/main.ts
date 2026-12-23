@@ -2,7 +2,7 @@ import { adTaggerFromEnv, createRuntime, mcpServerUrls, runtimeEnvSchema } from 
 import { catalogFakeScripts, catalogSkillScripts, loadCatalog, loadSkillCatalog, skillRows } from "@citeladder/agents";
 import { createLogger, DEMO_CLIENT_SLUG, inrPerUsdFromEnv, QUEUE_PREFIX } from "@citeladder/core";
 import { connect, schema, syncSkills } from "@citeladder/db";
-import { syncTrackingFromEnv } from "@citeladder/ingest";
+import { directDepsFromEnv, syncTrackingFromEnv } from "@citeladder/ingest";
 import { and, eq, sql } from "drizzle-orm";
 import { executionTargetsFromEnv } from "./actions/targets.ts";
 import { adJobDepsFromEnv, createAdWorker, storedSecretReader } from "./ads/worker.ts";
@@ -11,7 +11,7 @@ import { createEngineWriteWorker, engineWriteDepsFromEnv } from "./engine-writes
 import { crmSocialSourcesFromEnv, messagingSourcesFromEnv } from "./engine-sources.ts";
 import { listenHealth } from "./health.ts";
 import { ingestModeDeps, NOT_INGESTED, seededOnlyFor } from "./ingest-mode.ts";
-import { withStoredSecrets } from "./secret-env.ts";
+import { boxFromEnv, withStoredSecrets } from "./secret-env.ts";
 import { closeAll, createQueues, createWorkers } from "./queues.ts";
 import { syncSchedules } from "./schedules.ts";
 import { listenWebhookGate } from "./webhook-gate.ts";
@@ -56,6 +56,16 @@ const workers = createWorkers(
     db: connection.db,
     ...modeDeps,
     tracking: syncTrackingFromEnv(process.env),
+    direct: {
+      access: directDepsFromEnv(process.env, {
+        db: connection.db,
+        box: boxFromEnv(process.env),
+        fetch,
+        logger,
+        now: () => new Date(),
+      }),
+      seededOnly: seededOnlyFor(config.ingestMode),
+    },
     agents: {
       runtime,
       catalog,

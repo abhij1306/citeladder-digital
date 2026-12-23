@@ -75,6 +75,7 @@ test.describe("campaigns on the demo client", () => {
     await expect(async () => {
       await page.getByRole("tab", { name: "All (12)" }).focus();
       await page.keyboard.press("ArrowRight");
+      await expect(page.getByRole("tab").nth(1)).toBeFocused({ timeout: 1_000 });
       await page.keyboard.press("ArrowRight");
       await expect(page.getByRole("tab", { name: "Email (3)" })).toHaveAttribute("aria-selected", "true", {
         timeout: 1_000,

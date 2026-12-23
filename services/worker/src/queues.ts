@@ -17,6 +17,8 @@ const QUEUE_OF: Readonly<Record<JobName, QueueName>> = {
   ingest_shopify: "ingest",
   ingest_ads: "ingest",
   ingest_wait: "ingest",
+  pull_source: "ingest",
+  test_source: "connections",
   pull_engines: "ingest",
   pull_citeladder: "ingest",
   pull_competitor_ads: "ingest",
@@ -96,7 +98,7 @@ export function queueEnqueue(queues: Queues): Enqueue {
 
 export function queueFollowUp(queues: Queues): EnqueueFollowUp {
   return async (job) => {
-    const delay = job.name === "ingest_wait" ? job.delayMs : 0;
+    const delay = "delayMs" in job ? job.delayMs : 0;
     await queueFor(queues, job.name).add(job.name, job.payload, { jobId: job.jobId, delay });
   };
 }

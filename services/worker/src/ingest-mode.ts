@@ -4,7 +4,7 @@ import { NO_CRM_SOCIAL } from "./crm-social.ts";
 import type { JobDeps } from "./jobs.ts";
 
 export const SEEDED_ONLY = "INGEST_MODE=fixture: the demo client's data comes from pnpm db:seed only";
-export const NOT_INGESTED = "INGEST_MODE=fixture runs no ingestion; set INGEST_MODE=airbyte";
+export const NOT_INGESTED = "No account is connected: connect it in the Console, or set INGEST_MODE=airbyte";
 
 type EngineSources = Pick<JobDeps, "messagingSources" | "crmSocialSources">;
 type ModeDeps = Pick<JobDeps, "ingestor" | "engineFixtures" | "messagingSources" | "crmSocialSources">;
