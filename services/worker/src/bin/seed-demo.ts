@@ -28,6 +28,7 @@ import { executionTargetsFromEnv, NO_TARGETS, type ExecutionTargetSource } from 
 import type { AgentDeps } from "../agents/run.ts";
 import { NO_CRM_SOCIAL } from "../crm-social.ts";
 import { seedDemoCompetitors } from "../demo/competitors.ts";
+import { seedDemoGoals } from "../demo/goals.ts";
 import { seedDemoMarketplaces } from "../demo/marketplaces.ts";
 import { MISSING_CLIENT, runJob, type JobDeps, type JobName, type WriterSources } from "../jobs.ts";
 import { NO_PROBE } from "../writers/connections.ts";
@@ -253,8 +254,10 @@ async function seedDemo(deps: JobDeps) {
     { db, assets: assetStoreFromEnv(process.env, fetch) },
     { clientId: DEMO_CLIENT_SLUG, data: demoCompetitorData() },
   );
+  const goals = await seedDemoGoals(db, DEMO_CLIENT_SLUG);
   logger.info("demo client data and agent runs loaded", {
     clientId: DEMO_CLIENT_SLUG,
+    goals,
     ...competitors,
     marketplaceOrders: marketplaces.orders,
   });
