@@ -1,4 +1,4 @@
-import { createSign } from "node:crypto";
+import { GOOGLE_ADS_SCOPE, serviceAccountGrant } from "@citeladder/core/google-assertion";
 import { z } from "zod";
 import type { AccessOf, SourceBases } from "./access.ts";
 import { dayPull, type DayRange } from "./days.ts";
@@ -6,11 +6,8 @@ import { callSource, hideSecrets, SourceAccessError, SourceBusyError, type Sourc
 import type { StreamPull } from "./stream.ts";
 
 const PLATFORM = "Google Ads";
-const SCOPE = "https://www.googleapis.com/auth/adwords";
-const GOOGLE_AUDIENCE = "https://oauth2.googleapis.com/token";
 const MINUTE_MS = 60_000;
 const TOKEN_MARGIN_MS = MINUTE_MS;
-const ASSERTION_SECONDS = 3_600;
 const BUSY_MS = 5 * MINUTE_MS;
 const WINDOW_DAYS = 30;
 const PERFORMANCE_MAX = "PERFORMANCE_MAX";
@@ -56,30 +53,13 @@ export type GoogleClient = {
   }) => Promise<{ readonly rows: readonly T[]; readonly next: string | null }>;
 };
 
-const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
-
-export function serviceAccountAssertion(
-  login: { readonly email: string; readonly privateKey: string },
-  now: Date,
-): string {
-  const issued = Math.floor(now.getTime() / 1_000);
-  const unsigned = [
-    encode({ alg: "RS256", typ: "JWT" }),
-    encode({ iss: login.email, scope: SCOPE, aud: GOOGLE_AUDIENCE, iat: issued, exp: issued + ASSERTION_SECONDS }),
-  ].join(".");
-  try {
-    return `${unsigned}.${createSign("RSA-SHA256").update(unsigned).sign(login.privateKey, "base64url")}`;
-  } catch {
-    throw new SourceAccessError("The private key in the service account file cannot be read");
-  }
-}
-
 function grantOf(login: AccessOf<"google_ads">["login"]): URLSearchParams {
   if (login.kind === "service_account") {
-    return new URLSearchParams({
-      grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
-      assertion: serviceAccountAssertion(login, new Date()),
-    });
+    try {
+      return new URLSearchParams(serviceAccountGrant({ ...login, scope: GOOGLE_ADS_SCOPE }, new Date()));
+    } catch {
+      throw new SourceAccessError("The private key in the service account file cannot be read");
+    }
   }
   return new URLSearchParams({
     grant_type: "refresh_token",

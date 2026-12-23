@@ -4,7 +4,7 @@ import { createLogger, DEMO_CLIENT_SLUG, inrPerUsdFromEnv, QUEUE_PREFIX } from "
 import { connect, schema, syncSkills } from "@citeladder/db";
 import { directDepsFromEnv, syncTrackingFromEnv } from "@citeladder/ingest";
 import { and, eq, sql } from "drizzle-orm";
-import { executionTargetsFromEnv } from "./actions/targets.ts";
+import { connectedTargets } from "./actions/targets.ts";
 import { adJobDepsFromEnv, createAdWorker, storedSecretReader } from "./ads/worker.ts";
 import { configFromEnv } from "./config.ts";
 import { createEngineWriteWorker, engineWriteDepsFromEnv } from "./engine-writes/worker.ts";
@@ -75,7 +75,11 @@ const workers = createWorkers(
       staleAfterMs: runtimeEnvSchema.parse(process.env).AGENT_MAX_RUN_SECONDS * 1_000 + STALE_RUN_MARGIN_MS,
     },
     tagger: adTaggerFromEnv(process.env),
-    executionTargets: executionTargetsFromEnv(engineEnv, { fetch, logger, now: () => new Date() }),
+    executionTargets: connectedTargets(connection.db, {
+      env: engineEnv,
+      box: boxFromEnv(process.env),
+      settings: { fetch, logger, now: () => new Date() },
+    }),
     writers: writerSourcesFromEnv(engineEnv, {
       db: connection.db,
       settings: { fetch, logger, now: () => new Date() },

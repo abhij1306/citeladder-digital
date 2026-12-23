@@ -36,6 +36,7 @@ function connect(env: Settings, context: ConnectContext) {
   if (settings.missing.length > 0) return { kind: "not_connected" as const, missing: settings.missing };
   const baseUrl = parseBaseUrl("GA4_API_BASE", blankToNull(env["GA4_API_BASE"]) ?? DEFAULT_GA4_API_BASE);
   const grant = {
+    kind: "refresh_token" as const,
     tokenUrl: blankToNull(env["GOOGLE_OAUTH_TOKEN_URL"]) ?? DEFAULT_GOOGLE_TOKEN_URL,
     clientId: settings.value("GA4_CLIENT_ID"),
     clientSecret: settings.value("GA4_CLIENT_SECRET"),
