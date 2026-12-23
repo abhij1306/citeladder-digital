@@ -36,13 +36,16 @@ async function logoChange(data: FormData): Promise<unknown> {
 
 function CurrentLogo({ logo }: Readonly<{ logo: string }>) {
   return (
-    <div className="flex flex-wrap items-center gap-4">
+    <fieldset className="m-0 flex min-w-0 flex-wrap items-center gap-4 border-0 p-0">
+      <Text as="legend" variant="label" className="mb-1 p-0">
+        Current logo
+      </Text>
       <span className="inline-flex rounded-md border bg-white p-3">
         <img src={logo} alt="Current logo" className="h-8 max-w-48 object-contain" />
       </span>
       <Choice name="keep" value="keep" label="Keep this logo" defaultChecked />
       <Choice name="keep" value="remove" label="Remove it" />
-    </div>
+    </fieldset>
   );
 }
 
@@ -50,6 +53,7 @@ export function AgencyCard({ agency }: Readonly<{ agency: AgencyView }>) {
   const router = useRouter();
   const [errors, setErrors] = useState<readonly string[]>([]);
   const [busy, setBusy] = useState(false);
+  const [saves, setSaves] = useState(0);
   const [notice, setNotice] = useState<{ readonly text: string; readonly good: boolean } | undefined>();
   const errorOf = (field: string) => (errors.includes(field) ? INVALID[field] : undefined);
   const refuse = (form: HTMLFormElement, fields: readonly string[]) => {
@@ -77,6 +81,7 @@ export function AgencyCard({ agency }: Readonly<{ agency: AgencyView }>) {
     setBusy(false);
     if (sent.kind === "ok") {
       setNotice({ text: "Saved. New and existing reports use it.", good: true });
+      setSaves((count) => count + 1);
       const picker = form.querySelector<HTMLInputElement>('[name="logo"]');
       if (picker !== null) picker.value = "";
       router.refresh();
@@ -107,7 +112,7 @@ export function AgencyCard({ agency }: Readonly<{ agency: AgencyView }>) {
           autoComplete="off"
           error={errorOf("contact")}
         />
-        {agency.logo === null ? null : <CurrentLogo logo={agency.logo} />}
+        {agency.logo === null ? null : <CurrentLogo key={saves} logo={agency.logo} />}
         <Field
           id="agency-logo"
           name="logo"

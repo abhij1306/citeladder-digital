@@ -38,6 +38,7 @@ Flow attribution matches by offer code or UTM within 7 days of a send day, not p
 
 - Contact search by name, phone or email. The Console holds only hashed keys, so this needs a keyed server-side search for admins.
 - Client reports print English and Hindi. Other scripts and emoji are refused in the summary and the agency details, because the PDF has no font for them. An Action or plan title in another script prints without those letters.
+- The demo data and its screen tests use fixed dates up to 30 November 2026, while the Console reads the real clock. Goals and reports offer the last six months, so their tests need newer demo dates by June 2027.
 - Client reports are downloaded and sent by hand. The Console does not email them.
 - Generator settings screen and generator health on Connections (CLI `media-generator.ts` only).
 - Token rotation badge on Connections (data and CLI exist).

@@ -45,6 +45,13 @@ test.describe("Client reports on the demo client", () => {
     await agency.getByLabel("Logo (optional)").setInputFiles({ name: "logo.png", mimeType: "image/png", buffer: LOGO });
     await agency.getByRole("button", { name: "Save" }).click();
     await expect(agency.getByRole("img", { name: "Current logo" })).toBeVisible();
+    await agency.getByLabel("Remove it").check();
+    await agency
+      .getByLabel("New logo (optional)")
+      .setInputFiles({ name: "b.png", mimeType: "image/png", buffer: LOGO });
+    await agency.getByRole("button", { name: "Save" }).click();
+    await expect(agency.getByLabel("Keep this logo")).toBeChecked();
+    await expect(agency.getByText(/^Saved\./)).toBeVisible();
     await expectNoAxeViolations(page);
 
     await page.goto(`/c/${DEMO}/reports`);

@@ -38,7 +38,7 @@ function WorkChoices({
         </Text>
       ) : null}
       {work.map((item) => (
-        <label key={item.id} className="flex min-w-0 items-start gap-2 text-sm leading-5">
+        <Text as="label" key={item.id} className="flex min-w-0 items-start gap-2">
           <input
             type="checkbox"
             name="shown"
@@ -48,9 +48,11 @@ function WorkChoices({
           />
           <span className="min-w-0">
             {item.title}
-            <span className="block text-muted-foreground">{item.detail}</span>
+            <Text tone="secondary" className="block">
+              {item.detail}
+            </Text>
           </span>
-        </label>
+        </Text>
       ))}
     </fieldset>
   );
