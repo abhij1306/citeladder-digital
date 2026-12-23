@@ -6,9 +6,12 @@ import {
   adCopyPayloadSchema,
   adGeneratePayloadSchema,
   adSetsPayloadSchema,
+  CREATOR_SCRIPT_JOB,
+  creatorScriptPayloadSchema,
   type AdCopyResult,
   type AdGenerateResult,
   type AdSetsResult,
+  type CreatorScriptResult,
   type Logger,
 } from "@citeladder/core";
 import { assetStoreFromEnv } from "@citeladder/adapters/asset-store";
@@ -20,17 +23,20 @@ import { Worker, type ConnectionOptions } from "bullmq";
 import { boxFromEnv } from "../secret-env.ts";
 import { configured } from "../configured.ts";
 import { runAdSetsCheck } from "./ad-sets.ts";
+import { runCreatorScript } from "./creator-script.ts";
 import { runAdCopy, runAdGenerate, type AdJobDeps } from "./jobs.ts";
 
 export function runAdJob(
   deps: AdJobDeps,
   job: { readonly name: string; readonly data: unknown },
-): Promise<AdCopyResult | AdGenerateResult | AdSetsResult> {
+): Promise<AdCopyResult | AdGenerateResult | AdSetsResult | CreatorScriptResult> {
   switch (job.name) {
     case AD_COPY_JOB:
       return runAdCopy(deps, adCopyPayloadSchema.parse(job.data));
     case AD_GENERATE_JOB:
       return runAdGenerate(deps, adGeneratePayloadSchema.parse(job.data));
+    case CREATOR_SCRIPT_JOB:
+      return runCreatorScript(deps, creatorScriptPayloadSchema.parse(job.data));
     case AD_SETS_JOB:
       return runAdSetsCheck(deps, adSetsPayloadSchema.parse(job.data));
     default:

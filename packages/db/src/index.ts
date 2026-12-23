@@ -24,6 +24,8 @@ export * from "./flow-board.ts";
 export * from "./products.ts";
 export * from "./creatives.ts";
 export * from "./creators.ts";
+export * from "./creator-scripts.ts";
+export * from "./creator-ads.ts";
 export * as creatorSchema from "./creator-schema.ts";
 export * from "./action-board.ts";
 export * from "./action-decisions.ts";

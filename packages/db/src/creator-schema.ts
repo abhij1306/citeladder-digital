@@ -5,10 +5,13 @@ import {
   CREATOR_HANDLE_PATTERN,
   CREATOR_PAYMENTS,
   CREATOR_PLATFORMS,
+  CREATOR_SCRIPT_STATES,
   DELIVERABLE_KINDS,
   DELIVERABLE_STATUSES,
   LIMITS,
   USAGE_RIGHTS,
+  type CreatorScript,
+  type ScriptFacts,
 } from "@citeladder/core";
 import { sql } from "drizzle-orm";
 import {
@@ -17,13 +20,15 @@ import {
   date,
   foreignKey,
   index,
+  jsonb,
+  primaryKey,
   text,
   timestamp,
   unique,
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
-import { clients, core, SEALED_PREFIX, users } from "./schema.ts";
+import { adAssets, clients, core, SEALED_PREFIX, users } from "./schema.ts";
 import { literal, matches, maxBytes, nonNegative, oneOf } from "./sql-checks.ts";
 
 const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
@@ -129,6 +134,32 @@ export const creatorBookings = core.table(
   ],
 );
 
+export const creatorScripts = core.table(
+  "creator_scripts",
+  {
+    clientId: text("client_id").notNull(),
+    campaignId: uuid("campaign_id").notNull(),
+    requestId: uuid("request_id").notNull(),
+    state: text("state", { enum: CREATOR_SCRIPT_STATES }).notNull(),
+    script: jsonb("script").$type<CreatorScript>(),
+    basis: jsonb("basis").$type<ScriptFacts>(),
+    error: text("error"),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ name: "creator_scripts_pk", columns: [t.clientId, t.campaignId] }),
+    foreignKey({
+      name: "creator_scripts_campaign_fk",
+      columns: [t.clientId, t.campaignId],
+      foreignColumns: [creatorCampaigns.clientId, creatorCampaigns.id],
+    }),
+    check("creator_scripts_state", oneOf(t.state, CREATOR_SCRIPT_STATES)),
+    check("creator_scripts_ready", sql.raw(`"state" <> 'ready' or ("script" is not null and "basis" is not null)`)),
+    check("creator_scripts_failed", sql.raw(`("state" = 'failed') = ("error" is not null)`)),
+    check("creator_scripts_error_bytes", maxBytes(t.error, LIMITS.externalTextBytes)),
+  ],
+);
+
 export const creatorDeliverables = core.table(
   "creator_deliverables",
   {
@@ -189,5 +220,28 @@ export const creatorDeliverables = core.table(
       ),
     ),
     check("creator_deliverables_rights_proof_length", chars(t.rightsProof, LIMITS.creatorRightsProofChars)),
+  ],
+);
+
+export const creatorAdAssets = core.table(
+  "creator_ad_assets",
+  {
+    clientId: text("client_id").notNull(),
+    assetId: uuid("asset_id").notNull(),
+    deliverableId: uuid("deliverable_id").notNull(),
+  },
+  (t) => [
+    primaryKey({ name: "creator_ad_assets_pk", columns: [t.clientId, t.assetId] }),
+    index("creator_ad_assets_deliverable").on(t.clientId, t.deliverableId),
+    foreignKey({
+      name: "creator_ad_assets_asset_fk",
+      columns: [t.clientId, t.assetId],
+      foreignColumns: [adAssets.clientId, adAssets.id],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "creator_ad_assets_deliverable_fk",
+      columns: [t.clientId, t.deliverableId],
+      foreignColumns: [creatorDeliverables.clientId, creatorDeliverables.id],
+    }),
   ],
 );

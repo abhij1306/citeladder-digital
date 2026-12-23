@@ -145,7 +145,18 @@ export function adRights(rights: UsageRights, today: string): AdRights {
 
 export const deliverableChangeSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("submit_link"), post_url: webAddress }).strict(),
-  z.object({ kind: z.literal("approve"), disclosure_checked: z.literal(true) }).strict(),
+  z
+    .object({
+      kind: z.literal("approve"),
+      disclosure_checked: z.literal(true),
+      seen: z
+        .object({
+          asset_ref: z.string().refine(withinBytes(LIMITS.externalTextBytes)).nullable(),
+          post_url: webAddress.nullable(),
+        })
+        .strict(),
+    })
+    .strict(),
   z
     .object({
       kind: z.literal("request_changes"),

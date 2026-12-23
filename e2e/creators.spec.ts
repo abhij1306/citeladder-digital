@@ -126,6 +126,14 @@ test("books a creator, reviews the content and records ad rights", async ({ page
     await dialog.getByRole("button", { name: "Create campaign" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Monsoon looks" })).toBeVisible();
 
+    const script = page.getByRole("region", { name: "Video script" });
+    await script.getByRole("button", { name: "Write script with AI" }).click();
+    await expect(script.getByRole("region", { name: "Openings to try" }).getByRole("listitem")).toHaveCount(3);
+    await expect(script).toContainText("No past ads had enough views to learn from.");
+    await expect(script.getByRole("button", { name: "Write a new script" })).toBeVisible();
+    await expectNoAxeViolations(page);
+    await page.screenshot({ path: `${shots}/script.png`, fullPage: true });
+
     await page.getByRole("button", { name: "Book a creator" }).click();
     await dialog.getByLabel("Creator").selectOption({ label: "Asha P, @asha.p" });
     await dialog.getByLabel("Agreed fee (₹)").fill("15,000");
@@ -162,6 +170,29 @@ test("books a creator, reviews the content and records ad rights", async ({ page
     await dialog.getByLabel("Link to the post").fill("https://social.example/reel");
     await dialog.getByRole("button", { name: "Mark as posted" }).click();
     await expect(dialog.getByRole("link", { name: "Open the link" })).toBeVisible();
+
+    await expect(dialog).toContainText("There is no open ad draft for this client.");
+    await withSql(
+      (sql) => sql`
+        insert into core.ad_drafts (client_id, brief, campaign_ref, ad_set_ref, placement, created_by)
+        select ${id}, '{"text":"Monsoon ads","product_id":null}'::jsonb, 'meta:1', 'meta:2', 'automatic', id
+        from core.users where role = 'admin' limit 1`,
+    );
+    await page.reload();
+    await page.getByRole("button", { name: "Reel from Asha P" }).click();
+    await dialog.getByRole("button", { name: "Add to ad draft" }).click();
+    await expect(dialog).toContainText("Choose an ad draft.");
+    await dialog.getByLabel("Ad draft").selectOption({ label: "Monsoon ads" });
+    await settled(page);
+    await expectNoAxeViolations(page);
+    await page.screenshot({ path: `${shots}/use-in-ad.png` });
+    await dialog.getByRole("button", { name: "Add to ad draft" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Monsoon ads" })).toBeVisible();
+    const visuals = page.getByRole("region", { name: "Visuals" });
+    await expect(visuals).toContainText("From Asha P. Ads until 31 Dec 2099");
+    await expect(visuals.getByRole("img").first()).toHaveJSProperty("naturalWidth", 1);
+    await expectNoAxeViolations(page);
+    await page.screenshot({ path: `${shots}/ad-draft.png`, fullPage: true });
   } finally {
     const archived = await page.request.patch(`/api/admin/clients/${id}`, { data: { active: false } });
     expect(archived.ok()).toBe(true);

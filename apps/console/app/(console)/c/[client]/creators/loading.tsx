@@ -6,8 +6,8 @@ export default function CreatorsLoading() {
     <PageFrame busy label="Loading creators" header={<PageHeader title="Creators" />}>
       <KpiSkeleton />
       <ListCardSkeleton rows={3} />
-      <TableCardSkeleton rows={2} columns={8} />
-      <TableCardSkeleton rows={5} columns={9} />
+      <TableCardSkeleton rows={2} columns={9} />
+      <TableCardSkeleton rows={5} columns={10} />
     </PageFrame>
   );
 }

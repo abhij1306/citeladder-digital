@@ -2,6 +2,7 @@ import { LIMITS, type AdAssetKind, type CheckKey, type Proposal } from "@citelad
 import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { Database } from "./connection.ts";
 import type { Actor, DraftScope } from "./ad-drafts.ts";
+import { creatorRightsProblem } from "./creator-ads.ts";
 import { actionEvents, actions, adAssets, adDraftItems, adDrafts, auditLog } from "./schema.ts";
 
 export const LAUNCH_FALLBACK_CHECK: CheckKey = "creative_fatigue";
@@ -11,7 +12,8 @@ export type SubmitResult =
   | { readonly kind: "not_found" }
   | { readonly kind: "empty" }
   | { readonly kind: "ad_set_full" }
-  | { readonly kind: "unlaunchable" };
+  | { readonly kind: "unlaunchable" }
+  | { readonly kind: "no_rights"; readonly reason: string };
 
 type Tx = Parameters<Parameters<Database["transaction"]>[0]>[0];
 
@@ -76,6 +78,7 @@ export function submitAdDraft(db: Database, input: DraftScope & { readonly actor
     const items = await tx
       .select({
         id: adDraftItems.id,
+        assetId: adDraftItems.assetId,
         campaignRef: adDraftItems.campaignRef,
         adSetRef: adDraftItems.adSetRef,
         adSetName: adDraftItems.adSetName,
@@ -88,6 +91,11 @@ export function submitAdDraft(db: Database, input: DraftScope & { readonly actor
       .limit(LIMITS.adDraftItems);
     if (items.length === 0) return { kind: "empty" };
     if (items.some((item) => !item.launchable)) return { kind: "unlaunchable" };
+    const reason = await creatorRightsProblem(tx, {
+      clientId: input.clientId,
+      assetIds: items.map((item) => item.assetId),
+    });
+    if (reason !== null) return { kind: "no_rights", reason };
     const adSets = byAdSet(items);
     if (adSets.some((adSet) => adSet.items.length > LIMITS.metaAdsPerAdSet)) return { kind: "ad_set_full" };
     const campaigns = [...new Set(adSets.map((adSet) => adSet.campaign))];
@@ -216,6 +224,8 @@ export async function launchBatch(
   if (missing.length > 0) {
     return { kind: "drifted", note: `${missing.length} approved ads are gone or lost their accepted visual` };
   }
+  const reason = await creatorRightsProblem(db, { clientId: input.clientId, assetIds: rows.map((row) => row.assetId) });
+  if (reason !== null) return { kind: "drifted", note: reason };
   return { kind: "ready", items: input.itemIds.flatMap((id) => byId.get(id) ?? []) };
 }
 

@@ -40,7 +40,7 @@ export const runSkillInputSchema = z.object({
 export type RunSkillInput = z.infer<typeof runSkillInputSchema>;
 export type RunInput = Pick<RunCheckInput, "clientId" | "runId" | "tools">;
 
-export const WRITER_TASKS = ["ad_copy", "ad_prompt"] as const;
+export const WRITER_TASKS = ["ad_copy", "ad_prompt", "creator_script"] as const;
 export type WriterTask = (typeof WRITER_TASKS)[number];
 
 export const runWriterInputSchema = z.object({

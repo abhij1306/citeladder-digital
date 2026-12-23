@@ -7,6 +7,7 @@ export * from "./checks.ts";
 export * from "./competitors.ts";
 export * from "./conversion-stats.ts";
 export * from "./creators.ts";
+export * from "./creator-scripts.ts";
 export * from "./csv.ts";
 export * from "./direct-sources.ts";
 export * from "./directory.ts";

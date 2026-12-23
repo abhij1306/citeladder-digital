@@ -169,6 +169,13 @@
       "when": 1798047010937,
       "tag": "0023_client_reports",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1798047666195,
+      "tag": "0024_creator_scripts_and_ads",
+      "breakpoints": true
     }
   ]
 }

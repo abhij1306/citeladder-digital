@@ -1,0 +1,11 @@
+{
+  "kind": "positive",
+  "facts": {
+    "kind": "ugc",
+    "brief": "Short, natural videos of the quilt in daily use. Answer whether it is too warm.",
+    "product": { "title": "ZOLA Natural Melange cotton king quilt", "price": "₹3,499" },
+    "ads": [{ "name": "AC blanket, sleep in the cold", "format": "Video", "click_rate_percent": 1.86 }]
+  },
+  "competitors": ["Rival Linen Co"],
+  "note": null
+}

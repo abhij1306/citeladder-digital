@@ -98,6 +98,7 @@ Influencer and creator-made content campaigns live in `core` only (`packages/db/
 - `creator_campaigns`: name, kind `influencer`|`ugc`, brief, product_id, starts_on, ends_on.
 - `creator_bookings`: one creator in one campaign with fee_paise, product_cost_paise, coupon_code (upper case, one booking per client) and payment `agreed`|`invoiced`|`paid`.
 - `creator_deliverables`: kind, due_on, status `due` → `submitted` → `approved` → `posted`, with `changes_requested` back to `submitted`; post_url, asset_ref, and usage rights: `none`|`organic`|`paid_ads` with a start, an optional end and proof of the permission.
+- `creator_ad_assets`: which `ad_assets` row came from which deliverable. The file is copied, so ad and content are kept apart. `insertAdAssets` writes the link in the same transaction; `submitAdDraft` and `launchBatch` refuse while the deliverable's rights do not allow paid ads on the client's current day.
 
 `creatorSales` counts code sales: orders `period_orders` counts, placed from the campaign's start day, whose discount codes hold a booking's code. An order with two creators' codes goes to the first code entered. It writes no `order_attribution`, so Revenue truth does not move. Orders that attribution also matched to a campaign are counted beside it (`alsoMatched`), and a code that is also a campaign's coupon is named (`campaignCodes`).
 
