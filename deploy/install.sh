@@ -233,7 +233,7 @@ start_stack() {
   bash "$root/deploy/apps.sh" pull --quiet
   log "starting $(env_get "$env_file" COMPOSE_PROFILES) and waiting for health (migrations run first)"
   bash "$root/deploy/apps.sh" up ||
-    die "the service named above did not start. Read why with: sudo deploy/apps.sh logs --tail 50 <service>. Then run deploy/install.sh again; it continues where it stopped"
+    die "the service named above did not start. Read why with: sudo CITELADDER_DIR=$dir deploy/apps.sh logs --tail 50 <service>. Then run sudo deploy/install.sh --dir $dir again; it keeps its settings"
   IFS=, read -r -a engines <<<"$(env_get "$env_file" ENGINES)"
   if [[ ${#engines[@]} -gt 0 ]]; then
     log "bootstrapping engines: ${engines[*]}"
