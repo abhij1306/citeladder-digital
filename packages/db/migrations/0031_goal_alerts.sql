@@ -1,0 +1,4 @@
+ALTER TABLE "core"."alert_rules" DROP CONSTRAINT "alert_rules_rule";--> statement-breakpoint
+ALTER TABLE "core"."alerts" DROP CONSTRAINT "alerts_rule";--> statement-breakpoint
+ALTER TABLE "core"."alert_rules" ADD CONSTRAINT "alert_rules_rule" CHECK ("rule" in ('connection_down', 'spend_spike', 'cost_per_order_rise', 'revenue_drop', 'ads_on_low_stock', 'goal_off_track', 'high_priority_action'));--> statement-breakpoint
+ALTER TABLE "core"."alerts" ADD CONSTRAINT "alerts_rule" CHECK ("rule" in ('connection_down', 'spend_spike', 'cost_per_order_rise', 'revenue_drop', 'ads_on_low_stock', 'goal_off_track', 'high_priority_action'));

@@ -218,6 +218,13 @@
       "when": 1798052674498,
       "tag": "0030_lead_truth_check",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1798053751937,
+      "tag": "0031_goal_alerts",
+      "breakpoints": true
     }
   ]
 }

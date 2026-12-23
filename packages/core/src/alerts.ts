@@ -1,5 +1,13 @@
 import { z } from "zod";
 import { SALES_CHANNEL_NAMES, type ConnectionKind, type SalesChannel } from "./domain.ts";
+import {
+  formatGoal,
+  GOAL_METRIC_SPECS,
+  goalPace,
+  type GoalMetric,
+  type GoalVerdict,
+  type MonthCoverage,
+} from "./goals.ts";
 import { LIMITS } from "./limits.ts";
 import { formatInr } from "./money.ts";
 import { addDays, formatLocalDate } from "./time.ts";
@@ -10,6 +18,7 @@ export const ALERT_RULES = [
   "cost_per_order_rise",
   "revenue_drop",
   "ads_on_low_stock",
+  "goal_off_track",
   "high_priority_action",
 ] as const;
 export type AlertRule = (typeof ALERT_RULES)[number];
@@ -59,6 +68,12 @@ export const ALERT_RULE_SPECS: Readonly<Record<AlertRule, AlertRuleSpec>> = {
     threshold: { unit: "days", initial: 7, min: 1, max: 60 },
     needsOrders: true,
   },
+  goal_off_track: {
+    label: "Goal off track",
+    description: "This month is heading well past or short of a goal set for it. Raised once a month for each goal.",
+    threshold: null,
+    needsOrders: false,
+  },
   high_priority_action: {
     label: "New high priority Action",
     description: "A check or skill raises an Action marked high priority.",
@@ -85,12 +100,30 @@ export function alertSettings(stored: readonly (AlertSetting & { readonly rule: 
     cost_per_order_rise: setting("cost_per_order_rise"),
     revenue_drop: setting("revenue_drop"),
     ads_on_low_stock: setting("ads_on_low_stock"),
+    goal_off_track: setting("goal_off_track"),
     high_priority_action: setting("high_priority_action"),
   };
 }
 
 export type SpendDay = { readonly date: string; readonly spendPaise: number };
 export type OrderDay = { readonly date: string; readonly orders: number; readonly revenuePaise: number };
+
+export const ALERT_GOAL_METRICS = [
+  "store_revenue",
+  "attributed_revenue",
+  "leads",
+  "spend",
+  "cost_per_order",
+  "cost_per_lead",
+] as const satisfies readonly GoalMetric[];
+
+export type GoalFact = {
+  readonly metric: GoalMetric;
+  readonly month: string;
+  readonly target: number;
+  readonly actual: number | null;
+  readonly coverage: MonthCoverage;
+};
 
 export type AlertFacts = {
   readonly today: string;
@@ -106,6 +139,7 @@ export type AlertFacts = {
     readonly daysCover: number;
     readonly observedOn: string;
   }[];
+  readonly goals: readonly GoalFact[];
   readonly brokenConnections: readonly {
     readonly id: string;
     readonly kind: ConnectionKind;
@@ -263,6 +297,39 @@ function adsOnLowStock(facts: AlertFacts, threshold: number): AlertDraft[] {
     }));
 }
 
+const OFF_GOAL: ReadonlySet<GoalVerdict> = new Set(["off_track", "over_plan", "under_plan"]);
+
+type OffGoal = { readonly goal: GoalFact; readonly through: string; readonly projected: number };
+
+function offGoals(facts: Pick<AlertFacts, "goals" | "today">): OffGoal[] {
+  const yesterday = addDays(facts.today, -1);
+  const oldest = addDays(yesterday, -LIMITS.alertGoalSourceLagDays);
+  return facts.goals.flatMap((goal) => {
+    const { through, elapsedDays } = goal.coverage;
+    if (through === null || through < oldest || elapsedDays < LIMITS.alertGoalMinDays) return [];
+    const pace = goalPace({ ...goal, progress: goal.coverage });
+    return pace.kind === "running" && OFF_GOAL.has(pace.verdict) ? [{ goal, through, projected: pace.projected }] : [];
+  });
+}
+
+function goalsOffTrack(facts: AlertFacts): AlertDraft[] {
+  return offGoals(facts).map(({ goal, through, projected }) => {
+    const { label, shape } = GOAL_METRIC_SPECS[goal.metric];
+    const change = percentChange(projected, goal.target);
+    const [now, target] = [projected, goal.target].map((value) => formatGoal(goal.metric, value));
+    return {
+      rule: "goal_off_track",
+      subject: `${goal.month}:${goal.metric}`,
+      title: `${label} heading ${Math.abs(change)}% ${change < 0 ? "below" : "above"} the goal`,
+      detail:
+        shape === "total"
+          ? `Heading for ${now} by the end of the month, against a goal of ${target}. Data to ${formatLocalDate(through)}.`
+          : `${now} on average this month, against a goal of at most ${target}. Data to ${formatLocalDate(through)}.`,
+      path: `/goals?month=${goal.month}`,
+    };
+  });
+}
+
 function brokenConnections(facts: AlertFacts): AlertDraft[] {
   return facts.brokenConnections.map((row) => ({
     rule: "connection_down",
@@ -295,6 +362,8 @@ function draftsFor(rule: AlertRule, facts: AlertFacts, threshold: number): Alert
       return revenueDrop(facts, threshold);
     case "ads_on_low_stock":
       return adsOnLowStock(facts, threshold);
+    case "goal_off_track":
+      return goalsOffTrack(facts);
     case "high_priority_action":
       return highPriorityActions(facts);
     default: {
@@ -308,6 +377,12 @@ export function evaluateAlerts(facts: AlertFacts, settings: AlertSettings): Aler
   return ALERT_RULES.filter(
     (rule) => settings[rule].enabled && (facts.sellsOnline || !ALERT_RULE_SPECS[rule].needsOrders),
   ).flatMap((rule) => draftsFor(rule, facts, settings[rule].threshold ?? 0));
+}
+
+const RAISED_ONCE: ReadonlySet<AlertRule> = new Set(["goal_off_track", "high_priority_action"]);
+
+export function canRepeat(rule: AlertRule): boolean {
+  return !RAISED_ONCE.has(rule);
 }
 
 export function cappedPerRule(drafts: readonly AlertDraft[]): AlertDraft[] {
@@ -338,12 +413,15 @@ export function alertMessage(clientName: string, alerts: readonly AlertDraft[]):
 
 export type SummaryFacts = Pick<
   AlertFacts,
-  "today" | "sellsOnline" | "adsThrough" | "ordersThrough" | "spend" | "orders"
+  "today" | "sellsOnline" | "adsThrough" | "ordersThrough" | "spend" | "orders" | "goals"
 > & {
+  readonly leads: readonly LeadDay[];
   readonly toReview: number;
   readonly highPriority: number;
   readonly alertTitles: readonly string[];
 };
+
+export type LeadDay = { readonly date: string; readonly leads: number };
 
 type DayValue = { readonly date: string; readonly paise: number };
 
@@ -379,6 +457,22 @@ function spendLine(facts: SummaryFacts, yesterday: string): string[] {
   return [`Ads: ${formatInr(spent)} spent on Meta and Google${average}.`];
 }
 
+function leadLine(facts: SummaryFacts, yesterday: string): string[] {
+  const last = facts.leads.findLast((day) => day.date <= yesterday);
+  if (last === undefined) return [];
+  const history = { days: 14, through: addDays(yesterday, -1) };
+  const perDay = Math.round(total(inWindow(facts.leads, history).map((day) => day.leads)) / 14);
+  const average = startsBy(facts.leads, history) ? `, 14-day average ${perDay}` : "";
+  return last.date < yesterday
+    ? [`Leads: none loaded for the day. The last one is from ${formatLocalDate(last.date)}${average}.`]
+    : [`Leads: ${last.leads}${average}.`];
+}
+
+function goalLine(facts: SummaryFacts): string[] {
+  const off = offGoals(facts).map(({ goal }) => GOAL_METRIC_SPECS[goal.metric].label.toLowerCase());
+  return off.length === 0 ? [] : [`Goals off track: ${off.join(", ")}.`];
+}
+
 export function dailySummary(clientName: string, facts: SummaryFacts): TeamMessage {
   const yesterday = addDays(facts.today, -1);
   const review =
@@ -391,7 +485,14 @@ export function dailySummary(clientName: string, facts: SummaryFacts): TeamMessa
       : `Alerts: ${facts.alertTitles.slice(0, LIMITS.summaryAlertTitles).join("; ")}.`;
   return {
     title: `${clientName}: ${formatLocalDate(yesterday)}`,
-    lines: [...revenueLine(facts, yesterday), ...spendLine(facts, yesterday), review, alerts],
+    lines: [
+      ...revenueLine(facts, yesterday),
+      ...leadLine(facts, yesterday),
+      ...spendLine(facts, yesterday),
+      ...goalLine(facts),
+      review,
+      alerts,
+    ],
     path: "/",
   };
 }
