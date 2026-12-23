@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createClient } from "./clients.ts";
 import {
   directSource,
+  holdsLease,
   recordSourceTest,
   releaseLease,
   removeDirectSource,
@@ -96,6 +97,15 @@ describe.skipIf(adminUrl === undefined)("directly connected accounts", () => {
     expect(await takeLease(database.db, { ...ref(), holder: "b" })).toEqual(first);
     await releaseLease(database.db, { ...ref(), holder: "b" }, { kind: "done", at: new Date() });
     expect(await takeLease(database.db, { ...ref(), holder: "c" })).not.toEqual(first);
+  });
+
+  it("stops a loader that started before the credentials were replaced", async () => {
+    await releaseLease(database.db, { ...ref(), holder: "c" }, { kind: "more", note: null });
+    const run = await takeLease(database.db, { ...ref(), holder: "old" });
+    await save(tokenLogin("acme.myshopify.com"));
+    expect(await holdsLease(database.db, { ...ref(), holder: "old" })).toBe(false);
+    expect(await releaseLease(database.db, { ...ref(), holder: "old" }, { kind: "more", note: null })).toBe(false);
+    expect(await takeLease(database.db, { ...ref(), holder: "new" })).toEqual(run);
   });
 
   it("removes the credentials on disconnect and keeps the connection record", async () => {

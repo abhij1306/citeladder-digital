@@ -155,8 +155,8 @@ export function saveDirectSource(
       const name = clientSecretName(prefix, clientId);
       await putSecret(tx, { box: input.box, name, value, actor, overwrite: "any" });
     }
-    const kept: readonly string[] = [SECRET_PREFIXES.shopifyClientSecret, ...parts.map((part) => part.prefix)];
-    for (const prefix of SOURCE_SECRET_PREFIXES[source].filter((entry) => !kept.includes(entry))) {
+    const kept = new Set<string>([SECRET_PREFIXES.shopifyClientSecret, ...parts.map((part) => part.prefix)]);
+    for (const prefix of SOURCE_SECRET_PREFIXES[source].filter((entry) => !kept.has(entry))) {
       await deleteSecret(tx, { name: clientSecretName(prefix, clientId), actor });
     }
     const connectionId = await connectionFor(tx, { clientId, source, account });
@@ -169,6 +169,8 @@ export function saveDirectSource(
       testedAt: null,
       pullState: "waiting" as const,
       pullNote: null,
+      leaseHolder: null,
+      leaseUntil: null,
     };
     await tx
       .insert(directSources)
