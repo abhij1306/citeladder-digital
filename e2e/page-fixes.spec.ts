@@ -22,5 +22,8 @@ test("a page problem goes to Actions for approval and can be sent again after a 
   expect(declined.ok()).toBe(true);
   await page.goto(audits);
   await page.getByRole("link", { name: "/pages/festive-bedding" }).click();
-  await expect(finding.getByRole("button", { name: /Send for approval/ })).toBeVisible();
+  await finding.getByRole("button", { name: /Send for approval/ }).click();
+  await finding.getByRole("link", { name: "Waiting for approval" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: /^Fix a landing page:/ })).toBeVisible();
+  expect(new URL(page.url()).pathname).not.toContain(actionId);
 });

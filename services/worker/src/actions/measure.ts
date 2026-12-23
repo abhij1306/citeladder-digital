@@ -7,6 +7,7 @@ import {
   LANDING_VISITS_QUERY,
   LIMITS,
   localDate,
+  localDateSchema,
   zonedMidnight,
   type ActionInput,
   SIGNIFICANCE,
@@ -15,8 +16,8 @@ import {
   type Proposal,
   type RateSample,
 } from "@citeladder/core";
-import { schema } from "@citeladder/db";
-import { and, eq } from "drizzle-orm";
+import { cleanTablesFor, schema } from "@citeladder/db";
+import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { clientTimeZone } from "../clients.ts";
 import type { ActionDeps, Counts } from "./execute.ts";
@@ -57,6 +58,7 @@ export function judge(input: {
     : { status: "no_effect", outcome: "no_effect", change, changePct };
 }
 
+const DAY_MS = 86_400_000;
 const NOT_MEASURED: Judgement = { status: "no_effect", outcome: "not_measured", change: null, changePct: null };
 
 type Samples = { readonly before: RateSample | null; readonly after: RateSample | null };
@@ -105,6 +107,21 @@ export async function executedAt(deps: Pick<ActionDeps, "db">, ref: ActionRef): 
   return executed?.at ?? null;
 }
 
+type LandingData = "ready" | "waiting" | "missing";
+
+async function landingData(
+  deps: ActionDeps,
+  input: { readonly clientId: string; readonly windows: Windows },
+): Promise<LandingData> {
+  const table = cleanTablesFor(input.clientId).landingPageEventsDaily;
+  const [row] = await deps.db.select({ last: sql<string | null>`max(${table.date})::text` }).from(table);
+  const last = localDateSchema.nullable().parse(row?.last ?? null);
+  const { after, due } = input.windows;
+  const waited = deps.now().getTime() - due.getTime();
+  if (last !== null && last >= addDays(after.to, -1)) return "ready";
+  return waited < LIMITS.pageFixDataWaitDays * DAY_MS ? "waiting" : "missing";
+}
+
 async function judgeLanding(deps: ActionDeps, query: Reading, windows: Windows): Promise<Judgement> {
   const [before, after] = await Promise.all([
     landingSample(deps, query, windows.before),
@@ -122,13 +139,16 @@ export async function measureAction(deps: ActionDeps, ref: ActionRef): Promise<C
   const { measurement } = action;
   const windows = measurementWindows({ executedAt: at, windowDays: measurement.window_days, timeZone });
   if (deps.now() < windows.due) return { skipped: "window still open" };
+  const landing = measurement.query_id === LANDING_CONVERSION_QUERY;
+  const data = landing ? await landingData(deps, { clientId: ref.clientId, windows }) : "ready";
+  if (data === "waiting") return { skipped: "waiting for the last days of landing page data" };
   const query = { clientId: ref.clientId, timeZone, queryId: measurement.query_id, params: measurement.params };
   const [before, after] = await Promise.all([
     measureValue(deps.db, { ...query, window: windows.before }),
-    measureValue(deps.db, { ...query, window: windows.after }),
+    data === "missing" ? null : measureValue(deps.db, { ...query, window: windows.after }),
   ]);
   const judged =
-    measurement.query_id === LANDING_CONVERSION_QUERY
+    landing && data === "ready"
       ? await judgeLanding(deps, query, windows)
       : judge({ queryId: measurement.query_id, before, after });
   await transition(deps.db, ref, {

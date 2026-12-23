@@ -1,4 +1,4 @@
-import { addDays, DEMO_CLIENT_SLUG, localDate } from "@citeladder/core";
+import { addDays, localDate } from "@citeladder/core";
 import { listPageTests } from "@citeladder/db";
 import {
   Badge,
@@ -22,6 +22,7 @@ import type { Metadata } from "next";
 import { requireClient } from "@/lib/clients";
 import { database } from "@/lib/db";
 import { pageTestView, TEST_LOOK, type PageTestView } from "@/lib/page-tests";
+import { screenMeta } from "@/lib/screen-meta";
 import { SectionNav } from "../section-nav";
 import { NewTestDialog } from "./new-test";
 
@@ -88,7 +89,7 @@ export default async function PageTestsPage({ params }: Readonly<PageProps<"/c/[
             { label: client.name, href: `/c/${client.id}` },
             { label: "Landing pages", href: `/c/${client.id}/conversion` },
           ]}
-          meta={client.id === DEMO_CLIENT_SLUG ? "Sample data" : undefined}
+          meta={screenMeta(client)}
           actions={tests.length === 0 ? undefined : add}
         />
       }

@@ -1,4 +1,4 @@
-import { DEMO_CLIENT_SLUG, localDate, type MarketplaceChannel, type SalesChannel } from "@citeladder/core";
+import { localDate, type MarketplaceChannel, type SalesChannel } from "@citeladder/core";
 import {
   adDataThrough,
   marketplaceAds,
@@ -42,6 +42,7 @@ import { OverClaimBadge } from "@/components/over-claim-badge";
 import { channelScope } from "@/lib/channel-scope";
 import { adRows, adsFor, attributedKpis, channelName, channelParam, isMarketplace } from "@/lib/marketplaces";
 import { single } from "@/lib/search-params";
+import { screenMeta } from "@/lib/screen-meta";
 import { LeadTruth } from "./lead-truth";
 
 export const metadata: Metadata = { title: "Revenue truth" };
@@ -200,7 +201,6 @@ export default async function RevenueTruthPage({ params, searchParams }: Readonl
     adDataThrough(database(), client.id),
   ]);
   const filled = truth.kind === "marketplace" || truth.data.hasOrders;
-  const sample = client.id === DEMO_CLIENT_SLUG ? " · Sample data" : "";
   const basis = truth.kind === "marketplace" ? "ad sales attributed by the marketplace" : "7-day click window";
   return (
     <PageFrame
@@ -208,11 +208,12 @@ export default async function RevenueTruthPage({ params, searchParams }: Readonl
         <PageHeader
           title="Revenue truth"
           crumbs={[{ label: client.name, href: `/c/${client.id}` }, { label: "Insights" }]}
-          meta={
+          meta={screenMeta(
+            client,
             filled
-              ? `${months.label} · ${basis}${truth.kind === "shopify" ? adDataNote(adsThrough, months) : ""}${sample}`
-              : undefined
-          }
+              ? `${months.label} · ${basis}${truth.kind === "shopify" ? adDataNote(adsThrough, months) : ""}`
+              : undefined,
+          )}
           actions={
             <>
               {filled ? (

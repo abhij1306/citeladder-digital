@@ -37,15 +37,19 @@ export function SendFix({ clientId, findingId, problem, sent }: SendFixProps) {
     setNotice(failureText(answer, "The problem was not sent. Check your connection and try again."));
     buttonRef.current?.focus();
   };
+  const label = busy ? "Sending" : "Send for approval";
   return (
     <div ref={areaRef} tabIndex={-1} className="mt-1 flex flex-wrap items-center gap-3">
       {sent !== undefined && OPEN.has(sent.status) ? (
-        <Link href={`/c/${clientId}/actions/${sent.actionId}`}>
+        <Link
+          href={`/c/${clientId}/actions/${sent.actionId}`}
+          className="text-sm leading-5 font-medium text-foreground underline underline-offset-2"
+        >
           {sent.status === "to_review" ? "Waiting for approval" : "Approved, see the Action"}
         </Link>
       ) : (
-        <Button ref={buttonRef} onClick={send} disabled={busy} aria-label={`Send for approval: ${problem}`}>
-          Send for approval
+        <Button ref={buttonRef} onClick={send} disabled={busy} aria-label={`${label}: ${problem}`}>
+          {label}
         </Button>
       )}
       {notice === undefined ? null : (

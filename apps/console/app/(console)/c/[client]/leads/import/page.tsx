@@ -20,6 +20,7 @@ import type { Metadata } from "next";
 import { requireClientWith } from "@/lib/clients";
 import { database } from "@/lib/db";
 import { formatCount } from "@/lib/insights";
+import { screenMeta } from "@/lib/screen-meta";
 import { LeadForm } from "./lead-form";
 
 export const metadata: Metadata = { title: "Import leads" };
@@ -36,6 +37,7 @@ export default async function ImportLeadsPage({ params }: Readonly<PageProps<"/c
             { label: client.name, href: `/c/${client.id}` },
             { label: "Leads", href: `/c/${client.id}/leads` },
           ]}
+          meta={screenMeta(client)}
         />
       }
     >

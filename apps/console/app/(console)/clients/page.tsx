@@ -145,7 +145,7 @@ export default async function AllClientsPage({ searchParams }: Readonly<PageProp
             <CardFlush>
               <ClientTable rows={clientRows(clients, overviews)} period={shared.param} />
             </CardFlush>
-            <Text as="p" variant="caption" tone="secondary" className="m-0 px-4 pb-4">
+            <Text as="p" variant="caption" tone="secondary" className="m-0 border-t border-border px-4 py-3">
               Revenue counts Shopify orders matched to a campaign. Cost per lead divides spend by the leads that came
               from a campaign channel.
             </Text>

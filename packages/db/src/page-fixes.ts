@@ -7,19 +7,20 @@ import {
   OTHER_PAGES,
   PAGE_CHECK_EVIDENCE,
   pageReportSchema,
+  siteHost,
   type ActionStatus,
   type CheckKey,
   type FindingSeverity,
   type Priority,
   type Proposal,
 } from "@citeladder/core";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import type { Actor } from "./ad-drafts.ts";
 import type { Database } from "./connection.ts";
 import { actionEvents, actions, auditLog, pageAudits, pageFindings } from "./schema.ts";
 
 export const PAGE_FIX_PREFIX = "page_check:";
-const PAGE_FIX_CHECK: CheckKey = "feed_audit";
+const PAGE_FIX_CHECK: CheckKey = "paid_vs_ai_answers";
 const PRIORITY_OF: Readonly<Record<FindingSeverity, Priority>> = { high: "high", medium: "medium", low: "low" };
 
 export type PageFixResult =
@@ -28,7 +29,11 @@ export type PageFixResult =
   | { readonly kind: "not_found" };
 
 export function pageFixFingerprint({ url, key }: { readonly url: string; readonly key: string }): string {
-  return `${PAGE_FIX_PREFIX}${key}:${createHash("sha256").update(url).digest("hex").slice(0, 32)}`;
+  return `${PAGE_FIX_PREFIX}${key}:${createHash("sha256").update(pageAddress(url)).digest("hex").slice(0, 32)}`;
+}
+
+function pageAddress(url: string): string {
+  return `${siteHost(new URL(url).hostname)}${measuredPage(url)}`;
 }
 
 function measuredPage(url: string): string {
@@ -59,11 +64,12 @@ export function sendPageFix(
     if (found === undefined || report === null) return { kind: "not_found" };
     const { finding, audit } = found;
     const page = measuredPage(report.finalUrl);
-    const fingerprint = pageFixFingerprint({ url: audit.url, key: finding.key });
+    const address = cut(pageAddress(report.finalUrl), LIMITS.actionRefChars);
+    const fingerprint = pageFixFingerprint({ url: report.finalUrl, key: finding.key });
     const proposal: Proposal = {
       type: "copy_change",
       executor: "manual_other",
-      target: cut(page, LIMITS.actionRefChars),
+      target: address,
       current: finding.problem,
       proposed: finding.fix,
     };
@@ -77,7 +83,7 @@ export function sendPageFix(
         estImpactPaiseMonth: null,
         impactKind: "conversion",
         confidence: "medium",
-        finding: `${finding.problem} The page is ${cut(page, LIMITS.actionRefChars)}.`,
+        finding: `${finding.problem} The page is ${address}.`,
         evidence: [
           {
             source: "sql",
@@ -136,15 +142,20 @@ export type PageFix = { readonly actionId: string; readonly status: ActionStatus
 
 export async function pageFixesFor(
   db: Database,
-  input: { readonly clientId: string; readonly url: string; readonly keys: readonly string[] },
+  input: { readonly clientId: string; readonly finalUrl: string; readonly keys: readonly string[] },
 ): Promise<ReadonlyMap<string, PageFix>> {
-  const keyOf = new Map(input.keys.map((key) => [pageFixFingerprint({ url: input.url, key }), key]));
+  const keyOf = new Map(input.keys.map((key) => [pageFixFingerprint({ url: input.finalUrl, key }), key]));
   if (keyOf.size === 0) return new Map();
   const rows = await db
     .select({ id: actions.id, status: actions.status, fingerprint: actions.fingerprint })
     .from(actions)
-    .where(and(eq(actions.clientId, input.clientId), inArray(actions.fingerprint, [...keyOf.keys()])))
-    .orderBy(sql`${actions.createdAt}`);
+    .where(
+      and(
+        eq(actions.clientId, input.clientId),
+        inArray(actions.fingerprint, [...keyOf.keys()]),
+        inArray(actions.status, [...OPEN_ACTION_STATUSES]),
+      ),
+    );
   return new Map(
     rows.flatMap((row) => {
       const key = keyOf.get(row.fingerprint);

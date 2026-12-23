@@ -54,7 +54,10 @@ describe.skipIf(adminUrl === undefined)("sending a page problem for approval", (
     clientId = `${database.prefix}_a`;
     other = `${database.prefix}_b`;
     for (const slug of [clientId, other]) {
-      await createClient(database.db, { client: { slug, name: slug }, actor: "test" });
+      await createClient(database.db, {
+        client: { slug, name: slug, businessModel: slug === other ? "ecommerce" : "lead_gen" },
+        actor: "test",
+      });
     }
     const [user] = await database.db.$client<{ id: string }[]>`
       insert into core.users (email, name, role) values ('fixes@example.test', 'Tester', 'marketer') returning id`;
@@ -64,7 +67,7 @@ describe.skipIf(adminUrl === undefined)("sending a page problem for approval", (
 
   afterAll(() => database.close());
 
-  it("raises one open Action per page and problem, measured on the client's goal", async () => {
+  it("raises one open Action per page and problem however the page was reached, measured on the client's goal", async () => {
     const first = await sendPageFix(database.db, { clientId, findingId: await findingId(), actor });
     const again = await sendPageFix(database.db, { clientId, findingId: await findingId(), actor });
     expect(first.kind).toBe("sent");
@@ -72,7 +75,11 @@ describe.skipIf(adminUrl === undefined)("sending a page problem for approval", (
     const board = await actionBoard(database.db, { clientId, now: NOW });
     expect(board.rows).toHaveLength(1);
     expect(board.rows[0]).toMatchObject({ fromPageCheck: true, fromAdDraft: false, priority: "high" });
-    const fixes = await pageFixesFor(database.db, { clientId, url: URL_CHECKED, keys: ["vague_headline", "no_price"] });
+    const fixes = await pageFixesFor(database.db, {
+      clientId,
+      finalUrl: "https://www.shop.example/kitchens",
+      keys: ["vague_headline", "no_price"],
+    });
     expect([...fixes.keys()]).toEqual(["vague_headline"]);
     expect(await database.db.select().from(auditLog).where(eq(auditLog.verb, "page_audit.send_fix"))).toHaveLength(1);
   });
@@ -102,6 +109,35 @@ describe.skipIf(adminUrl === undefined)("sending a page problem for approval", (
     expect(await actionDetail(database.db, { clientId, actionId: sent.actionId })).toMatchObject({
       fromPageCheck: true,
     });
+  });
+
+  it("names the site and page to change", async () => {
+    const [row] = await database.db.select().from(actions).where(eq(actions.clientId, clientId));
+    expect(row?.finding).toContain("The page is shop.example/kitchens.");
+    expect(row?.proposal).toMatchObject({ target: "shop.example/kitchens" });
+  });
+
+  it("sends a store's page problem too, and shows only fixes that are still open", async () => {
+    await addClientSite(database.db, { clientId: other, host: "shop.example" });
+    const started = await startPageAudit(database.db, {
+      clientId: other,
+      url: URL_CHECKED,
+      userId: actor.id,
+      now: NOW,
+    });
+    if (started.kind !== "started") throw new Error(started.kind);
+    const ref = { clientId: other, auditId: started.auditId, now: NOW };
+    await finishPageAudit(database.db, { ...ref, result: RESULT });
+    const finding = (await pageAuditById(database.db, ref))?.findings[0]?.id ?? "";
+    const sent = await sendPageFix(database.db, { clientId: other, findingId: finding, actor });
+    expect(sent.kind).toBe("sent");
+    const shown = { clientId: other, finalUrl: LANDED_ON, keys: ["vague_headline"] };
+    expect((await pageFixesFor(database.db, shown)).size).toBe(1);
+    await database.db.update(actions).set({ status: "declined" }).where(eq(actions.clientId, other));
+    expect((await pageFixesFor(database.db, shown)).size).toBe(0);
+    const again = await sendPageFix(database.db, { clientId: other, findingId: finding, actor });
+    expect(again.kind).toBe("sent");
+    expect(again).not.toEqual(sent);
   });
 
   it("does not send another client's finding", async () => {
