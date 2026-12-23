@@ -192,6 +192,17 @@ test("the dates menu changes the period and the choice follows between screens",
   expect((await page.request.get(`/api/c/${demo}/home?period=7d`)).status()).toBe(200);
 });
 
+test("All clients lists the demo client with its numbers and opens it on the same dates", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page);
+  await page.goto("/clients?period=2026-11");
+  const demoRow = page.getByRole("row").filter({ hasText: "Demo Home Textiles" });
+  await expect(demoRow).toContainText(/high priority.*₹4\.8L.*18%.*₹1\.26L.*3\.8×.*30 Nov 2026/);
+  await expectNoAxeViolations(page);
+  await demoRow.getByRole("link", { name: "Demo Home Textiles" }).click();
+  await expect(page).toHaveURL(/demo_home_textiles\?period=2026-11/);
+});
+
 test("a client with no orders sees the setup steps on Home and an empty state on Revenue truth", async ({ page }) => {
   await signIn(page);
   const id = `e2e_h${Date.now().toString(36).slice(-6)}`;

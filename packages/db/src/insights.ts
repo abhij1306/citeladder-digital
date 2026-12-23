@@ -246,15 +246,27 @@ async function reviewQueue(db: Database, clientId: string): Promise<ReviewQueue>
   };
 }
 
+export type KpiPair = { readonly hasOrders: boolean; readonly kpis: HomeKpis; readonly previous: HomeKpis };
+
+export async function homeKpis(
+  db: Database,
+  query: InsightQuery & { readonly previous: PeriodRange },
+): Promise<KpiPair> {
+  const [orders, current, previous] = await Promise.all([
+    hasOrders(db, query.clientId),
+    db.execute(sql`select * from ${viewCall(query, "v_home_kpis", query.period)}`),
+    db.execute(sql`select * from ${viewCall(query, "v_home_kpis", query.previous)}`),
+  ]);
+  return { hasOrders: orders, kpis: first(current, kpiSchema), previous: first(previous, kpiSchema) };
+}
+
 export async function homeData(
   db: Database,
   query: InsightQuery & { readonly previous: PeriodRange },
 ): Promise<HomeData> {
   const segments = cleanObject(query.clientId, "v_segment_summary");
-  const [orders, current, previous, channels, running, segmentRows, review, visibility] = await Promise.all([
-    hasOrders(db, query.clientId),
-    db.execute(sql`select * from ${viewCall(query, "v_home_kpis", query.period)}`),
-    db.execute(sql`select * from ${viewCall(query, "v_home_kpis", query.previous)}`),
+  const [totals, channels, running, segmentRows, review, visibility] = await Promise.all([
+    homeKpis(db, query),
     channelSummary(db, query),
     db.execute(sql`
       select platform, name, revenue_paise from (
@@ -270,9 +282,7 @@ export async function homeData(
     aiVisibility(db, query),
   ]);
   return {
-    hasOrders: orders,
-    kpis: first(current, kpiSchema),
-    previous: first(previous, kpiSchema),
+    ...totals,
     channels,
     running: running.map((row) => runningSchema.parse(row)),
     segments: segmentRows.map((row) => segmentSchema.parse(row)),

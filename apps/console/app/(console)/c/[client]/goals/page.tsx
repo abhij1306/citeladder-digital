@@ -30,6 +30,9 @@ import { requireClient } from "@/lib/clients";
 import { database } from "@/lib/db";
 import { loadGoals, type GoalCardView, type GoalHistoryRow, type GoalsView } from "@/lib/goals";
 import { single } from "@/lib/search-params";
+import { actionsNotPlanned, planItemsFrom } from "@citeladder/db";
+import { newPlanDraft, planRows } from "@/lib/plan";
+import { PlanCard } from "./plan-card";
 import { GoalDialog } from "./goal-form";
 
 export const metadata: Metadata = { title: "Goals and plan" };
@@ -149,16 +152,17 @@ function HistoryCard({
 export default async function GoalsPage({ params, searchParams }: Readonly<PageProps<"/c/[client]/goals">>) {
   const [{ client: slug }, query] = await Promise.all([params, searchParams]);
   const client = await requireClient(slug);
+  const db = database();
+  const today = localDate(new Date(), client.timezone);
   const view = await loadGoals(
-    database(),
-    {
-      clientId: client.id,
-      timeZone: client.timezone,
-      businessModel: client.businessModel,
-      today: localDate(new Date(), client.timezone),
-    },
+    db,
+    { clientId: client.id, timeZone: client.timezone, businessModel: client.businessModel, today },
     single(query["month"]),
   );
+  const [items, plannable] = await Promise.all([
+    planItemsFrom(db, { clientId: client.id, from: `${view.month}-01` }),
+    actionsNotPlanned(db, client.id),
+  ]);
   const path = `/c/${client.id}/goals`;
   const sample = client.id === DEMO_CLIENT_SLUG ? " · Sample data" : "";
   const dialog = (
@@ -205,6 +209,13 @@ export default async function GoalsPage({ params, searchParams }: Readonly<PageP
           {warning}
         </Text>
       ))}
+      <PlanCard
+        url={`/api/c/${client.id}/plan`}
+        rows={planRows(items, { clientId: client.id, today })}
+        actions={plannable}
+        draft={newPlanDraft(view.month, today)}
+        metrics={view.metrics}
+      />
       {view.history.length === 0 ? null : <HistoryCard path={path} metrics={view.metrics} rows={view.history} />}
     </PageFrame>
   );
