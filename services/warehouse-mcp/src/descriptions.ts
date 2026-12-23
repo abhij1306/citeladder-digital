@@ -40,6 +40,8 @@ export const DESCRIPTIONS: Readonly<Record<string, string>> = {
     "Uploaded marketplace portal reports: channel, report type, period, rows read and rejected with reasons, uploader.",
   search_term_daily:
     "Daily search-term results per ad platform and campaign: spend, impressions, clicks, platform-claimed orders and revenue (marketplace figures are attributed by the marketplace).",
+  landing_page_events_daily:
+    "Daily GA4 sessions per landing page (path without query), device and event. event 'session' is every session; other events (view_item, add_to_cart, begin_checkout, purchase, form_start, generate_lead, click_to_call) count sessions that had the event at least once, so divide by 'session' and never add events together.",
   leads:
     "One row per lead in the client's own records (lead generation clients): created time, stage (new, contacted, qualified, opportunity, won, lost), whether it ever qualified, customer value, and the source fields it came with.",
   lead_attribution:

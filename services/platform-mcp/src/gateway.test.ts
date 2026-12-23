@@ -7,7 +7,7 @@ import { serve, type ServerType } from "@hono/node-server";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createGatewayFetch, platformMcpPath } from "./gateway.ts";
-import { googleTokens } from "./google-oauth.ts";
+import { googleTokens } from "@citeladder/adapters/google-oauth";
 import { createRateLimiter, scrubPersonalData, type RateLimiter } from "./host.ts";
 import type { Settings } from "./settings.ts";
 

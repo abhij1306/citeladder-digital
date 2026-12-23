@@ -23,17 +23,27 @@ const work = {
   title: z.string().trim().min(1).max(LIMITS.actionTitleChars),
   status: z.enum(PLAN_STATUSES),
   outcome: optionalText,
+  doneOn: localDateSchema.nullable(),
 };
 
-export const newPlanItemSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("action"), actionId: z.uuid(), ...shared }),
-  z.object({ kind: z.literal("work"), ...work, ...shared }),
-]);
+function datedWhenDone(item: { readonly kind: string; readonly status?: PlanStatus; readonly doneOn?: string | null }) {
+  return item.status !== "done" || item.doneOn !== null;
+}
+const UNDATED = { path: ["doneOn"], error: "finished work needs the day it was finished" };
+
+export const newPlanItemSchema = z
+  .discriminatedUnion("kind", [
+    z.object({ kind: z.literal("action"), actionId: z.uuid(), ...shared }),
+    z.object({ kind: z.literal("work"), ...work, ...shared }),
+  ])
+  .refine(datedWhenDone, UNDATED);
 export type NewPlanItem = z.output<typeof newPlanItemSchema>;
 
-export const planChangeSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("action"), ...shared }),
-  z.object({ kind: z.literal("work"), ...work, ...shared }),
-  z.object({ kind: z.literal("remove") }),
-]);
+export const planChangeSchema = z
+  .discriminatedUnion("kind", [
+    z.object({ kind: z.literal("action"), ...shared }),
+    z.object({ kind: z.literal("work"), ...work, ...shared }),
+    z.object({ kind: z.literal("remove") }),
+  ])
+  .refine(datedWhenDone, UNDATED);
 export type PlanChange = z.output<typeof planChangeSchema>;

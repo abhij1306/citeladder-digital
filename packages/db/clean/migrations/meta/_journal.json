@@ -61,8 +61,15 @@
     {
       "idx": 8,
       "version": "7",
-      "when": 1798046717654,
-      "tag": "0008_creative_text",
+      "when": 1798043873683,
+      "tag": "0008_landing_page_events",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798047883089,
+      "tag": "0009_creative_text",
       "breakpoints": true
     }
   ]
