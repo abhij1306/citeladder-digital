@@ -19,7 +19,7 @@ import { and, desc, eq, gte, inArray, lt, ne, notInArray, sql } from "drizzle-or
 import { cleanTablesFor } from "./clean.ts";
 import type { Database } from "./connection.ts";
 import { pgErrorCode, pgErrorConstraint, UNIQUE_VIOLATION } from "./errors.ts";
-import { actions, auditLog, clients, skillRuns, skills, users } from "./schema.ts";
+import { actions, auditLog, checks, clients, skillRuns, skills, users } from "./schema.ts";
 
 type Tx = Parameters<Parameters<Database["transaction"]>[0]>[0];
 type Reader = Database | Tx;
@@ -106,7 +106,7 @@ export async function skillCap(db: Reader, scope: SpendScope & { readonly except
   };
 }
 
-export type SkillRefusal = "unknown_skill" | "disabled" | "running" | "daily_cap";
+export type SkillRefusal = "unknown_skill" | "disabled" | "not_for_client" | "running" | "daily_cap";
 
 export type SkillRunRequest =
   | { readonly kind: "queued"; readonly runId: string }
@@ -114,6 +114,10 @@ export type SkillRunRequest =
 
 const OPEN_RUN_INDEX = "skill_runs_one_open";
 const ALREADY_RUNNING = "This skill is already queued or running for this client. Wait for that run to finish.";
+
+function clientChecks(db: Reader, clientId: string) {
+  return db.select({ checkKey: checks.checkKey }).from(checks).where(eq(checks.clientId, clientId));
+}
 
 function refused(reason: SkillRefusal, message: string): SkillRunRequest {
   return { kind: "refused", reason, message };
@@ -143,9 +147,13 @@ async function requestInTransaction(
 ): Promise<SkillRunRequest> {
   const lockKey = `skill_run:${input.clientId}`;
   await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${lockKey}))`);
-  const [skill] = await tx.select({ enabled: skills.enabled }).from(skills).where(eq(skills.skillKey, input.skillKey));
+  const [skill] = await tx
+    .select({ enabled: skills.enabled, forClient: inArray(skills.checkKey, clientChecks(tx, input.clientId)) })
+    .from(skills)
+    .where(eq(skills.skillKey, input.skillKey));
   if (skill === undefined) return refused("unknown_skill", "This skill is not installed.");
   if (!skill.enabled) return refused("disabled", "This skill is turned off.");
+  if (skill.forClient !== true) return refused("not_for_client", "This skill does not apply to this kind of client.");
   await closeStaleRuns(tx, input);
   const cap = await skillCap(tx, input);
   if (capReached(cap)) return refused("daily_cap", capReason(cap));
@@ -229,7 +237,11 @@ export type SkillBoard = { readonly skills: readonly SkillCard[]; readonly cap: 
 
 export async function skillBoard(db: Database, scope: SpendScope): Promise<SkillBoard> {
   const [rows, lastRuns, today, cap] = await Promise.all([
-    db.select().from(skills).orderBy(skills.title),
+    db
+      .select()
+      .from(skills)
+      .where(inArray(skills.checkKey, clientChecks(db, scope.clientId)))
+      .orderBy(skills.title),
     db
       .selectDistinctOn([skillRuns.skillKey], summaryColumns)
       .from(skillRuns)

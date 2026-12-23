@@ -2,13 +2,15 @@ import {
   display,
   formatInr,
   formatInrCell,
+  formatInrCompact,
   LEAD_STAGE_NAMES,
   type Display,
   type LeadOrigin,
   type LeadStage,
 } from "@citeladder/core";
-import type { LeadBoard, LeadCampaignRow, LeadChannel, LeadKpis } from "@citeladder/db";
-import type { KpiView } from "./home";
+import type { LeadBoard, LeadCampaignRow, LeadChannel, LeadHomeData, LeadKpis, LeadTruthData } from "@citeladder/db";
+import { changeBetween, PLATFORM_LABEL, reviewView, type HomeView, type KpiView } from "./home";
+import { overClaim, type ClaimBar, type OverClaim } from "./revenue";
 import { CHANNEL_LOOK, formatCount, money, type InsightWindow } from "./insights";
 
 type Outcomes = Pick<LeadKpis, "leads" | "qualified" | "customers">;
@@ -173,5 +175,134 @@ export function leadsView(board: LeadBoard, window: InsightWindow): LeadsView {
     valueNote: valueNote(board.kpis),
     unmatched: leadsWithoutChannel(board.channels),
     campaigns: board.campaigns.map(campaignRow),
+  };
+}
+
+export type LeadHomeView = {
+  readonly kpis: readonly KpiView[];
+  readonly review: HomeView["review"];
+  readonly running: HomeView["running"];
+  readonly channels: readonly LeadFigureRow[];
+  readonly valueNote: string;
+};
+
+function homeKpis({ kpis, previousLeads }: LeadHomeData, window: InsightWindow): KpiView[] {
+  const [leads, costPerLead] = leadKpis(kpis, window);
+  const change = changeBetween({ now: kpis.leads, before: previousLeads });
+  const compared = change === undefined ? "" : ` Change compared with ${window.previousName}.`;
+  return [
+    ...(leads === undefined
+      ? []
+      : [{ ...leads, hint: `${leads.hint}${compared}`, ...(change === undefined ? {} : { change }) }]),
+    {
+      label: "Spend",
+      value: display(kpis.spendPaise, { format: formatInrCompact, whenNull: "not_measured" }),
+      hint: `Ads plus message fees, ${window.label}.`,
+    },
+    ...(costPerLead === undefined ? [] : [costPerLead]),
+    {
+      label: "Customers",
+      value: { kind: "shown", text: formatCount(kpis.customers) },
+      hint: `Leads created ${window.during} that became customers so far. Recent leads may still buy.`,
+    },
+  ];
+}
+
+export function leadHomeView(data: LeadHomeData, window: InsightWindow): LeadHomeView {
+  return {
+    kpis: homeKpis(data, window),
+    review: reviewView(data.review),
+    running: data.running.map((campaign) => ({
+      key: `${campaign.platform}:${campaign.campaignId}`,
+      channel: PLATFORM_LABEL[campaign.platform],
+      name: campaign.name,
+      result: { kind: "shown", text: formatCount(campaign.leads) },
+    })),
+    channels: leadChannelRows(data.channels),
+    valueNote: valueNote(data.kpis),
+  };
+}
+
+export type LeadClaimRow = LeadFigureRow & { readonly overClaim: OverClaim };
+
+export type LeadTruthView = {
+  readonly kpis: readonly KpiView[];
+  readonly chart: {
+    readonly bars: readonly ClaimBar[];
+    readonly claimedTotal: Display;
+    readonly matchedTotal: string;
+    readonly description: string;
+  };
+  readonly table: readonly LeadClaimRow[];
+  readonly unmatched: LeadsView["unmatched"];
+  readonly valueNote: string;
+};
+
+function claimSentence(row: ChannelRow): string {
+  const { label } = CHANNEL_LOOK[row.source];
+  const recorded = `${formatCount(row.leads)} in the client's records`;
+  if (row.claimedLeads === null) return `${label} is not reported by the platform; ${recorded}.`;
+  return `${label} claimed ${formatCount(Math.round(row.claimedLeads))} leads, ${recorded}.`;
+}
+
+function truthKpis(kpis: LeadKpis, window: InsightWindow): KpiView[] {
+  return [
+    {
+      label: "Leads recorded",
+      value: { kind: "shown", text: formatCount(kpis.leads) },
+      hint: `Leads created ${window.during} in the client's own records. Source of truth.`,
+    },
+    {
+      label: "Claimed by platforms",
+      value: display(kpis.claimedLeads, {
+        format: (claimed) => `${formatCount(Math.round(claimed))} leads`,
+        whenNull: "not_measured",
+      }),
+      hint: `Sum of what Meta and Google report, ${window.label}.`,
+    },
+    {
+      label: "Over-claimed (estimate)",
+      value: display(kpis.overClaimedLeads, {
+        format: (leads) => `${formatCount(leads)} leads`,
+        whenNull: "not_measured",
+      }),
+      hint: `Leads Meta and Google claim minus recorded leads matched to them, ${window.label}. An estimate, not proof that two platforms claimed the same lead.`,
+    },
+    {
+      label: "Revenue from customers",
+      value: display(kpis.customers === 0 ? null : kpis.revenuePaise, {
+        format: formatInrCompact,
+        whenNull: kpis.customers === 0 ? "not_applicable" : "not_set",
+      }),
+      hint: valueNote(kpis),
+    },
+  ];
+}
+
+export function leadTruthView({ kpis, channels }: LeadTruthData, window: InsightWindow): LeadTruthView {
+  const rows = channels.filter((row): row is ChannelRow => row.kind === "channel");
+  return {
+    kpis: truthKpis(kpis, window),
+    chart: {
+      bars: rows.map((row) => ({
+        channel: CHANNEL_LOOK[row.source].label,
+        claimed: row.claimedLeads,
+        matched: row.leads,
+      })),
+      claimedTotal: display(kpis.claimedLeads, {
+        format: (claimed) => formatCount(Math.round(claimed)),
+        whenNull: "not_measured",
+      }),
+      matchedTotal: formatCount(rows.reduce((sum, row) => sum + row.leads, 0)),
+      description: rows.map(claimSentence).join(" "),
+    },
+    table: rows.map((row) => ({
+      key: row.source,
+      label: CHANNEL_LOOK[row.source].label,
+      figures: figures(row, row.source),
+      overClaim: overClaim({ claimed: row.claimedLeads, recorded: row.leads }),
+    })),
+    unmatched: leadsWithoutChannel(channels),
+    valueNote: valueNote(kpis),
   };
 }

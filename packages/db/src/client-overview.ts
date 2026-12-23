@@ -1,9 +1,8 @@
 import { inBatches, LIMITS, type BusinessModel, type PeriodRange } from "@citeladder/core";
 import { and, eq, inArray, sql } from "drizzle-orm";
-import { z } from "zod";
 import type { Database } from "./connection.ts";
-import { leadKpis, type LeadKpis } from "./lead-insights.ts";
-import { adDataThrough, cleanObject, homeKpis, type InsightQuery, type KpiPair } from "./insights.ts";
+import { hasLeads, leadKpis, type LeadKpis } from "./lead-insights.ts";
+import { adDataThrough, homeKpis, type InsightQuery, type KpiPair } from "./insights.ts";
 import { actions, connections } from "./schema.ts";
 
 export type ClientResults =
@@ -23,24 +22,17 @@ export type ClientOverview = {
   readonly brokenConnections: number;
 };
 
-const presentSchema = z.object({ present: z.boolean() });
-
-async function clientHasLeads(db: Database, clientId: string): Promise<boolean> {
-  const [row] = await db.execute(sql`select exists (select 1 from ${cleanObject(clientId, "leads")}) as present`);
-  return presentSchema.parse(row).present;
-}
-
 async function clientResults(db: Database, query: OverviewQuery): Promise<ClientResults> {
   switch (query.businessModel) {
     case "ecommerce":
       return { model: "ecommerce", ...(await homeKpis(db, query)) };
     case "lead_gen": {
-      const [hasLeads, kpis, previous] = await Promise.all([
-        clientHasLeads(db, query.clientId),
+      const [found, kpis, previous] = await Promise.all([
+        hasLeads(db, query.clientId),
         leadKpis(db, query),
         leadKpis(db, { ...query, period: query.previous }),
       ]);
-      return { model: "lead_gen", hasLeads, kpis, previous };
+      return { model: "lead_gen", hasLeads: found, kpis, previous };
     }
     default: {
       const unreachable: never = query.businessModel;
