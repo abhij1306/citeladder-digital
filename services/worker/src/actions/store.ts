@@ -152,6 +152,23 @@ export async function addNote(db: Database, ref: ActionRef, note: { readonly pay
   });
 }
 
+export async function holdingAction<T>(db: Database, ref: ActionRef, run: () => Promise<T>): Promise<T | "held"> {
+  const key = `action:${ref.clientId}:${ref.actionId}`;
+  const session = await db.$client.reserve();
+  try {
+    const [lock] = await session<{ locked: boolean }[]>`
+      select pg_try_advisory_lock(hashtextextended(${key}, 0)) as locked`;
+    if (lock?.locked !== true) return "held";
+    try {
+      return await run();
+    } finally {
+      await session`select pg_advisory_unlock(hashtextextended(${key}, 0))`;
+    }
+  } finally {
+    session.release();
+  }
+}
+
 export type StoredEvent = { readonly payload: unknown; readonly at: Date };
 
 export function latestEvents(

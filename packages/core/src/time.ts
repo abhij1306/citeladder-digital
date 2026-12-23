@@ -178,3 +178,9 @@ export function formatLocalDateTime(instant: Date, timeZone: string): string {
     hourCycle: "h23",
   }).format(instant);
 }
+
+export type DateSpan = { readonly from: string; readonly to: string };
+
+export function daysInSpan(span: DateSpan): number {
+  return Math.round((Date.parse(span.to) - Date.parse(span.from)) / 86_400_000) + 1;
+}

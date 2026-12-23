@@ -114,6 +114,7 @@ jobs:
     env:
       CONSOLE_BASE_URL: http://localhost:3000
       E2E_SEEDED: "1"
+      APP_ENCRYPTION_KEY: e2e-only-app-encryption-key
       NEXT_TELEMETRY_DISABLED: "1"
     services:
       postgres:

@@ -114,11 +114,12 @@ export type LandingRow = {
   readonly sessions: number;
 };
 
-export type LandingRead = {
+export type LandingRows = {
+  readonly kind: "rows";
   readonly rows: readonly LandingRow[];
-  readonly truncated: boolean;
   readonly timeZone: string | null;
 };
+export type LandingRead = LandingRows | { readonly kind: "too_large" };
 
 const eventSchema = z.enum(TRACKED_EVENTS);
 const deviceSchema = z.enum(["mobile", "desktop", "tablet"]);
@@ -144,10 +145,13 @@ function dimensionsFor(scope: Scope, counted: Counted): string[] {
   ];
 }
 
-async function readAll(target: Ga4Target, input: { window: DateWindow; scope: Scope; counted: Counted }) {
+async function readAll(
+  target: Ga4Target,
+  input: { readonly window: DateWindow; readonly scope: Scope; readonly counted: Counted },
+): Promise<LandingRead> {
   const dimensions = dimensionsFor(input.scope, input.counted);
-  const collected: LandingRow[] = [];
-  const next = async (offset: number): Promise<{ readonly truncated: boolean; readonly timeZone: string | null }> => {
+  const merged = new Map<string, LandingRow>();
+  const next = async (offset: number): Promise<LandingRead> => {
     const page = await runReport(target, {
       window: input.window,
       dimensions,
@@ -156,59 +160,40 @@ async function readAll(target: Ga4Target, input: { window: DateWindow; scope: Sc
       offset,
       ...(input.counted === "events" ? { events: TRACKED_EVENTS } : {}),
     });
-    for (const row of page.rows) {
-      const cell = (name: string) => row.keys[dimensions.indexOf(name)] ?? "";
-      collected.push({
+    if (page.total > LIMITS.ga4PullRows) return { kind: "too_large" };
+    for (const entry of page.rows) {
+      const cell = (name: string) => entry.keys[dimensions.indexOf(name)] ?? "";
+      const row: LandingRow = {
         date: compactDate.parse(cell("date")),
         device: deviceOf(cell("deviceCategory")),
         event: input.counted === "events" ? eventSchema.parse(cell("eventName")) : ALL_SESSIONS,
         landingPage: input.scope === "pages" ? landingPath(cell("landingPage")) : OTHER_PAGES,
-        sessions: z.number().int().nonnegative().parse(row.values[0]),
-      });
+        sessions: z.number().int().nonnegative().parse(entry.values[0]),
+      };
+      const key = JSON.stringify([row.date, row.device, row.event, row.landingPage]);
+      merged.set(key, { ...row, sessions: row.sessions + (merged.get(key)?.sessions ?? 0) });
     }
     const read = offset + page.rows.length;
-    if (page.rows.length === 0 || read >= page.total) return { truncated: read < page.total, timeZone: page.timeZone };
-    if (read >= LIMITS.ga4PullRows) return { truncated: true, timeZone: page.timeZone };
+    if (read >= page.total) return { kind: "rows", rows: [...merged.values()], timeZone: page.timeZone };
+    if (page.rows.length === 0) throw new Error(`GA4 returned ${read} of ${page.total} rows`);
     return next(read);
   };
-  return { ...(await next(0)), rows: collected };
+  return next(0);
 }
 
-function keyOf(row: LandingRow, scope: Scope): string {
-  return JSON.stringify([row.date, row.device, row.event, ...(scope === "pages" ? [row.landingPage] : [])]);
+async function readBoth(target: Ga4Target, window: DateWindow, scope: Scope): Promise<LandingRead> {
+  const [sessions, events] = await Promise.all([
+    readAll(target, { window, scope, counted: "sessions" }),
+    readAll(target, { window, scope, counted: "events" }),
+  ]);
+  if (sessions.kind === "too_large" || events.kind === "too_large") return { kind: "too_large" };
+  return { kind: "rows", rows: [...sessions.rows, ...events.rows], timeZone: sessions.timeZone };
 }
 
-function summed(rows: readonly LandingRow[], scope: Scope): Map<string, LandingRow> {
-  const merged = new Map<string, LandingRow>();
-  for (const row of rows) {
-    const key = keyOf(row, scope);
-    merged.set(key, { ...row, sessions: row.sessions + (merged.get(key)?.sessions ?? 0) });
-  }
-  return merged;
+export function landingPageEvents(target: Ga4Target, window: DateWindow): Promise<LandingRead> {
+  return readBoth(target, window, "pages");
 }
 
-export function withRemainder(pages: readonly LandingRow[], totals: readonly LandingRow[]): LandingRow[] {
-  const kept = summed(pages, "totals");
-  const missing = [...summed(totals, "totals").values()].flatMap((total) => {
-    const sessions = total.sessions - (kept.get(keyOf(total, "totals"))?.sessions ?? 0);
-    return sessions > 0 ? [{ ...total, landingPage: OTHER_PAGES, sessions }] : [];
-  });
-  return [...summed([...pages, ...missing], "pages").values()];
-}
-
-async function countedRows(target: Ga4Target, input: { window: DateWindow; counted: Counted }): Promise<LandingRead> {
-  const pages = await readAll(target, { ...input, scope: "pages" });
-  if (!pages.truncated) return { ...pages, rows: [...summed(pages.rows, "pages").values()] };
-  const totals = await readAll(target, { ...input, scope: "totals" });
-  return { ...pages, rows: withRemainder(pages.rows, totals.rows) };
-}
-
-export async function landingPageEvents(target: Ga4Target, window: DateWindow): Promise<LandingRead> {
-  const sessions = await countedRows(target, { window, counted: "sessions" });
-  const events = await countedRows(target, { window, counted: "events" });
-  return {
-    rows: [...sessions.rows, ...events.rows],
-    truncated: sessions.truncated || events.truncated,
-    timeZone: sessions.timeZone,
-  };
+export function landingDayTotals(target: Ga4Target, date: string): Promise<LandingRead> {
+  return readBoth(target, { start_date: date, end_date: date }, "totals");
 }

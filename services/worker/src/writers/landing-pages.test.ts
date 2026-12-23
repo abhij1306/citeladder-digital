@@ -1,6 +1,6 @@
 import { NO_WAIT } from "@citeladder/adapters/kit/testing";
 import { createLogger, periodRange } from "@citeladder/core";
-import { cleanTablesFor, conversionData } from "@citeladder/db";
+import { cleanTablesFor, conversionData, createClient, schema } from "@citeladder/db";
 import { testDatabaseUrl } from "@citeladder/db/testing";
 import { createApp } from "@citeladder/mocks-server";
 import { eq, sql } from "drizzle-orm";
@@ -69,7 +69,7 @@ describe.skipIf(adminUrl === undefined)("pull_ga4 writer", () => {
     };
     const run = () =>
       runJob(deps, { name: "pull_ga4", id: "test", payload: { clientId: demo.clientId }, retried: false });
-    expect(await run()).toMatchObject({ from: "2026-09-02", to: "2026-11-30", smallPagesGrouped: "false" });
+    expect(await run()).toMatchObject({ from: "2026-09-02", to: "2026-11-30", daysWithoutPages: 0 });
     const table = cleanTablesFor(demo.clientId).landingPageEventsDaily;
     const { db } = demo.database;
     const total = () =>
@@ -82,6 +82,43 @@ describe.skipIf(adminUrl === undefined)("pull_ga4 writer", () => {
     expect(await total()).toEqual(first);
     expect(bodies[0]).not.toContain("eventName");
     expect(bodies[1]).toContain("generate_lead");
+  });
+
+  it("fills the days an outage missed and never touches another client", async () => {
+    const { db } = demo.database;
+    const other = `${demo.database.prefix}_other`;
+    await createClient(db, { client: { slug: other, name: other }, actor: "test" });
+    const theirs = cleanTablesFor(other).landingPageEventsDaily;
+    const day = { date: "2026-11-20", landingPage: "/theirs", device: "mobile" as const };
+    await db.insert(theirs).values([
+      { ...day, event: "session", sessions: 777 },
+      { ...day, event: "purchase", sessions: 77 },
+    ]);
+    const ours = cleanTablesFor(demo.clientId).landingPageEventsDaily;
+    const days = async () => (await db.selectDistinct({ date: ours.date }).from(ours)).length;
+    const before = await days();
+    await db.delete(ours).where(sql`${ours.date} > '2026-11-15'`);
+    const { connect } = await mockConnect(demo.clientId);
+    const result = await pullLandingPages({ db, ga4: connect, now: () => NOW }, demo.clientId);
+    expect(result).toMatchObject({ from: "2026-11-12", to: "2026-11-30" });
+    expect(await days()).toBe(before);
+    const period = periodRange({ kind: "month", month: "2026-11" }, "Asia/Kolkata");
+    const query = { timeZone: "Asia/Kolkata", period, goal: "purchase" as const };
+    const mine = await conversionData(db, { ...query, clientId: demo.clientId });
+    expect(mine.pages.map((page) => page.page)).not.toContain("/theirs");
+    const others = await conversionData(db, { ...query, clientId: other });
+    expect(others.pages).toEqual([{ page: "/theirs", sessions: 777, conversions: 77 }]);
+  });
+
+  it("refuses to import another property than the saved connection names", async () => {
+    const { db } = demo.database;
+    const { connect } = await mockConnect(demo.clientId);
+    const run = () => pullLandingPages({ db, ga4: connect, now: () => NOW }, demo.clientId);
+    const connection = { clientId: demo.clientId, kind: "ga4" as const, method: "mcp", scopes: ["read"] };
+    await db.insert(schema.connections).values({ ...connection, externalRef: "properties/999" });
+    await expect(run()).rejects.toThrow("names property 999 but the worker is set to 300000001");
+    await db.update(schema.connections).set({ externalRef: "300000001" }).where(eq(schema.connections.kind, "ga4"));
+    expect(await run()).toMatchObject({ to: "2026-11-30" });
   });
 
   it("feeds the funnel with steps that only narrow and the GA4 purchase count", async () => {

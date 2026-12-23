@@ -1,4 +1,4 @@
-import { addDays, DEMO_CLIENT_SLUG, LEAD_GOAL, localDate, STORE_GOAL, type PeriodRange } from "@citeladder/core";
+import { daysInSpan, DEMO_CLIENT_SLUG, LEAD_GOAL, localDate, STORE_GOAL } from "@citeladder/core";
 import { conversionData } from "@citeladder/db";
 import { Button, Card, EmptyState, PageFrame, PageHeader } from "@citeladder/ui";
 import type { Metadata } from "next";
@@ -12,10 +12,6 @@ import { single } from "@/lib/search-params";
 import { Funnel } from "./funnel";
 
 export const metadata: Metadata = { title: "Landing pages" };
-
-function daysIn(period: PeriodRange): number {
-  return Math.round((Date.parse(addDays(period.to, 1)) - Date.parse(period.from)) / 86_400_000);
-}
 
 function NoVisits({ clientId, connected }: Readonly<{ clientId: string; connected: boolean }>) {
   return (
@@ -72,7 +68,7 @@ export default async function ConversionPage({ params, searchParams }: Readonly<
     >
       {filled ? (
         <Funnel
-          view={conversionView(data, { goal, periodDays: daysIn(window.period) })}
+          view={conversionView(data, { goal, periodDays: daysInSpan(window.period) })}
           window={window.label}
           pageCount={data.pageCount}
           noun={goal.noun}

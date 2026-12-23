@@ -192,7 +192,7 @@ test("the dates menu changes the period and the choice follows between screens",
   expect((await page.request.get(`/api/c/${demo}/home?period=7d`)).status()).toBe(200);
 });
 
-test("a client with no orders sees one empty state on Home and Revenue truth", async ({ page }) => {
+test("a client with no orders sees the setup steps on Home and an empty state on Revenue truth", async ({ page }) => {
   await signIn(page);
   const id = `e2e_h${Date.now().toString(36).slice(-6)}`;
   const created = await page.request.post("/api/admin/clients", {
@@ -200,7 +200,7 @@ test("a client with no orders sees one empty state on Home and Revenue truth", a
   });
   expect(created.ok()).toBe(true);
   await page.goto(`/c/${id}`);
-  await expect(page.getByRole("heading", { name: "No orders yet" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Connect accounts" })).toBeVisible();
   await expect(page.locator("dl")).toHaveCount(0);
   await expectNoAxeViolations(page);
   await page.screenshot({ path: `${shots}/home-empty-light.png` });

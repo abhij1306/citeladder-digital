@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { actionBoard, actionDetail } from "./action-board.ts";
-import { addAdItem, adDraftById, createAdDraft, insertAdAssets, type Actor } from "./ad-drafts.ts";
+import { addAdItem, adDraftById, createAdDraft, insertAdAssets, setAdAssetCover, type Actor } from "./ad-drafts.ts";
 import { launchBatch, submitAdDraft } from "./ad-launch.ts";
 import { createClient } from "./clients.ts";
 import { users } from "./schema.ts";
@@ -49,7 +49,7 @@ describe.skipIf(adminUrl === undefined)("ad draft launch", () => {
     await insertAdAssets(database.db, {
       ...scope,
       actor,
-      assets: [{ origin: "upload", id: ASSET, kind: "image", storageRef }],
+      assets: [{ origin: "upload", id: ASSET, kind: "image", storageRef, fileName: null, coverRef: null }],
     });
     await addAdItem(database.db, {
       ...scope,
@@ -90,14 +90,23 @@ describe.skipIf(adminUrl === undefined)("ad draft launch", () => {
     ).toMatchObject({ kind: "drifted", note: "1 approved ads are gone or lost their accepted visual" });
   });
 
-  it("refuses to send a draft whose ads use a video", async () => {
+  it("sends a video ad only once the video has a cover image", async () => {
     const draftId = await newDraft();
     const scope = { clientId: clientA, draftId };
     const video = "0a5d1b8e-7777-4c55-8f3e-2a8d4f1c7e90";
     await insertAdAssets(database.db, {
       ...scope,
       actor,
-      assets: [{ origin: "upload", id: video, kind: "video", storageRef: `ad-assets/${clientA}/${video}.mp4` }],
+      assets: [
+        {
+          origin: "upload",
+          id: video,
+          kind: "video",
+          storageRef: `ad-assets/${clientA}/${video}.mp4`,
+          fileName: null,
+          coverRef: null,
+        },
+      ],
     });
     await addAdItem(database.db, {
       ...scope,
@@ -116,5 +125,10 @@ describe.skipIf(adminUrl === undefined)("ad draft launch", () => {
     });
     expect(await submitAdDraft(database.db, { ...scope, actor })).toEqual({ kind: "unlaunchable" });
     expect((await adDraftById(database.db, scope))?.status).toBe("draft");
+    const cover = { assetId: video, coverRef: `ad-assets/${clientA}/${video}-cover-1.jpg`, actor };
+    expect(await setAdAssetCover(database.db, { clientId: clientB, draftId, ...cover })).toBe("not_found");
+    expect(await setAdAssetCover(database.db, { ...scope, ...cover })).toBe("saved");
+    expect((await submitAdDraft(database.db, { ...scope, actor })).kind).toBe("submitted");
+    expect(await setAdAssetCover(database.db, { ...scope, ...cover })).toBe("not_found");
   });
 });

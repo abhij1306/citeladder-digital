@@ -1,3 +1,4 @@
+/// <reference lib="dom" />
 import { execFileSync } from "node:child_process";
 import { rm } from "node:fs/promises";
 import { homedir } from "node:os";
@@ -89,6 +90,32 @@ async function expectNoAxeViolations(page: Page) {
   expect(results.violations.map((violation) => `${violation.id}: ${violation.help}`)).toEqual([]);
 }
 
+async function recordedClip(page: Page): Promise<Buffer> {
+  const data = await page.evaluate(async () => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 320;
+    canvas.height = 320;
+    const context = canvas.getContext("2d");
+    const recorder = new MediaRecorder(canvas.captureStream(20), { mimeType: "video/webm" });
+    const chunks: Blob[] = [];
+    recorder.addEventListener("dataavailable", (event) => chunks.push(event.data));
+    const stopped = new Promise((resolve) => recorder.addEventListener("stop", resolve, { once: true }));
+    recorder.start();
+    for (let frame = 0; frame < 20; frame += 1) {
+      if (context !== null) {
+        context.fillStyle = `hsl(${frame * 18} 60% 60%)`;
+        context.fillRect(0, 0, 320, 320);
+      }
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    recorder.stop();
+    await stopped;
+    const bytes = new Uint8Array(await new Blob(chunks).arrayBuffer());
+    return btoa(Array.from(bytes, (byte) => String.fromCodePoint(byte)).join(""));
+  });
+  return Buffer.from(data, "base64");
+}
+
 function sweepDemoActions(at: Date) {
   execFileSync(
     "pnpm",
@@ -110,6 +137,7 @@ function sweepDemoActions(at: Date) {
 async function metaWrites(): Promise<string[]> {
   const response = await fetch(`${mocks}/_admin/log?prefix=/meta`);
   return writeLogSchema.parse(await response.json()).writes.map((write) => {
+    if (write.path.endsWith("/advideos")) return "video";
     if (write.path.endsWith("/adimages")) return "image";
     if (write.path.endsWith("/adcreatives")) return "creative";
     if (write.path.endsWith("/ads")) return `ad ${statusBodySchema.parse(write.body).status}`;
@@ -157,7 +185,7 @@ test.describe("Ad drafts on the demo client", () => {
       "Cotton AC blankets that stay cool on summer nights.",
     );
 
-    await page.getByLabel("Upload a visual").setInputFiles({ name: "blanket.png", mimeType: "image/png", buffer: PNG });
+    await page.getByLabel("Upload visuals").setInputFiles({ name: "blanket.png", mimeType: "image/png", buffer: PNG });
     await expect(page.getByRole("listitem", { name: "Visual 1" })).toContainText("Uploaded");
     await page.getByLabel("Destination URL").fill("https://demo-home-textiles.example/products/ac-blanket");
     await page.getByRole("button", { name: "Add ad" }).click();
@@ -169,6 +197,34 @@ test.describe("Ad drafts on the demo client", () => {
     await expect(page.getByRole("link", { name: "Export Google RSA CSV" })).toBeVisible();
     await expectNoAxeViolations(page);
     await page.screenshot({ path: `${shots}/ad-draft-light.png`, fullPage: true });
+  });
+
+  test("a video gets its cover from the browser and can join the draft; one with no cover asks for it", async ({
+    page,
+  }) => {
+    await signIn(page);
+    await page.goto(draftUrl);
+    await page.getByLabel("Upload visuals").setInputFiles([
+      { name: "reel.webm", mimeType: "video/webm", buffer: await recordedClip(page) },
+      { name: "unreadable.mp4", mimeType: "video/mp4", buffer: Buffer.from("not a playable video") },
+    ]);
+    const reel = page.getByRole("listitem", { name: "Visual 2" });
+    await expect(reel).toContainText("reel.webm");
+    await expect(reel).not.toContainText("Needs a cover image");
+    const poster = await reel.locator("video").getAttribute("poster");
+    expect((await page.request.get(poster ?? "")).headers()["content-type"]).toBe("image/jpeg");
+    const unreadable = page.getByRole("listitem", { name: "Visual 3" });
+    await expect(unreadable).toContainText("Needs a cover image before it can launch");
+    await unreadable
+      .getByLabel("Add a cover for Visual 3")
+      .setInputFiles({ name: "cover.png", mimeType: "image/png", buffer: PNG });
+    await expect(unreadable).not.toContainText("Needs a cover image");
+    await page.getByRole("radio", { name: "Visual 2" }).check();
+    await page.getByLabel("Destination URL").fill("https://demo-home-textiles.example/products/ac-blanket");
+    await page.getByRole("button", { name: "Add ad" }).click();
+    await expect(page.getByRole("heading", { name: "Ads (2)" })).toBeVisible();
+    await expectNoAxeViolations(page);
+    await page.screenshot({ path: `${shots}/ad-draft-video-light.png`, fullPage: true });
   });
 
   test("Generate with mock api and mcp generators returns AI-marked candidates and counts against the cap", async ({
@@ -222,8 +278,8 @@ test.describe("Ad drafts on the demo client", () => {
     test("the draft and the Creatives drafts table are axe clean", async ({ page }) => {
       await signIn(page);
       await page.goto(draftUrl);
-      await expect(page.getByRole("heading", { name: "Ads (1)" })).toBeVisible();
-      await page.getByRole("heading", { name: "Ads (1)" }).scrollIntoViewIfNeeded();
+      await expect(page.getByRole("heading", { name: "Ads (2)" })).toBeVisible();
+      await page.getByRole("heading", { name: "Ads (2)" }).scrollIntoViewIfNeeded();
       await expectNoAxeViolations(page);
       await page.screenshot({ path: `${shots}/ad-draft-dark.png`, fullPage: true });
       await page.goto(`/c/${demo}/creatives`);
@@ -241,12 +297,12 @@ test.describe("Ad drafts on the demo client", () => {
     expect(loaded.ok).toBe(true);
     await signIn(page);
     await page.goto(draftUrl);
-    await page.getByRole("button", { name: "Send 1 ad for approval" }).click();
+    await page.getByRole("button", { name: "Send 2 ads for approval" }).click();
     await expect(page.getByText("In review: ads can no longer be added to this draft.")).toBeVisible();
     await page.getByRole("link", { name: "Open the launch Action" }).click();
-    await expect(page.getByRole("heading", { level: 1, name: "Launch 1 ad on Meta" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Launch 2 ads on Meta" })).toBeVisible();
     await expect(page.getByRole("region", { name: "Proposed change" })).toContainText(
-      "1 ad, created paused, then activated",
+      "2 ads, created paused, then activated",
     );
     const decision = page.getByRole("region", { name: "Decision" });
     await expect(decision).toContainText("To review");
@@ -258,7 +314,17 @@ test.describe("Ad drafts on the demo client", () => {
 
     const launchedAt = new Date();
     sweepDemoActions(launchedAt);
-    expect(await metaWrites()).toEqual(["image", "creative", "ad PAUSED", "update ACTIVE"]);
+    expect(await metaWrites()).toEqual([
+      "video",
+      "image",
+      "creative",
+      "ad PAUSED",
+      "image",
+      "creative",
+      "ad PAUSED",
+      "update ACTIVE",
+      "update ACTIVE",
+    ]);
     await page.reload();
     await expect(decision).toContainText(/Measuring until/);
     await page.goto(draftUrl);
