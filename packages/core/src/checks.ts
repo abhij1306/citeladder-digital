@@ -97,6 +97,19 @@ export const CHECK_DEFAULTS: Readonly<Record<CheckKey, CheckDefaults>> = {
     tokenBudget: DEFAULT_TOKEN_BUDGET,
     thresholds: { window_days: 14, low_cover_days: 10, min_units: 5 },
   },
+  lead_truth: {
+    scheduleCron: "0 6 * * 1",
+    tokenBudget: DEFAULT_TOKEN_BUDGET,
+    thresholds: {
+      window_days: 28,
+      settle_days: 14,
+      claim_excess_pct: 25,
+      min_claimed_leads: 20,
+      min_qualified: 5,
+      qualified_cost_gap_x: 2,
+      lost_impression_share_budget_pct: 20,
+    },
+  },
 };
 
 export function thresholdsFor(checkKey: CheckKey, stored: Thresholds): Thresholds {
@@ -116,9 +129,10 @@ export const CHECK_NAMES: Readonly<Record<CheckKey, string>> = {
   competitor_ads: "Competitor ads",
   marketplace_ads: "Marketplace ads",
   stock_cover: "Stock cover",
+  lead_truth: "Lead truth",
 };
 
 export const CHECKS_FOR: Readonly<Record<BusinessModel, readonly CheckKey[]>> = {
-  ecommerce: CHECK_KEYS,
-  lead_gen: ["paid_vs_ai_answers", "creative_fatigue", "budget_anomalies", "competitor_ads"],
+  ecommerce: CHECK_KEYS.filter((key) => key !== "lead_truth"),
+  lead_gen: ["lead_truth", "paid_vs_ai_answers", "creative_fatigue", "budget_anomalies", "competitor_ads"],
 };

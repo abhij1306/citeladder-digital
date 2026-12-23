@@ -1,5 +1,5 @@
 {
-  "id": "17a4b2fe-9459-4076-9ec1-955900689042",
+  "id": "96d969a0-1e8a-4656-9ad4-5cda9bcf8cdd",
   "prevId": "831d202c-594b-4902-9026-97c19a61fd0e",
   "version": "7",
   "dialect": "postgresql",
@@ -1600,7 +1600,7 @@
       "checkConstraints": {
         "checks_check_key": {
           "name": "checks_check_key",
-          "value": "\"check_key\" in ('revenue_truth', 'profit_by_product', 'feed_audit', 'paid_vs_ai_answers', 'creative_fatigue', 'customer_voice_copy', 'lifecycle_gaps', 'budget_anomalies', 'incrementality_plan', 'competitor_ads', 'marketplace_ads', 'stock_cover')"
+          "value": "\"check_key\" in ('revenue_truth', 'profit_by_product', 'feed_audit', 'paid_vs_ai_answers', 'creative_fatigue', 'customer_voice_copy', 'lifecycle_gaps', 'budget_anomalies', 'incrementality_plan', 'competitor_ads', 'marketplace_ads', 'stock_cover', 'lead_truth')"
         },
         "checks_token_budget": {
           "name": "checks_token_budget",
@@ -4073,7 +4073,7 @@
         },
         "skills_check_key": {
           "name": "skills_check_key",
-          "value": "\"check_key\" in ('revenue_truth', 'profit_by_product', 'feed_audit', 'paid_vs_ai_answers', 'creative_fatigue', 'customer_voice_copy', 'lifecycle_gaps', 'budget_anomalies', 'incrementality_plan', 'competitor_ads', 'marketplace_ads', 'stock_cover')"
+          "value": "\"check_key\" in ('revenue_truth', 'profit_by_product', 'feed_audit', 'paid_vs_ai_answers', 'creative_fatigue', 'customer_voice_copy', 'lifecycle_gaps', 'budget_anomalies', 'incrementality_plan', 'competitor_ads', 'marketplace_ads', 'stock_cover', 'lead_truth')"
         },
         "skills_title_length": {
           "name": "skills_title_length",
@@ -5347,7 +5347,7 @@
       "checkConstraints": {
         "alert_rules_rule": {
           "name": "alert_rules_rule",
-          "value": "\"rule\" in ('connection_down', 'spend_spike', 'cost_per_order_rise', 'revenue_drop', 'ads_on_low_stock', 'goal_off_track', 'high_priority_action')"
+          "value": "\"rule\" in ('connection_down', 'spend_spike', 'cost_per_order_rise', 'revenue_drop', 'ads_on_low_stock', 'high_priority_action')"
         },
         "alert_rules_threshold": {
           "name": "alert_rules_threshold",
@@ -5456,7 +5456,7 @@
       "checkConstraints": {
         "alerts_rule": {
           "name": "alerts_rule",
-          "value": "\"rule\" in ('connection_down', 'spend_spike', 'cost_per_order_rise', 'revenue_drop', 'ads_on_low_stock', 'goal_off_track', 'high_priority_action')"
+          "value": "\"rule\" in ('connection_down', 'spend_spike', 'cost_per_order_rise', 'revenue_drop', 'ads_on_low_stock', 'high_priority_action')"
         },
         "alerts_subject_bytes": {
           "name": "alerts_subject_bytes",

@@ -27,9 +27,9 @@ describe.skipIf(adminUrl === undefined)("ad draft launch", () => {
   let clientA: string;
   let clientB: string;
 
-  const newDraft = () =>
+  const newDraft = (clientId = clientA) =>
     createAdDraft(database.db, {
-      clientId: clientA,
+      clientId,
       actor,
       draft: {
         brief: { text: "Cotton quilts", product_id: null },
@@ -105,6 +105,44 @@ describe.skipIf(adminUrl === undefined)("ad draft launch", () => {
     expect(
       await launchBatch(database.db, { ...scope, actionId, itemIds: [ITEM, "0a5d1b8e-6666-4c55-8f3e-2a8d4f1c7e90"] }),
     ).toMatchObject({ kind: "drifted", note: "1 approved ads are gone or lost their accepted visual" });
+  });
+
+  it("measures a lead generation client's launch by cost per lead", async () => {
+    const clientId = `${database.prefix}_l`;
+    const client = { slug: clientId, name: clientId, businessModel: "lead_gen" } as const;
+    await createClient(database.db, { client, actor: "test" });
+    const scope = { clientId, draftId: await newDraft(clientId) };
+    const assetId = randomUUID();
+    const storageRef = `ad-assets/${clientId}/${assetId}.png`;
+    await insertAdAssets(database.db, {
+      ...scope,
+      actor,
+      assets: [{ origin: "upload", id: assetId, kind: "image", storageRef, fileName: null, coverRef: null }],
+    });
+    const item: NewAdItem = {
+      id: randomUUID(),
+      assetId,
+      campaignRef: "meta:120000001001",
+      adSetRef: "meta:120000002001",
+      adSetName: null,
+      primaryText: "Book a free visit",
+      headline: "Plan your kitchen",
+      description: "Free design visit",
+      url: "https://shop.example/visit",
+      utm: "utm_content=ad",
+      score: { kind: "not_enough_history", ads: 3 },
+      critique: null,
+    };
+    expect(await addAdItems(database.db, { ...scope, actor, items: [item], replace: false })).toBe("added");
+    const submitted = await submitAdDraft(database.db, { ...scope, actor });
+    const actionId = submitted.kind === "submitted" ? submitted.actionId : "";
+    expect(await actionDetail(database.db, { clientId, actionId })).toMatchObject({
+      measurement: {
+        metric: "cost_per_lead_paise",
+        query_id: "campaign_cost_per_lead",
+        params: { campaigns: ["meta:120000001001"] },
+      },
+    });
   });
 
   it("adds a sheet of ads in one go, groups the launch by ad set and freezes the ads once sent", async () => {

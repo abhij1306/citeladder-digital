@@ -83,15 +83,17 @@ async function goalFacts(db: Database, client: AlertClient, today: string): Prom
   const scope = { clientId: client.id, timeZone: client.timeZone };
   const targets = (await goalTargets(db, { clientId: client.id, from: month, to: month })).get(month);
   if (targets === undefined) return [];
-  const spans = await sourceSpans(db, scope);
+  const [spans, adsThrough] = await Promise.all([sourceSpans(db, scope), adDataThrough(db, client.id)]);
+  const slowest = { ...spans, spend: spans.spend && { ...spans.spend, last: adsThrough ?? spans.spend.last } };
+  const yesterday = addDays(today, -1);
   const readings = await goalMonth(db, { ...scope, month, today, spans });
   const inModel = new Set<string>(GOAL_METRICS_BY_MODEL[client.sellsOnline ? "ecommerce" : "lead_gen"]);
-  return ALERT_GOAL_METRICS.filter((metric) => inModel.has(metric)).flatMap((metric) => {
-    const [target, reading] = [targets[metric], readings.get(metric)];
-    if (target === undefined || reading === undefined) return [];
-    const { through } = reading.coverage;
-    return through !== null && sourcesReach(metric, spans, through) ? [{ metric, month, target, ...reading }] : [];
-  });
+  return ALERT_GOAL_METRICS.filter((metric) => inModel.has(metric) && sourcesReach(metric, slowest, yesterday)).flatMap(
+    (metric) => {
+      const [target, reading] = [targets[metric], readings.get(metric)];
+      return target === undefined || reading === undefined ? [] : [{ metric, month, target, ...reading }];
+    },
+  );
 }
 
 const leadDaySchema = z.object({ date: z.string(), leads: whole });

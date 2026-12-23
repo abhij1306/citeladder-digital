@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { alerts } from "./alert-schema.ts";
 import { raiseAlerts, summaryFacts } from "./alerts.ts";
+import { cleanTablesFor } from "./clean.ts";
 import { createClient } from "./clients.ts";
 import { importLeads } from "./lead-imports.ts";
 import { goals, users } from "./schema.ts";
@@ -21,6 +22,7 @@ describe.skipIf(adminUrl === undefined)("alerts for a lead generation client", (
   let database: TestDatabase;
   let mine: string;
   let other: string;
+  let setBy: string;
   const scope = (id: string) => ({ id, name: "Leads", timeZone: TIME_ZONE, sellsOnline: false });
 
   beforeAll(async () => {
@@ -42,7 +44,8 @@ describe.skipIf(adminUrl === undefined)("alerts for a lead generation client", (
       .values({ email: `${database.prefix}@example.com`, name: "Marketer", role: "marketer" })
       .returning({ id: users.id });
     if (user === undefined) throw new Error("no user");
-    const goal = { clientId: mine, setBy: user.id };
+    setBy = user.id;
+    const goal = { clientId: mine, setBy };
     await database.db.insert(goals).values([
       { ...goal, month: "2026-12-01", metric: "leads", value: 310 },
       { ...goal, month: "2026-12-01", metric: "customers", value: 50 },
@@ -69,8 +72,52 @@ describe.skipIf(adminUrl === undefined)("alerts for a lead generation client", (
     expect(await raiseAlerts(database.db, scope(mine), AT)).toMatchObject({ raised: 1 });
     const [raised] = await database.db.select().from(alerts).where(eq(alerts.clientId, mine));
     expect(raised).toMatchObject({ rule: "goal_off_track", subject: "2026-12:leads", path: "/goals?month=2026-12" });
-    await database.db.update(alerts).set({ createdAt: new Date("2026-12-08T05:00:00Z") });
+    await database.db
+      .update(alerts)
+      .set({ createdAt: new Date("2026-12-08T05:00:00Z") })
+      .where(eq(alerts.clientId, mine));
     expect(await raiseAlerts(database.db, scope(mine), AT)).toMatchObject({ raised: 0 });
     expect(await raiseAlerts(database.db, scope(other), AT)).toMatchObject({ raised: 0 });
+  });
+
+  it("waits when leads or one of two running ad accounts stop loading", async () => {
+    const lateLeads = { ...AT, today: "2026-12-19" };
+    expect((await summaryFacts(database.db, scope(mine), lateLeads)).goals).toEqual([]);
+
+    const tables = cleanTablesFor(other);
+    const spendDay = (platform: "meta" | "google", date: string) => ({
+      platform,
+      campaignId: platform,
+      adId: platform,
+      date,
+      spendPaise: 100_00,
+      impressions: 10,
+      clicks: 1,
+      platformOrders: 0,
+      platformRevenuePaise: 0,
+    });
+    await database.db.insert(goals).values({
+      clientId: other,
+      setBy,
+      month: "2026-12-01",
+      metric: "spend",
+      value: 9_000_00,
+    });
+    await database.db.insert(tables.campaigns).values([
+      { platform: "meta", campaignId: "meta", name: "Meta", status: "live" },
+      { platform: "google", campaignId: "google", name: "Google", status: "live" },
+    ]);
+    await database.db
+      .insert(tables.adDaily)
+      .values([
+        spendDay("meta", "2026-12-01"),
+        spendDay("meta", "2026-12-15"),
+        spendDay("google", "2026-12-01"),
+        spendDay("google", "2026-12-10"),
+      ]);
+    expect((await summaryFacts(database.db, scope(other), AT)).goals).toEqual([]);
+
+    await database.db.insert(tables.adDaily).values(spendDay("google", "2026-12-15"));
+    expect((await summaryFacts(database.db, scope(other), AT)).goals).toMatchObject([{ metric: "spend" }]);
   });
 });

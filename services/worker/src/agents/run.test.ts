@@ -2,7 +2,7 @@ import type { AddressInfo } from "node:net";
 import { createActionsServer, loadMeasurementQueryIds } from "@citeladder/actions-mcp";
 import { createFakeRuntime, type AgentRuntime, type RunCheckInput } from "@citeladder/agent-runtime";
 import { catalogFakeScripts, DEMO_FINGERPRINTS, loadCatalog, MEASUREMENT_QUERIES_DIR } from "@citeladder/agents";
-import { createLogger, DEFAULT_INR_PER_USD } from "@citeladder/core";
+import { CHECKS_FOR, createLogger, DEFAULT_INR_PER_USD } from "@citeladder/core";
 import { schema } from "@citeladder/db";
 import { testDatabaseUrl } from "@citeladder/db/testing";
 import { listenMcp } from "@citeladder/mcp-host";
@@ -128,7 +128,7 @@ describe.skipIf(adminUrl === undefined)("agent runs in the worker", () => {
     async () => {
       await runInline(demo, { names: ["ingest_shopify", "ingest_ads"], agents });
       const done = await runs();
-      expect(done.map((run) => run.checkKey).toSorted()).toEqual([...agents.catalog.keys()].toSorted());
+      expect(done.map((run) => run.checkKey).toSorted()).toEqual(CHECKS_FOR.ecommerce.toSorted());
       expect(done.filter((run) => run.status !== "ok")).toEqual([]);
       const toReview = await demo.database.db
         .select({ fingerprint: schema.actions.fingerprint })

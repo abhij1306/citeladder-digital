@@ -302,7 +302,8 @@ const OFF_GOAL: ReadonlySet<GoalVerdict> = new Set(["off_track", "over_plan", "u
 type OffGoal = { readonly goal: GoalFact; readonly through: string; readonly projected: number };
 
 function offGoals(facts: Pick<AlertFacts, "goals" | "today">): OffGoal[] {
-  const oldest = addDays(facts.today, -LIMITS.alertAdDataMaxAgeDays);
+  const yesterday = addDays(facts.today, -1);
+  const oldest = addDays(yesterday, -LIMITS.alertGoalSourceLagDays);
   return facts.goals.flatMap((goal) => {
     const { through, elapsedDays } = goal.coverage;
     if (through === null || through < oldest || elapsedDays < LIMITS.alertGoalMinDays) return [];
@@ -459,12 +460,12 @@ function spendLine(facts: SummaryFacts, yesterday: string): string[] {
 function leadLine(facts: SummaryFacts, yesterday: string): string[] {
   const last = facts.leads.findLast((day) => day.date <= yesterday);
   if (last === undefined) return [];
-  if (last.date < yesterday) {
-    return [`Leads: none loaded for the day. The last one is from ${formatLocalDate(last.date)}.`];
-  }
   const history = { days: 14, through: addDays(yesterday, -1) };
-  const average = Math.round(total(inWindow(facts.leads, history).map((day) => day.leads)) / 14);
-  return [`Leads: ${last.leads}${startsBy(facts.leads, history) ? `, 14-day average ${average}` : ""}.`];
+  const perDay = Math.round(total(inWindow(facts.leads, history).map((day) => day.leads)) / 14);
+  const average = startsBy(facts.leads, history) ? `, 14-day average ${perDay}` : "";
+  return last.date < yesterday
+    ? [`Leads: none loaded for the day. The last one is from ${formatLocalDate(last.date)}${average}.`]
+    : [`Leads: ${last.leads}${average}.`];
 }
 
 function goalLine(facts: SummaryFacts): string[] {

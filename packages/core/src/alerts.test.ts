@@ -216,7 +216,8 @@ describe("goals off track", () => {
       goal({ coverage: { ...coverage, startsLate: true } }),
     ];
     expect(goalAlerts(quiet)).toEqual([]);
-    expect(goalAlerts([goal({})], "2026-12-20")).toEqual([]);
+    expect(goalAlerts([goal({})], "2026-12-17")).toHaveLength(1);
+    expect(goalAlerts([goal({})], "2026-12-18")).toEqual([]);
   });
 });
 
@@ -256,7 +257,7 @@ describe("dailySummary", () => {
     expect(dailySummary("Acme", { ...base, leads }).lines[0]).toBe("Leads: 6, 14-day average 6.");
     expect(dailySummary("Acme", { ...base, leads: leads.slice(-2) }).lines[0]).toBe("Leads: 6.");
     expect(dailySummary("Acme", { ...base, leads: leads.slice(0, -2) }).lines[0]).toMatch(
-      /^Leads: none loaded for the day\. The last one is from .*28/,
+      /^Leads: none loaded for the day\. The last one is from .*28.*, 14-day average 6\.$/,
     );
     const behind = dailySummary("Acme", { ...base, today: MID_MONTH, goals: [goal({})] });
     expect(behind.lines).toContain("Goals off track: leads.");

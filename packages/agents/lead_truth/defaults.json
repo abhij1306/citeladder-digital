@@ -1,0 +1,13 @@
+{
+  "schedule_cron": "0 6 * * 1",
+  "token_budget": 150000,
+  "thresholds": {
+    "window_days": 28,
+    "settle_days": 14,
+    "claim_excess_pct": 25,
+    "min_claimed_leads": 20,
+    "min_qualified": 5,
+    "qualified_cost_gap_x": 2,
+    "lost_impression_share_budget_pct": 20
+  }
+}
