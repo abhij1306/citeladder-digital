@@ -1,7 +1,7 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { adAssetKey, localAssetStore } from "@citeladder/adapters/asset-store";
+import { adAssetKey, adCoverKey, localAssetStore } from "@citeladder/adapters/asset-store";
 import { engineHttp, memoryLedger } from "@citeladder/adapters/kit";
 import { NO_WAIT } from "@citeladder/adapters/kit/testing";
 import { createLogger, type CopyVariants } from "@citeladder/core";
@@ -14,6 +14,7 @@ import {
   saveCopy,
   schema,
   submitAdDraft,
+  type NewAdAsset,
 } from "@citeladder/db";
 import { testDatabaseUrl } from "@citeladder/db/testing";
 import { createApp } from "@citeladder/mocks-server";
@@ -103,7 +104,21 @@ describe.skipIf(adminUrl === undefined)("Launching an approved ad draft on Meta"
     return row.id;
   }
 
-  async function draftWithAds(count: number) {
+  async function storedVisual(video: string | null): Promise<NewAdAsset> {
+    const store = localAssetStore(assetDir);
+    const id = crypto.randomUUID();
+    const contentType = video === null ? ("image/png" as const) : ("video/mp4" as const);
+    const storageRef = adAssetKey({ clientId: demo.clientId, assetId: id, contentType });
+    const body = video === null ? PNG : new TextEncoder().encode(video);
+    await store.put(storageRef, { body, contentType });
+    if (video === null) return { origin: "upload", id, kind: "image", storageRef, fileName: null, coverRef: null };
+    const cover = { clientId: demo.clientId, assetId: id, coverId: "a", contentType: "image/png" } as const;
+    const coverRef = adCoverKey(cover);
+    await store.put(coverRef, { body: PNG, contentType: "image/png" });
+    return { origin: "upload", id, kind: "video", storageRef, fileName: "reel.mp4", coverRef };
+  }
+
+  async function draftWithAds(count: number, video: string | null = null) {
     const { db } = demo.database;
     const draftId = await createAdDraft(db, {
       clientId: demo.clientId,
@@ -116,15 +131,10 @@ describe.skipIf(adminUrl === undefined)("Launching an approved ad draft on Meta"
         placement: "automatic",
       },
     });
-    const assetId = crypto.randomUUID();
-    const storageRef = adAssetKey({ clientId: demo.clientId, assetId, contentType: "image/png" });
-    await localAssetStore(assetDir).put(storageRef, { body: PNG, contentType: "image/png" });
+    const visual = await storedVisual(video);
+    const assetId = visual.id;
     const scope = { clientId: demo.clientId, draftId };
-    await insertAdAssets(db, {
-      ...scope,
-      actor,
-      assets: [{ origin: "upload", id: assetId, kind: "image", storageRef }],
-    });
+    await insertAdAssets(db, { ...scope, actor, assets: [visual] });
     await saveCopy(db, { ...scope, copy: COPY });
     const itemIds = Array.from({ length: count }, () => crypto.randomUUID());
     for (const [index, id] of itemIds.entries()) {
@@ -198,7 +208,8 @@ describe.skipIf(adminUrl === undefined)("Launching an approved ad draft on Meta"
       return `update ${z.object({ status: z.string() }).parse(write.body).status}`;
     });
     expect(kinds).toEqual([
-      ...itemIds.flatMap(() => ["image", "creative", "ad PAUSED"]),
+      "image",
+      ...itemIds.flatMap(() => ["creative", "ad PAUSED"]),
       ...itemIds.map(() => "update ACTIVE"),
     ]);
     const draft = await adDraftById(demo.database.db, { clientId: demo.clientId, draftId });
@@ -239,6 +250,27 @@ describe.skipIf(adminUrl === undefined)("Launching an approved ad draft on Meta"
     expect(note).toContain(`Went live: ${live.map((item) => `${item.id} as ${item.platformAdId ?? ""}`).join(", ")}.`);
     expect(draft?.status).toBe("draft");
     expect(draft?.items.filter((item) => item.adStatus === "paused").map((item) => item.id)).toEqual(itemIds.slice(2));
+  });
+
+  it("waits while Meta processes a video, then launches it on a later sweep without uploading it again", async () => {
+    clock = new Date("2026-11-06T09:30:00Z");
+    await mocks.request("/_admin/scenario/demo", { method: "POST" });
+    const { draftId } = await draftWithAds(2, "slow reel");
+    const actionId = await submitAndApprove(draftId);
+    await sweep();
+    const waiting = await state(actionId);
+    expect(waiting.status).toBe("executing");
+    expect(waiting.events.map((event) => event.payload)).toContainEqual(
+      expect.objectContaining({ kind: "launch_waiting" }),
+    );
+    expect((await metaWrites()).map((write) => write.path.split("/").at(-1))).toEqual(["advideos"]);
+
+    clock = new Date("2026-11-06T11:00:00Z");
+    await sweep();
+    expect((await state(actionId)).status).toBe("measuring");
+    const paths = (await metaWrites()).map((write) => write.path.split("/").at(-1));
+    expect(paths.filter((path) => path === "advideos")).toHaveLength(1);
+    expect(paths.filter((path) => path === "ads")).toHaveLength(2);
   });
 
   it("declining the launch declines the draft and writes nothing to Meta", async () => {

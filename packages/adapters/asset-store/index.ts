@@ -51,6 +51,15 @@ export function adAssetKey(input: {
   return key;
 }
 
+export function adCoverKey(input: {
+  readonly clientId: string;
+  readonly assetId: string;
+  readonly coverId: string;
+  readonly contentType: "image/jpeg" | "image/png";
+}): string {
+  return `ad-assets/${input.clientId}/${input.assetId}-cover-${input.coverId}.${input.contentType === "image/png" ? "png" : "jpg"}`;
+}
+
 function checked(key: string, asset?: StoredAsset): AssetContentType {
   const type = assetContentType(key);
   if (type === null || (asset !== undefined && asset.contentType !== type)) throw new AssetKeyError(key);

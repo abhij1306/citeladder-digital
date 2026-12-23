@@ -95,7 +95,16 @@ describe.skipIf(adminUrl === undefined)("ad drafts", () => {
       clientId: clientA,
       draftId,
       actor,
-      assets: [{ origin: "upload", id: ASSET_A, kind: "image", storageRef: `ad-assets/${clientA}/${ASSET_A}.png` }],
+      assets: [
+        {
+          origin: "upload",
+          id: ASSET_A,
+          kind: "image",
+          storageRef: `ad-assets/${clientA}/${ASSET_A}.png`,
+          fileName: null,
+          coverRef: null,
+        },
+      ],
     });
     await insertAdAssets(database.db, {
       clientId: clientA,

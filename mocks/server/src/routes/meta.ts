@@ -17,7 +17,7 @@ import {
   type Platform,
 } from "../platform.ts";
 import type { MockStore } from "../store.ts";
-import { adCreationRoutes } from "./meta-ad-create.ts";
+import { adCreationRoutes, readVideo } from "./meta-ad-create.ts";
 
 type Json = Record<string, unknown>;
 type Meta = MockDataset["meta"];
@@ -425,7 +425,8 @@ export function metaRoutes(store: MockStore) {
 
   app.get("/:version/:node", (c) => {
     const data = store.state().data;
-    const row = nodeJson(data.meta, c.req.param("node"), data.accounts.metaAdAccountId);
+    const id = c.req.param("node");
+    const row = nodeJson(data.meta, id, data.accounts.metaAdAccountId) ?? readVideo(store, id);
     if (row === undefined) return missing(c, c.req.param("node"));
     return c.json(pick(row, ["id", ...splitFields(c.req.query("fields"), [])]));
   });

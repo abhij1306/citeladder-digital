@@ -38,15 +38,8 @@ import {
 } from "@/lib/ad-drafts";
 import { requireClient } from "@/lib/clients";
 import { database } from "@/lib/db";
-import {
-  AddAd,
-  AssetDecision,
-  Generate,
-  SendForApproval,
-  UploadVisual,
-  WriteCopy,
-  type VisualOption,
-} from "./draft-actions";
+import { AddAd, AssetDecision, Generate, SendForApproval, WriteCopy, type VisualOption } from "./draft-actions";
+import { UploadCover, UploadVisual } from "./upload-visual";
 
 export const metadata: Metadata = { title: "Ad draft" };
 
@@ -131,6 +124,7 @@ function AssetTile({ asset, scope, label }: Readonly<{ asset: AdAssetRow; scope:
           controls
           muted
           preload="metadata"
+          poster={asset.hasCover ? `${src}/cover` : undefined}
           className="aspect-square w-full object-cover"
           aria-label={label}
         />
@@ -143,6 +137,19 @@ function AssetTile({ asset, scope, label }: Readonly<{ asset: AdAssetRow; scope:
         <Text variant="caption" tone="secondary" className="[overflow-wrap:anywhere]" title={asset.prompt ?? undefined}>
           {asset.model}
         </Text>
+      ) : null}
+      {asset.fileName === null ? null : (
+        <Text variant="caption" tone="secondary" className="truncate" title={asset.fileName}>
+          {asset.fileName}
+        </Text>
+      )}
+      {asset.kind === "video" && !asset.hasCover && !asset.discarded ? (
+        <div className="flex flex-col gap-2">
+          <Text variant="caption" tone="secondary">
+            Needs a cover image before it can launch
+          </Text>
+          <UploadCover scope={scope} assetId={asset.id} label={label} />
+        </div>
       ) : null}
       {pending ? <AssetDecision scope={scope} assetId={asset.id} /> : null}
       {asset.discarded ? (

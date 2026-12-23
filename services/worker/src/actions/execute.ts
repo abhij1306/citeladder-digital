@@ -43,6 +43,7 @@ export type Baseline = Readonly<Record<string, number | null>>;
 type Step = { readonly write: string; readonly result: WriteResult };
 type Outcome =
   | { readonly kind: "executed"; readonly steps: readonly Step[] }
+  | { readonly kind: "waiting"; readonly note: string }
   | {
       readonly kind: "aborted";
       readonly outcome: "drifted" | "refused" | "error";
@@ -79,6 +80,7 @@ function abortedAfter(steps: readonly Step[], result: Extract<WriteResult, { kin
   return { kind: "aborted", outcome: result.kind, note: partly(appliedWrites(steps), result.note), steps: [...steps] };
 }
 
+type Settled = Exclude<Outcome, { kind: "waiting" }>;
 type Write = readonly [string, () => Promise<WriteResult>];
 
 async function applyInOrderStopOnDrift(log: Step[], writes: readonly Write[]): Promise<Outcome> {
@@ -495,7 +497,7 @@ const errorNoteSchema = z.object({
 
 async function finish(
   deps: ActionDeps,
-  input: { readonly ref: ActionRef; readonly plan: Ready; readonly outcome: Outcome },
+  input: { readonly ref: ActionRef; readonly plan: Ready; readonly outcome: Settled },
 ) {
   const { ref, plan, outcome } = input;
   const done = outcome.kind === "executed";
@@ -522,6 +524,24 @@ async function finish(
   return done ? { executed: outcome.steps.length } : { aborted: outcome.outcome };
 }
 
+export const LAUNCH_WAITING_NOTE = "launch_waiting";
+const launchWaitSchema = z.object({ kind: z.literal(LAUNCH_WAITING_NOTE) });
+
+async function waitForMeta(
+  deps: ActionDeps,
+  input: { readonly ref: ActionRef; readonly plan: Ready; readonly note: string },
+): Promise<Counts> {
+  const { ref, plan, note } = input;
+  const notes = await latestEvents(deps.db, { ...ref, type: "note" });
+  const waits = notes.filter((event) => launchWaitSchema.safeParse(event.payload).success).length;
+  if (waits >= LIMITS.adLaunchWaits) {
+    const stopped = `stopped after ${waits} attempts. ${note}. Check the ad set in Ads Manager for ads left paused.`;
+    return finish(deps, { ref, plan, outcome: { kind: "aborted", outcome: "refused", note: stopped, steps: [] } });
+  }
+  await addNote(deps.db, ref, { payload: { kind: LAUNCH_WAITING_NOTE, note }, at: deps.now() });
+  return { awaiting: "meta" };
+}
+
 async function failedAttempt(
   deps: ActionDeps,
   input: { readonly ref: ActionRef; readonly plan: Ready; readonly error: unknown; readonly steps: readonly Step[] },
@@ -538,7 +558,7 @@ async function failedAttempt(
       ...earlier.flatMap((note) => note.steps.flatMap((step) => (step.result.kind === "applied" ? [step.write] : []))),
       ...appliedWrites(input.steps),
     ];
-    const outcome: Outcome = { kind: "aborted", outcome: "error", note: partly(applied, message), steps: input.steps };
+    const outcome: Settled = { kind: "aborted", outcome: "error", note: partly(applied, message), steps: input.steps };
     return finish(deps, { ref: input.ref, plan: input.plan, outcome });
   }
   await addNote(deps.db, input.ref, {
@@ -583,6 +603,7 @@ export async function executeAction(deps: ActionDeps, ref: ActionRef): Promise<C
     if (plan.kind === "meta_source" && outcome.kind === "executed") {
       return await awaitRaise(deps, { ref, plan, steps: outcome.steps });
     }
+    if (outcome.kind === "waiting") return await waitForMeta(deps, { ref, plan, note: outcome.note });
     return await finish(deps, { ref, plan, outcome });
   } catch (error) {
     return failedAttempt(deps, { ref, plan, error, steps: log });

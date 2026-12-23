@@ -571,6 +571,9 @@ export const adAssets = core.table(
     acceptedBy: uuid("accepted_by").references(() => users.id),
     acceptedAt: timestamp("accepted_at", { withTimezone: true }),
     discardedAt: timestamp("discarded_at", { withTimezone: true }),
+    fileName: text("file_name"),
+    coverRef: text("cover_ref"),
+    platformVideoId: text("platform_video_id"),
     createdAt: createdAt(),
   },
   (t) => [
@@ -594,6 +597,13 @@ export const adAssets = core.table(
     ),
     check("ad_assets_accepted", sql.raw(`("accepted_by" is null) = ("accepted_at" is null)`)),
     check("ad_assets_accepted_or_discarded", sql.raw(`"accepted_at" is null or "discarded_at" is null`)),
+    check("ad_assets_file_name_length", sql.raw(`char_length("file_name") between 1 and ${LIMITS.adFileNameChars}`)),
+    check("ad_assets_cover_ref", sql.raw(`"cover_ref" ~ ${literal(ASSET_KEY_PATTERN.source)}`)),
+    check(
+      "ad_assets_video_fields",
+      sql.raw(`"kind" = 'video' or ("cover_ref" is null and "platform_video_id" is null)`),
+    ),
+    check("ad_assets_platform_video_id", maxBytes(t.platformVideoId, LIMITS.externalIdBytes)),
     check("ad_assets_prompt_length", sql.raw(`char_length("prompt") <= ${LIMITS.adPromptChars}`)),
     check("ad_assets_model_length", sql.raw(`char_length("model") <= ${LIMITS.actionRefChars}`)),
   ],
