@@ -1,5 +1,6 @@
 import { DEFAULT_TIMEZONE, SERVICE_KEY_SECRET, SERVICE_KEYS, type ServiceKey } from "@citeladder/core";
 import {
+  Absence,
   Badge,
   Card,
   CardFlush,
@@ -48,7 +49,7 @@ export function ServiceKeys({ setOn }: Readonly<{ setOn: ReadonlyMap<string, Dat
                   <TableCell className="whitespace-nowrap">{use}</TableCell>
                   <TableCell className="whitespace-nowrap">
                     {at === undefined ? (
-                      <Badge tone="neutral">Not set</Badge>
+                      <Absence reason="not_set" />
                     ) : (
                       <Badge tone="positive">Set on {shortDate(at, DEFAULT_TIMEZONE)}</Badge>
                     )}

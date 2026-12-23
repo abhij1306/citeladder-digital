@@ -14,7 +14,7 @@ export const newServiceKeySchema = z.strictObject({
   key: z
     .string()
     .trim()
-    .min(8)
+    .min(LIMITS.serviceKeyMinChars)
     .max(LIMITS.secretValueBytes)
     .regex(/^[\x21-\x7e]+$/),
 });

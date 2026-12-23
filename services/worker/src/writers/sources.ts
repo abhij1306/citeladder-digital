@@ -53,8 +53,14 @@ export function writerSourcesFromEnv(
     connectionProbe: skippingFixtures(connectionProbeFromEnv(env, deps), deps.fixtureClient),
     citeladder: citeladderReader(env, deps.settings),
     competitorPulls: async () => {
-      const keys = deps.box === null ? {} : await loadServiceKeys(deps.db, deps.box);
-      return competitorAdSourcesFromEnv(withServiceKeys(env, keys), deps.settings).pulls;
+      if (deps.box === null) return competitorAdSourcesFromEnv(env, deps.settings).pulls;
+      const { values, unreadable } = await loadServiceKeys(deps.db, deps.box);
+      if (unreadable.length > 0) {
+        deps.settings.logger.error("stored service keys cannot be decrypted with APP_ENCRYPTION_KEY", {
+          names: unreadable.join(","),
+        });
+      }
+      return competitorAdSourcesFromEnv(withServiceKeys(env, values), deps.settings).pulls;
     },
     saveCompetitorImage: competitorImageSaver({
       store: assetStoreFromEnv(env, deps.settings.fetch),

@@ -124,7 +124,7 @@ export function ServiceKeyDialog({
           label: "API key",
           type: "password",
           help: `${help} Saved encrypted and never shown again.`,
-          invalid: "Paste the API key: at least 8 characters, without spaces.",
+          invalid: `Paste the API key: at least ${LIMITS.serviceKeyMinChars} characters, without spaces.`,
         },
       ]}
     />
