@@ -12,12 +12,21 @@ export const PROBLEM_CODES = [
 export type ProblemCode = (typeof PROBLEM_CODES)[number];
 
 export type SendFailure =
-  | { readonly kind: "rejected"; readonly code: ProblemCode; readonly fields: readonly string[] }
+  | {
+      readonly kind: "rejected";
+      readonly code: ProblemCode;
+      readonly fields: readonly string[];
+      readonly reason?: string | undefined;
+    }
   | { readonly kind: "failed" };
 export type SendResult = { readonly kind: "ok" } | SendFailure;
+export type Answer<T> = { readonly kind: "ok"; readonly data: T } | SendFailure;
+
+type JsonRequest = { readonly url: string; readonly method: "POST" | "PATCH"; readonly body: unknown };
 
 const problemSchema = z.object({
   error: z.object({ code: z.enum(PROBLEM_CODES), fields: z.array(z.string()).default([]) }),
+  refused: z.object({ message: z.string() }).optional(),
 });
 
 const refusals: Record<ProblemCode, string> = {
@@ -30,29 +39,43 @@ const refusals: Record<ProblemCode, string> = {
   unconfirmed: "The job queue did not confirm in time. Check Last run in a minute before trying again.",
 };
 
-export function failureText(failure: SendFailure): string {
-  return failure.kind === "failed"
-    ? "The change was not saved. Check your connection and try again."
-    : refusals[failure.code];
+const NOT_SAVED = "The change was not saved. Check your connection and try again.";
+
+export function failureText(failure: SendFailure, notSent = NOT_SAVED): string {
+  return failure.kind === "failed" ? notSent : (failure.reason ?? refusals[failure.code]);
 }
 
-export async function sendJson(request: {
-  readonly url: string;
-  readonly method: "POST" | "PATCH";
-  readonly body: unknown;
-}): Promise<SendResult> {
+const ACCESS_OR_CONFLICT: ReadonlySet<ProblemCode> = new Set(["unauthenticated", "forbidden", "conflict"]);
+
+export function notSentText(failure: SendFailure, notSent: string): string {
+  return failure.kind === "rejected" && ACCESS_OR_CONFLICT.has(failure.code) ? failureText(failure) : notSent;
+}
+
+export async function requestJson<S extends z.ZodType>(request: JsonRequest, schema: S): Promise<Answer<z.output<S>>> {
   try {
     const response = await fetch(request.url, {
       method: request.method,
       headers: { "content-type": "application/json" },
       body: JSON.stringify(request.body),
     });
-    if (response.ok) return { kind: "ok" };
-    const problem = problemSchema.safeParse(await response.json().catch(() => undefined));
-    return problem.success
-      ? { kind: "rejected", code: problem.data.error.code, fields: problem.data.error.fields }
-      : { kind: "failed" };
+    const json: unknown = await response.json().catch(() => undefined);
+    if (response.ok) {
+      const parsed = schema.safeParse(json);
+      return parsed.success ? { kind: "ok", data: parsed.data } : { kind: "failed" };
+    }
+    const problem = problemSchema.safeParse(json);
+    if (!problem.success) return { kind: "failed" };
+    const { error, refused } = problem.data;
+    return { kind: "rejected", code: error.code, fields: error.fields, reason: refused?.message };
   } catch {
     return { kind: "failed" };
   }
+}
+
+export function postJson<S extends z.ZodType>(url: string, body: unknown, schema: S): Promise<Answer<z.output<S>>> {
+  return requestJson({ url, method: "POST", body }, schema);
+}
+
+export function sendJson(request: JsonRequest): Promise<SendResult> {
+  return requestJson(request, z.unknown());
 }

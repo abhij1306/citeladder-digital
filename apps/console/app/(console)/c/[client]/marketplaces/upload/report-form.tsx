@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { formatCount } from "@/lib/insights";
 import { reportResultSchema, rejectionText, type ReportOption, type ReportResult } from "@/lib/report-upload";
+import { notSentText, postJson } from "@/lib/send-json";
 
 type Problem = { readonly field: "dates" | "file"; readonly message: string };
 
@@ -37,24 +38,17 @@ function errorFor(stage: Stage, field: Problem["field"]): string | undefined {
 }
 
 async function send(url: string, upload: Upload & { readonly csv: string }): Promise<Stage> {
-  try {
-    const response = await fetch(url, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        channel: upload.channel,
-        reportType: upload.reportType,
-        periodFrom: upload.from,
-        periodTo: addDays(upload.last, 1),
-        csv: upload.csv,
-      }),
-    });
-    const parsed = reportResultSchema.safeParse(await response.json().catch(() => undefined));
-    if (!response.ok || !parsed.success) return { kind: "idle", error: { field: "file", message: FAILED } };
-    return { kind: "done", result: parsed.data.result };
-  } catch {
-    return { kind: "idle", error: { field: "file", message: FAILED } };
-  }
+  const body = {
+    channel: upload.channel,
+    reportType: upload.reportType,
+    periodFrom: upload.from,
+    periodTo: addDays(upload.last, 1),
+    csv: upload.csv,
+  };
+  const answer = await postJson(url, body, reportResultSchema);
+  return answer.kind === "ok"
+    ? { kind: "done", result: answer.data.result }
+    : { kind: "idle", error: { field: "file", message: notSentText(answer, FAILED) } };
 }
 
 function Outcome({ result }: Readonly<{ result: ReportResult }>) {

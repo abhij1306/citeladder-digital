@@ -94,11 +94,11 @@ function refused(note: string): Outcome {
   return { kind: "aborted", outcome: "refused", note, steps: [] };
 }
 
-const META_MISSING = "Meta Ads is not connected for this client";
-const AMAZON_MISSING = "Amazon Ads is not connected for this client";
+const META_TEXT = { label: "Meta Ads", missing: "Meta Ads is not connected for this client" };
+const AMAZON_TEXT = { label: "Amazon Ads", missing: "Amazon Ads is not connected for this client" };
 
-function unavailable(label: string, target: Unavailable, missing: string): Outcome {
-  return refused(target.kind === "invalid" ? `${label} settings are invalid: ${target.reason}` : missing);
+function unavailable(target: Unavailable, text: { readonly label: string; readonly missing: string }): Outcome {
+  return refused(target.kind === "invalid" ? `${text.label} settings are invalid: ${target.reason}` : text.missing);
 }
 
 type Run = {
@@ -225,7 +225,8 @@ function metaSource(meta: MetaAdsConfig, run: Run, plan: Extract<Plan, { kind: "
 
 async function flow(run: Run, plan: Extract<Plan, { kind: "n8n_flow" }>): Promise<Outcome> {
   const { n8n } = run.targets;
-  if (n8n.kind !== "ok") return unavailable("n8n", n8n, "n8n flows are not configured for this client");
+  if (n8n.kind !== "ok")
+    return unavailable(n8n, { label: "n8n", missing: "n8n flows are not configured for this client" });
   const target = n8n.value;
   const created = await createFromTemplate(target.cfg, {
     template: plan.template,
@@ -260,7 +261,8 @@ async function messaging(deps: ActionDeps, run: Run, plan: Extract<Ready, { kind
   switch (input.engine) {
     case "listmonk": {
       const { listmonk } = run.targets;
-      if (listmonk.kind !== "ok") return unavailable("Listmonk", listmonk, "Listmonk is not configured");
+      if (listmonk.kind !== "ok")
+        return unavailable(listmonk, { label: "Listmonk", missing: "Listmonk is not configured" });
       return applyInOrderStopOnDrift(run.log, [
         [
           `scheduleCampaign ${input.campaign_id}`,
@@ -276,7 +278,7 @@ async function messaging(deps: ActionDeps, run: Run, plan: Extract<Ready, { kind
     case "chatwoot": {
       const { chatwoot } = run.targets;
       if (chatwoot.kind !== "ok")
-        return unavailable("Chatwoot", chatwoot, "Chatwoot is not configured for this client");
+        return unavailable(chatwoot, { label: "Chatwoot", missing: "Chatwoot is not configured for this client" });
       return applyInOrderStopOnDrift(run.log, [
         [
           `scheduleWhatsappCampaign ${plan.segmentId}`,
@@ -312,7 +314,7 @@ async function sourceLowering(run: Run, plan: Extract<Plan, { kind: "meta_source
     case "not_configured":
       return { kind: "executed", steps: [] };
     case "invalid":
-      return unavailable("Meta Ads", meta, META_MISSING);
+      return unavailable(meta, META_TEXT);
     default: {
       const unreachable: never = meta;
       return unreachable;
@@ -359,13 +361,11 @@ async function automatic(deps: ActionDeps, run: Run, plan: Ready): Promise<Outco
     case "meta_budget":
       return meta.kind === "ok"
         ? shiftBudget(run, { plan, idOf: metaId, minDailyPaise: 1, write: (input) => applyBudget(meta.value, input) })
-        : unavailable("Meta Ads", meta, META_MISSING);
+        : unavailable(meta, META_TEXT);
     case "amazon_budget":
     case "amazon_pause":
     case "amazon_negatives":
-      return amazon.kind === "ok"
-        ? amazonWrites(amazon.value, run, plan)
-        : unavailable("Amazon Ads", amazon, AMAZON_MISSING);
+      return amazon.kind === "ok" ? amazonWrites(amazon.value, run, plan) : unavailable(amazon, AMAZON_TEXT);
     case "amazon_bids":
       return amazon.kind === "ok"
         ? applyInOrderStopOnDrift(run.log, [
@@ -383,7 +383,7 @@ async function automatic(deps: ActionDeps, run: Run, plan: Ready): Promise<Outco
                 ),
             ],
           ])
-        : unavailable("Amazon Ads", amazon, AMAZON_MISSING);
+        : unavailable(amazon, AMAZON_TEXT);
     case "meta_source":
       return unraisable(run, plan) ?? sourceLowering(run, plan);
     case "meta_pause":
@@ -395,7 +395,7 @@ async function automatic(deps: ActionDeps, run: Run, plan: Ready): Promise<Outco
               () => pauseAd(meta.value, { adId, idempotencyKey: run.key(`pause:${adId}`) }),
             ]),
           )
-        : unavailable("Meta Ads", meta, META_MISSING);
+        : unavailable(meta, META_TEXT);
     case "meta_retire":
       return meta.kind === "ok"
         ? applyInOrderStopOnDrift(run.log, [
@@ -404,11 +404,14 @@ async function automatic(deps: ActionDeps, run: Run, plan: Ready): Promise<Outco
               () => retireCreative(meta.value, { creativeId: plan.creativeId, idempotencyKey: run.key("retire") }),
             ],
           ])
-        : unavailable("Meta Ads", meta, META_MISSING);
+        : unavailable(meta, META_TEXT);
     case "meta_launch":
-      if (meta.kind !== "ok") return unavailable("Meta Ads", meta, META_MISSING);
+      if (meta.kind !== "ok") return unavailable(meta, META_TEXT);
       if (adAssets.kind !== "ok")
-        return unavailable("The ad asset store", adAssets, "no asset store is configured for ad visuals");
+        return unavailable(adAssets, {
+          label: "The ad asset store",
+          missing: "no asset store is configured for ad visuals",
+        });
       return launchAds(
         {
           db: deps.db,

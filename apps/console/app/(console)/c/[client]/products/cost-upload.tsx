@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { costResultSchema, type CostProblem } from "@/lib/cost-sheet";
 import { formatCount } from "@/lib/insights";
+import { notSentText, postJson } from "@/lib/send-json";
 
 type Stage =
   | { readonly kind: "choosing"; readonly error?: string | undefined; readonly problems: readonly CostProblem[] }
@@ -17,21 +18,12 @@ const NOT_SAVED = "Nothing was saved. Fix these rows and upload the sheet again.
 const FAILED = "The sheet was not sent. Check your connection and try again.";
 
 async function send(url: string, csv: string): Promise<Stage> {
-  try {
-    const response = await fetch(url, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ csv }),
-    });
-    const parsed = costResultSchema.safeParse(await response.json().catch(() => undefined));
-    if (!response.ok || !parsed.success) return { kind: "choosing", error: FAILED, problems: [] };
-    const { result } = parsed.data;
-    return result.kind === "saved"
-      ? { kind: "saved", updated: result.updated, blank: result.blank }
-      : { kind: "choosing", error: NOT_SAVED, problems: result.problems };
-  } catch {
-    return { kind: "choosing", error: FAILED, problems: [] };
-  }
+  const answer = await postJson(url, { csv }, costResultSchema);
+  if (answer.kind !== "ok") return { kind: "choosing", error: notSentText(answer, FAILED), problems: [] };
+  const { result } = answer.data;
+  return result.kind === "saved"
+    ? { kind: "saved", updated: result.updated, blank: result.blank }
+    : { kind: "choosing", error: NOT_SAVED, problems: result.problems };
 }
 
 function fileProblem(file: File | undefined): string | undefined {

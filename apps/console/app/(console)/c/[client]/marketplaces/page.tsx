@@ -38,14 +38,11 @@ import {
   listingRows,
   type ChannelCardView,
 } from "@/lib/marketplaces";
+import { single } from "@/lib/search-params";
 
 export const metadata: Metadata = { title: "Marketplaces" };
 
 type Head = { readonly label: string; readonly numeric?: boolean };
-
-function single(value: string | string[] | undefined): string | undefined {
-  return Array.isArray(value) ? value[0] : value;
-}
 
 function ChannelCard({ card }: Readonly<{ card: ChannelCardView }>) {
   const titleId = `channel-${card.channel}`;

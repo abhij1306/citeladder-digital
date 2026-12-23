@@ -92,12 +92,13 @@ function CreativeTile({ card }: Readonly<{ card: CreativeCard }>) {
       {card.note === null ? null : (
         <div className="mt-auto flex flex-col gap-1 rounded-sm bg-muted px-3 py-2">
           <span className="font-mono text-xs leading-4 font-medium text-muted-foreground">AI note</span>
-          <a
+          <Link
             href={card.note.href}
+            prefetch={false}
             className="text-sm leading-5 text-foreground no-underline hover:underline focus-visible:underline"
           >
             {card.note.text}
-          </a>
+          </Link>
         </div>
       )}
     </Card>

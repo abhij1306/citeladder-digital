@@ -9,7 +9,7 @@ Related pages:
 - [`decisions.md`](decisions.md): current decisions, with how to reverse each.
 - [`progress.md`](progress.md): one row per PR.
 - [`eval-report.md`](eval-report.md): agent evaluation (FakeRuntime 100 %; ad writers pass live; checks and skills not yet run live).
-- [`10-plan.md`](10-plan.md): next milestone M7 Marketplaces (planned, not built).
+- [`10-plan.md`](10-plan.md): the milestone plan, M7 Marketplaces included (built).
 
 ## 1. What was built
 
@@ -128,7 +128,7 @@ The full list is in [`known-limits.md`](known-limits.md). The main items:
 - The platform MCP gateway and the Airbyte path have run only against mock or recorded APIs. Connect one test client per platform and approve one Action per channel before real clients.
 - Nothing writes segment AI notes; GA4 has no reader for `ai_referrals_daily` yet.
 - Deferred features: contact search, report export, generator settings screen, job history page, per-skill on/off switch, video ads, editing a launch while in review.
-- Marketplaces (Amazon, Flipkart, quick commerce) are planned as M7 in `docs/10-plan.md`; the operator should start the Amazon SP-API and Ads API registrations early.
+- Marketplaces (Amazon, Flipkart, quick commerce) shipped as M7; the operator should start the Amazon SP-API and Ads API registrations early.
 
 ## 6. Mocks used during the build, and what to switch to
 

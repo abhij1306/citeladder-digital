@@ -32,8 +32,8 @@ import {
   freshKey,
   keyForChange,
   outcomeNotice,
-  SEND_FAILED,
   sendWrite,
+  writeFailureText,
   type Notice,
 } from "@/lib/send-write";
 
@@ -178,7 +178,7 @@ export function FlowScreen({ client, flow, steps, periodLabel }: Readonly<FlowSc
     setBusy(false);
     setHeld(awaitsWorker(sent) ? used : freshKey());
     if (sent.kind !== "outcome") {
-      setNotice({ tone: "problem", text: SEND_FAILED });
+      setNotice({ tone: "problem", text: writeFailureText(sent) });
       return;
     }
     const outcome = outcomeNotice(sent.outcome, "n8n");

@@ -9,8 +9,8 @@ import {
   freshKey,
   keyForChange,
   outcomeNotice,
-  SEND_FAILED,
   sendWrite,
+  writeFailureText,
   type Notice,
 } from "@/lib/send-write";
 
@@ -66,11 +66,12 @@ function SegmentForm({ url, done, busy, setBusy }: FormProps) {
     setBusy(false);
     setHeld(awaitsWorker(sent) ? used : freshKey());
     switch (sent.kind) {
-      case "invalid":
-        show(form, sent.fields);
+      case "rejected":
+        if (sent.code === "invalid") show(form, sent.fields);
+        else setNotice({ tone: "problem", text: writeFailureText(sent) });
         return;
       case "failed":
-        setNotice({ tone: "problem", text: SEND_FAILED });
+        setNotice({ tone: "problem", text: writeFailureText(sent) });
         return;
       case "outcome": {
         const outcome = outcomeNotice(sent.outcome, "Twenty");

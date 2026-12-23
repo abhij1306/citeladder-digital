@@ -8,8 +8,9 @@ import {
   type EngineAnswer,
   type EngineWriteRequest,
 } from "@citeladder/core";
-import { schema, type Database } from "@citeladder/db";
+import type { Database } from "@citeladder/db";
 import { runWaitedJob, type WaitedAnswer, type WaitedJob } from "./agent-queue";
+import { audit } from "./audit";
 
 export const ENGINE_WRITE_WAIT_MS = 15_000;
 
@@ -31,12 +32,12 @@ function safeEngineWrite(input: EngineWriteRequest): EngineWriteRequest | undefi
 }
 
 async function auditAnswer(db: Database, input: { request: EngineWriteRequest; outcome: string }) {
-  const audit = engineWriteAudit(input.request);
-  await db.insert(schema.auditLog).values({
+  const { verb, target, detail } = engineWriteAudit(input.request);
+  await audit(db, {
     actor: input.request.payload.actor,
-    verb: audit.verb,
-    target: audit.target,
-    payload: { outcome: input.outcome, ...audit.detail },
+    verb,
+    target,
+    payload: { outcome: input.outcome, ...detail },
   });
 }
 

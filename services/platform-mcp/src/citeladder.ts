@@ -28,7 +28,7 @@ const objectionsSchema = runHeader.extend({
 });
 
 function connect(env: Settings, context: ConnectContext) {
-  const project = clientEnvName("CITELADDER_PROJECT_ID", context.clientId);
+  const project = clientEnvName({ prefix: "CITELADDER_PROJECT_ID", clientSlug: context.clientId });
   const settings = requireSettings({
     CITELADDER_API_BASE: env["CITELADDER_API_BASE"],
     CITELADDER_API_TOKEN: env["CITELADDER_API_TOKEN"],

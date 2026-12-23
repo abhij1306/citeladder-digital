@@ -13,6 +13,7 @@ import {
   ErrorState,
   Field,
   KpiRow,
+  LinkProvider,
   PageFrame,
   PageHeader,
   Sidebar,
@@ -28,6 +29,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  TableRowLink,
   Tabs,
   TabsList,
   TabsTrigger,
@@ -282,6 +284,53 @@ describe("form fields, absence and the page frame", () => {
     const link = screen.getByRole("link", { name: "Home" });
     expect(link.getAttribute("data-router")).toBe("yes");
     expect(link.getAttribute("aria-current")).toBe("page");
+  });
+});
+
+describe("in-app links", () => {
+  function RoutedAnchor(props: Readonly<{ href: string; children?: ReactNode }>) {
+    return <a data-router="yes" {...props} />;
+  }
+  const routed = (name: string) => screen.getByRole("link", { name }).getAttribute("data-router");
+
+  it("sends row, breadcrumb and summary links through the app's router", () => {
+    render(
+      <LinkProvider link={RoutedAnchor}>
+        <PageHeader title="Action" crumbs={[{ label: "Actions", href: "/c/demo/actions" }]} />
+        <AiSummary action={{ label: "Review Action", href: "/c/demo/actions/1" }}>1 Action raised.</AiSummary>
+        <TableRowLink href="/c/demo/actions/2">Fix the price</TableRowLink>
+      </LinkProvider>,
+    );
+    expect([routed("Actions"), routed("Review Action"), routed("Fix the price")]).toEqual(["yes", "yes", "yes"]);
+    expect(screen.getByRole("link", { name: "Fix the price" }).className).toContain("after:inset-0");
+  });
+
+  it("keeps external, hash, download and new-tab links as plain anchors", () => {
+    render(
+      <LinkProvider link={RoutedAnchor}>
+        <TableRowLink href="https://example.com/a">External</TableRowLink>
+        <TableRowLink href="//example.com/a">Other host</TableRowLink>
+        <TableRowLink href="#orders">Section</TableRowLink>
+        <TableRowLink href="/api/c/demo/costs" download>
+          Sheet
+        </TableRowLink>
+        <TableRowLink href="/c/demo" target="_blank">
+          New tab
+        </TableRowLink>
+      </LinkProvider>,
+    );
+    expect(["External", "Other host", "Section", "Sheet", "New tab"].map(routed)).toEqual([
+      null,
+      null,
+      null,
+      null,
+      null,
+    ]);
+  });
+
+  it("falls back to anchors outside a provider", () => {
+    render(<TableRowLink href="/c/demo/actions/2">Fix the price</TableRowLink>);
+    expect(routed("Fix the price")).toBeNull();
   });
 });
 

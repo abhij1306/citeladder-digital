@@ -4,7 +4,13 @@ export const CLIENT_SLUG_PATTERN = /^[a-z0-9_]{2,32}$/;
 export const clientSlugSchema = z.string().regex(CLIENT_SLUG_PATTERN, "client slug must match [a-z0-9_]{2,32}");
 export type ClientSlug = z.infer<typeof clientSlugSchema>;
 
-export function clientEnvName(prefix: string, clientSlug: string): string {
+export function clientEnvName({
+  prefix,
+  clientSlug,
+}: {
+  readonly prefix: string;
+  readonly clientSlug: string;
+}): string {
   return `${prefix}_${clientSlug.toUpperCase().replaceAll("-", "_")}`;
 }
 

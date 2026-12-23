@@ -255,8 +255,8 @@ function RunForm({
     setBusy(true);
     const outcome = await startRun(`/api/c/${clientId}/skills/${skill.key}/runs`, parsed.data);
     setBusy(false);
-    if (outcome !== undefined && "run_id" in outcome) {
-      router.push(reportPath(clientId, outcome.run_id));
+    if (outcome.kind === "ok") {
+      router.push(reportPath(clientId, outcome.data.run_id));
       return;
     }
     setProblem(refusalText(outcome));

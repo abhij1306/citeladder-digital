@@ -5,6 +5,7 @@ import { THEME_COOKIE } from "@/lib/auth/config";
 import { requireUser } from "@/lib/auth/viewer";
 import { activeClients } from "@/lib/clients";
 import { themeSchema } from "@/lib/theme";
+import { ConsoleLinks } from "./console-links";
 import { ConsoleSidebar } from "./console-sidebar";
 
 export default async function ConsoleLayout({ children }: Readonly<{ children: ReactNode }>) {
@@ -21,7 +22,7 @@ export default async function ConsoleLayout({ children }: Readonly<{ children: R
         />
       }
     >
-      {children}
+      <ConsoleLinks>{children}</ConsoleLinks>
     </AppShell>
   );
 }

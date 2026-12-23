@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { cn } from "../lib/cn";
+import { AppLink } from "./app-link";
 
 export type AiSummaryProps = {
   children: ReactNode;
@@ -27,9 +28,9 @@ export function AiSummary({ children, action, meta, className }: Readonly<AiSumm
         {action ? (
           <>
             {" "}
-            <a href={action.href} className="font-medium text-accent-foreground underline underline-offset-2">
+            <AppLink href={action.href} className="font-medium text-accent-foreground underline underline-offset-2">
               {action.label}
-            </a>
+            </AppLink>
           </>
         ) : null}
       </div>

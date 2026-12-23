@@ -1,5 +1,6 @@
 import type { ComponentPropsWithoutRef } from "react";
 import { cn } from "../lib/cn";
+import { AppLink, type AppLinkProps } from "./app-link";
 
 type TableProps = ComponentPropsWithoutRef<"table"> & { minWidth?: number; label?: string };
 
@@ -82,9 +83,9 @@ export function TableCell({
   );
 }
 
-export function TableRowLink({ className, ...props }: Readonly<ComponentPropsWithoutRef<"a">>) {
+export function TableRowLink({ className, ...props }: Readonly<AppLinkProps>) {
   return (
-    <a
+    <AppLink
       className={cn(
         "block truncate text-foreground no-underline after:absolute after:inset-0 hover:underline focus-visible:underline",
         className,

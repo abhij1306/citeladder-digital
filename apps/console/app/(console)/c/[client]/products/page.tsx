@@ -39,14 +39,11 @@ import {
   isMarketplace,
   type ChannelProductView,
 } from "@/lib/marketplaces";
+import { single } from "@/lib/search-params";
 
 export const metadata: Metadata = { title: "Products" };
 
 const NUMERIC_HEADS = ["MRP", "Units", "Revenue", "Ad spend", "Margin after ads", "Stock", "Returns"] as const;
-
-function single(value: string | string[] | undefined): string | undefined {
-  return Array.isArray(value) ? value[0] : value;
-}
 
 function ProductRow({ row }: Readonly<{ row: ProductRowView }>) {
   return (
@@ -75,13 +72,14 @@ function ProductRow({ row }: Readonly<{ row: ProductRowView }>) {
         {row.aiSays === null ? (
           <span className="sr-only">No Action</span>
         ) : (
-          <a
+          <Link
             href={row.aiSays.href}
+            prefetch={false}
             className="relative inline-flex rounded-xs"
             aria-label={`AI says: ${row.aiSays.word}`}
           >
             <Badge tone="ai">{row.aiSays.word}</Badge>
-          </a>
+          </Link>
         )}
       </TableCell>
     </TableRow>

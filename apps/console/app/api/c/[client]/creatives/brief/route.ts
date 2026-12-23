@@ -1,19 +1,22 @@
-import { creativeBriefState, schema, type BriefState } from "@citeladder/db";
+import { creativeBriefState, type BriefState } from "@citeladder/db";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { agentQueue, queueCreativeBrief } from "@/lib/agent-queue";
-import { readJson } from "@/lib/api";
+import { problem, readJson } from "@/lib/api";
+import { audit } from "@/lib/audit";
 import type { BriefOutcome } from "@/lib/brief";
 import { clientRequest } from "@/lib/insight-api";
 
-async function requestBrief(clientId: string): Promise<BriefOutcome> {
+type BriefAnswer = BriefOutcome | { readonly kind: "unavailable" };
+
+async function requestBrief(clientId: string): Promise<BriefAnswer> {
   const queue = agentQueue(process.env);
   if (queue === undefined) return { kind: "unavailable" };
   const queued = await queueCreativeBrief(queue, clientId);
   return { kind: queued === "queued" ? "requested" : queued };
 }
 
-async function outcomeOf(state: BriefState, clientId: string): Promise<BriefOutcome> {
+async function outcomeOf(state: BriefState, clientId: string): Promise<BriefAnswer> {
   switch (state.kind) {
     case "open":
     case "disabled":
@@ -35,11 +38,11 @@ export async function POST(request: Request, context: RouteContext<"/api/c/[clie
   if (body.kind === "denied") return body.response;
   const { db, client, user } = scoped.scope;
   const outcome = await outcomeOf(await creativeBriefState(db, client.id), client.id);
-  await db.insert(schema.auditLog).values({
+  await audit(db, {
     actor: user.email,
     verb: "creative_brief.request",
     target: `client:${client.id}`,
     payload: { outcome: outcome.kind },
   });
-  return NextResponse.json({ outcome }, { status: outcome.kind === "unavailable" ? 503 : 200 });
+  return outcome.kind === "unavailable" ? problem("unavailable") : NextResponse.json({ outcome });
 }

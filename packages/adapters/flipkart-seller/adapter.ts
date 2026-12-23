@@ -94,8 +94,8 @@ function sellerPath(next: string): string {
 }
 
 export function flipkartCredentialsFromEnv(env: NodeJS.ProcessEnv, clientSlug: string): FlipkartCredentials | null {
-  const appId = blankToNull(env[clientEnvName("FLIPKART_APP_ID", clientSlug)]);
-  const appSecret = blankToNull(env[clientEnvName("FLIPKART_CLIENT_SECRET", clientSlug)]);
+  const appId = blankToNull(env[clientEnvName({ prefix: "FLIPKART_APP_ID", clientSlug })]);
+  const appSecret = blankToNull(env[clientEnvName({ prefix: "FLIPKART_CLIENT_SECRET", clientSlug })]);
   if (appId === null || appSecret === null) return null;
   const baseUrl = blankToNull(env["FLIPKART_API_BASE"]) ?? FLIPKART_DEFAULT_BASE;
   return { baseUrl: parseBaseUrl("FLIPKART_API_BASE", baseUrl), appId, appSecret };

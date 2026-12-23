@@ -15,6 +15,7 @@ import { NextResponse } from "next/server";
 import { agentQueue, queueAdTagging } from "@/lib/agent-queue";
 import { problem, readForm } from "@/lib/api";
 import { assetStore } from "@/lib/assets";
+import { audit } from "@/lib/audit";
 import { clientRequest } from "@/lib/insight-api";
 
 const FORM_OVERHEAD_BYTES = 65_536;
@@ -93,7 +94,7 @@ export async function POST(request: Request, context: RouteContext<"/api/c/[clie
   const asset =
     upload.kind === "file" && assetRef !== null ? await storeAsset(db, { id, key: assetRef, upload }) : "none";
   const tagging = parsed.capture.copyText === null ? "no_copy" : await queueTagging({ clientId: client.id, adId: id });
-  await db.insert(schema.auditLog).values({
+  await audit(db, {
     actor: user.email,
     verb: "competitor_ad.capture",
     target: `competitor_ad:${id}`,

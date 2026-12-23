@@ -1,23 +1,21 @@
 "use client";
 
 import { Button, Dialog, DialogClose, DialogContent, DialogTrigger, Text } from "@citeladder/ui";
+import Link from "next/link";
 import { useState } from "react";
 import { briefOutcomeSchema, type BriefOutcome } from "@/lib/brief";
+import { notSentText, postJson } from "@/lib/send-json";
 
-type Sent = BriefOutcome | { readonly kind: "failed" };
+type Sent = BriefOutcome | { readonly kind: "unavailable" } | { readonly kind: "failed"; readonly text: string };
+
+const NOT_SENT = "The request was not sent. Check your connection and try again.";
 
 async function requestBrief(clientId: string): Promise<Sent> {
-  try {
-    const response = await fetch(`/api/c/${clientId}/creatives/brief`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: "{}",
-    });
-    const parsed = briefOutcomeSchema.safeParse(await response.json().catch(() => undefined));
-    return parsed.success ? parsed.data.outcome : { kind: "failed" };
-  } catch {
-    return { kind: "failed" };
-  }
+  const answer = await postJson(`/api/c/${clientId}/creatives/brief`, {}, briefOutcomeSchema);
+  if (answer.kind === "ok") return answer.data.outcome;
+  return answer.kind === "rejected" && answer.code === "unavailable"
+    ? { kind: "unavailable" }
+    : { kind: "failed", text: notSentText(answer, NOT_SENT) };
 }
 
 function Result({ sent, clientId }: Readonly<{ sent: Sent; clientId: string }>) {
@@ -26,12 +24,13 @@ function Result({ sent, clientId }: Readonly<{ sent: Sent; clientId: string }>) 
       return (
         <Text as="p" role="status" className="m-0">
           A creative brief is already waiting for review.{" "}
-          <a
+          <Link
             href={`/c/${clientId}/actions/${sent.actionId}`}
+            prefetch={false}
             className="font-medium text-foreground underline underline-offset-2"
           >
             Review the brief
-          </a>
+          </Link>
         </Text>
       );
     case "requested":
@@ -70,7 +69,7 @@ function Result({ sent, clientId }: Readonly<{ sent: Sent; clientId: string }>) 
     case "failed":
       return (
         <Text as="p" role="alert" className="m-0 text-negative">
-          The request was not sent. Check your connection and try again.
+          {sent.text}
         </Text>
       );
     default: {

@@ -22,8 +22,8 @@ const reportSchema = z.object({
 });
 
 function connect(env: Settings, context: ConnectContext) {
-  const property = clientEnvName("GA4_PROPERTY_ID", context.clientId);
-  const refresh = clientEnvName("GA4_REFRESH_TOKEN", context.clientId);
+  const property = clientEnvName({ prefix: "GA4_PROPERTY_ID", clientSlug: context.clientId });
+  const refresh = clientEnvName({ prefix: "GA4_REFRESH_TOKEN", clientSlug: context.clientId });
   const settings = requireSettings(
     {
       GA4_CLIENT_ID: env["GA4_CLIENT_ID"],

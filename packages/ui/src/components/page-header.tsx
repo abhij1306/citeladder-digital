@@ -1,6 +1,7 @@
 import { Fragment, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 import { cn } from "../lib/cn";
+import { AppLink } from "./app-link";
 
 export type Crumb = { label: string; href?: string };
 
@@ -33,12 +34,12 @@ export function PageHeader({ title, crumbs = [], meta, actions, className }: Rea
                   ) : null}
                   <li className="min-w-0 truncate">
                     {crumb.href ? (
-                      <a
+                      <AppLink
                         href={crumb.href}
                         className="text-muted-foreground no-underline hover:text-foreground hover:underline"
                       >
                         {crumb.label}
-                      </a>
+                      </AppLink>
                     ) : (
                       crumb.label
                     )}

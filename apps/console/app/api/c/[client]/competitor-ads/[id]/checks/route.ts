@@ -1,7 +1,8 @@
-import { pgErrorCode, recordCompetitorAdCheck, schema } from "@citeladder/db";
+import { pgErrorCode, recordCompetitorAdCheck } from "@citeladder/db";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { problem, readJson } from "@/lib/api";
+import { audit } from "@/lib/audit";
 import { clientRequest } from "@/lib/insight-api";
 
 const FOREIGN_KEY_VIOLATION = "23503";
@@ -28,7 +29,7 @@ export async function POST(request: Request, context: RouteContext<"/api/c/[clie
     if (pgErrorCode(error) === FOREIGN_KEY_VIOLATION) return problem("not_found");
     throw error;
   }
-  await db.insert(schema.auditLog).values({
+  await audit(db, {
     actor: user.email,
     verb: "competitor_ad.check",
     target: `competitor_ad:${adId.data}`,

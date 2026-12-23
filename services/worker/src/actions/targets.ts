@@ -89,9 +89,12 @@ function flowTarget(
   const { clientId, timeZone } = input.scope;
   const http = n8nHttpFromEnv(env, input.settings);
   if (http === null) return null;
-  const settings = jsonSetting(env, { name: clientEnvName("N8N_FLOW_SETTINGS", clientId), schema: flowSettingsSchema });
+  const settings = jsonSetting(env, {
+    name: clientEnvName({ prefix: "N8N_FLOW_SETTINGS", clientSlug: clientId }),
+    schema: flowSettingsSchema,
+  });
   const credentials = jsonSetting(env, {
-    name: clientEnvName("N8N_FLOW_CREDENTIALS", clientId),
+    name: clientEnvName({ prefix: "N8N_FLOW_CREDENTIALS", clientSlug: clientId }),
     schema: credentialsSchema,
   });
   return settings === null || credentials === null

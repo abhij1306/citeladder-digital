@@ -14,7 +14,8 @@ describe("engine write answers in the Console", () => {
     expect(awaitsWorker({ kind: "failed" })).toBe(true);
     expect(awaitsWorker({ kind: "outcome", outcome: { kind: "failed" } })).toBe(false);
     expect(awaitsWorker({ kind: "outcome", outcome: { kind: "applied", ref: "1" } })).toBe(false);
-    expect(awaitsWorker({ kind: "invalid", fields: ["name"] })).toBe(false);
+    expect(awaitsWorker({ kind: "rejected", code: "unauthenticated", fields: [] })).toBe(true);
+    expect(awaitsWorker({ kind: "rejected", code: "invalid", fields: ["name"] })).toBe(false);
   });
 
   it("tells the marketer what the worker answered", () => {
