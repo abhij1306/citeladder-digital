@@ -21,6 +21,10 @@ export const DEMO_DATA_END = new Date("2026-12-01T00:00:00+05:30");
 export const USER_ROLES = ["admin", "marketer"] as const;
 export type UserRole = (typeof USER_ROLES)[number];
 
+export const BUSINESS_MODELS = ["ecommerce", "lead_gen"] as const;
+export type BusinessModel = (typeof BUSINESS_MODELS)[number];
+export const DEFAULT_BUSINESS_MODEL: BusinessModel = "ecommerce";
+
 export const CONNECTION_KINDS = [
   "shopify",
   "google_ads",

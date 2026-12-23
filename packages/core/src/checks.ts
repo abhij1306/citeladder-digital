@@ -1,4 +1,4 @@
-import type { CheckKey } from "./domain.ts";
+import { CHECK_KEYS, type BusinessModel, type CheckKey } from "./domain.ts";
 
 export type Thresholds = Readonly<Record<string, number>>;
 
@@ -116,4 +116,9 @@ export const CHECK_NAMES: Readonly<Record<CheckKey, string>> = {
   competitor_ads: "Competitor ads",
   marketplace_ads: "Marketplace ads",
   stock_cover: "Stock cover",
+};
+
+export const CHECKS_FOR: Readonly<Record<BusinessModel, readonly CheckKey[]>> = {
+  ecommerce: CHECK_KEYS,
+  lead_gen: ["paid_vs_ai_answers", "creative_fatigue", "budget_anomalies", "competitor_ads"],
 };

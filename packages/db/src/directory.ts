@@ -1,4 +1,4 @@
-import { LIMITS, OPEN_ACTION_STATUSES, type UserRole } from "@citeladder/core";
+import { LIMITS, OPEN_ACTION_STATUSES, type BusinessModel, type UserRole } from "@citeladder/core";
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import type { Database } from "./connection.ts";
 import { actions, auditLog, clients, users } from "./schema.ts";
@@ -7,6 +7,7 @@ export type ClientRow = {
   readonly id: string;
   readonly name: string;
   readonly timezone: string;
+  readonly businessModel: BusinessModel;
   readonly active: boolean;
 };
 
@@ -30,7 +31,13 @@ const userColumns = { id: users.id, email: users.email, name: users.name, role: 
 
 export function listClients(db: Database): Promise<ClientRow[]> {
   return db
-    .select({ id: clients.id, name: clients.name, timezone: clients.timezone, active: clients.active })
+    .select({
+      id: clients.id,
+      name: clients.name,
+      timezone: clients.timezone,
+      businessModel: clients.businessModel,
+      active: clients.active,
+    })
     .from(clients)
     .orderBy(desc(clients.active), asc(clients.name))
     .limit(LIMITS.adminListRows);
@@ -61,6 +68,7 @@ export type SwitcherClient = {
   readonly id: string;
   readonly name: string;
   readonly timezone: string;
+  readonly businessModel: BusinessModel;
   readonly open: number;
 };
 
@@ -69,7 +77,15 @@ function switcherQuery(db: Database) {
     actions,
     and(eq(actions.clientId, clients.id), inArray(actions.status, [...OPEN_ACTION_STATUSES])),
   );
-  return db.select({ id: clients.id, name: clients.name, timezone: clients.timezone, open }).from(clients);
+  return db
+    .select({
+      id: clients.id,
+      name: clients.name,
+      timezone: clients.timezone,
+      businessModel: clients.businessModel,
+      open,
+    })
+    .from(clients);
 }
 
 export function activeClientsWithOpenActions(db: Database): Promise<SwitcherClient[]> {
