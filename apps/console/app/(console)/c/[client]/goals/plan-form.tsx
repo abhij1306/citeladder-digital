@@ -35,6 +35,7 @@ const INVALID: Readonly<Record<string, string>> = {
   title: `Say what the work is, in up to ${LIMITS.actionTitleChars} characters.`,
   actionId: "Choose an Action.",
   dueOn: "Choose a date.",
+  doneOn: "Choose the day it was finished.",
   why: `Use up to ${LIMITS.planTextChars} characters.`,
   outcome: `Use up to ${LIMITS.planTextChars} characters.`,
 };
@@ -74,23 +75,45 @@ function KindChoice({
   );
 }
 
-function WorkStatus({ draft, error }: Readonly<{ draft: PlanDraft; error: string | undefined }>) {
+function WorkStatus({
+  draft,
+  errorOf,
+}: Readonly<{ draft: PlanDraft; errorOf: (field: string) => string | undefined }>) {
+  const [status, setStatus] = useState<string>(draft.status);
   return (
     <>
-      <SelectField id="plan-status" name="status" label="Status" defaultValue={draft.status}>
-        {PLAN_STATUSES.map((status) => (
-          <option key={status} value={status}>
-            {PLAN_STATUS_LOOK[status].word}
-          </option>
-        ))}
-      </SelectField>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <SelectField
+          id="plan-status"
+          name="status"
+          label="Status"
+          value={status}
+          onChange={(event) => setStatus(event.target.value)}
+        >
+          {PLAN_STATUSES.map((status) => (
+            <option key={status} value={status}>
+              {PLAN_STATUS_LOOK[status].word}
+            </option>
+          ))}
+        </SelectField>
+        {status === "done" ? (
+          <Field
+            id="plan-done"
+            name="doneOn"
+            label="Finished on"
+            type="date"
+            defaultValue={draft.doneOn}
+            error={errorOf("doneOn")}
+          />
+        ) : null}
+      </div>
       <TextAreaField
         id="plan-outcome"
         name="outcome"
         label="Result (optional, shown in the client report)"
         rows={2}
         defaultValue={draft.outcome}
-        error={error}
+        error={errorOf("outcome")}
       />
     </>
   );
@@ -112,10 +135,9 @@ function PlanForm({ target, draft, metrics, done }: Readonly<PlanFormProps & { d
     const typed = Object.fromEntries(new FormData(form));
     const schema = target.kind === "new" ? newPlanItemSchema : planChangeSchema;
     const parsed = schema.safeParse({
-      status: draft.status,
-      outcome: draft.outcome,
       ...typed,
       kind,
+      doneOn: typed["doneOn"] ?? null,
       metric: typed["metric"] === "" ? null : typed["metric"],
     });
     setNotice(undefined);
@@ -183,7 +205,7 @@ function PlanForm({ target, draft, metrics, done }: Readonly<PlanFormProps & { d
         </SelectField>
         <Field id="plan-due" name="dueOn" label="Due" type="date" defaultValue={draft.dueOn} error={errorOf("dueOn")} />
       </div>
-      {kind === "work" ? <WorkStatus draft={draft} error={errorOf("outcome")} /> : null}
+      {kind === "work" ? <WorkStatus draft={draft} errorOf={errorOf} /> : null}
       {notice === undefined ? null : (
         <Text as="p" role="alert" className="m-0 text-negative">
           {notice}

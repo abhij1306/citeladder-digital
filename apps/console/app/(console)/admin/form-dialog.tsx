@@ -11,7 +11,7 @@ export type FieldSpec =
       readonly kind: "text";
       readonly name: string;
       readonly label: string;
-      readonly type?: "text" | "email";
+      readonly type?: "text" | "email" | "password";
       readonly help?: string;
       readonly defaultValue?: string;
       readonly invalid: string;
@@ -27,6 +27,7 @@ export type FieldSpec =
 
 export type FormDialogProps = {
   readonly trigger: string;
+  readonly quiet?: boolean;
   readonly title: string;
   readonly submit: string;
   readonly url: string;
@@ -118,7 +119,7 @@ function FormBody({ props, done }: Readonly<{ props: FormDialogProps; done: () =
             label={field.label}
             type={field.type ?? "text"}
             defaultValue={field.defaultValue}
-            autoComplete="off"
+            autoComplete={field.type === "password" ? "new-password" : "off"}
             help={field.help}
             error={errors[field.name]}
           />
@@ -163,7 +164,7 @@ export function FormDialog(props: Readonly<FormDialogProps>) {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant="primary">{props.trigger}</Button>
+        <Button variant={props.quiet === true ? "secondary" : "primary"}>{props.trigger}</Button>
       </DialogTrigger>
       <DialogContent title={props.title}>
         <FormBody props={props} done={() => setOpen(false)} />

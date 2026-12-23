@@ -44,7 +44,9 @@ describe("creator input", () => {
   it("refuses an empty contact and an approval without the ad label check", () => {
     expect(creatorContactSchema.safeParse({ email: null, phone: null }).success).toBe(false);
     expect(creatorContactSchema.safeParse({ email: null, phone: "+91 90000 10001" }).success).toBe(true);
-    expect(deliverableChangeSchema.safeParse({ kind: "approve", disclosure_checked: false }).success).toBe(false);
+    const approve = { kind: "approve", seen: { asset_ref: "creator-content/demo/one.png", post_url: null } };
+    expect(deliverableChangeSchema.safeParse({ ...approve, disclosure_checked: true }).success).toBe(true);
+    expect(deliverableChangeSchema.safeParse({ ...approve, disclosure_checked: false }).success).toBe(false);
   });
 
   it("measures a product id in bytes, as the database does", () => {

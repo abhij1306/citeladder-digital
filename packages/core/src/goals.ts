@@ -4,12 +4,23 @@ import { LIMITS } from "./limits.ts";
 import { paiseSchema } from "./money.ts";
 import { addDays, monthDays, monthSchema } from "./time.ts";
 
-export const GOAL_METRICS = ["store_revenue", "attributed_revenue", "spend", "cost_per_order"] as const;
+export const GOAL_METRICS = [
+  "store_revenue",
+  "attributed_revenue",
+  "leads",
+  "qualified_leads",
+  "customers",
+  "spend",
+  "cost_per_order",
+  "cost_per_lead",
+  "cost_per_qualified_lead",
+] as const;
 export type GoalMetric = (typeof GOAL_METRICS)[number];
 
 export type GoalAim = "at_least" | "at_most" | "on_plan";
 export type GoalShape = "total" | "ratio";
-export type GoalSource = "orders" | "spend";
+export const GOAL_SOURCES = ["orders", "leads", "spend"] as const;
+export type GoalSource = (typeof GOAL_SOURCES)[number];
 
 export type GoalMetricSpec = {
   readonly label: string;
@@ -53,11 +64,51 @@ export const GOAL_METRIC_SPECS: Readonly<Record<GoalMetric, GoalMetricSpec>> = {
     shape: "ratio",
     sources: ["orders", "spend"],
   },
+  leads: {
+    label: "Leads",
+    basis: "Leads created in the month, from every source.",
+    unit: "count",
+    aim: "at_least",
+    shape: "total",
+    sources: ["leads"],
+  },
+  qualified_leads: {
+    label: "Qualified leads",
+    basis: "Leads created in the month that are qualified today, so a recent month keeps rising.",
+    unit: "count",
+    aim: "at_least",
+    shape: "total",
+    sources: ["leads"],
+  },
+  customers: {
+    label: "Customers won",
+    basis: "Leads created in the month that have been won by today, so a recent month keeps rising.",
+    unit: "count",
+    aim: "at_least",
+    shape: "total",
+    sources: ["leads"],
+  },
+  cost_per_lead: {
+    label: "Cost per lead",
+    basis: "Spend ÷ leads matched to a channel.",
+    unit: "paise",
+    aim: "at_most",
+    shape: "ratio",
+    sources: ["leads", "spend"],
+  },
+  cost_per_qualified_lead: {
+    label: "Cost per qualified lead",
+    basis: "Spend ÷ qualified leads matched to a channel. A recent month keeps falling as its leads qualify.",
+    unit: "paise",
+    aim: "at_most",
+    shape: "ratio",
+    sources: ["leads", "spend"],
+  },
 };
 
 export const GOAL_METRICS_BY_MODEL: Readonly<Record<BusinessModel, readonly GoalMetric[]>> = {
-  ecommerce: GOAL_METRICS,
-  lead_gen: ["spend"],
+  ecommerce: ["store_revenue", "attributed_revenue", "spend", "cost_per_order"],
+  lead_gen: ["leads", "qualified_leads", "customers", "spend", "cost_per_lead", "cost_per_qualified_lead"],
 };
 
 export type GoalValues = Readonly<Partial<Record<GoalMetric, number>>>;

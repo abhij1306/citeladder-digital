@@ -8,7 +8,12 @@ import { insightWindow, periodQuerySchema, type InsightWindow } from "./insights
 export type ClientScope = {
   readonly db: Database;
   readonly user: UserRow;
-  readonly client: { readonly id: string; readonly timeZone: string; readonly businessModel: BusinessModel };
+  readonly client: {
+    readonly id: string;
+    readonly name: string;
+    readonly timeZone: string;
+    readonly businessModel: BusinessModel;
+  };
 };
 
 export type InsightScope = ClientScope & { readonly months: InsightWindow };
@@ -27,7 +32,11 @@ export async function clientRequest(slug: string): Promise<Scoped> {
   if (row === undefined) return { kind: "denied", response: problem("not_found") };
   return {
     kind: "allowed",
-    scope: { db, user: auth.user, client: { id: row.id, timeZone: row.timezone, businessModel: row.businessModel } },
+    scope: {
+      db,
+      user: auth.user,
+      client: { id: row.id, name: row.name, timeZone: row.timezone, businessModel: row.businessModel },
+    },
   };
 }
 

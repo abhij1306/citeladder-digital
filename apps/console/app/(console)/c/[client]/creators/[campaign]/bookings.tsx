@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  LIMITS,
   bookingRequestSchema,
   bookingTermsSchema,
   CREATOR_PAYMENTS,
@@ -19,7 +20,7 @@ const TERM_MESSAGES = {
   creator_id: "Choose a creator.",
   fee_paise: "Enter the fee in rupees. Use 0 when there is none.",
   product_cost_paise: "Enter the cost in rupees. Use 0 when nothing was sent.",
-  coupon_code: "Use 2 to 32 letters, digits, dashes or underscores.",
+  coupon_code: `Use ${LIMITS.creatorCodeCharsMin} to ${LIMITS.creatorCodeCharsMax} letters, digits, dashes or underscores.`,
 };
 const TAKEN = {
   coupon_code: "Another creator already uses this code. Each creator needs their own.",
@@ -28,7 +29,8 @@ const TAKEN = {
 
 function paiseFrom(form: FormData, name: string): number {
   const text = textValue(form, name).replaceAll(",", "");
-  return /^\d{1,9}(?:\.\d{1,2})?$/.test(text) ? rupeesToPaise(Number(text)) : Number.NaN;
+  const rupees = /^\d+(?:\.\d{1,2})?$/.test(text) ? Number(text) : Number.NaN;
+  return rupees <= paiseToRupees(LIMITS.creatorFeePaiseMax) ? rupeesToPaise(rupees) : Number.NaN;
 }
 
 function readTerms(form: FormData) {

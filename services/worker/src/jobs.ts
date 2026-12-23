@@ -133,7 +133,7 @@ export type EnqueueFollowUp = (job: FollowUp) => Promise<void>;
 export type WriterSources = {
   readonly connectionProbe: ConnectionProbe;
   readonly citeladder: VisibilityReader | null;
-  readonly competitorPulls: readonly PullSource[];
+  readonly competitorPulls: () => Promise<readonly PullSource[]>;
   readonly saveCompetitorImage: SaveCompetitorImage;
   readonly amazonSp: AmazonSpConnect;
   readonly ga4: Ga4Connect;
@@ -372,7 +372,8 @@ async function runCheck(deps: JobDeps, payload: AgentRunPayload): Promise<JobCou
 }
 
 async function pullThenTag(deps: JobDeps, clientId: string): Promise<JobCounts> {
-  const { competitorPulls: sources, saveCompetitorImage: saveImage } = deps.writers;
+  const { competitorPulls, saveCompetitorImage: saveImage } = deps.writers;
+  const sources = await competitorPulls();
   const counts = await pullCompetitorAds(
     { db: deps.db, sources, saveImage, logger: deps.logger, now: deps.now },
     { clientId, timeZone: await clientTimeZone(deps.db, clientId) },

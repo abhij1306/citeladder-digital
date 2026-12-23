@@ -13,6 +13,7 @@ const WORK: readonly NewPlanItem[] = [
     dueOn: "2026-11-22",
     status: "done",
     outcome: "Sent on 14 Nov to past buyers who opted in.",
+    doneOn: "2026-11-14",
   },
   {
     kind: "work",
@@ -22,6 +23,7 @@ const WORK: readonly NewPlanItem[] = [
     dueOn: "2027-01-15",
     status: "in_progress",
     outcome: null,
+    doneOn: null,
   },
 ];
 

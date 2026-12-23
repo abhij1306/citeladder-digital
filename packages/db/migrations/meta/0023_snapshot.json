@@ -1,5 +1,5 @@
 {
-  "id": "e4ccdde1-7f82-443c-8345-4c2a5a3a39b9",
+  "id": "338ffa6e-1aaa-4915-98c2-35ceba63b576",
   "prevId": "a5e21c58-e894-4b6d-9269-699910f99f6d",
   "version": "7",
   "dialect": "postgresql",
@@ -1172,6 +1172,75 @@
       },
       "isRLSEnabled": false
     },
+    "core.agency_profile": {
+      "name": "agency_profile",
+      "schema": "core",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "default": 1
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "contact": {
+          "name": "contact",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "logo": {
+          "name": "logo",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "logo_type": {
+          "name": "logo_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "agency_profile_single": {
+          "name": "agency_profile_single",
+          "value": "\"id\" = 1"
+        },
+        "agency_profile_logo_type": {
+          "name": "agency_profile_logo_type",
+          "value": "\"logo_type\" in ('image/png', 'image/jpeg')"
+        },
+        "agency_profile_logo_whole": {
+          "name": "agency_profile_logo_whole",
+          "value": "(\"logo\" is null) = (\"logo_type\" is null)"
+        },
+        "agency_profile_logo_bytes": {
+          "name": "agency_profile_logo_bytes",
+          "value": "octet_length(\"logo\") <= 512000"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "core.agent_runs": {
       "name": "agent_runs",
       "schema": "core",
@@ -1567,6 +1636,112 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "core.client_reports": {
+      "name": "client_reports",
+      "schema": "core",
+      "columns": {
+        "client_id": {
+          "name": "client_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "month": {
+          "name": "month",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "summary": {
+          "name": "summary",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "hidden": {
+          "name": "hidden",
+          "type": "uuid[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'"
+        },
+        "snapshot": {
+          "name": "snapshot",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "changed_by": {
+          "name": "changed_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "client_reports_client_id_clients_id_fk": {
+          "name": "client_reports_client_id_clients_id_fk",
+          "tableFrom": "client_reports",
+          "tableTo": "clients",
+          "schemaTo": "core",
+          "columnsFrom": [
+            "client_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "client_reports_changed_by_users_id_fk": {
+          "name": "client_reports_changed_by_users_id_fk",
+          "tableFrom": "client_reports",
+          "tableTo": "users",
+          "schemaTo": "core",
+          "columnsFrom": [
+            "changed_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "client_reports_pk": {
+          "name": "client_reports_pk",
+          "columns": [
+            "client_id",
+            "month"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "client_reports_month_first_day": {
+          "name": "client_reports_month_first_day",
+          "value": "extract(day from \"month\") = 1"
+        }
+      },
       "isRLSEnabled": false
     },
     "core.clients": {
@@ -2529,7 +2704,7 @@
       "checkConstraints": {
         "goals_metric": {
           "name": "goals_metric",
-          "value": "\"metric\" in ('store_revenue', 'attributed_revenue', 'spend', 'cost_per_order')"
+          "value": "\"metric\" in ('store_revenue', 'attributed_revenue', 'leads', 'qualified_leads', 'customers', 'spend', 'cost_per_order', 'cost_per_lead', 'cost_per_qualified_lead')"
         },
         "goals_value_positive": {
           "name": "goals_value_positive",
@@ -2704,6 +2879,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "done_on": {
+          "name": "done_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_by": {
           "name": "created_by",
           "type": "uuid",
@@ -2813,7 +2994,7 @@
         },
         "plan_items_metric": {
           "name": "plan_items_metric",
-          "value": "\"metric\" in ('store_revenue', 'attributed_revenue', 'spend', 'cost_per_order')"
+          "value": "\"metric\" in ('store_revenue', 'attributed_revenue', 'leads', 'qualified_leads', 'customers', 'spend', 'cost_per_order', 'cost_per_lead', 'cost_per_qualified_lead')"
         },
         "plan_items_action_or_work": {
           "name": "plan_items_action_or_work",
@@ -4189,438 +4370,6 @@
         "creators_archived_without_contact": {
           "name": "creators_archived_without_contact",
           "value": "\"archived_at\" is null or \"contact_sealed\" is null"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "core.alert_recipients": {
-      "name": "alert_recipients",
-      "schema": "core",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "client_id": {
-          "name": "client_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "channel": {
-          "name": "channel",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "address": {
-          "name": "address",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "alerts": {
-          "name": "alerts",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "daily_summary": {
-          "name": "daily_summary",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "alert_recipients_client_id_clients_id_fk": {
-          "name": "alert_recipients_client_id_clients_id_fk",
-          "tableFrom": "alert_recipients",
-          "tableTo": "clients",
-          "schemaTo": "core",
-          "columnsFrom": [
-            "client_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "alert_recipients_client_id": {
-          "name": "alert_recipients_client_id",
-          "nullsNotDistinct": false,
-          "columns": [
-            "client_id",
-            "id"
-          ]
-        },
-        "alert_recipients_address": {
-          "name": "alert_recipients_address",
-          "nullsNotDistinct": false,
-          "columns": [
-            "client_id",
-            "channel",
-            "address"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "alert_recipients_channel": {
-          "name": "alert_recipients_channel",
-          "value": "\"channel\" in ('email', 'whatsapp')"
-        },
-        "alert_recipients_address_bytes": {
-          "name": "alert_recipients_address_bytes",
-          "value": "octet_length(\"address\") <= 320"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "core.alert_rules": {
-      "name": "alert_rules",
-      "schema": "core",
-      "columns": {
-        "client_id": {
-          "name": "client_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "rule": {
-          "name": "rule",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "enabled": {
-          "name": "enabled",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "threshold": {
-          "name": "threshold",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "alert_rules_client_id_clients_id_fk": {
-          "name": "alert_rules_client_id_clients_id_fk",
-          "tableFrom": "alert_rules",
-          "tableTo": "clients",
-          "schemaTo": "core",
-          "columnsFrom": [
-            "client_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "alert_rules_pk": {
-          "name": "alert_rules_pk",
-          "columns": [
-            "client_id",
-            "rule"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "alert_rules_rule": {
-          "name": "alert_rules_rule",
-          "value": "\"rule\" in ('connection_down', 'spend_spike', 'cost_per_order_rise', 'revenue_drop', 'ads_on_low_stock', 'high_priority_action')"
-        },
-        "alert_rules_threshold": {
-          "name": "alert_rules_threshold",
-          "value": "\"threshold\" > 0"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "core.alerts": {
-      "name": "alerts",
-      "schema": "core",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "client_id": {
-          "name": "client_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "rule": {
-          "name": "rule",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "subject": {
-          "name": "subject",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "title": {
-          "name": "title",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "detail": {
-          "name": "detail",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "path": {
-          "name": "path",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "alerts_client_created": {
-          "name": "alerts_client_created",
-          "columns": [
-            {
-              "expression": "client_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": false,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "alerts_client_id_clients_id_fk": {
-          "name": "alerts_client_id_clients_id_fk",
-          "tableFrom": "alerts",
-          "tableTo": "clients",
-          "schemaTo": "core",
-          "columnsFrom": [
-            "client_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "alerts_rule": {
-          "name": "alerts_rule",
-          "value": "\"rule\" in ('connection_down', 'spend_spike', 'cost_per_order_rise', 'revenue_drop', 'ads_on_low_stock', 'high_priority_action')"
-        },
-        "alerts_subject_bytes": {
-          "name": "alerts_subject_bytes",
-          "value": "octet_length(\"subject\") <= 2048"
-        },
-        "alerts_title_chars": {
-          "name": "alerts_title_chars",
-          "value": "char_length(\"title\") between 1 and 300"
-        },
-        "alerts_detail_chars": {
-          "name": "alerts_detail_chars",
-          "value": "char_length(\"detail\") between 1 and 1000"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "core.team_messages": {
-      "name": "team_messages",
-      "schema": "core",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "client_id": {
-          "name": "client_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "recipient_id": {
-          "name": "recipient_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "ref": {
-          "name": "ref",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "message": {
-          "name": "message",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "state": {
-          "name": "state",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'queued'"
-        },
-        "attempts": {
-          "name": "attempts",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "error": {
-          "name": "error",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "team_messages_open": {
-          "name": "team_messages_open",
-          "columns": [
-            {
-              "expression": "client_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"state\" in ('queued', 'sending')",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "team_messages_recipient_fk": {
-          "name": "team_messages_recipient_fk",
-          "tableFrom": "team_messages",
-          "tableTo": "alert_recipients",
-          "schemaTo": "core",
-          "columnsFrom": [
-            "client_id",
-            "recipient_id"
-          ],
-          "columnsTo": [
-            "client_id",
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "team_messages_once": {
-          "name": "team_messages_once",
-          "nullsNotDistinct": false,
-          "columns": [
-            "recipient_id",
-            "kind",
-            "ref"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "team_messages_kind": {
-          "name": "team_messages_kind",
-          "value": "\"kind\" in ('alert', 'daily_summary', 'test')"
-        },
-        "team_messages_state": {
-          "name": "team_messages_state",
-          "value": "\"state\" in ('queued', 'sending', 'sent', 'failed')"
-        },
-        "team_messages_message_bytes": {
-          "name": "team_messages_message_bytes",
-          "value": "octet_length(\"message\"::text) <= 16384"
         }
       },
       "isRLSEnabled": false

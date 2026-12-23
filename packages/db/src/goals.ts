@@ -14,6 +14,7 @@ import { and, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "./connection.ts";
 import { cleanObject } from "./insights.ts";
+import { leadKpis } from "./lead-insights.ts";
 import { auditLog, goals } from "./schema.ts";
 
 type GoalClient = { readonly clientId: string; readonly timeZone: string };
@@ -26,7 +27,7 @@ const readingSchema = z
     matched_revenue_paise: int,
     spend_paise: int.nullable(),
   })
-  .transform((row): GoalReadings => ({
+  .transform((row) => ({
     store_revenue: row.revenue_paise,
     attributed_revenue: row.matched_revenue_paise,
     spend: row.spend_paise,
@@ -39,10 +40,18 @@ export async function goalReadings(
   query: GoalClient & { readonly from: string; readonly to: string },
 ): Promise<GoalReadings> {
   const kpis = cleanObject(query.clientId, "v_home_kpis");
-  const rows = await db.execute(
-    sql`select * from ${kpis}(${query.from}::date, ${addDays(query.to, 1)}::date, ${query.timeZone})`,
-  );
-  return readingSchema.parse(rows[0]);
+  const [rows, leads] = await Promise.all([
+    db.execute(sql`select * from ${kpis}(${query.from}::date, ${addDays(query.to, 1)}::date, ${query.timeZone})`),
+    leadKpis(db, { ...query, period: { from: query.from, to: query.to } }),
+  ]);
+  return {
+    ...readingSchema.parse(rows[0]),
+    leads: leads.leads,
+    qualified_leads: leads.qualified,
+    customers: leads.customers,
+    cost_per_lead: leads.costPerLeadPaise,
+    cost_per_qualified_lead: leads.costPerQualifiedLeadPaise,
+  };
 }
 
 const spanSchema = z
@@ -53,17 +62,26 @@ export async function sourceSpans(db: Database, query: GoalClient): Promise<Sour
   const orders = cleanObject(query.clientId, "orders");
   const ads = cleanObject(query.clientId, "ad_daily");
   const messages = cleanObject(query.clientId, "messaging_daily");
-  const [orderRows, adRows] = await Promise.all([
+  const leads = cleanObject(query.clientId, "leads");
+  const [orderRows, leadRows, adRows] = await Promise.all([
     db.execute(sql`
       select (min(created_at) at time zone ${query.timeZone})::date::text as first,
         (max(created_at) at time zone ${query.timeZone})::date::text as last
       from ${orders} where channel = 'shopify'`),
     db.execute(sql`
+      select (min(created_at) at time zone ${query.timeZone})::date::text as first,
+        (max(created_at) at time zone ${query.timeZone})::date::text as last
+      from ${leads}`),
+    db.execute(sql`
       select coalesce(a.first, m.first)::text as first, coalesce(a.last, m.last)::text as last
       from (select min(date) as first, max(date) as last from ${ads} where platform in ('meta', 'google')) a,
         (select min(date) as first, max(date) as last from ${messages}) m`),
   ]);
-  return { orders: spanSchema.parse(orderRows[0]), spend: spanSchema.parse(adRows[0]) };
+  return {
+    orders: spanSchema.parse(orderRows[0]),
+    leads: spanSchema.parse(leadRows[0]),
+    spend: spanSchema.parse(adRows[0]),
+  };
 }
 
 export async function goalTargets(

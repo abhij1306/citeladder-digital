@@ -1,6 +1,7 @@
 import { submitAdDraft } from "@citeladder/db";
 import { NextResponse } from "next/server";
 import { problem } from "@/lib/api";
+import { refused } from "@/lib/creator-api";
 import { actorOf, draftRequest } from "@/lib/ad-draft-api";
 
 export async function POST(_request: Request, context: RouteContext<"/api/c/[client]/ad-drafts/[id]/submit">) {
@@ -13,6 +14,8 @@ export async function POST(_request: Request, context: RouteContext<"/api/c/[cli
       return NextResponse.json({ action_id: result.actionId }, { status: 201 });
     case "not_found":
       return problem("conflict");
+    case "no_rights":
+      return refused(result.reason);
     case "empty":
     case "ad_set_full":
     case "unlaunchable":

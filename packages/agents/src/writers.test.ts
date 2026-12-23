@@ -5,11 +5,12 @@ import { fakeWriterRuntime, loadWriterScenarios, runWriterScenario } from "./wri
 const SECRET = "test-only-run-token-secret-0123456789abcdef";
 
 describe("writer scenarios", () => {
-  it("covers ad copy and image prompts and passes on the fake runtime", async () => {
+  it("covers ad copy, image prompts and creator scripts and passes on the fake runtime", async () => {
     const scenarios = await loadWriterScenarios();
     expect(scenarios.map((scenario) => `${scenario.task}/${scenario.name}`)).toEqual([
       "ad_copy/cool_quilts",
       "ad_prompt/balcony_light",
+      "creator_script/winter_quilt",
     ]);
     const outcomes = await Promise.all(
       scenarios.map((scenario) =>
@@ -19,6 +20,7 @@ describe("writer scenarios", () => {
     expect(outcomes.map((outcome) => [outcome.check, outcome.status, outcome.passed, outcome.problems])).toEqual([
       ["writer:ad_copy", "ok", true, []],
       ["writer:ad_prompt", "ok", true, []],
+      ["writer:creator_script", "ok", true, []],
     ]);
     expect(outcomes.every((outcome) => outcome.tokens > 0 && outcome.tokens <= outcome.tokenBudget)).toBe(true);
   });

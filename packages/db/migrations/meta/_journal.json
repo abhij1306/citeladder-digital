@@ -166,8 +166,22 @@
     {
       "idx": 23,
       "version": "7",
-      "when": 1798046848048,
-      "tag": "0023_team_alerts",
+      "when": 1798047010937,
+      "tag": "0023_client_reports",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1798047666195,
+      "tag": "0024_creator_scripts_and_ads",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1798048088316,
+      "tag": "0025_team_alerts",
       "breakpoints": true
     }
   ]
