@@ -63,7 +63,9 @@ One row per merged PR (GitHub number in brackets). Builders add their row inside
 | MP-1 (#57) | 2026-12-05 | Marketplace channel data model (`orders.channel`, product map, listings, fees, report imports, search terms, marketplace ad platforms), channel views (`v_home_kpis_by_channel`, `v_product_margin_by_channel`, `v_channel_mix`, `v_stock_cover`), demo channel data; Shopify numbers and 12 Actions unchanged |
 | MP-4 | 2026-12-05 | T083: `flipkartSeller` adapter (token, seller-fulfilled order lines, listings with price, MRP and stock; no writes) with mock Seller API routes; `importReport` with one zod format per report (Flipkart ads, Blinkit, Zepto, Instamart, Myntra, Nykaa) and sample files, whole-file rejection with reasons, period replace without duplicates; connection kinds `flipkart_seller`, `report_upload` with checks. Deferred: scheduled Flipkart pull job (adapter only) |
 | MP-2 | 2026-12-05 | T081: `amazonSp` adapter (LWA token; orders, items, FBA inventory, listings, settlements and events, catalog; no writes), `ingest_amazon_sp` job (hourly :10 IST) filling orders, lines, fees, listings and new ASINs with no buyer data, mock SP-API routes, connection kind `amazon_sp` (migration 0011) |
+| Conversion funnel | 2026-12-23 | GA4 adapter and daily `pull_ga4`, `landing_page_events_daily`, Landing pages screen with steps, devices and landing pages, for stores and lead generation clients |
 | Video ads and safe retries | 2026-12-23 | Video ads in drafts and launches with a cover image, several visuals per upload, every ad set checked before the first write, no repeated ad creation, waits on Meta limits. Mock Meta only |
+| Bulk launch from an ad sheet | 2026-12-23 | Import up to 100 ads across campaigns and ad sets from one CSV, every row checked and every ad set confirmed with Meta; one approval per batch; readable ad names; covers can be replaced; a launch that gives up lists its live and paused ads. Mock Meta only |
 
 ## Blocked
 

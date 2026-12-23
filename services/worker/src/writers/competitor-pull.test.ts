@@ -103,6 +103,7 @@ describe.skipIf(adminUrl === undefined)("pull_competitor_ads writer", () => {
         kind: "local",
         put: (key, asset) => Promise.resolve(void stored.set(key, asset)),
         get: (key) => Promise.resolve(stored.get(key) ?? null),
+        has: (key) => Promise.resolve(stored.has(key)),
       },
       fetch: (url) => {
         const bytes = String(url).endsWith("a.jpg") ? [0xff, 0xd8, 0xff, 0xe0] : [1, 2, 3];

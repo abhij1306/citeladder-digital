@@ -2,27 +2,34 @@ import {
   AD_COPY_JOB,
   AD_GENERATE_JOB,
   AD_QUEUE,
+  AD_SETS_JOB,
   adCopyPayloadSchema,
   adGeneratePayloadSchema,
+  adSetsPayloadSchema,
   CREATOR_SCRIPT_JOB,
   creatorScriptPayloadSchema,
   type AdCopyResult,
   type AdGenerateResult,
+  type AdSetsResult,
   type CreatorScriptResult,
   type Logger,
 } from "@citeladder/core";
 import { assetStoreFromEnv } from "@citeladder/adapters/asset-store";
+import { memoryLedger } from "@citeladder/adapters/kit";
+import { metaAdsTargetFromEnv } from "@citeladder/adapters/meta-ads";
 import { createAdWriter, type AgentRuntime, type WriterRunRecord } from "@citeladder/agent-runtime";
 import { loadSecret, schema, type Database } from "@citeladder/db";
 import { Worker, type ConnectionOptions } from "bullmq";
 import { boxFromEnv } from "../secret-env.ts";
+import { configured } from "../configured.ts";
+import { runAdSetsCheck } from "./ad-sets.ts";
 import { runCreatorScript } from "./creator-script.ts";
 import { runAdCopy, runAdGenerate, type AdJobDeps } from "./jobs.ts";
 
 export function runAdJob(
   deps: AdJobDeps,
   job: { readonly name: string; readonly data: unknown },
-): Promise<AdCopyResult | AdGenerateResult | CreatorScriptResult> {
+): Promise<AdCopyResult | AdGenerateResult | AdSetsResult | CreatorScriptResult> {
   switch (job.name) {
     case AD_COPY_JOB:
       return runAdCopy(deps, adCopyPayloadSchema.parse(job.data));
@@ -30,6 +37,8 @@ export function runAdJob(
       return runAdGenerate(deps, adGeneratePayloadSchema.parse(job.data));
     case CREATOR_SCRIPT_JOB:
       return runCreatorScript(deps, creatorScriptPayloadSchema.parse(job.data));
+    case AD_SETS_JOB:
+      return runAdSetsCheck(deps, adSetsPayloadSchema.parse(job.data));
     default:
       throw new Error(`unknown ad job ${job.name}`);
   }
@@ -82,6 +91,12 @@ export function adJobDepsFromEnv(
     writer: createAdWriter(input.runtime, { onRun: auditWriterRun(db, input.logger) }),
     store: assetStoreFromEnv(input.env, fetch),
     secret: storedSecretReader(db, input.env),
+    meta: (clientSlug) =>
+      configured(() => {
+        const settings = { fetch, logger: input.logger, now: () => new Date() };
+        const target = metaAdsTargetFromEnv(input.env, { clientSlug, settings });
+        return target === null ? null : { ...target, ledger: memoryLedger() };
+      }),
     fetch,
     logger: input.logger,
     now: () => new Date(),

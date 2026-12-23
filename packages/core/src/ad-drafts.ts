@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { csvText } from "./csv.ts";
 import { clientSlugSchema } from "./domain.ts";
 import { LIMITS } from "./limits.ts";
 
@@ -272,13 +273,6 @@ export function preScoreBasis(score: PreScore): string {
   }
 }
 
-const FORMULA_START = /^[=+\-@\t\r]/;
-
-function csvCell(raw: string): string {
-  const value = FORMULA_START.test(raw) ? `'${raw}` : raw;
-  return /[",\n\r]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value;
-}
-
 export type RsaExport =
   { readonly kind: "ok"; readonly csv: string } | { readonly kind: "short"; readonly reason: string };
 
@@ -314,12 +308,13 @@ export function rsaCsv(input: {
     input.finalUrl,
     "Responsive search ad",
   ];
-  return { kind: "ok", csv: `${[head, row].map((cells) => cells.map(csvCell).join(",")).join("\r\n")}\r\n` };
+  return { kind: "ok", csv: csvText([head, row]) };
 }
 
 export const AD_QUEUE = "ads";
 export const AD_COPY_JOB = "ad_copy";
 export const AD_GENERATE_JOB = "ad_generate";
+export const AD_SETS_JOB = "ad_sets_check";
 
 export const adCopyPayloadSchema = z.object({ clientId: clientSlugSchema, draftId: z.uuid() }).strict();
 export const adGeneratePayloadSchema = z
@@ -346,3 +341,20 @@ export const adGenerateResultSchema = z.discriminatedUnion("kind", [
 ]);
 export type AdCopyResult = z.infer<typeof adCopyResultSchema>;
 export type AdGenerateResult = z.infer<typeof adGenerateResultSchema>;
+
+const adSetAskSchema = z
+  .object({ campaign: metaRefSchema, ad_set: metaRefSchema, ads: z.number().int().positive() })
+  .strict();
+export const adSetsPayloadSchema = z
+  .object({ clientId: clientSlugSchema, ad_sets: z.array(adSetAskSchema).min(1).max(LIMITS.adDraftItems) })
+  .strict();
+export type AdSetsPayload = z.infer<typeof adSetsPayloadSchema>;
+
+export const adSetsResultSchema = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("checked"),
+    ad_sets: z.array(z.object({ ad_set: metaRefSchema, name: z.string().nullable(), problem: z.string().nullable() })),
+  }),
+  z.object({ kind: z.literal("unavailable"), reason: z.string() }),
+]);
+export type AdSetsResult = z.infer<typeof adSetsResultSchema>;

@@ -1,5 +1,5 @@
 {
-  "id": "e54b2888-237c-47dc-861e-9943cc8beb8d",
+  "id": "a5e21c58-e894-4b6d-9269-699910f99f6d",
   "prevId": "4278239f-f257-4ebe-b72b-924d8fcbb8b4",
   "version": "7",
   "dialect": "postgresql",
@@ -726,6 +726,24 @@
           "primaryKey": false,
           "notNull": true
         },
+        "campaign_ref": {
+          "name": "campaign_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ad_set_ref": {
+          "name": "ad_set_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ad_set_name": {
+          "name": "ad_set_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "primary_text": {
           "name": "primary_text",
           "type": "text",
@@ -865,6 +883,18 @@
       },
       "policies": {},
       "checkConstraints": {
+        "ad_draft_items_campaign_ref": {
+          "name": "ad_draft_items_campaign_ref",
+          "value": "\"campaign_ref\" ~ '^meta:\\d{1,30}$'"
+        },
+        "ad_draft_items_ad_set_ref": {
+          "name": "ad_draft_items_ad_set_ref",
+          "value": "\"ad_set_ref\" ~ '^meta:\\d{1,30}$'"
+        },
+        "ad_draft_items_ad_set_name": {
+          "name": "ad_draft_items_ad_set_name",
+          "value": "char_length(\"ad_set_name\") between 1 and 400"
+        },
         "ad_draft_items_ad_status": {
           "name": "ad_draft_items_ad_status",
           "value": "\"ad_status\" in ('paused', 'active')"
@@ -3437,100 +3467,6 @@
       },
       "isRLSEnabled": false
     },
-    "core.creator_ad_assets": {
-      "name": "creator_ad_assets",
-      "schema": "core",
-      "columns": {
-        "client_id": {
-          "name": "client_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "asset_id": {
-          "name": "asset_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "deliverable_id": {
-          "name": "deliverable_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "creator_ad_assets_deliverable": {
-          "name": "creator_ad_assets_deliverable",
-          "columns": [
-            {
-              "expression": "client_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "deliverable_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "creator_ad_assets_asset_fk": {
-          "name": "creator_ad_assets_asset_fk",
-          "tableFrom": "creator_ad_assets",
-          "tableTo": "ad_assets",
-          "schemaTo": "core",
-          "columnsFrom": [
-            "client_id",
-            "asset_id"
-          ],
-          "columnsTo": [
-            "client_id",
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "creator_ad_assets_deliverable_fk": {
-          "name": "creator_ad_assets_deliverable_fk",
-          "tableFrom": "creator_ad_assets",
-          "tableTo": "creator_deliverables",
-          "schemaTo": "core",
-          "columnsFrom": [
-            "client_id",
-            "deliverable_id"
-          ],
-          "columnsTo": [
-            "client_id",
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "creator_ad_assets_pk": {
-          "name": "creator_ad_assets_pk",
-          "columns": [
-            "client_id",
-            "asset_id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "core.creator_bookings": {
       "name": "creator_bookings",
       "schema": "core",
@@ -4077,110 +4013,6 @@
         "creator_deliverables_rights_proof_length": {
           "name": "creator_deliverables_rights_proof_length",
           "value": "char_length(\"rights_proof\") between 1 and 300"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "core.creator_scripts": {
-      "name": "creator_scripts",
-      "schema": "core",
-      "columns": {
-        "client_id": {
-          "name": "client_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "campaign_id": {
-          "name": "campaign_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "request_id": {
-          "name": "request_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "state": {
-          "name": "state",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "script": {
-          "name": "script",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "basis": {
-          "name": "basis",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "error": {
-          "name": "error",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "creator_scripts_campaign_fk": {
-          "name": "creator_scripts_campaign_fk",
-          "tableFrom": "creator_scripts",
-          "tableTo": "creator_campaigns",
-          "schemaTo": "core",
-          "columnsFrom": [
-            "client_id",
-            "campaign_id"
-          ],
-          "columnsTo": [
-            "client_id",
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "creator_scripts_pk": {
-          "name": "creator_scripts_pk",
-          "columns": [
-            "client_id",
-            "campaign_id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "creator_scripts_state": {
-          "name": "creator_scripts_state",
-          "value": "\"state\" in ('writing', 'ready', 'failed')"
-        },
-        "creator_scripts_ready": {
-          "name": "creator_scripts_ready",
-          "value": "\"state\" <> 'ready' or (\"script\" is not null and \"basis\" is not null)"
-        },
-        "creator_scripts_failed": {
-          "name": "creator_scripts_failed",
-          "value": "(\"state\" = 'failed') = (\"error\" is not null)"
-        },
-        "creator_scripts_error_bytes": {
-          "name": "creator_scripts_error_bytes",
-          "value": "octet_length(\"error\") <= 2048"
         }
       },
       "isRLSEnabled": false

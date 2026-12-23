@@ -3,7 +3,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { localAssetStore } from "@citeladder/adapters/asset-store";
 import { createAdWriter, createFakeRuntime, fakeAdWriterScript } from "@citeladder/agent-runtime";
-import { createLogger, type ConnectedGenerator } from "@citeladder/core";
+import { engineHttp, memoryLedger } from "@citeladder/adapters/kit";
+import { NO_WAIT } from "@citeladder/adapters/kit/testing";
+import type { MetaAdsConfig } from "@citeladder/adapters/meta-ads";
+import { AD_SETS_JOB, createLogger, type ConnectedGenerator } from "@citeladder/core";
 import {
   adDraftById,
   createAdDraft,
@@ -46,6 +49,26 @@ const MCP: ConnectedGenerator = {
   monthly_count_cap: 10,
 };
 
+function metaConfig(app: ReturnType<typeof createApp>): MetaAdsConfig {
+  return {
+    http: engineHttp(
+      {
+        engine: "meta_ads",
+        baseUrl: "http://mocks.test/meta/v27.0",
+        headers: { authorization: "Bearer test-token" },
+      },
+      {
+        fetch: (url, init) => Promise.resolve(app.request(url, init)),
+        logger: createLogger("test", () => undefined),
+        retry: NO_WAIT,
+      },
+    ),
+    adAccountId: "100000000001",
+    pageId: null,
+    ledger: memoryLedger(),
+  };
+}
+
 describe.skipIf(adminUrl === undefined)("ad draft jobs", () => {
   let demo: DemoClient;
   let root: string;
@@ -85,6 +108,8 @@ describe.skipIf(adminUrl === undefined)("ad draft jobs", () => {
         { onRun: auditWriterRun(demo.database.db, createLogger("test")) },
       ),
       store: localAssetStore(root),
+      meta: (clientId) =>
+        clientId === demo.clientId ? { kind: "ok", value: metaConfig(app) } : { kind: "not_configured" },
       secret: async (name) => SEALED.get(name) ?? null,
       fetch: async (input, init) => app.fetch(new Request(input, init)),
       logger: createLogger("test"),
@@ -167,5 +192,32 @@ describe.skipIf(adminUrl === undefined)("ad draft jobs", () => {
     });
     expect(await generationUsage(deps.db, { clientId: demo.clientId, at: TEST_NOW })).toEqual(before);
     await setMediaGenerator(deps.db, { kind: "none" });
+  });
+
+  it("asks Meta about each ad set in a sheet without writing anything", async () => {
+    await app.request("/_admin/scenario/default", { method: "POST" });
+    const check = (clientId: string) =>
+      runAdJob(deps, {
+        name: AD_SETS_JOB,
+        data: {
+          clientId,
+          ad_sets: [
+            { campaign: "meta:120000000001", ad_set: "meta:120000000101", ads: 2 },
+            { campaign: "meta:120000000001", ad_set: "meta:120000000101", ads: 50 },
+            { campaign: "meta:120000000002", ad_set: "meta:120000000101", ads: 1 },
+            { campaign: "meta:120000000001", ad_set: "meta:120000999999", ads: 1 },
+          ],
+        },
+      });
+    const result = await check(demo.clientId);
+    const answers = result.kind === "checked" ? result.ad_sets : [];
+    expect(answers[0]).toMatchObject({ name: expect.any(String), problem: null });
+    expect(answers.slice(1).map((answer) => answer.problem)).toEqual([
+      expect.stringContaining("over Meta's limit of 50"),
+      "ad set 120000000101 belongs to campaign 120000000001, expected 120000000002",
+      "ad set 120000999999 does not exist in Meta",
+    ]);
+    expect(await (await app.request("/_admin/log?prefix=/meta")).json()).toMatchObject({ writes: [] });
+    expect(await check("another_client")).toMatchObject({ kind: "unavailable" });
   });
 });

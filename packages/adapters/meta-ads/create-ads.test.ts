@@ -61,11 +61,15 @@ async function setup(input: { readonly pageId?: string | null; readonly fail?: F
   return { cfg, writes, status };
 }
 
-const bytes = (text: string) => new TextEncoder().encode(text);
+const bytes = (text: string) => () => Promise.resolve(new TextEncoder().encode(text));
+
+const nameOf = (key: string) => launchName({ key, label: `Label ${key}` });
 
 function ad(key: string): NewAd {
   return {
     key,
+    label: `Label ${key}`,
+    placedAdId: null,
     campaignId: CAMPAIGN,
     adSetId: AD_SET,
     media: { kind: "image", key: `asset-${key}`, image: bytes(`image for ${key}`) },
@@ -129,10 +133,10 @@ describe("Meta createAds contract (mock Marketing API v27.0)", () => {
       `/meta/v27.0/<id>`,
     ]);
     expect(log[1]?.body).toMatchObject({
-      name: launchName("a1"),
+      name: nameOf("a1"),
       object_story_spec: { page_id: PAGE, link_data: { message: "Primary text a1", name: "Headline a1" } },
     });
-    expect(log[2]?.body).toMatchObject({ name: launchName("a1"), adset_id: AD_SET, status: "PAUSED" });
+    expect(log[2]?.body).toMatchObject({ name: nameOf("a1"), adset_id: AD_SET, status: "PAUSED" });
     expect(log.slice(6).map((write) => write.body)).toEqual([{ status: "ACTIVE" }, { status: "ACTIVE" }]);
     expect(await Promise.all(live.map((placed) => status(placed.adId)))).toEqual(["ACTIVE", "ACTIVE"]);
 
@@ -143,7 +147,7 @@ describe("Meta createAds contract (mock Marketing API v27.0)", () => {
 
   it("stops at the first ad Meta refuses while creating, so no ad goes live", async () => {
     const { cfg, status } = await setup({
-      fail: { path: "/adcreatives", when: (body) => body.includes(launchName("b2")) },
+      fail: { path: "/adcreatives", when: (body) => body.includes(nameOf("b2")) },
     });
     const result = await createAds(cfg, batch(["b1", "b2", "b3"]));
     expect(result).toMatchObject({ kind: "stopped", failedKey: "b2", live: [] });
@@ -272,6 +276,25 @@ describe("Meta createAds contract (mock Marketing API v27.0)", () => {
     const done = await createAds(cfg, batch(["h1", "h2"]));
     expect(done.kind === "launched" ? done.live.map((placed) => placed.key) : done).toEqual(["h1", "h2"]);
     expect((await writes()).filter((write) => write.path.endsWith("/ads"))).toHaveLength(2);
+  });
+
+  it("finds an ad it already made by its id, even when a person renamed it in Ads Manager", async () => {
+    const { cfg, writes } = await setup();
+    const first = await createAds(cfg, batch(["k1"]));
+    const adId = first.kind === "launched" ? (first.live[0]?.adId ?? "") : "";
+    const again = await createAds(
+      cfg,
+      batch(["renamed"], (same) => ({ ...same, placedAdId: adId })),
+    );
+    expect(again).toMatchObject({ kind: "launched", live: [{ key: "renamed", adId }] });
+    expect((await writes()).filter((write) => write.path.endsWith("/ads"))).toHaveLength(1);
+  });
+
+  it("names ads readably and keeps the name within Meta's length", () => {
+    expect(launchName({ key: "k1", label: "quilt-summer" })).toBe("quilt-summer | cl-k1");
+    const long = launchName({ key: "k1", label: "q".repeat(500) });
+    expect(long).toHaveLength(LIMITS.metaAdNameChars);
+    expect(long.endsWith(" | cl-k1")).toBe(true);
   });
 
   it("checks every ad set before the first write, including Meta's limit of ads per ad set", async () => {

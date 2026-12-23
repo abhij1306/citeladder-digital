@@ -1,7 +1,7 @@
 import type { DeliverableChange, UsageRights } from "@citeladder/core";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { addAdItem, createAdDraft, insertAdAssets, type Actor } from "./ad-drafts.ts";
+import { addAdItems, createAdDraft, insertAdAssets, type Actor } from "./ad-drafts.ts";
 import { launchBatch, submitAdDraft } from "./ad-launch.ts";
 import { createClient } from "./clients.ts";
 import { creatorVisuals, deliverableForAds, launchedAds } from "./creator-ads.ts";
@@ -112,20 +112,26 @@ describe.skipIf(adminUrl === undefined)("creator content in ads", () => {
       { origin: "upload", id: ASSET, kind: "image", storageRef, fileName: null, coverRef: null },
     ] as const;
     expect(await insertAdAssets(database.db, { ...scope, actor, assets, deliverableId })).toBe("saved");
-    await addAdItem(database.db, {
+    await addAdItems(database.db, {
       ...scope,
       actor,
-      item: {
-        id: ITEM,
-        assetId: ASSET,
-        primaryText: "Soft cotton",
-        headline: "Sleep cooler",
-        description: "Free delivery",
-        url: "https://shop.example/p",
-        utm: "utm_content=ad",
-        score: { kind: "not_enough_history", ads: 3 },
-        critique: null,
-      },
+      replace: false,
+      items: [
+        {
+          id: ITEM,
+          assetId: ASSET,
+          campaignRef: "meta:120000001001",
+          adSetRef: "meta:120000002001",
+          adSetName: null,
+          primaryText: "Soft cotton",
+          headline: "Sleep cooler",
+          description: "Free delivery",
+          url: "https://shop.example/p",
+          utm: "utm_content=ad",
+          score: { kind: "not_enough_history", ads: 3 },
+          critique: null,
+        },
+      ],
     });
     expect((await creatorVisuals(database.db, scope)).get(ASSET)).toEqual({
       creator: "Meera",

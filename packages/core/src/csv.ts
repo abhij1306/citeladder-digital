@@ -45,3 +45,21 @@ export function parseCsv(text: string): CsvParse {
       .filter((record) => record.cells.some((value) => value.trim() !== "")),
   };
 }
+
+const FORMULA_START = /^[=+\-@\t\r]/;
+
+export function inertText(value: string): string {
+  return FORMULA_START.test(value) ? `'${value}` : value;
+}
+
+export function plainText(value: string): string {
+  return value.startsWith("'") && FORMULA_START.test(value.slice(1)) ? value.slice(1) : value;
+}
+
+export function csvCell(value: string): string {
+  return /[",\n\r]/.test(value) ? `${QUOTE}${value.replaceAll(QUOTE, QUOTE + QUOTE)}${QUOTE}` : value;
+}
+
+export function csvText(records: readonly (readonly string[])[]): string {
+  return `${records.map((cells) => cells.map((value) => csvCell(inertText(value))).join(",")).join("\r\n")}\r\n`;
+}

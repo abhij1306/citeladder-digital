@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { COPY_FIELD_NAMES, COPY_FIELDS, type CopyVariants } from "@citeladder/core";
 import {
   adDraftById,
@@ -8,6 +9,7 @@ import {
   type AdAssetRow,
   type AdDraftDetail,
   type CreatorVisual,
+  type DraftCampaign,
 } from "@citeladder/db";
 import {
   Badge,
@@ -38,10 +40,20 @@ import {
   type GeneratorView,
   rsaExport,
 } from "@/lib/ad-drafts";
+import { visualLabel } from "@/lib/ad-sheet";
 import { requireClient } from "@/lib/clients";
 import { rightsText } from "@/lib/creators";
 import { database } from "@/lib/db";
-import { AddAd, AssetDecision, Generate, SendForApproval, WriteCopy, type VisualOption } from "./draft-actions";
+import {
+  AddAd,
+  AssetDecision,
+  Generate,
+  RemoveAd,
+  SendForApproval,
+  WriteCopy,
+  type VisualOption,
+} from "./draft-actions";
+import { ImportAds } from "./import-ads";
 import { UploadCover, UploadVisual } from "./upload-visual";
 
 export const metadata: Metadata = { title: "Ad draft" };
@@ -110,18 +122,16 @@ function CopyBody({ draft }: Readonly<{ draft: AdDraftDetail }>) {
   }
 }
 
-function visualLabel(assets: readonly AdAssetRow[], id: string): string {
-  return `Visual ${assets.findIndex((asset) => asset.id === id) + 1}`;
-}
-
 type TileProps = {
   readonly asset: AdAssetRow;
   readonly scope: Scope;
   readonly label: string;
   readonly from: CreatorVisual | undefined;
+  readonly editable: boolean;
+  readonly sent: boolean;
 };
 
-function AssetTile({ asset, scope, label, from }: Readonly<TileProps>) {
+function AssetTile({ asset, scope, label, from, editable, sent }: Readonly<TileProps>) {
   const src = `/api/c/${scope.clientId}/ad-drafts/${scope.draftId}/assets/${asset.id}`;
   const pending = asset.origin === "generated" && !asset.accepted && !asset.discarded;
   return (
@@ -158,12 +168,14 @@ function AssetTile({ asset, scope, label, from }: Readonly<TileProps>) {
           {asset.fileName}
         </Text>
       )}
-      {asset.kind === "video" && !asset.hasCover && !asset.discarded ? (
+      {asset.kind === "video" && editable && !asset.discarded && !(sent && asset.hasCover) ? (
         <div className="flex flex-col gap-2">
-          <Text variant="caption" tone="secondary">
-            Needs a cover image before it can launch
-          </Text>
-          <UploadCover scope={scope} assetId={asset.id} label={label} />
+          {asset.hasCover ? null : (
+            <Text variant="caption" tone="secondary">
+              Needs a cover image before it can launch
+            </Text>
+          )}
+          <UploadCover scope={scope} assetId={asset.id} label={label} replace={asset.hasCover} />
         </div>
       ) : null}
       {pending ? <AssetDecision scope={scope} assetId={asset.id} /> : null}
@@ -213,6 +225,8 @@ function VisualsCard({
                 scope={scope}
                 label={visualLabel(draft.assets, asset.id)}
                 from={creatorContent.get(asset.id)}
+                editable={draft.status === "draft"}
+                sent={draft.launchActionId !== null}
               />
             ))}
           </ul>
@@ -222,11 +236,17 @@ function VisualsCard({
   );
 }
 
-function AdsCard({ draft, scope, defaultUrl }: Readonly<{ draft: AdDraftDetail; scope: Scope; defaultUrl: string }>) {
+function AdsCard({
+  draft,
+  scope,
+  campaigns,
+  defaultUrl,
+}: Readonly<{ draft: AdDraftDetail; scope: Scope; campaigns: readonly DraftCampaign[]; defaultUrl: string }>) {
   const visuals: VisualOption[] = draft.assets
     .filter((asset) => asset.accepted && !asset.discarded)
     .map((asset) => ({ id: asset.id, label: visualLabel(draft.assets, asset.id) }));
-  const items = itemViews(draft);
+  const items = itemViews(draft, campaigns);
+  const removable = draft.status === "draft" && draft.launchActionId === null;
   const ready = draft.copy !== null && visuals.length > 0 && draft.status === "draft";
   return (
     <Card aria-labelledby="draft-ads">
@@ -234,13 +254,14 @@ function AdsCard({ draft, scope, defaultUrl }: Readonly<{ draft: AdDraftDetail; 
         titleId="draft-ads"
         title={`Ads (${items.length})`}
         meta="Pre-score is a guide; weak ads are flagged, never blocked"
-        actions={
-          draft.status === "draft" && items.length > 0 ? (
-            <SendForApproval scope={scope} count={items.length} />
-          ) : undefined
-        }
       />
-      <CardBody className="flex flex-col gap-2">
+      <CardBody className="flex flex-col gap-3">
+        {draft.status === "draft" ? (
+          <div className="flex flex-wrap items-start gap-2">
+            <ImportAds scope={scope} importId={randomUUID()} held={items.length} canReplace={removable} />
+            {items.length > 0 ? <SendForApproval scope={scope} count={items.length} /> : null}
+          </div>
+        ) : null}
         {draft.launchActionId === null ? null : (
           <a
             href={`/c/${scope.clientId}/actions/${draft.launchActionId}`}
@@ -254,17 +275,18 @@ function AdsCard({ draft, scope, defaultUrl }: Readonly<{ draft: AdDraftDetail; 
         ) : (
           <Text tone="secondary">
             {draft.status === "draft"
-              ? "Write copy and add an accepted visual to assemble ads."
+              ? "Upload visuals, then import an ad sheet, or write copy with AI and assemble them here."
               : `${DRAFT_STATUS_WORDS[draft.status]}: ads can no longer be added to this draft.`}
           </Text>
         )}
       </CardBody>
       {items.length === 0 ? null : (
         <CardFlush>
-          <Table minWidth={760} label="Ads in this draft">
+          <Table minWidth={960} label="Ads in this draft">
             <TableHeader>
               <tr>
                 <TableHead identity>Headline</TableHead>
+                <TableHead>Ad set</TableHead>
                 <TableHead>Visual</TableHead>
                 <TableHead numeric>Pre-score</TableHead>
                 <TableHead>Critique</TableHead>
@@ -279,6 +301,14 @@ function AdsCard({ draft, scope, defaultUrl }: Readonly<{ draft: AdDraftDetail; 
                       {item.headline}
                     </span>
                   </TableCell>
+                  <TableCell title={`${item.campaign} · ${item.adSet}`}>
+                    <span className="flex max-w-60 min-w-0 flex-col">
+                      <span className="truncate">{item.adSet}</span>
+                      <Text variant="caption" tone="secondary" className="truncate">
+                        {item.campaign}
+                      </Text>
+                    </span>
+                  </TableCell>
                   <TableCell>{visualLabel(draft.assets, item.assetId)}</TableCell>
                   <TableCell numeric title={item.basis}>
                     <span className="flex flex-col items-end">
@@ -290,7 +320,10 @@ function AdsCard({ draft, scope, defaultUrl }: Readonly<{ draft: AdDraftDetail; 
                   </TableCell>
                   <TableCell className="min-w-60">{item.critique ?? "No notes"}</TableCell>
                   <TableCell title={item.metaAdId === null ? undefined : `Meta ad ${item.metaAdId}`}>
-                    <Badge tone={ITEM_STATE[item.state].tone}>{ITEM_STATE[item.state].word}</Badge>
+                    <span className="flex items-center gap-2">
+                      <Badge tone={ITEM_STATE[item.state].tone}>{ITEM_STATE[item.state].word}</Badge>
+                      {removable ? <RemoveAd scope={scope} itemId={item.id} headline={item.headline} /> : null}
+                    </span>
                   </TableCell>
                 </TableRow>
               ))}
@@ -377,7 +410,7 @@ export default async function AdDraftPage({ params }: Readonly<PageProps<"/c/[cl
         generator={generatorView(config, usage)}
         creatorContent={creatorContent}
       />
-      <AdsCard draft={draft} scope={scope} defaultUrl={product?.url ?? ""} />
+      <AdsCard draft={draft} scope={scope} campaigns={choices.campaigns} defaultUrl={product?.url ?? ""} />
     </PageFrame>
   );
 }

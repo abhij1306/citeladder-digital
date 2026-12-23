@@ -31,7 +31,7 @@ const SOURCE_LABEL: Readonly<Record<FreshnessKind, string>> = {
   shopify: "Shopify orders",
   google_ads: "Google Ads daily stats",
   meta_ads: "Meta Ads daily stats",
-  ga4: "GA4 AI referral sessions",
+  ga4: "GA4 sessions",
   whatsapp: "WhatsApp campaign stats",
 };
 
@@ -45,7 +45,7 @@ function newestDayQuery(target: ConnectionTarget, kind: FreshnessKind): SQL {
     case "meta_ads":
       return sql`select max(date)::text as newest from ${table("ad_daily")} where platform = 'meta'`;
     case "ga4":
-      return sql`select max(date)::text as newest from ${table("ai_referrals_daily")}`;
+      return sql`select max(date)::text as newest from ${table("landing_page_events_daily")}`;
     case "whatsapp":
       return sql`select max(date)::text as newest from ${table("messaging_daily")} where channel = 'whatsapp'`;
     default: {

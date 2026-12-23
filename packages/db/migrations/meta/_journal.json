@@ -159,8 +159,15 @@
     {
       "idx": 22,
       "version": "7",
-      "when": 1798046827887,
-      "tag": "0022_creator_scripts_and_ads",
+      "when": 1798046210690,
+      "tag": "0022_ad_item_ad_sets",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1798047168333,
+      "tag": "0023_creator_scripts_and_ads",
       "breakpoints": true
     }
   ]

@@ -25,7 +25,7 @@ Every adapter: typed request/response (zod), retries with backoff on 429/5xx, id
 | `metaAds` | Ad account per client | Via ingestion; creative stats → `creative_daily` | `applyBudget(campaign, daily_budget_paise)`, `pauseAd`, `retireCreative`, `syncCustomAudience(segment)`, `createAds(ad set, ads)` | Ads Manager URL | Mock server |
 | `googleAds` | Ad account per client | Via ingestion; impression share, search terms | none (manual) | Google Ads URL | Test server (MCP tools; REST for the gateway test) |
 | `shopify` | Store per client | Via ingestion (direct pulls or Airbyte); webhooks → n8n | none | Admin order/product URL | Mock server (GraphQL); demo seed; n8n flow run |
-| `ga4` | Property per client | AI referral sessions → `ai_referrals_daily` | none | — | Test server (MCP tools; REST for the gateway test) |
+| `ga4` | Property per client | Visits by landing page, device and event → `landing_page_events_daily` | none | — | Test server (REST; MCP tools) |
 | `citeladder` | Project per client | Topic visibility → `visibility_weekly`; objections for `customer_voice_copy` | none | CiteLadder project URL | Mock server |
 | `competitorAds` (`competitor-ads`) | Per client competitor list | Manual capture, Meta Ad Library `ads_archive`, SearchApi `meta_ad_library` → `competitor_ads` | none | Ad Library URL | Mock server |
 | `mediaGenerator` (`media-generator`) | Install-level | — | `generate` (`api`: `POST <endpoint>/v1/images/generations`; `mcp`: one tool call), person-started only | — | Mock server |

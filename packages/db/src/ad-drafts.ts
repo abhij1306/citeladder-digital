@@ -18,7 +18,7 @@ import {
   type PastAd,
   type PreScore,
 } from "@citeladder/core";
-import { and, asc, count, desc, eq, gte, isNull, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "./connection.ts";
 import { creatorAdAssets } from "./creator-schema.ts";
@@ -52,6 +52,9 @@ export type AdAssetRow = {
 export type AdItemRow = {
   readonly id: string;
   readonly assetId: string;
+  readonly campaignRef: string;
+  readonly adSetRef: string;
+  readonly adSetName: string | null;
   readonly primaryText: string;
   readonly headline: string;
   readonly description: string;
@@ -187,6 +190,9 @@ export async function adDraftById(db: Database, scope: DraftScope): Promise<AdDr
     items: items.map((item) => ({
       id: item.id,
       assetId: item.assetId,
+      campaignRef: item.campaignRef,
+      adSetRef: item.adSetRef,
+      adSetName: item.adSetName,
       primaryText: item.primaryText,
       headline: item.headline,
       description: item.description,
@@ -397,7 +403,7 @@ export function setAdAssetCover(
 ): Promise<"saved" | "not_found"> {
   return db.transaction(async (tx) => {
     const [draft] = await tx
-      .select({ id: adDrafts.id })
+      .select({ launchActionId: adDrafts.launchActionId })
       .from(adDrafts)
       .where(and(ownDraft(input), eq(adDrafts.status, "draft")))
       .for("update");
@@ -411,6 +417,7 @@ export function setAdAssetCover(
           eq(adAssets.draftId, input.draftId),
           eq(adAssets.id, input.assetId),
           eq(adAssets.kind, "video"),
+          draft.launchActionId === null ? undefined : isNull(adAssets.coverRef),
         ),
       )
       .returning({ id: adAssets.id });
@@ -428,6 +435,9 @@ export function setAdAssetCover(
 export type NewAdItem = {
   readonly id: string;
   readonly assetId: string;
+  readonly campaignRef: string;
+  readonly adSetRef: string;
+  readonly adSetName: string | null;
   readonly primaryText: string;
   readonly headline: string;
   readonly description: string;
@@ -437,57 +447,141 @@ export type NewAdItem = {
   readonly critique: string | null;
 };
 
-export function addAdItem(
+export type AddItemsOutcome = "added" | "not_found" | "asset_not_ready" | "full" | "ad_set_full" | "sent_before";
+
+type Tx = Parameters<Parameters<Database["transaction"]>[0]>[0];
+
+const ownItems = (scope: DraftScope) =>
+  and(eq(adDraftItems.clientId, scope.clientId), eq(adDraftItems.draftId, scope.draftId));
+
+async function lockOpenDraft(tx: Tx, scope: DraftScope) {
+  const [draft] = await tx
+    .select({ status: adDrafts.status, launchActionId: adDrafts.launchActionId })
+    .from(adDrafts)
+    .where(ownDraft(scope))
+    .for("update");
+  if (draft === undefined) return "not_found";
+  if (draft.status !== "draft") return "sent_before";
+  return draft;
+}
+
+async function assetsReady(tx: Tx, input: DraftScope & { readonly assetIds: readonly string[] }): Promise<boolean> {
+  const unique = [...new Set(input.assetIds)];
+  const rows = await tx
+    .select({ id: adAssets.id })
+    .from(adAssets)
+    .where(
+      and(
+        eq(adAssets.clientId, input.clientId),
+        eq(adAssets.draftId, input.draftId),
+        inArray(adAssets.id, unique),
+        isNull(adAssets.discardedAt),
+        sql`${adAssets.acceptedAt} is not null`,
+      ),
+    );
+  return rows.length === unique.length;
+}
+
+async function roomFor(
+  tx: Tx,
+  scope: DraftScope,
+  items: readonly NewAdItem[],
+): Promise<"room" | "full" | "ad_set_full"> {
+  const held = await tx.select({ adSetRef: adDraftItems.adSetRef }).from(adDraftItems).where(ownItems(scope));
+  if (held.length + items.length > LIMITS.adDraftItems) return "full";
+  const perAdSet = new Map<string, number>();
+  for (const { adSetRef } of [...held, ...items]) perAdSet.set(adSetRef, (perAdSet.get(adSetRef) ?? 0) + 1);
+  return Math.max(...perAdSet.values()) > LIMITS.metaAdsPerAdSet ? "ad_set_full" : "room";
+}
+
+class Refused extends Error {
+  readonly outcome: Exclude<AddItemsOutcome, "added">;
+
+  constructor(outcome: Exclude<AddItemsOutcome, "added">) {
+    super(`ads not added: ${outcome}`);
+    this.outcome = outcome;
+  }
+}
+
+export type AddItems = DraftScope & {
+  readonly actor: Actor;
+  readonly items: readonly NewAdItem[];
+  readonly replace: boolean;
+};
+
+async function insertItems(tx: Tx, input: AddItems): Promise<void> {
+  const draft = await lockOpenDraft(tx, input);
+  if (typeof draft === "string") throw new Refused(draft);
+  if (!(await assetsReady(tx, { ...input, assetIds: input.items.map((item) => item.assetId) }))) {
+    throw new Refused("asset_not_ready");
+  }
+  if (input.replace) {
+    if (draft.launchActionId !== null) throw new Refused("sent_before");
+    await tx.delete(adDraftItems).where(ownItems(input));
+  }
+  const room = await roomFor(tx, input, input.items);
+  if (room !== "room") throw new Refused(room);
+  await tx.insert(adDraftItems).values(
+    input.items.map(({ score, ...item }, index) => ({
+      ...item,
+      clientId: input.clientId,
+      draftId: input.draftId,
+      score: score.kind === "scored" ? score.score : null,
+      scoreBasis: score,
+      createdAt: sql`now() + ${index} * interval '1 microsecond'`,
+    })),
+  );
+  await tx
+    .update(adDrafts)
+    .set({ updatedAt: sql`now()` })
+    .where(ownDraft(input));
+  await tx.insert(auditLog).values({
+    actor: input.actor.email,
+    verb: "ad_draft.add_ads",
+    target: `ad_draft:${input.clientId}:${input.draftId}`,
+    payload: {
+      item_ids: input.items.map((item) => item.id),
+      ad_sets: [...new Set(input.items.map((item) => item.adSetRef))],
+      replaced: input.replace,
+    },
+  });
+}
+
+export async function addAdItems(db: Database, input: AddItems): Promise<AddItemsOutcome> {
+  if (input.items.length === 0) return "added";
+  try {
+    await db.transaction((tx) => insertItems(tx, input));
+    return "added";
+  } catch (error) {
+    if (error instanceof Refused) return error.outcome;
+    throw error;
+  }
+}
+
+export function removeAdItem(
   db: Database,
-  input: DraftScope & { readonly actor: Actor; readonly item: NewAdItem },
-): Promise<"added" | "not_found" | "asset_not_ready" | "full"> {
+  input: DraftScope & { readonly itemId: string; readonly actor: Actor },
+): Promise<"removed" | "not_found" | "sent_before"> {
   return db.transaction(async (tx) => {
-    const [draft] = await tx
-      .select({ id: adDrafts.id })
-      .from(adDrafts)
-      .where(and(ownDraft(input), eq(adDrafts.status, "draft")))
-      .for("update");
-    if (draft === undefined) return "not_found";
-    const [asset] = await tx
-      .select({ id: adAssets.id })
-      .from(adAssets)
-      .where(
-        and(
-          eq(adAssets.clientId, input.clientId),
-          eq(adAssets.draftId, input.draftId),
-          eq(adAssets.id, input.item.assetId),
-          isNull(adAssets.discardedAt),
-          sql`${adAssets.acceptedAt} is not null`,
-        ),
-      );
-    if (asset === undefined) return "asset_not_ready";
-    const [items] = await tx
-      .select({ n: count() })
-      .from(adDraftItems)
-      .where(and(eq(adDraftItems.clientId, input.clientId), eq(adDraftItems.draftId, input.draftId)));
-    if ((items?.n ?? LIMITS.adDraftItems) >= LIMITS.adDraftItems) return "full";
-    const { score, ...item } = input.item;
-    const [row] = await tx
-      .insert(adDraftItems)
-      .values({
-        ...item,
-        clientId: input.clientId,
-        draftId: input.draftId,
-        score: score.kind === "scored" ? score.score : null,
-        scoreBasis: score,
-      })
+    const draft = await lockOpenDraft(tx, input);
+    if (typeof draft === "string") return draft;
+    if (draft.launchActionId !== null) return "sent_before";
+    const rows = await tx
+      .delete(adDraftItems)
+      .where(and(ownItems(input), eq(adDraftItems.id, input.itemId)))
       .returning({ id: adDraftItems.id });
+    if (rows.length === 0) return "not_found";
     await tx
       .update(adDrafts)
       .set({ updatedAt: sql`now()` })
       .where(ownDraft(input));
     await tx.insert(auditLog).values({
       actor: input.actor.email,
-      verb: "ad_draft.add_ad",
+      verb: "ad_draft.remove_ad",
       target: `ad_draft:${input.clientId}:${input.draftId}`,
-      payload: { item_id: row?.id, asset_id: input.item.assetId },
+      payload: { item_id: input.itemId },
     });
-    return "added";
+    return "removed";
   });
 }
 

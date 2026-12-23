@@ -244,6 +244,24 @@ function productRows(proposal: Extract<Proposal, { type: "fix_listing" | "fix_pr
     : [product, { label: "Channel", value: shown(SALES_CHANNEL_NAMES[proposal.channel]) }];
 }
 
+function adsWord(count: number): string {
+  return `${formatCount(count)} ${count === 1 ? "ad" : "ads"}`;
+}
+
+function launchRows(
+  proposal: Extract<Proposal, { type: "launch_ads" }>,
+  campaigns: ReadonlyMap<string, CampaignInfo>,
+): Row[] {
+  const total = proposal.ad_sets.reduce((sum, adSet) => sum + adSet.items.length, 0);
+  return [
+    { label: "Ads", value: shown(`${adsWord(total)}, created paused, then activated`) },
+    ...proposal.ad_sets.map((adSet) => ({
+      label: campaignLabel(adSet.campaign, campaigns),
+      value: shown(`${adSet.name ?? adSet.ad_set.replace(/^meta:/, "Ad set ")} · ${adsWord(adSet.items.length)}`),
+    })),
+  ];
+}
+
 function changeRows(proposal: Proposal, campaigns: ReadonlyMap<string, CampaignInfo>): Row[] {
   switch (proposal.type) {
     case "budget_shift":
@@ -291,15 +309,7 @@ function changeRows(proposal: Proposal, campaigns: ReadonlyMap<string, CampaignI
     case "content_brief":
       return [{ label: "Topic", value: shown(proposal.topic) }];
     case "launch_ads":
-      return [
-        { label: campaignLabel(proposal.campaign, campaigns), value: shown(`Ad set ${proposal.ad_set}`) },
-        {
-          label: "Ads",
-          value: shown(
-            `${formatCount(proposal.items.length)} ${proposal.items.length === 1 ? "ad" : "ads"}, created paused, then activated`,
-          ),
-        },
-      ];
+      return launchRows(proposal, campaigns);
     case "creative_brief":
     case "investigate":
     case "test_plan":
