@@ -2,6 +2,7 @@ CREATE TABLE "c_template"."creative_ads" (
 	"platform" text NOT NULL,
 	"ad_id" text NOT NULL,
 	"creative_id" text NOT NULL,
+	"changed_on" date,
 	CONSTRAINT "creative_ads_pk" PRIMARY KEY("platform","ad_id"),
 	CONSTRAINT "creative_ads_ad_id_bytes" CHECK (octet_length("ad_id") <= 128)
 );
