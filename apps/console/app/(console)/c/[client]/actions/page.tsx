@@ -135,7 +135,8 @@ export default async function ActionsPage({ params, searchParams }: Readonly<Pag
               </Button>
             }
           >
-            The checks raise Actions after the first data sync. Connect Shopify and an ad account for this client to
+            The checks raise Actions after the first data sync. Connect{" "}
+            {client.businessModel === "lead_gen" ? "an ad account" : "Shopify and an ad account"} for this client to
             start.
           </EmptyState>
         </Card>

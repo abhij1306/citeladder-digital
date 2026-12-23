@@ -11,7 +11,7 @@ import {
 } from "@citeladder/core";
 import { campaignEditorUrl } from "@citeladder/adapters/listmonk";
 import { postEditorUrl } from "@citeladder/adapters/postiz";
-import type { CalendarEntry, CampaignBoard, CampaignSummary } from "@citeladder/db";
+import type { CalendarEntry, CampaignBoard, CampaignSummary, LeadOutcomes } from "@citeladder/db";
 import type { ChannelTab } from "./campaign-tabs";
 import { rangeLabel, utcDay } from "./date-labels";
 
@@ -79,8 +79,7 @@ export type CampaignView = {
   readonly audience: Display;
   readonly spend: Display;
   readonly clicks: Display;
-  readonly orders: Display;
-  readonly revenue: Display;
+  readonly results: readonly Display[];
   readonly menu: RowMenu;
 };
 
@@ -136,7 +135,44 @@ function spendDisplay(campaign: CampaignSummary): Display {
   });
 }
 
-export function campaignViews(campaigns: readonly CampaignSummary[], links: EngineLinks): CampaignView[] {
+type Results = {
+  readonly heads: readonly string[];
+  readonly of: (campaign: CampaignSummary) => readonly Display[];
+};
+
+const ORDER_RESULTS: Results = {
+  heads: ["Orders", "Revenue"],
+  of: (campaign) => [
+    display(campaign.orders, { format: formatCount, whenNull: "not_measured" }),
+    display(campaign.revenuePaise, { format: formatInrCell, whenNull: "not_measured" }),
+  ],
+};
+
+export function leadResults(outcomes: LeadOutcomes): Results {
+  const known = new Map(outcomes.rows.map((row) => [`${row.platform}:${row.campaignId}`, row]));
+  return {
+    heads: ["Leads", "Customers", "Revenue"],
+    of: (campaign) => {
+      if (!outcomes.hasLeads) return Array.from({ length: 3 }, () => ({ kind: "absent", reason: "not_measured" }));
+      const found = known.get(`${campaign.platform}:${campaign.campaignId}`);
+      const customers = found?.customers ?? 0;
+      return [
+        { kind: "shown", text: formatCount(found?.leads ?? 0) },
+        { kind: "shown", text: formatCount(customers) },
+        display(found?.revenuePaise ?? null, {
+          format: formatInrCell,
+          whenNull: customers === 0 ? "not_applicable" : "not_set",
+        }),
+      ];
+    },
+  };
+}
+
+export function campaignViews(
+  campaigns: readonly CampaignSummary[],
+  links: EngineLinks,
+  results: Results = ORDER_RESULTS,
+): CampaignView[] {
   return campaigns.map((campaign) => {
     const look = PLATFORM_LOOK[campaign.platform];
     const ref = `${campaign.platform}:${campaign.campaignId}`;
@@ -150,8 +186,7 @@ export function campaignViews(campaigns: readonly CampaignSummary[], links: Engi
       audience: display(campaign.audience, { format: (value) => value, whenNull: "not_set" }),
       spend: spendDisplay(campaign),
       clicks: display(campaign.clicks, { format: formatCount, whenNull: "not_measured" }),
-      orders: display(campaign.orders, { format: formatCount, whenNull: "not_measured" }),
-      revenue: display(campaign.revenuePaise, { format: formatInrCell, whenNull: "not_measured" }),
+      results: results.of(campaign),
       menu: rowMenu(campaign, links),
     };
   });
@@ -202,13 +237,24 @@ export function weekWindow(
 }
 
 export type BoardView = {
+  readonly resultHeads: readonly string[];
   readonly campaigns: readonly CampaignView[];
   readonly days: readonly CalendarDayView[];
 };
 
 export function boardView(
   board: CampaignBoard,
-  scope: { readonly week: PeriodRange; readonly timeZone: string; readonly links: EngineLinks },
+  scope: {
+    readonly week: PeriodRange;
+    readonly timeZone: string;
+    readonly links: EngineLinks;
+    readonly results?: Results;
+  },
 ): BoardView {
-  return { campaigns: campaignViews(board.campaigns, scope.links), days: calendarDays(board.calendar, scope) };
+  const results = scope.results ?? ORDER_RESULTS;
+  return {
+    resultHeads: results.heads,
+    campaigns: campaignViews(board.campaigns, scope.links, results),
+    days: calendarDays(board.calendar, scope),
+  };
 }

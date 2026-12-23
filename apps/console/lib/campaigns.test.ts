@@ -1,6 +1,6 @@
 import type { CalendarEntry, CampaignSummary } from "@citeladder/db";
 import { describe, expect, it } from "vitest";
-import { calendarDays, campaignViews, statusLook, weekWindow, type EngineLinks } from "./campaigns";
+import { calendarDays, campaignViews, leadResults, statusLook, weekWindow, type EngineLinks } from "./campaigns";
 import { rangeLabel } from "./date-labels";
 
 const TZ = "Asia/Kolkata";
@@ -53,8 +53,10 @@ describe("campaign rows", () => {
       audience: { kind: "absent", reason: "not_set" },
       spend: { kind: "shown", text: "₹38,000" },
       clicks: { kind: "shown", text: "3,400" },
-      orders: { kind: "shown", text: "41" },
-      revenue: { kind: "shown", text: "₹1.1L" },
+      results: [
+        { kind: "shown", text: "41" },
+        { kind: "shown", text: "₹1.1L" },
+      ],
       menu: { kind: "none" },
     });
     expect(email).toMatchObject({
@@ -62,9 +64,34 @@ describe("campaign rows", () => {
       status: { tone: "info", word: "Scheduled" },
       audience: { kind: "shown", text: "Baby product buyers" },
       spend: { kind: "absent", reason: "not_applicable" },
-      orders: { kind: "absent", reason: "not_measured" },
+      results: [
+        { kind: "absent", reason: "not_measured" },
+        { kind: "absent", reason: "not_measured" },
+      ],
       menu: { kind: "email", connected: false, verbs: ["test"], editor: null },
     });
+  });
+
+  it("shows leads, customers and their value for a lead client, and no zeros before any lead arrives", () => {
+    const campaigns = [campaign({ platform: "meta", campaignId: "m1" }), campaign({ campaignId: "m1" })];
+    const rows = [{ platform: "meta" as const, campaignId: "m1", leads: 9, customers: 2, revenuePaise: null }];
+    const results = (hasLeads: boolean) =>
+      campaignViews(campaigns, NO_ENGINES, leadResults({ hasLeads, rows })).map((row) => row.results);
+    expect(results(true)).toEqual([
+      [
+        { kind: "shown", text: "9" },
+        { kind: "shown", text: "2" },
+        { kind: "absent", reason: "not_set" },
+      ],
+      [
+        { kind: "shown", text: "0" },
+        { kind: "shown", text: "0" },
+        { kind: "absent", reason: "not_applicable" },
+      ],
+    ]);
+    expect(results(false).flat()).toEqual(
+      Array.from({ length: 6 }, () => ({ kind: "absent", reason: "not_measured" })),
+    );
   });
 
   it("offers Listmonk writes and deep links only for engines that are connected", () => {

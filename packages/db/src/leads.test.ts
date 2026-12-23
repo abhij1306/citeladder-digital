@@ -4,7 +4,16 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { cleanTablesFor } from "./clean.ts";
 import { createClient } from "./clients.ts";
 import { importLeads } from "./lead-imports.ts";
-import { leadBoard, leadCampaigns, leadChannels, leadImportHistory, leadKpis } from "./lead-insights.ts";
+import {
+  leadBoard,
+  leadCampaigns,
+  leadChannels,
+  leadHome,
+  leadImportHistory,
+  leadKpis,
+  leadOutcomes,
+  leadTruth,
+} from "./lead-insights.ts";
 import { matchLeads } from "./lead-matching.ts";
 import { createTestDatabase, testDatabaseUrl, type TestDatabase } from "./test-database.ts";
 import { periodRange } from "@citeladder/core";
@@ -226,6 +235,36 @@ describe.skipIf(adminUrl === undefined)("leads", () => {
       { stage: "new", leads: 1 },
       { stage: "won", leads: 1 },
     ]);
+  });
+
+  it("gives Home the live campaigns with their leads, including one with no activity in the dates", async () => {
+    const previous = periodRange({ kind: "month", month: "2026-10" }, TIME_ZONE);
+    const home = await leadHome(database.db, { ...november(), previous });
+    expect(home).toMatchObject({ hasLeads: true, previousLeads: 1, review: { open: 0 } });
+    expect(home.running.map((row) => row.leads)).toEqual(
+      home.running.map((row) => row.leads).toSorted((a, b) => b - a),
+    );
+    expect(home.running).toContainEqual({ platform: "meta", campaignId: "m1", name: "Admissions", leads: 1 });
+    const may = periodRange({ kind: "month", month: "2026-04" }, TIME_ZONE);
+    const quiet = await leadHome(database.db, { ...november(), period: may, previous });
+    expect(quiet.running).toContainEqual({ platform: "meta", campaignId: "m1", name: "Admissions", leads: 0 });
+  });
+
+  it("gives Campaigns the outcomes of campaigns with leads, and says when a client has none at all", async () => {
+    const outcomes = await leadOutcomes(database.db, november());
+    expect(outcomes.rows).toContainEqual({
+      platform: "meta",
+      campaignId: "m1",
+      leads: 1,
+      customers: 1,
+      revenuePaise: 12_000_000,
+    });
+    const store = { ...november(), clientId: other };
+    expect(await leadOutcomes(database.db, store)).toEqual({ hasLeads: false, rows: [] });
+    expect(await leadTruth(database.db, store)).toMatchObject({
+      hasLeads: false,
+      kpis: { leads: 0, spendPaise: null },
+    });
   });
 
   it("lists past imports, newest first", async () => {

@@ -59,6 +59,16 @@ export function AddClientDialog() {
           defaultValue: DEFAULT_TIMEZONE,
           invalid: "Enter an IANA time zone, such as Asia/Kolkata.",
         },
+        {
+          kind: "choice",
+          name: "businessModel",
+          label: "How they sell",
+          options: [
+            { value: "ecommerce", label: "Online store" },
+            { value: "lead_gen", label: "Leads" },
+          ],
+          invalid: "Choose how this client sells.",
+        },
       ]}
     />
   );

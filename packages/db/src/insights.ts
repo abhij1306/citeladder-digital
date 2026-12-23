@@ -213,7 +213,7 @@ const priorityRank = sql`array_position(array[${sql.join(
   sql`, `,
 )}]::text[], ${actions.priority})`;
 
-async function reviewQueue(db: Database, clientId: string): Promise<ReviewQueue> {
+export async function reviewQueue(db: Database, clientId: string): Promise<ReviewQueue> {
   const rows = await db
     .select({
       id: actions.id,

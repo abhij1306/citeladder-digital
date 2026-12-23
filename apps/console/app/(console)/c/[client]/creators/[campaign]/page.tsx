@@ -23,7 +23,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { SalesCells, SalesHeads } from "@/components/creator-sales";
 import { draftTitle } from "@/lib/ad-drafts";
-import { requireClient } from "@/lib/clients";
+import { requireClientWith } from "@/lib/clients";
 import {
   bookingViews,
   campaignFigures,
@@ -105,7 +105,7 @@ function Bookings({ clientId, rows }: Readonly<{ clientId: string; rows: readonl
 
 export default async function CreatorCampaignPage({ params }: Readonly<PageProps<"/c/[client]/creators/[campaign]">>) {
   const { client: slug, campaign: campaignId } = await params;
-  const client = await requireClient(slug);
+  const client = await requireClientWith(slug, "creators");
   const today = localDate(new Date(), client.timezone);
   const [board, { products }, drafts] = await Promise.all([
     creatorBoard(database(), { clientId: client.id, timeZone: client.timezone, today }),
