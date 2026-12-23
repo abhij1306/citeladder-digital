@@ -8,6 +8,7 @@ import {
   ACTION_EVENT_TYPES,
   ACTION_STATUSES,
   ASSET_KEY_PATTERN,
+  BUSINESS_MODELS,
   CHECK_KEYS,
   CLIENT_SLUG_PATTERN,
   COMPETITOR_AD_FORMATS,
@@ -18,6 +19,7 @@ import {
   CONFIDENCES,
   CONNECTION_KINDS,
   CONNECTION_STATES,
+  DEFAULT_BUSINESS_MODEL,
   DEFAULT_CURRENCY,
   DEFAULT_SKILL_DAILY_CAP_PAISE,
   DEFAULT_TIMEZONE,
@@ -74,6 +76,7 @@ export const clients = core.table(
     name: text("name").notNull(),
     currency: text("currency").notNull().default(DEFAULT_CURRENCY),
     timezone: text("timezone").notNull().default(DEFAULT_TIMEZONE),
+    businessModel: text("business_model", { enum: BUSINESS_MODELS }).notNull().default(DEFAULT_BUSINESS_MODEL),
     active: boolean("active").notNull().default(true),
     skillDailyCapPaise: bigint("skill_daily_cap_paise", { mode: "number" })
       .notNull()
@@ -83,6 +86,7 @@ export const clients = core.table(
   (t) => [
     check("clients_skill_cap_nonnegative", sql.raw(`"skill_daily_cap_paise" >= 0`)),
     check("clients_id_slug", sql.raw(`"${t.id.name}" ~ ${literal(CLIENT_SLUG_PATTERN.source)}`)),
+    check("clients_business_model", oneOf(t.businessModel, BUSINESS_MODELS)),
     check("clients_currency_inr", oneOf(t.currency, [DEFAULT_CURRENCY])),
     check("clients_name_length", sql.raw(`char_length("${t.name.name}") between 1 and ${LIMITS.clientNameChars}`)),
   ],

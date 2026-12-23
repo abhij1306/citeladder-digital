@@ -10,6 +10,7 @@ import {
   clientObjects,
   createClient,
 } from "./clients.ts";
+import { activeClientById } from "./directory.ts";
 import { auditLog, checks, clients, users } from "./schema.ts";
 import { seed } from "./seed.ts";
 import { createTestDatabase, pgErrorCode, testDatabaseUrl, type TestDatabase } from "./test-database.ts";
@@ -87,6 +88,26 @@ describe.skipIf(adminUrl === undefined)("database core", () => {
       budget: 30_000,
       cron: "0 * * * *",
     });
+  });
+
+  it("gives a lead generation client only the checks that work without orders, products or stock", async () => {
+    await createClient(database.db, {
+      client: { slug: slug("g"), name: "Client G", businessModel: "lead_gen" },
+      actor: "test",
+    });
+    const rows = await database.db
+      .select({ checkKey: checks.checkKey })
+      .from(checks)
+      .where(eq(checks.clientId, slug("g")))
+      .orderBy(asc(checks.checkKey));
+    expect(rows.map((row) => row.checkKey)).toEqual([
+      "budget_anomalies",
+      "competitor_ads",
+      "creative_fatigue",
+      "paid_vs_ai_answers",
+    ]);
+    expect(await activeClientById(database.db, slug("g"))).toMatchObject({ businessModel: "lead_gen" });
+    expect(await activeClientById(database.db, slug("a"))).toMatchObject({ businessModel: "ecommerce" });
   });
 
   it("reuses an agent role left by an earlier database on the same server", async () => {

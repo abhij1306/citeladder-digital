@@ -109,7 +109,7 @@ describe.skipIf(adminUrl === undefined)("users and the admin directory", () => {
     ]);
     expect((await recentAudit(database.db))[0]).toMatchObject({ verb: "client.archive", target: `client:${gone}` });
     expect(await activeClientsWithOpenActions(database.db)).toEqual([
-      { id: live, name: "Zen Linen", timezone: "Asia/Kolkata", open: 0 },
+      { id: live, name: "Zen Linen", timezone: "Asia/Kolkata", businessModel: "ecommerce", open: 0 },
     ]);
     expect(await activeClientById(database.db, gone)).toBeUndefined();
     expect(await activeClientById(database.db, live)).toMatchObject({ name: "Zen Linen", open: 0 });

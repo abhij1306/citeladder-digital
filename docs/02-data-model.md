@@ -14,7 +14,7 @@ One Postgres 16 instance. Schemas:
 
 | Table | Key | Columns |
 | --- | --- | --- |
-| clients | id (slug) | name, currency (`INR`), timezone (`Asia/Kolkata`), active, created_at |
+| clients | id (slug) | name, currency (`INR`), timezone (`Asia/Kolkata`), business_model (`ecommerce` default \| `lead_gen`), active, created_at |
 | users | id | email (unique), name, role (`admin`\|`marketer`), active |
 | connections | id | client_id, kind (`shopify`\|`google_ads`\|`meta_ads`\|`ga4`\|`citeladder`\|`listmonk`\|`chatwoot`\|`twenty`\|`n8n`\|`postiz`\|`whatsapp`\|`flipkart_seller`\|`report_upload`\|`amazon_sp`\|`amazon_ads`), external_ref (account/workspace/list id), method, scopes[], secret_ref, state (`healthy`\|`attention`\|`off`), last_sync_at, last_error |
 | checks | id | client_id, check_key, enabled, schedule_cron, thresholds (jsonb), token_budget |
