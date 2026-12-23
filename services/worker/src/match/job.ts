@@ -1,6 +1,6 @@
 import { PLATFORMS } from "@citeladder/core";
 import type { CleanTables, Database } from "@citeladder/db";
-import { and, eq, gt, gte, inArray, isNull, notInArray, or, sql } from "drizzle-orm";
+import { and, eq, gt, gte, inArray, isNull, lt, notExists, notInArray, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { RAW_BATCH } from "@citeladder/ingest";
 import { excludedSet } from "../refresh/values.ts";
@@ -49,18 +49,20 @@ export async function matchOrders(
   const index = await loadIndex(db, tables);
   const since = new Date(window.now.getTime() - window.lookbackDays * 86_400_000);
   const { orders, orderAttribution } = tables;
-  const due = window.all
-    ? undefined
-    : or(
-        gte(orders.createdAt, since),
-        and(
-          isNull(orders.cancelledAt),
-          notInArray(orders.financialStatus, [...EXCLUDED_STATUSES]),
-          sql`not exists (select 1 from ${orderAttribution} a where a.order_id = ${orders.orderId})`,
-        ),
-      );
+  const recent = gte(orders.createdAt, since);
+  const olderUnattributed = and(
+    lt(orders.createdAt, since),
+    isNull(orders.cancelledAt),
+    notInArray(orders.financialStatus, [...EXCLUDED_STATUSES]),
+    notExists(
+      db
+        .select({ orderId: orderAttribution.orderId })
+        .from(orderAttribution)
+        .where(eq(orderAttribution.orderId, orders.orderId)),
+    ),
+  );
 
-  const step = async (after: string, totals: MatchCounts): Promise<MatchCounts> => {
+  const scan = async (due: SQL | undefined, after: string, totals: MatchCounts): Promise<MatchCounts> => {
     const batch = await db
       .select()
       .from(orders)
@@ -102,7 +104,9 @@ export async function matchOrders(
       attributed: totals.attributed + attributed.length,
       excluded: totals.excluded + excluded.length,
     };
-    return batch.length < RAW_BATCH ? next : step(last.orderId, next);
+    return batch.length < RAW_BATCH ? next : scan(due, last.orderId, next);
   };
-  return step("", { scanned: 0, attributed: 0, excluded: 0 });
+  const none = { scanned: 0, attributed: 0, excluded: 0 };
+  if (window.all) return scan(undefined, "", none);
+  return scan(olderUnattributed, "", await scan(recent, "", none));
 }

@@ -97,14 +97,23 @@ async function writeMembers(
 ): Promise<void> {
   if (input.changes.length === 0) return;
   await db.execute(sql`
+    with v as materialized (
+      select * from jsonb_to_recordset(${JSON.stringify(input.changes)}::jsonb) as r(contact_key text, matched text[])
+    ),
+    locked as (
+      select c.contact_key, v.matched from ${cleanObject(input.clientId, "contacts")} as c
+      join v on v.contact_key = c.contact_key
+      order by c.contact_key
+      for no key update of c
+    )
     update ${cleanObject(input.clientId, "contacts")} as c
     set segments = array(
-      select distinct segment_id from unnest(c.segments || v.matched) as segment_id
-      where segment_id = any(v.matched)
+      select distinct segment_id from unnest(c.segments || locked.matched) as segment_id
+      where segment_id = any(locked.matched)
          or segment_id not in (select jsonb_array_elements_text(${JSON.stringify(input.owned)}::jsonb))
       order by segment_id)
-    from jsonb_to_recordset(${JSON.stringify(input.changes)}::jsonb) as v(contact_key text, matched text[])
-    where c.contact_key = v.contact_key`);
+    from locked
+    where c.contact_key = locked.contact_key`);
 }
 
 export async function updateSegmentMembership(

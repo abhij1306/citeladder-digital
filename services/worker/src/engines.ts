@@ -1,10 +1,9 @@
 import { collect } from "@citeladder/adapters/kit";
 import type { MessagingCampaign, MessagingDay, MessagingRecord, SegmentReach } from "@citeladder/adapters/messaging";
 import type { FlowStepDay } from "@citeladder/adapters/n8n";
-import { AD_PLATFORMS, LIMITS, type MessagingChannel, type Platform } from "@citeladder/core";
+import { AD_PLATFORMS, chunksOf, LIMITS, type MessagingChannel, type Platform } from "@citeladder/core";
 import type { CleanTables, Database } from "@citeladder/db";
 import { eq, sql } from "drizzle-orm";
-import { RAW_BATCH } from "@citeladder/ingest";
 import type { FlowListed } from "./crm-social.ts";
 import { excludedSet } from "./refresh/values.ts";
 
@@ -80,12 +79,6 @@ function withinBytes(text: string | null): string | null {
   return text !== null && Buffer.byteLength(text) <= LIMITS.externalTextBytes ? text : null;
 }
 
-function chunks<T>(rows: readonly T[]): T[][] {
-  return Array.from({ length: Math.ceil(rows.length / RAW_BATCH) }, (_, index) =>
-    rows.slice(index * RAW_BATCH, (index + 1) * RAW_BATCH),
-  );
-}
-
 export async function pullEngineFixtures(
   db: Database,
   tables: CleanTables,
@@ -122,7 +115,7 @@ export async function pullEngineFixtures(
           set: excludedSet(tables.segments, ["segmentId", "rule"]),
         });
     }
-    await chunks(fixture.messaging).reduce<Promise<unknown>>(
+    await chunksOf(fixture.messaging).reduce<Promise<unknown>>(
       (previous, batch) =>
         previous.then(() =>
           tx
@@ -135,7 +128,7 @@ export async function pullEngineFixtures(
         ),
       Promise.resolve(),
     );
-    await chunks(fixture.socialPosts).reduce<Promise<unknown>>(
+    await chunksOf(fixture.socialPosts).reduce<Promise<unknown>>(
       (previous, batch) =>
         previous.then(() =>
           tx
@@ -218,7 +211,7 @@ const PLATFORM_OF: Readonly<Record<MessagingChannel, Platform>> = { email: "emai
 
 function writeMessaging(db: Database, tables: CleanTables, pulled: Pulled): Promise<number> {
   return db.transaction(async (tx) => {
-    await chunks([...pulled.campaigns.values()]).reduce<Promise<unknown>>(
+    await chunksOf([...pulled.campaigns.values()]).reduce<Promise<unknown>>(
       (previous, batch) =>
         previous.then(() =>
           tx
@@ -245,7 +238,7 @@ function writeMessaging(db: Database, tables: CleanTables, pulled: Pulled): Prom
         ),
       Promise.resolve(),
     );
-    await chunks([...pulled.days.values()]).reduce<Promise<unknown>>(
+    await chunksOf([...pulled.days.values()]).reduce<Promise<unknown>>(
       (previous, batch) =>
         previous.then(() =>
           tx

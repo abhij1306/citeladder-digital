@@ -1,7 +1,7 @@
-import { createLogger } from "@citeladder/core";
+import { createLogger, LIMITS } from "@citeladder/core";
 import { cleanSchemaName, clientObjects } from "@citeladder/db";
 import { testDatabaseUrl } from "@citeladder/db/testing";
-import { QueueEvents, type Queue, type Worker } from "bullmq";
+import { QueueEvents, UnrecoverableError, Worker, type Queue } from "bullmq";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -212,6 +212,60 @@ describe.skipIf(adminUrl === undefined || redisUrl === undefined)("worker jobs o
         }),
       ).resolves.toMatchObject({ orders: 3_469 });
       expect(await count("select count(*) from c_x.orders")).toBe(orders);
+    },
+    WAIT_MS,
+  );
+
+  it("stores a short reason for a failed bulk write and keeps unrecoverable failures unrecoverable", async () => {
+    const failing = (error: Error) => ({
+      ...demoDeps(demo),
+      ingestor: { ingest: () => Promise.reject(error) },
+      enqueue: () => Promise.resolve(),
+      followUp: () => Promise.resolve(),
+    });
+    const run = {
+      name: "ingest_shopify",
+      id: "failing",
+      payload: { clientId: demo.clientId },
+      retried: false,
+    } as const;
+    const query = `Failed query: ${"$1, ".repeat(50_000)}`;
+    const stored = await runJob(failing(new Error(query, { cause: new Error("deadlock detected") })), run).catch(
+      (error: unknown) => error,
+    );
+    expect(stored).toMatchObject({ message: "deadlock detected" });
+    expect(String(stored instanceof Error ? stored.stack : "").length).toBeLessThan(5_000);
+    const fatal = await runJob(failing(new UnrecoverableError(query)), run).catch((error: unknown) => error);
+    expect(fatal).toBeInstanceOf(UnrecoverableError);
+    expect(fatal instanceof Error ? fatal.message.length : 0).toBe(LIMITS.errorChars);
+  });
+
+  it(
+    "treats a refresh recovered from a killed worker as retried",
+    async () => {
+      const lost = new Worker("pipeline", null, {
+        connection: settings.connection,
+        prefix: settings.prefix,
+        lockDuration: 200,
+        stalledInterval: 100,
+        skipLockRenewal: true,
+      });
+      await queues.pipeline.pause();
+      await Promise.all(workers.filter((worker) => worker.name === "pipeline").map((worker) => worker.pause()));
+      await queues.pipeline.resume();
+      const jobId = `refresh--${demo.clientId}--killed`;
+      await queues.pipeline.add("refresh", { clientId: demo.clientId }, { jobId });
+      expect((await lost.getNextJob("killed-worker"))?.id).toBe(jobId);
+      await lost.startStalledCheckTimer();
+      const recovered = async (): Promise<void> => {
+        if ((await queues.pipeline.getJobState(jobId)) === "waiting") return;
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        await recovered();
+      };
+      await recovered();
+      await lost.close();
+      workers.filter((worker) => worker.name === "pipeline").forEach((worker) => worker.resume());
+      await expect(finished(queues.pipeline, jobId)).resolves.toMatchObject({ rematchAll: "true" });
     },
     WAIT_MS,
   );

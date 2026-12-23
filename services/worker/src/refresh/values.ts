@@ -1,5 +1,5 @@
 import { LIMITS } from "@citeladder/core";
-import { getTableColumns, sql, type SQL } from "drizzle-orm";
+import { getTableColumns, getTableName, sql, type SQL } from "drizzle-orm";
 import type { PgTable } from "drizzle-orm/pg-core";
 import { z } from "zod";
 
@@ -27,6 +27,23 @@ export function excludedSet(table: PgTable, keys: readonly string[]): Record<str
     Object.entries(getTableColumns(table))
       .filter(([key]) => !keys.includes(key))
       .map(([key, column]) => [key, sql.raw(`excluded."${column.name}"`)]),
+  );
+}
+
+export function rowChanges(table: PgTable, set: Readonly<Record<string, SQL>>): SQL {
+  const stored = Object.entries(getTableColumns(table))
+    .filter(([key]) => set[key] !== undefined)
+    .map(([key, column]) => ({
+      current: sql.raw(`"${getTableName(table)}"."${column.name}"`),
+      next: set[key] ?? sql`null`,
+    }));
+  const row = (values: readonly SQL[]) => sql.join([...values], sql`, `);
+  return sql`(${row(stored.map((column) => column.current))}) is distinct from (${row(stored.map((column) => column.next))})`;
+}
+
+export function inContactKeyOrder<T extends { readonly contactKey: string }>(rows: readonly T[]): T[] {
+  return lastByKey(rows, (row) => row.contactKey).toSorted((left, right) =>
+    left.contactKey.localeCompare(right.contactKey),
   );
 }
 

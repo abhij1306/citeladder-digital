@@ -5,7 +5,7 @@ import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createFixtureIngestor } from "./fixture.ts";
 import type { Ingestor } from "./ingestor.ts";
-import { countRaw, eachRawBatch, RAW_BATCH } from "./raw.ts";
+import { countRaw, eachRawBatch, RAW_BATCH, replaceRawStream } from "./raw.ts";
 
 const adminUrl = testDatabaseUrl();
 const EXPECTED_RAW_ROWS = {
@@ -106,6 +106,23 @@ describe.skipIf(adminUrl === undefined)("fixture ingestor", () => {
         actions: expect.any(Array),
       },
     });
+  });
+
+  it("reads rows oldest extraction first, to the microsecond, whatever their raw ids", async () => {
+    const name = { source: "shopify", stream: "versions" };
+    await replaceRawStream(database.db, { slug: other, name, extractedAt: new Date() }, []);
+    const rows = RAW_BATCH * 2 + 1;
+    await database.db.execute(sql`
+      insert into ${sql.identifier(`raw_${other}`)}.shopify_raw__stream_versions (_airbyte_raw_id, _airbyte_extracted_at, _airbyte_data)
+      select md5(n::text), '2026-12-01T00:00:00Z'::timestamptz + (n / 2) * interval '1 microsecond', to_jsonb(n / 2)
+      from generate_series(1, ${rows}::int) as n`);
+    const seen: number[] = [];
+    const read = await eachRawBatch(database.db, { slug: other, name }, (batch) => {
+      seen.push(...batch.map((row) => Number(row.data)));
+      return Promise.resolve();
+    });
+    expect(read).toEqual({ kind: "read", rows });
+    expect(seen).toEqual(Array.from({ length: rows }, (_, at) => Math.floor((at + 1) / 2)));
   });
 
   it("keeps clients apart and skips clients without a fixture", async () => {

@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { chunksOf } from "@citeladder/core";
 import { clientObjects, type Database } from "@citeladder/db";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
@@ -13,7 +14,7 @@ export type RawRead = { readonly kind: "missing" } | { readonly kind: "read"; re
 type Executor = Pick<Database, "execute">;
 
 const STREAM_PART = /^[a-z0-9_]{1,40}$/;
-const rawRowSchema = z.object({ id: z.string(), data: z.unknown() });
+const rawRowSchema = z.object({ id: z.string(), at: z.string(), data: z.unknown() });
 const countSchema = z.object({ count: z.coerce.number().int() });
 const existsSchema = z.object({ present: z.boolean() });
 const latestSchema = z.object({ latest: z.coerce.date().nullable() });
@@ -54,6 +55,10 @@ async function createRawTable(tx: Executor, slug: string, name: RawStreamName): 
       _airbyte_generation_id bigint
     )
   `);
+  await tx.execute(sql`
+    create index if not exists ${sql.identifier(`idx_extracted_at_${rawTableName(name)}`)}
+    on ${table(slug, name)} (_airbyte_extracted_at, _airbyte_raw_id)
+  `);
 }
 
 export async function replaceRawStream(
@@ -62,12 +67,9 @@ export async function replaceRawStream(
   records: readonly RawRecord[],
 ): Promise<number> {
   const { slug, name, extractedAt } = target;
-  const batches = Array.from({ length: Math.ceil(records.length / RAW_BATCH) }, (_, index) =>
-    records.slice(index * RAW_BATCH, (index + 1) * RAW_BATCH),
-  );
   await createRawTable(tx, slug, name);
   await tx.execute(sql`delete from ${table(slug, name)}`);
-  await batches.reduce<Promise<unknown>>(
+  await chunksOf(records, RAW_BATCH).reduce<Promise<unknown>>(
     (previous, batch) =>
       previous.then(() =>
         tx.execute(sql`
@@ -104,18 +106,18 @@ export async function eachRawBatch(
   visit: (rows: readonly RawRow[]) => Promise<void>,
 ): Promise<RawRead> {
   if (!(await rawTableExists(db, input.slug, input.name))) return { kind: "missing" };
-  const step = async (after: string, seen: number): Promise<number> => {
+  const step = async (after: { readonly at: string; readonly id: string }, seen: number): Promise<number> => {
     const rows = await db.execute(sql`
-      select _airbyte_raw_id as id, _airbyte_data as data from ${table(input.slug, input.name)}
-      where _airbyte_raw_id > ${after}
-      order by _airbyte_raw_id
+      select _airbyte_raw_id as id, _airbyte_extracted_at::text as at, _airbyte_data as data from ${table(input.slug, input.name)}
+      where (_airbyte_extracted_at, _airbyte_raw_id) > (${after.at}::text::timestamptz, ${after.id}::text)
+      order by _airbyte_extracted_at, _airbyte_raw_id
       limit ${RAW_BATCH}
     `);
     const parsed = rows.map((row) => rawRowSchema.parse(row));
     const last = parsed.at(-1);
     if (last === undefined) return seen;
     await visit(parsed);
-    return parsed.length < RAW_BATCH ? seen + parsed.length : step(last.id, seen + parsed.length);
+    return parsed.length < RAW_BATCH ? seen + parsed.length : step(last, seen + parsed.length);
   };
-  return { kind: "read", rows: await step("", 0) };
+  return { kind: "read", rows: await step({ at: "-infinity", id: "" }, 0) };
 }

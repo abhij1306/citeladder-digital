@@ -24,7 +24,9 @@ const ORIGIN = "http://mocks.test";
 const SELLER = "A2DEMOSELLER01";
 const ORDERS_SINCE = new Date("2026-10-31T18:30:00Z");
 
-async function mockConnect(): Promise<AmazonSpConnect> {
+type Respond = (path: string) => Response | null;
+
+async function mockConnect(respond: Respond = () => null): Promise<AmazonSpConnect> {
   const app = createApp();
   await app.request("/_admin/scenario/demo", { method: "POST" });
   const credentials = amazonSpCredentialsFromEnv(
@@ -39,7 +41,7 @@ async function mockConnect(): Promise<AmazonSpConnect> {
   );
   if (credentials === null) throw new Error("not configured");
   const settings = {
-    fetch: async (url: string, init?: RequestInit) => app.request(url, init),
+    fetch: async (url: string, init?: RequestInit) => respond(new URL(url).pathname) ?? app.request(url, init),
     logger: createLogger("amazon-sp-ingest-test", () => undefined),
     retry: NO_WAIT,
   };
@@ -122,7 +124,7 @@ describe.skipIf(adminUrl === undefined)("ingest_amazon_sp writer", () => {
     await demo.database.db
       .insert(cleanTablesFor(demo.clientId).productChannelMap)
       .values(confirmed.map((row) => ({ ...row })));
-  });
+  }, 60_000);
 
   afterAll(() => demo.database.close());
 
@@ -213,5 +215,31 @@ describe.skipIf(adminUrl === undefined)("ingest_amazon_sp writer", () => {
         union all select row_to_json(m)::text from ${schema}.listings m
       ) as stored where t like '%@%' or t ~ '"1[0-9]{5}"'`;
     expect(leaks?.rows).toBe(0);
+  });
+
+  it("writes a settlement of 6,000 fees, more than one statement can carry", async () => {
+    const settlement = Array.from({ length: 6_000 }, (_, at) => ({
+      invoiceId: `INV-${at}`,
+      postedDate: "2026-11-20T06:00:00Z",
+      transactionValue: { CurrencyCode: "INR", CurrencyAmount: -1 },
+    }));
+    const events = {
+      ShipmentEventList: [],
+      RefundEventList: [],
+      ServiceFeeEventList: [],
+      ProductAdsPaymentEventList: settlement,
+    };
+    const large = await mockConnect((path) =>
+      path.endsWith("/financialEvents") ? Response.json({ payload: { FinancialEvents: events } }) : null,
+    );
+    const fees = cleanTablesFor(demo.clientId).marketplaceFees;
+    const before = await demo.database.db.$count(fees);
+    const counts = await ingestAmazonSp(
+      { db: demo.database.db, connect: large, now: () => new Date("2026-12-04T06:30:00Z") },
+      { clientId: demo.clientId, ordersSince: ORDERS_SINCE, settlementsSince: ORDERS_SINCE },
+    );
+    const written = Number(counts["settlementFees"]);
+    expect(written).toBeGreaterThanOrEqual(6_000);
+    expect(await demo.database.db.$count(fees)).toBe(before + written);
   });
 });

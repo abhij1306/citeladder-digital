@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import {
   addDays,
   DEFAULT_CURRENCY,
+  inBatches,
   LIMITS,
   MARKETPLACE_CHANNELS,
   localDateSchema,
@@ -65,24 +66,6 @@ type ImportScope = {
   readonly period: ReportPeriod;
   readonly uploadedBy: string;
 };
-
-const INSERT_BATCH = 1_000;
-
-function chunks<T>(rows: readonly T[]): T[][] {
-  return Array.from({ length: Math.ceil(rows.length / INSERT_BATCH) }, (_, at) =>
-    rows.slice(at * INSERT_BATCH, (at + 1) * INSERT_BATCH),
-  );
-}
-
-function inBatches<T>(rows: readonly T[], write: (batch: T[]) => Promise<unknown>): Promise<void> {
-  return chunks(rows).reduce<Promise<void>>(
-    (previous, batch) =>
-      previous.then(async () => {
-        await write(batch);
-      }),
-    Promise.resolve(),
-  );
-}
 
 async function recordRejected(
   db: Writer,

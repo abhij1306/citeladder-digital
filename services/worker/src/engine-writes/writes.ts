@@ -10,6 +10,7 @@ import {
 import { n8nHttpFromEnv, setActive, updateParams, type N8nConfig } from "@citeladder/adapters/n8n";
 import { createSegment, twentyHttpFromEnv, type SegmentFilter } from "@citeladder/adapters/twenty";
 import {
+  describeError,
   localTimeToInstant,
   type CampaignChange,
   type CampaignRef,
@@ -206,7 +207,10 @@ export async function writeSegment(
       });
       await updateSegmentMembership(deps.db, { clientId: request.clientId, segmentIds: [result.ref] }).catch(
         (error: unknown) =>
-          deps.logger.warn("segment membership not updated", { clientId: request.clientId, error: String(error) }),
+          deps.logger.warn("segment membership not updated", {
+            clientId: request.clientId,
+            error: describeError(error),
+          }),
       );
     }
     return result;

@@ -2,6 +2,7 @@ import {
   addDays,
   agentRunPayloadSchema,
   clientSlugSchema,
+  describeError,
   LIMITS,
   tagCompetitorAdPayloadSchema,
   localDate,
@@ -392,6 +393,12 @@ async function dispatch(deps: JobDeps, run: ClientRun): Promise<JobCounts> {
 
 export const MISSING_CLIENT = "client missing or archived";
 
+function storableError(error: unknown): unknown {
+  const reason = describeError(error);
+  if (error instanceof Error && error.message === reason) return error;
+  return error instanceof UnrecoverableError ? new UnrecoverableError(reason) : new Error(reason, { cause: error });
+}
+
 export async function runJob(deps: JobDeps, run: JobRun): Promise<JobCounts> {
   const payload = jobPayloadSchema.parse(run.payload);
   const { clientId } = payload;
@@ -407,7 +414,7 @@ export async function runJob(deps: JobDeps, run: JobRun): Promise<JobCounts> {
     deps.logger.info("job finished", { ...fields, ...counts, ms: Date.now() - started });
     return counts;
   } catch (error) {
-    deps.logger.error("job failed", { ...fields, error: String(error), ms: Date.now() - started });
-    throw error;
+    deps.logger.error("job failed", { ...fields, error: describeError(error), ms: Date.now() - started });
+    throw storableError(error);
   }
 }
