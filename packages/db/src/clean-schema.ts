@@ -244,6 +244,7 @@ export function cleanTables(schemaName: string) {
       platform: text("platform", { enum: PLATFORMS }).notNull(),
       adId: text("ad_id").notNull(),
       creativeId: text("creative_id").notNull(),
+      changedOn: date("changed_on"),
     },
     (t) => [
       primaryKey({ name: "creative_ads_pk", columns: [t.platform, t.adId] }),

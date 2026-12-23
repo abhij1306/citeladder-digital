@@ -167,6 +167,7 @@ describe.skipIf(adminUrl === undefined)("ad draft launch", () => {
     const submitted = await submitAdDraft(database.db, { ...scope, actor });
     const actionId = submitted.kind === "submitted" ? submitted.actionId : "";
     const detail = await actionDetail(database.db, { clientId: clientA, actionId });
+    const ad = "Sleep cooler, Visual 1";
     expect(detail).toMatchObject({
       title: "Launch 3 ads in 2 ad sets on Meta",
       finding: "3 assembled ads from an ad draft go into 2 ad sets: created paused, read back, then activated.",
@@ -175,16 +176,16 @@ describe.skipIf(adminUrl === undefined)("ad draft launch", () => {
         {
           result: {
             creative_scores: [
-              { ad: "Sleep cooler", score: 62, likely: "51 to 72", strength: "early sign" },
-              { ad: "Sleep cooler", score: null, likely: null, strength: "too little data" },
-              { ad: "Sleep cooler", score: null, likely: null, strength: "too little data" },
+              { ad, ad_set: "Name of meta:1", score: 62, likely: "51 to 72", strength: "early sign" },
+              { ad, ad_set: "Name of meta:2", score: null, likely: null, strength: "too little data" },
+              { ad, ad_set: "Name of meta:1", score: null, likely: null, strength: "too little data" },
             ],
           },
         },
       ],
     });
     expect(detail?.reasoning).toContain(
-      "Creative scores run from 62 to 62, where 50 is this client's usual. 2 had too little data to score.",
+      "Creative scores run from 62 to 62, where 50 is this client's usual. 2 of 3 ads have no score.",
     );
     expect(detail?.proposal).toMatchObject({
       ad_sets: [

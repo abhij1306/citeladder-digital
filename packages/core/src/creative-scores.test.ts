@@ -37,6 +37,10 @@ describe("textTraits", () => {
     ["Buy 2, get 1 pillow cover", [], "bundle"],
     ["100% cotton bed covers", ["quality"], "none"],
     ["Sleep in the cold", [], "none"],
+    ["Rated 4.8 stars by 2,300 happy customers", ["social_proof"], "none"],
+    ["Starting at Rs. 499, starting from ₹299", ["price"], "none"],
+    ["Save ₹300 with our bestselling combo", ["social_proof"], "amount_off"],
+    ["Hand-woven for Karwa Chauth", ["quality", "festival"], "none"],
   ])("reads the angles and the offer of %j", (text, angles, offer) => {
     expect(textTraits(text)).toEqual({ angles, offer });
   });
@@ -116,6 +120,17 @@ describe("traitEvidence", () => {
     const evidence = traitEvidence(history, video);
     expect(evidence).toMatchObject({ results: 0, costPaise: null, otherCostPaise: null });
     expect(evidence.score === null ? null : verdictOf(evidence.score)).toBe("worse");
+  });
+
+  it("never reaches 0 or 100, so an ad with a one-sided trait still gets a usable score", () => {
+    const history = [
+      ...ads({ campaign: "a", format: "video", count: 20, results: 40 }),
+      ...ads({ campaign: "a", format: "image", count: 20, results: 0 }),
+    ];
+    const scored = (format: "video" | "image") =>
+      preScore({ history, result: "orders", traits: { format, angles: null, offer: null } });
+    expect(scored("video")).toMatchObject({ kind: "graded", score: 99, high: 99 });
+    expect(scored("image")).toMatchObject({ kind: "graded", score: 1, low: 1 });
   });
 
   it("ranks scored traits first and leaves thin ones last without a score", () => {

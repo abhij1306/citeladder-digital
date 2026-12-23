@@ -54,6 +54,7 @@ export async function creativeHistory(
     join ${cleanObject(input.clientId, "creative_ads")} a on a.platform = d.platform and a.ad_id = d.ad_id
     join ${cleanObject(input.clientId, "creatives")} c on c.platform = a.platform and c.creative_id = a.creative_id
     where d.platform = 'meta' and ${counted} is not null
+      and (a.changed_on is null or d.date > a.changed_on)
       and d.date >= (${to}::date - make_interval(months => ${LIMITS.adScoreHistoryMonths}))::date and d.date < ${to}::date
     group by d.campaign_id, d.ad_id, c.format, c.title, c.body
     having sum(d.spend_paise) > 0

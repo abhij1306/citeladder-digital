@@ -34,32 +34,52 @@ export type PastAd = {
   readonly traits: AdTraits;
 };
 
-const ANGLE_WORDS: Readonly<Record<AdAngle, RegExp>> = {
-  price:
-    /\b(?:affordable|budget|value for money|low(?:est)? prices?|best prices?|pocket[- ]friendly)\b|\b(?:only|just|under|below|from|starting(?: at| from)?|at)\s+(?:₹|rs\.?|inr)\s?\d/iu,
-  quality:
-    /\b(?:premium|quality|handmade|hand[- ]?crafted|handloom|hand[- ]?woven|certified|durable|long[- ]lasting|luxur(?:y|ious)|\d+\s?gsm)\b|\b(?:pure|100\s?%)\s+(?:cotton|linen|wool|silk)\b/iu,
-  gifting: /\b(?:gifts?|gifting|gifted|hampers?)\b/iu,
-  festival:
-    /\b(?:diwali|deepavali|holi|rakhi|raksha bandhan|eid|navratri|durga puja|dussehra|pongal|onam|christmas|new year|karwa chauth|ganesh chaturthi|festive|festivals?)\b/iu,
-  social_proof:
-    /\b(?:loved by|trusted by|best[- ]?sell(?:er|ers|ing)|top[- ]rated|rated \d|\d(?:\.\d)?\s?(?:stars?|★)|\d[\d,]*\+?\s?(?:[a-z]+ )?(?:customers|reviews|families|homes))/iu,
-  problem_solution:
-    /\b(?:tired of|fed up|struggling|no more|say goodbye|never again|stop (?:worrying|waking|losing)|goodbye to|problems?|solutions?|solved)\b/iu,
+const ANGLE_WORDS: Readonly<Record<AdAngle, readonly RegExp[]>> = {
+  price: [
+    /\b(?:affordable|budget|value for money|pocket[- ]friendly)\b/iu,
+    /\b(?:best|low|lowest) prices?\b/iu,
+    /\b(?:only|just|under|below|from|at)\s+(?:₹|rs\.?|inr)\s?\d/iu,
+    /\bstarting\s+(?:₹|rs\.?|inr)\s?\d/iu,
+  ],
+  quality: [
+    /\b(?:premium|quality|handmade|handloom|certified|durable|luxury|luxurious)\b/iu,
+    /\bhand[- ]?(?:crafted|woven)\b|\blong[- ]lasting\b|\b\d+\s?gsm\b/iu,
+    /\b(?:pure|100\s?%)\s+(?:cotton|linen|wool|silk)\b/iu,
+  ],
+  gifting: [/\b(?:gifts?|gifting|gifted|hampers?)\b/iu],
+  festival: [
+    /\b(?:diwali|deepavali|holi|rakhi|raksha bandhan|eid|navratri|durga puja)\b/iu,
+    /\b(?:dussehra|pongal|onam|christmas|new year|karwa chauth|ganesh chaturthi)\b/iu,
+    /\b(?:festive|festivals?)\b/iu,
+  ],
+  social_proof: [
+    /\b(?:loved by|trusted by|top[- ]rated|rated \d)/iu,
+    /\bbest[- ]?sell(?:er|ers|ing)\b/iu,
+    /\d\s?(?:stars?\b|★)/iu,
+    /\d\+?\s(?:[a-z]+ )?(?:customers|reviews|families|homes)\b/iu,
+  ],
+  problem_solution: [
+    /\b(?:tired of|fed up|struggling|no more|say goodbye|goodbye to|never again)\b/iu,
+    /\bstop (?:worrying|waking|losing)\b/iu,
+    /\b(?:problems?|solutions?|solved)\b/iu,
+  ],
 };
 
-const OFFER_WORDS: readonly (readonly [Exclude<AdOffer, "none">, RegExp])[] = [
-  ["percent_off", /\b\d{1,2}\s?%\s?(?:off|discount)|\b(?:flat|save|extra|up ?to)\s+\d{1,2}\s?%/iu],
-  ["amount_off", /(?:₹|\brs\.?|\binr)\s?\d[\d,]*\s?(?:\/-\s?)?off\b|\b(?:save|flat)\s+(?:₹|rs\.?|inr)\s?\d/iu],
-  ["bundle", /\bbuy\s+\w+,?\s+get\b|\bb\dg\d\b|\bbogo\b|\bfree gift\b|\bcombos?\b|\bbundles?\b/iu],
-  ["free_delivery", /\bfree (?:home |express )?(?:shipping|delivery)\b|\bdelivered free\b/iu],
-];
+const OFFER_WORDS: Readonly<Record<Exclude<AdOffer, "none">, readonly RegExp[]>> = {
+  percent_off: [/\b\d{1,2}\s?%\s?(?:off|discount)/iu, /\b(?:flat|save|extra|up ?to)\s+\d{1,2}\s?%/iu],
+  amount_off: [/(?:₹|\brs\.?|\binr)\s?\d[\d,]*\s?(?:\/-\s?)?off\b/iu, /\b(?:save|flat)\s+(?:₹|rs\.?|inr)\s?\d/iu],
+  bundle: [/\bbuy\s+\w+,?\s+get\b|\bb\dg\d\b|\bbogo\b/iu, /\bfree gift\b|\bcombos?\b|\bbundles?\b/iu],
+  free_delivery: [/\bfree (?:home |express )?(?:shipping|delivery)\b|\bdelivered free\b/iu],
+};
+const OFFERS_BY_STRENGTH = ["percent_off", "amount_off", "bundle", "free_delivery"] as const;
+
+const says = (text: string, words: readonly RegExp[]) => words.some((word) => word.test(text));
 
 export function textTraits(text: string): Pick<AdTraits, "angles" | "offer"> {
   if (text.trim() === "") return { angles: null, offer: null };
   return {
-    angles: AD_ANGLES.filter((angle) => ANGLE_WORDS[angle].test(text)),
-    offer: OFFER_WORDS.find(([, words]) => words.test(text))?.[0] ?? "none",
+    angles: AD_ANGLES.filter((angle) => says(text, ANGLE_WORDS[angle])),
+    offer: OFFERS_BY_STRENGTH.find((offer) => says(text, OFFER_WORDS[offer])) ?? "none",
   };
 }
 
@@ -124,6 +144,7 @@ const USUAL_DIFFERENCE = 0.35;
 const RANGE_WIDTH = 1.28;
 const HALF = 0.5;
 const FULL_SCORE = 100;
+const TOP_SCORE = 99;
 
 const sum = (ads: readonly PastAd[], read: (ad: PastAd) => number) => ads.reduce((total, ad) => total + read(ad), 0);
 
@@ -142,7 +163,7 @@ function againstUsual({ results, expected }: Side): number {
 }
 
 function scoreOf(lift: number): number {
-  return Math.round((FULL_SCORE * lift) / (1 + lift));
+  return Math.min(TOP_SCORE, Math.max(FULL_SCORE - TOP_SCORE, Math.round((FULL_SCORE * lift) / (1 + lift))));
 }
 
 function gradeOf(own: Side, others: Side): TraitScore | null {
@@ -169,7 +190,9 @@ export function traitEvidence(history: readonly PastAd[], trait: Trait): TraitEv
   const campaigns = new Map<string, PastAd[]>();
   for (const ad of history) {
     if (ad.spendPaise <= 0 || holds(ad.traits, trait) === null) continue;
-    campaigns.set(ad.campaign, [...(campaigns.get(ad.campaign) ?? []), ad]);
+    const known = campaigns.get(ad.campaign);
+    if (known === undefined) campaigns.set(ad.campaign, [ad]);
+    else known.push(ad);
   }
   let own = NO_SIDE;
   let others = NO_SIDE;

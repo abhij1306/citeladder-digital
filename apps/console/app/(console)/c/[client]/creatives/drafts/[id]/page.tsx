@@ -131,6 +131,20 @@ type TileProps = {
   readonly sent: boolean;
 };
 
+function VideoCover({ asset, scope, label, sent }: Omit<TileProps, "editable" | "from">) {
+  if (sent && asset.hasCover) return null;
+  return (
+    <div className="flex flex-col gap-2">
+      {asset.hasCover ? null : (
+        <Text variant="caption" tone="secondary">
+          Needs a cover image before it can launch
+        </Text>
+      )}
+      <UploadCover scope={scope} assetId={asset.id} label={label} replace={asset.hasCover} />
+    </div>
+  );
+}
+
 function AssetTile({ asset, scope, label, from, editable, sent }: Readonly<TileProps>) {
   const src = `/api/c/${scope.clientId}/ad-drafts/${scope.draftId}/assets/${asset.id}`;
   const pending = asset.origin === "generated" && !asset.accepted && !asset.discarded;
@@ -168,15 +182,8 @@ function AssetTile({ asset, scope, label, from, editable, sent }: Readonly<TileP
           {asset.fileName}
         </Text>
       )}
-      {asset.kind === "video" && editable && !asset.discarded && !(sent && asset.hasCover) ? (
-        <div className="flex flex-col gap-2">
-          {asset.hasCover ? null : (
-            <Text variant="caption" tone="secondary">
-              Needs a cover image before it can launch
-            </Text>
-          )}
-          <UploadCover scope={scope} assetId={asset.id} label={label} replace={asset.hasCover} />
-        </div>
+      {asset.kind === "video" && editable && !asset.discarded ? (
+        <VideoCover asset={asset} scope={scope} label={label} sent={sent} />
       ) : null}
       {pending ? <AssetDecision scope={scope} assetId={asset.id} /> : null}
       {asset.discarded ? (

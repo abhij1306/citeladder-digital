@@ -18,7 +18,7 @@ export const DESCRIPTIONS: Readonly<Record<string, string>> = {
   creatives:
     "Ad creatives with platform, format, channel, first seen date and the ad's own title and body (null when a dynamic ad mixes several texts).",
   creative_ads:
-    "Which creative each ad shows now (platform, ad_id, creative_id); join to ad_daily on platform and ad_id.",
+    "Which creative each ad shows now (platform, ad_id, creative_id); join to ad_daily on platform and ad_id. changed_on is the day a swap to this creative was seen: results on or before it belong to an earlier creative.",
   creative_daily: "Daily spend, impressions and clicks per creative.",
   order_attribution: "How each order was matched to a channel and campaign (method, landing source).",
   contacts: "One row per hashed contact: opt-ins, consent, orders, spend, last order, city, segments.",

@@ -234,7 +234,6 @@ async function refreshCreatives(scope: RefreshScope, links: readonly CreativeLin
     ),
   );
   const ads = lastByKey(valid, (link) => `${link.platform}|${link.adId}`);
-  const shown = excludedSet(creativeAds, ["platform", "adId"]);
   await Promise.all(
     chunksOf(ads).map((chunk) =>
       scope.db
@@ -242,8 +241,8 @@ async function refreshCreatives(scope: RefreshScope, links: readonly CreativeLin
         .values(chunk.map(({ platform, adId, creativeId }) => ({ platform, adId, creativeId })))
         .onConflictDoUpdate({
           target: [creativeAds.platform, creativeAds.adId],
-          set: shown,
-          setWhere: rowChanges(creativeAds, shown),
+          set: { creativeId: sql`excluded.creative_id`, changedOn: sql`current_date` },
+          setWhere: sql`${creativeAds.creativeId} <> excluded.creative_id`,
         }),
     ),
   );

@@ -98,6 +98,12 @@ function workRow(evidence: TraitEvidence): WorkRow {
   };
 }
 
+function coverage(ads: number): string {
+  return ads < LIMITS.adScoreHistoryRows
+    ? `${formatCount(ads)} Meta ads`
+    : `Only the ${formatCount(ads)} Meta ads that spent the most`;
+}
+
 export function worksView(history: readonly PastAd[], result: ResultKind): WorksView | null {
   const ranked = rankTraits(history);
   if (ranked.length === 0) return null;
@@ -106,7 +112,7 @@ export function worksView(history: readonly PastAd[], result: ResultKind): Works
     rows: TRAIT_KINDS.flatMap((kind) => ranked.filter(({ trait }) => trait.kind === kind)).map(workRow),
     resultName: `${many.slice(0, 1).toUpperCase()}${many.slice(1)}`,
     costName: `Cost per ${one}`,
-    meta: `${formatCount(history.length)} Meta ads, last ${LIMITS.adScoreHistoryMonths} months`,
+    meta: `${coverage(history.length)}, last ${LIMITS.adScoreHistoryMonths} months`,
     notes: [
       `50 is this client's usual. Each ad is compared only with other ads in the same campaign, by the ${many} its spend brought. The range is where the score most likely sits.`,
       `A score needs at least ${LIMITS.adScoreMinAds} ads on each side, and enough spend on each side to expect ${LIMITS.adScoreMinResults} ${many}. It is an early sign until both sides have ${LIMITS.adScoreSolidAds} ads and ${LIMITS.adScoreSolidResults} expected ${many}.`,

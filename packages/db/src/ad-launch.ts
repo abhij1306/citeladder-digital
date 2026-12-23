@@ -69,30 +69,47 @@ function whereTo(adSets: readonly AdSetLaunch[]): string {
 
 type ScoreRow = {
   readonly ad: string;
+  readonly ad_set: string;
   readonly score: number | null;
   readonly likely: string | null;
-  readonly strength: "solid" | "early sign" | "too little data";
+  readonly strength: "solid" | "early sign" | "too little data" | "older score";
 };
 
-function scoreRows(items: readonly { readonly headline: string; readonly scoreBasis: unknown }[]): ScoreRow[] {
-  return items.map(({ headline, scoreBasis }) => {
-    const basis = preScoreSchema.parse(scoreBasis);
-    if (basis.kind !== "graded") return { ad: headline, score: null, likely: null, strength: "too little data" };
-    const { score, low, high, strength } = basis;
-    return {
-      ad: headline,
-      score,
-      likely: `${low} to ${high}`,
-      strength: strength === "early" ? "early sign" : strength,
-    };
-  });
+type ScoredItem = {
+  readonly headline: string;
+  readonly visual: number;
+  readonly adSetRef: string;
+  readonly adSetName: string | null;
+  readonly scoreBasis: unknown;
+};
+
+function scoreRow(item: ScoredItem): ScoreRow {
+  const basis = preScoreSchema.parse(item.scoreBasis);
+  const named = { ad: `${item.headline}, Visual ${item.visual}`, ad_set: item.adSetName ?? item.adSetRef };
+  switch (basis.kind) {
+    case "graded":
+      return {
+        ...named,
+        score: basis.score,
+        likely: `${basis.low} to ${basis.high}`,
+        strength: basis.strength === "early" ? "early sign" : basis.strength,
+      };
+    case "not_enough_history":
+      return { ...named, score: null, likely: null, strength: "too little data" };
+    case "older_method":
+      return { ...named, score: null, likely: null, strength: "older score" };
+    default: {
+      const unreachable: never = basis;
+      return unreachable;
+    }
+  }
 }
 
 function scoresLine(rows: readonly ScoreRow[]): string {
   const scores = rows.flatMap(({ score }) => (score === null ? [] : [score]));
-  if (scores.length === 0) return "No ad has a creative score: this client's past ads hold too little to compare with.";
+  if (scores.length === 0) return "No ad has a creative score.";
   const thin = rows.length - scores.length;
-  const unscored = thin === 0 ? "" : ` ${thin} had too little data to score.`;
+  const unscored = thin === 0 ? "" : ` ${thin} of ${rows.length} ads have no score.`;
   return `Creative scores run from ${Math.min(...scores)} to ${Math.max(...scores)}, where 50 is this client's usual.${unscored}`;
 }
 
@@ -113,6 +130,8 @@ export function submitAdDraft(db: Database, input: DraftScope & { readonly actor
         adSetName: adDraftItems.adSetName,
         headline: adDraftItems.headline,
         scoreBasis: adDraftItems.scoreBasis,
+        visual: sql<number>`(select count(*)::int from ${adAssets} earlier where earlier.client_id = ${adAssets.clientId}
+          and earlier.draft_id = ${adAssets.draftId} and (earlier.created_at, earlier.id) <= (${adAssets.createdAt}, ${adAssets.id}))`,
         launchable: sql<boolean>`(${adAssets.kind} = 'image' or ${adAssets.coverRef} is not null) and ${adAssets.acceptedAt} is not null and ${adAssets.discardedAt} is null`,
       })
       .from(adDraftItems)
@@ -136,7 +155,7 @@ export function submitAdDraft(db: Database, input: DraftScope & { readonly actor
       draft_id: draft.id,
       ad_sets: adSets,
     };
-    const scores = scoreRows(items);
+    const scores = items.map(scoreRow);
     const [row] = await tx
       .insert(actions)
       .values({
@@ -157,7 +176,7 @@ export function submitAdDraft(db: Database, input: DraftScope & { readonly actor
               ads: items.length,
               ad_sets: adSets.length,
               campaigns: campaigns.length,
-              creative_scores: scores.slice(0, LIMITS.actionEvidenceSnapshotRows),
+              creative_scores: scores,
             },
           },
         ],

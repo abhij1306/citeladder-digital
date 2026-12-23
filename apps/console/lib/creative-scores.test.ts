@@ -1,4 +1,4 @@
-import type { PastAd, PreScore, ScoredFormat } from "@citeladder/core";
+import { LIMITS, type PastAd, type PreScore, type ScoredFormat } from "@citeladder/core";
 import { describe, expect, it } from "vitest";
 import { scoreView, worksView } from "./creative-scores";
 
@@ -26,6 +26,12 @@ describe("worksView", () => {
       cost: { kind: "shown", text: "₹250" },
     });
     expect(view?.rows[2]).toMatchObject({ score: "Not scored", range: null });
+  });
+
+  it("says so when only the ads that spent the most were read", () => {
+    expect(worksView(ads("video", LIMITS.adScoreHistoryRows, 1), "orders")?.meta).toBe(
+      "Only the 5,000 Meta ads that spent the most, last 12 months",
+    );
   });
 
   it("counts leads for a client that sells through leads, and shows nothing without past ads", () => {
