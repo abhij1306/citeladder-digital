@@ -6,6 +6,7 @@ export * from "./alerts.ts";
 export * from "./batches.ts";
 export * from "./checks.ts";
 export * from "./competitors.ts";
+export * from "./creative-scores.ts";
 export * from "./conversion-stats.ts";
 export * from "./creators.ts";
 export * from "./creator-scripts.ts";

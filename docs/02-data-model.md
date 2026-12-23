@@ -35,7 +35,8 @@ Indexes: `actions(client_id, status, created_at desc)`, unique partial `actions(
 | product_returns_90d | product_id | units_sold, units_returned, return_rate | view |
 | campaigns | (platform, campaign_id) | name, objective, status, daily_budget_paise, utm_campaign, coupon_code | Ads + engines |
 | ad_daily | (platform, campaign_id, ad_id, date) | spend_paise, impressions, clicks, platform_orders, platform_revenue_paise, platform_leads (Meta `lead` action, nullable), impression_share_lost_budget (Google, nullable) | Ads |
-| creatives | (platform, creative_id) | name, format, channel, first_seen, asset_url | Ads + engines |
+| creatives | (platform, creative_id) | name, format, channel, first_seen, asset_url, title, body (null when a dynamic ad mixes several texts) | Ads + engines |
+| creative_ads | (platform, ad_id) | creative_id the ad shows now, changed_on (day a swap was seen, null when none was) | Ads |
 | creative_daily | (platform, creative_id, date) | spend_paise, impressions, clicks, ctr | Ads + engines |
 | order_attribution | order_id | channel, platform, campaign_id, method (`coupon`\|`utm`\|`none`), landing_source (`direct`\|`organic`\|`referral`\|`ai_assistant`\|`email`\|`whatsapp`\|`social`) | match job |
 | contacts | contact_key (hash) | email_opt_in, wa_opt_in, consent_at, consent_source, orders_count, spent_paise, last_order_at, city, segments[] | Twenty sync + Shopify |
@@ -159,3 +160,5 @@ Clean migration 0007. `leads` (record_source `csv`, lead_ref) holds one row per 
 4. Platform claims are aggregates: compare per campaign per day `ad_daily.platform_orders` with matched orders. Over-claimed orders (the screens' over-claim figures) are an **estimate** of platform claims with no paid order behind them, not proof that two platforms claimed the same order: sum of all platform claims minus the Shopify orders that landed from any paid platform (matched by coupon/UTM or landing on a paid UTM medium) for the same days, floored at 0; label it "Over-claimed (estimate)" in the UI, with a hint explaining the basis.
 
 Unit tests must cover each rule, refunds/cancellations (excluded), and multi-code orders (first mapped code wins).
+
+Clean migration 0009 adds `creatives.title` and `creatives.body` (the ad's own words, clipped to `LIMITS.externalTextBytes`) and `creative_ads`, the creative each ad shows now, filled by `refresh` from the raw `ads` and `ad_creatives` streams. `creativeHistory` joins them to `ad_daily` for the creative scores and leaves out an ad's days up to `changed_on`, because an earlier creative earned those results.

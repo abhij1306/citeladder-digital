@@ -67,10 +67,10 @@ export function readVideo(store: MockStore, id: string): Record<string, unknown>
 function creativeText(spec: StorySpec) {
   if ("link_data" in spec) {
     const { name, message, image_hash } = spec.link_data;
-    return { objectType: "SHARE" as const, title: name, body: message, hash: image_hash };
+    return { objectType: "SHARE" as const, cards: 0, title: name, body: message, hash: image_hash };
   }
   const { title, message, image_hash } = spec.video_data;
-  return { objectType: "VIDEO" as const, title, body: message, hash: image_hash };
+  return { objectType: "VIDEO" as const, cards: 0, title, body: message, hash: image_hash };
 }
 
 const adBody = z.object({

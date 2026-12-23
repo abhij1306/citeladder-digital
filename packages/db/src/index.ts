@@ -26,6 +26,7 @@ export * from "./agency.ts";
 export * from "./contact-board.ts";
 export * from "./flow-board.ts";
 export * from "./products.ts";
+export * from "./creative-history.ts";
 export * from "./creatives.ts";
 export * from "./creators.ts";
 export * from "./creator-scripts.ts";

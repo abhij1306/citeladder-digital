@@ -6,7 +6,7 @@ import { notFound } from "next/navigation";
 import { engineLinkBase } from "@/lib/engine-links";
 import { insightWindow } from "@/lib/insights";
 import { single } from "@/lib/search-params";
-import { requireClient } from "@/lib/clients";
+import { requireClientWith } from "@/lib/clients";
 import { database } from "@/lib/db";
 import { flowRefFromSegment, flowSteps } from "@/lib/flows";
 import { FlowScreen } from "./flow-screen";
@@ -16,7 +16,7 @@ export const metadata: Metadata = { title: "Flow" };
 export default async function FlowPage({ params, searchParams }: Readonly<PageProps<"/c/[client]/flows/[flow]">>) {
   const [{ client: slug, flow: segment }, query] = await Promise.all([params, searchParams]);
   const ref = flowRefFromSegment(segment);
-  const client = await requireClient(slug);
+  const client = await requireClientWith(slug, "flows");
   const today = localDate(new Date(), client.timezone);
   const window = insightWindow(single(query["period"]), { today, timeZone: client.timezone });
   const db = database();

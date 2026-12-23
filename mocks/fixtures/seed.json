@@ -408,6 +408,7 @@
         "objectType": "SHARE",
         "title": "Knitted king bed cover set",
         "body": "Six pieces, one calm bedroom.",
+        "cards": 4,
         "thumbnailUrl": "https://cdn.example.invalid/products/c-301.jpg"
       },
       {
@@ -416,6 +417,7 @@
         "objectType": "VIDEO",
         "title": "Bedroom in 15 seconds",
         "body": "Watch the set come together.",
+        "cards": 0,
         "thumbnailUrl": "https://cdn.example.invalid/products/c-302.jpg"
       },
       {
@@ -424,6 +426,7 @@
         "objectType": "PHOTO",
         "title": "Still thinking it over?",
         "body": "Your bed cover set is waiting.",
+        "cards": 0,
         "thumbnailUrl": "https://cdn.example.invalid/products/c-303.jpg"
       }
     ],

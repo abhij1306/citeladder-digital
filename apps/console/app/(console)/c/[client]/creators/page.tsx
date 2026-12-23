@@ -25,7 +25,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { SalesCells, SalesHeads } from "@/components/creator-sales";
 import { requireUser } from "@/lib/auth/viewer";
-import { requireClient } from "@/lib/clients";
+import { requireClientWith } from "@/lib/clients";
 import { creatorContactBox } from "@/lib/creator-api";
 import {
   attention,
@@ -182,7 +182,7 @@ function CreatorList({
 }
 
 export default async function CreatorsPage({ params }: Readonly<PageProps<"/c/[client]/creators">>) {
-  const client = await requireClient((await params).client);
+  const client = await requireClientWith((await params).client, "creators");
   const { user } = await requireUser();
   const today = localDate(new Date(), client.timezone);
   const [board, { products }] = await Promise.all([

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { adUtm, copyNote, COPY_FIELDS, LIMITS, preScore, withUtm, type CopyField } from "@citeladder/core";
-import { adHistory, draftChoices, type DraftCampaign, type NewAdItem } from "@citeladder/db";
+import { adTraits, adUtm, copyNote, COPY_FIELDS, LIMITS, preScore, withUtm, type CopyField } from "@citeladder/core";
+import { creativeHistory, draftChoices, resultKindOf, type DraftCampaign, type NewAdItem } from "@citeladder/db";
 import type { DraftScope } from "./ad-draft-api";
 import { critiqueOf } from "./ad-drafts";
 
@@ -19,8 +19,10 @@ export type ItemMaker = {
 };
 
 export async function itemMaker({ db, client, draft }: DraftScope): Promise<ItemMaker> {
+  const result = resultKindOf(client.businessModel);
+  const kindOf = new Map(draft.assets.map((asset) => [asset.id, asset.kind]));
   const [history, { campaigns }] = await Promise.all([
-    adHistory(db, { clientId: client.id, timeZone: client.timeZone, at: new Date() }),
+    creativeHistory(db, { clientId: client.id, timeZone: client.timeZone, at: new Date(), result }),
     draftChoices(db, client.id),
   ]);
   const written = (field: CopyField, text: string) =>
@@ -47,8 +49,12 @@ export async function itemMaker({ db, client, draft }: DraftScope): Promise<Item
       utm,
       score: preScore({
         history,
-        campaign: content.campaignRef,
-        copy: { primaryText: content.primary_text, headline: content.headline },
+        result,
+        traits: adTraits({
+          format: kindOf.get(content.assetId) ?? "",
+          title: content.headline,
+          body: content.primary_text,
+        }),
       }),
       critique: critiqueOf([
         ...COPY_FIELDS.map((field) => written(field, content[field])),

@@ -46,7 +46,7 @@ export type HomeView = {
     readonly key: string;
     readonly channel: string;
     readonly name: string;
-    readonly revenue: Display;
+    readonly result: Display;
   }[];
   readonly channels: readonly ChannelRowView[];
   readonly segments: readonly { readonly id: string; readonly name: string; readonly size: Display }[];
@@ -58,7 +58,7 @@ const PRIORITY_LOOK: Readonly<Record<Priority, { readonly tone: BadgeTone; reado
   low: { tone: "neutral", word: "Low" },
 };
 
-const PLATFORM_LABEL: Readonly<Record<Platform, string>> = {
+export const PLATFORM_LABEL: Readonly<Record<Platform, string>> = {
   meta: "Meta ads",
   google: "Google Ads",
   whatsapp: "WhatsApp",
@@ -174,25 +174,29 @@ function reviewMeta(review: HomeData["review"]): string {
   return `${open}, est. +${formatInr(review.impactPaise)} a month${basis}`;
 }
 
+export function reviewView(review: HomeData["review"]): HomeView["review"] {
+  return {
+    open: review.open,
+    meta: reviewMeta(review),
+    top: review.top.map((action) => ({
+      id: action.id,
+      title: action.title,
+      priority: PRIORITY_LOOK[action.priority],
+      check: raiserLabel(action),
+      impact: display(action.impactPaise, { format: (paise) => `+${formatInr(paise)}`, whenNull: "not_measured" }),
+    })),
+  };
+}
+
 export function homeView(data: HomeData, window: InsightWindow): HomeView {
   return {
     kpis: kpis(data, window),
-    review: {
-      open: data.review.open,
-      meta: reviewMeta(data.review),
-      top: data.review.top.map((action) => ({
-        id: action.id,
-        title: action.title,
-        priority: PRIORITY_LOOK[action.priority],
-        check: raiserLabel(action),
-        impact: display(action.impactPaise, { format: (paise) => `+${formatInr(paise)}`, whenNull: "not_measured" }),
-      })),
-    },
+    review: reviewView(data.review),
     running: data.running.map((campaign) => ({
       key: `${campaign.platform}:${campaign.name}`,
       channel: PLATFORM_LABEL[campaign.platform],
       name: campaign.name,
-      revenue: money(campaign.revenuePaise, "not_measured"),
+      result: money(campaign.revenuePaise, "not_measured"),
     })),
     channels: channelRows(data.channels, data.aiVisibility),
     segments: data.segments.map((segment) => ({

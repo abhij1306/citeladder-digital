@@ -8,8 +8,6 @@ import {
   type MarketplaceAd,
 } from "@citeladder/db";
 import {
-  Absence,
-  Badge,
   Button,
   Card,
   CardFlush,
@@ -40,9 +38,11 @@ import { revenueView, type RevenueView } from "@/lib/revenue";
 import { ChannelFilter } from "@/components/channel-filter";
 import { PeriodFilter } from "@/components/period-filter";
 import { MarketplaceAdsTable } from "@/components/marketplace-ads";
+import { OverClaimBadge } from "@/components/over-claim-badge";
 import { channelScope } from "@/lib/channel-scope";
 import { adRows, adsFor, attributedKpis, channelName, channelParam, isMarketplace } from "@/lib/marketplaces";
 import { single } from "@/lib/search-params";
+import { LeadTruth } from "./lead-truth";
 
 export const metadata: Metadata = { title: "Revenue truth" };
 
@@ -98,11 +98,7 @@ function ClaimsTable({ rows }: Readonly<{ rows: RevenueView["table"] }>) {
                   <Value value={row.elsewhere} />
                 </TableCell>
                 <TableCell numeric>
-                  {row.overClaim.kind === "measured" ? (
-                    <Badge tone={row.overClaim.tone}>{row.overClaim.text}</Badge>
-                  ) : (
-                    <Absence reason="not_measured" />
-                  )}
+                  <OverClaimBadge value={row.overClaim} />
                 </TableCell>
               </TableRow>
             ))}
@@ -193,6 +189,7 @@ export default async function RevenueTruthPage({ params, searchParams }: Readonl
   const [{ client: slug }, query] = await Promise.all([params, searchParams]);
   const client = await requireClient(slug);
   const period = single(query["period"]);
+  if (client.businessModel === "lead_gen") return <LeadTruth client={client} period={period} />;
   const channel = channelParam(single(query["channel"]));
   const today = localDate(new Date(), client.timezone);
   const months = insightWindow(period, { today, timeZone: client.timezone });

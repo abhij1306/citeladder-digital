@@ -18,6 +18,14 @@ export function withinBytes(value: string | null, limit: number): string | null 
   return value !== null && Buffer.byteLength(value, "utf8") <= limit ? value : null;
 }
 
+export function clippedBytes(value: string | null, limit: number): string | null {
+  if (value === null || Buffer.byteLength(value, "utf8") <= limit) return value;
+  return Buffer.from(value, "utf8")
+    .subarray(0, limit)
+    .toString("utf8")
+    .replace(/\uFFFD$/u, "");
+}
+
 export function isBoundedId(value: string): boolean {
   return Buffer.byteLength(value, "utf8") <= LIMITS.externalIdBytes;
 }
