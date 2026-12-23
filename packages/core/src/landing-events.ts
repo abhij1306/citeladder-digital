@@ -70,3 +70,9 @@ export function landingPath(value: string): string {
   if (utf8.encode(path).byteLength > LIMITS.landingPathBytes) return OTHER_PAGES;
   return path.startsWith("/") ? path.replace(/(?<!\/)\/+$/, "") || "/" : path;
 }
+
+export const LANDING_CONVERSION_QUERY = "landing_page_conversion";
+export const LANDING_VISITS_QUERY = "landing_page_visits";
+export const LANDING_CONVERSIONS_QUERY = "landing_page_conversions";
+export const TOO_FEW_VISITS = "too_few_visits";
+export const PAGE_CHECK_EVIDENCE = "page check";

@@ -1,6 +1,6 @@
 import { measurementSchema, proposalSchema, type Proposal } from "@citeladder/core";
 import { describe, expect, it } from "vitest";
-import { judge, measurementWindows, revertAction } from "./measure.ts";
+import { judge, judgeRates, measurementWindows, revertAction } from "./measure.ts";
 import { planFor } from "./plan.ts";
 import type { StoredAction } from "./store.ts";
 
@@ -149,6 +149,28 @@ describe("measurement verdicts", () => {
 
   it("keeps an unknown value as not measured, never as zero", () => {
     expect(judge({ queryId: "segment_orders", before: null, after: 4 })).toEqual({
+      status: "no_effect",
+      outcome: "not_measured",
+      change: null,
+      changePct: null,
+    });
+  });
+
+  it("verifies a page change only when chance is an unlikely reason", () => {
+    const sample = (sessions: number, conversions: number) => ({ sessions, conversions });
+    expect(judgeRates({ before: sample(5_000, 100), after: sample(5_000, 150) })).toMatchObject({ status: "verified" });
+    expect(judgeRates({ before: sample(5_000, 100), after: sample(5_000, 108) })).toMatchObject({
+      outcome: "no_effect",
+    });
+    expect(judgeRates({ before: sample(5_000, 150), after: sample(5_000, 100) })).toMatchObject({
+      outcome: "no_effect",
+    });
+    expect(judgeRates({ before: sample(40, 1), after: sample(50, 3) })).toMatchObject({
+      outcome: "not_measured",
+      cause: "too_few_visits",
+      change: null,
+    });
+    expect(judgeRates({ before: null, after: sample(5_000, 100) })).toEqual({
       status: "no_effect",
       outcome: "not_measured",
       change: null,

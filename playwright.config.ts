@@ -13,7 +13,7 @@ const chromium = {
   ...(chromiumPath ? { launchOptions: { executablePath: chromiumPath } } : {}),
 };
 const SCREENS = /\/final-screens\.spec\.ts$/;
-const DEMO_WRITERS = /\/(skills|ad-drafts)\.spec\.ts$/;
+const DEMO_WRITERS = /\/(skills|ad-drafts|page-fixes)\.spec\.ts$/;
 const AFTER_WRITERS = /\/final-reports\.spec\.ts$/;
 
 function sealingKey(): string {

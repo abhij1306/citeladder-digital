@@ -3,7 +3,7 @@ import { and, desc, eq, isNotNull, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { cleanSchemaName } from "./clean.ts";
 import type { Database } from "./connection.ts";
-import { fromAdDraftColumn, skillTitleColumn } from "./action-board.ts";
+import { fromAdDraftColumn, fromPageCheckColumn, skillTitleColumn } from "./action-board.ts";
 import { actions, agentRuns, connections } from "./schema.ts";
 
 const int = z.coerce.number().int();
@@ -100,6 +100,7 @@ export type ReviewAction = {
   readonly checkKey: CheckKey;
   readonly skillTitle: string | null;
   readonly fromAdDraft: boolean;
+  readonly fromPageCheck: boolean;
   readonly impactPaise: number | null;
 };
 
@@ -222,6 +223,7 @@ export async function reviewQueue(db: Database, clientId: string): Promise<Revie
       checkKey: actions.checkKey,
       skillTitle: skillTitleColumn,
       fromAdDraft: fromAdDraftColumn,
+      fromPageCheck: fromPageCheckColumn,
       impactPaise: actions.estImpactPaiseMonth,
       open: sql<number>`count(*) over ()`,
       estimated: sql<number>`count(${actions.estImpactPaiseMonth}) over ()`,
@@ -243,6 +245,7 @@ export async function reviewQueue(db: Database, clientId: string): Promise<Revie
       checkKey: row.checkKey,
       skillTitle: row.skillTitle,
       fromAdDraft: row.fromAdDraft,
+      fromPageCheck: row.fromPageCheck,
       impactPaise: row.impactPaise,
     })),
   };

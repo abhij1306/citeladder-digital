@@ -11,6 +11,8 @@ import {
   type Measurement,
   type Priority,
   type Proposal,
+  PAGE_CHECK_EVIDENCE,
+  TOO_FEW_VISITS,
 } from "@citeladder/core";
 import {
   canMarkDone,
@@ -31,26 +33,36 @@ type Raiser = {
   readonly checkKey: keyof typeof CHECK_NAMES;
   readonly skillTitle: string | null;
   readonly fromAdDraft: boolean;
+  readonly fromPageCheck: boolean;
 };
 
 export const AD_DRAFT_RAISER = "Ad draft";
+const PAGE_CHECK_RAISER = "Page check";
+
+function marketerSource(raiser: Raiser): string | null {
+  if (raiser.fromAdDraft) return AD_DRAFT_RAISER;
+  return raiser.fromPageCheck ? PAGE_CHECK_RAISER : null;
+}
 
 export function raiserLabel(raiser: Raiser): string {
-  if (raiser.fromAdDraft) return AD_DRAFT_RAISER;
+  const source = marketerSource(raiser);
+  if (source !== null) return source;
   return raiser.skillTitle === null ? CHECK_NAMES[raiser.checkKey] : `${raiser.skillTitle} skill`;
 }
 
 export function raiserPhrase(raiser: Raiser): string {
-  if (raiser.fromAdDraft) return AD_DRAFT_RAISER;
+  const source = marketerSource(raiser);
+  if (source !== null) return source;
   return raiser.skillTitle === null ? `${CHECK_NAMES[raiser.checkKey]} check` : `${raiser.skillTitle} skill`;
 }
 
 export function findingLabel(raiser: Raiser): string {
-  return raiser.fromAdDraft ? "Sent for approval" : "AI finding";
+  return marketerSource(raiser) === null ? "AI finding" : "Sent for approval";
 }
 
 function createdTitle(raiser: Raiser): string {
-  return raiser.fromAdDraft ? "Sent for approval from an ad draft" : `Raised by the ${raiserPhrase(raiser)}`;
+  if (raiser.fromAdDraft) return "Sent for approval from an ad draft";
+  return raiser.fromPageCheck ? "Sent for approval from a page check" : `Raised by the ${raiserPhrase(raiser)}`;
 }
 
 export const PRIORITY_LOOK: Readonly<Record<Priority, Look>> = {
@@ -498,6 +510,7 @@ export function evidenceTables(evidence: readonly Evidence[]): EvidenceTable[] {
   return evidence.flatMap((item, index) => {
     const key = `${item.source}-${index}`;
     if (item.source === "sql") {
+      if (item.query === PAGE_CHECK_EVIDENCE) return [tableOf(item.snapshot, { key, source: PAGE_CHECK_RAISER })];
       return [tableOf(item.snapshot, { key, source: `${SOURCE_NAMES.sql} (${formatCount(item.rows)} rows)` })];
     }
     return platformTables(item.result, { key, source: `${SOURCE_NAMES[item.source]} (${item.call})` });
@@ -521,6 +534,7 @@ const payloadSchema = z
     raise: z.object({ ref: z.string(), daily_paise: z.number() }).optional(),
     kind: z.string().optional(),
     outcome: z.string().optional(),
+    cause: z.string().optional(),
     metric: z.string().optional(),
     change_pct: z.number().nullable().optional(),
     before: z.record(z.string(), z.unknown()).optional(),
@@ -562,7 +576,9 @@ function measuredTitle(payload: Payload): string {
     case "no_effect":
       return `No effect measured on ${metric}`;
     default:
-      return `Not measured: ${metric} had no data`;
+      return payload.cause === TOO_FEW_VISITS
+        ? `Not measured: too few visits to judge ${metric}`
+        : `Not measured: ${metric} had no data`;
   }
 }
 
