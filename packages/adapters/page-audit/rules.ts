@@ -18,8 +18,12 @@ const SCRIPT_DRAWN_CHARS = 200;
 const NAMES_SHOWN = 3;
 const NAME_CHARS = 80;
 
-const VAGUE_HEADLINE =
-  /^(welcome( to .{1,60})?|home( ?page)?|hello|our (products|services|company)|about( us)?|untitled|new page|landing page|page title)[.!]?$/i;
+const VAGUE_WORDS = /^(welcome|home|home ?page|hello|about|about us|untitled|new page|landing page|page title)$/i;
+const VAGUE_PHRASE = /^(welcome to .{1,60}|our (products|services|company))$/i;
+const isVagueHeadline = (headline: string) => {
+  const words = headline.replace(/[.!]$/, "");
+  return VAGUE_WORDS.test(words) || VAGUE_PHRASE.test(words);
+};
 const VAGUE_BUTTON = /^(submit|send|click here|go|ok|next|enter)[.!]?$/i;
 const PRICE = /(₹|\brs\.?|\binr)\s?\d|\d\s?(₹|\binr\b)/i;
 const BUY = /\b(add to (cart|bag|basket)|buy( it)? now|order now|shop now|checkout|pre-?order|notify me)\b/i;
@@ -69,7 +73,7 @@ const messageRules: readonly Rule[] = [
         }
       : null,
   ({ facts }) =>
-    facts.headline !== null && VAGUE_HEADLINE.test(facts.headline)
+    facts.headline !== null && isVagueHeadline(facts.headline)
       ? {
           key: "vague_headline",
           area: "message",

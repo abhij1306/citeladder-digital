@@ -20,8 +20,10 @@ const STOPPED = "The check did not finish. Run it again.";
 
 type Tx = Parameters<Parameters<Database["transaction"]>[0]>[0];
 
-const lockSites = (tx: Tx, clientId: string) =>
-  tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`page-audits:${clientId}`}, 0))`);
+function lockSites(tx: Tx, clientId: string) {
+  const key = `page-audits:${clientId}`;
+  return tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${key}, 0))`);
+}
 
 export async function listClientSites(db: Database, clientId: string): Promise<readonly string[]> {
   const rows = await db

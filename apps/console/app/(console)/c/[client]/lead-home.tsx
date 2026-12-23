@@ -11,6 +11,7 @@ import { database } from "@/lib/db";
 import { engineLinks } from "@/lib/engine-links";
 import { comparedPeriod, insightWindow } from "@/lib/insights";
 import { leadHomeView } from "@/lib/leads";
+import { screenMeta } from "@/lib/screen-meta";
 import { NewCampaignMenu } from "./campaigns/campaign-actions";
 import { ReviewCard, RunningCard } from "./home-cards";
 import { RemainingSteps } from "./setup-steps";
@@ -37,7 +38,7 @@ export async function LeadHome({ client, period }: LeadHomeProps) {
         <PageHeader
           title="Home"
           crumbs={[{ label: client.name }]}
-          meta={data.hasLeads ? comparedPeriod(window, adsThrough) : undefined}
+          meta={screenMeta(client, data.hasLeads ? comparedPeriod(window, adsThrough) : undefined)}
           actions={
             <>
               {data.hasLeads ? <PeriodFilter path={`/c/${client.id}`} window={window} today={today} /> : null}

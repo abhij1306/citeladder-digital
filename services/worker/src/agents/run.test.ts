@@ -88,7 +88,7 @@ describe.skipIf(adminUrl === undefined)("agent runs in the worker", () => {
     const catalog = await loadCatalog();
     const fake = createFakeRuntime({
       secret: SECRET,
-      scripts: catalogFakeScripts(catalog, (clientId) => clientId === demo.clientId),
+      scripts: catalogFakeScripts(catalog, ({ clientId }) => clientId === demo.clientId),
     });
     const runtime: AgentRuntime = {
       kind: fake.kind,

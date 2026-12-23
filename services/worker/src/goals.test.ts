@@ -11,7 +11,7 @@ import {
 import { testDatabaseUrl } from "@citeladder/db/testing";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { seedDemoGoals } from "./demo/goals.ts";
+import { DEMO_GOALS, seedDemoGoals } from "./demo/goals.ts";
 import { createDemoClient, seedOnce, type DemoClient } from "./test-support.ts";
 
 const adminUrl = testDatabaseUrl();
@@ -70,7 +70,7 @@ describe.skipIf(adminUrl === undefined)("goals on the demo client", () => {
 
   it("reads each metric only up to the last day of its own source", async () => {
     const { db } = demo.database;
-    await seedDemoGoals(db, demo.clientId);
+    await seedDemoGoals(db, { clientId: demo.clientId, goals: DEMO_GOALS });
     const spans = {
       orders: { first: "2025-11-01", last: "2026-11-10" },
       leads: null,

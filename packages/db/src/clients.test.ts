@@ -219,17 +219,20 @@ describe.skipIf(adminUrl === undefined)("database core", () => {
     expect(codes).toEqual(["23514", "23514", "23514", "23503"]);
   });
 
-  it("seeds the admin user and demo client once", async () => {
+  it("seeds the admin user and demo clients once", async () => {
     const settings = {
       admin: { email: `${database.prefix}@cube27.local`, name: "Admin" },
-      demoClient: { slug: slug("demo"), name: "Demo" },
+      demoClients: [
+        { slug: slug("demo"), name: "Demo", businessModel: "ecommerce" as const },
+        { slug: slug("demo_l"), name: "Demo leads", businessModel: "lead_gen" as const },
+      ],
     };
     const first = await seed(database.db, settings);
     const second = await seed(database.db, settings);
     const admins = await database.db.select().from(users).where(eq(users.email, settings.admin.email));
 
-    expect(first).toEqual({ adminCreated: true, demoClientCreated: true });
-    expect(second).toEqual({ adminCreated: false, demoClientCreated: false });
+    expect(first).toEqual({ adminCreated: true, demoClientsCreated: 2 });
+    expect(second).toEqual({ adminCreated: false, demoClientsCreated: 0 });
     expect(admins).toMatchObject([{ role: "admin", active: true }]);
   });
 });

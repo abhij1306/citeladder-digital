@@ -23,6 +23,8 @@ In memory, one typed dataset (`src/dataset.ts`, zod-parsed; money in paise, date
 
 `src/airbyte-records.ts` renders the demo dataset as Airbyte raw records; only the demo seed and tests load them into `raw_<client>` (`createFixtureIngestor`). The long-running worker loads no fixtures: with `INGEST_MODE=fixture` it skips ingestion and engine pulls for the demo client, whose data comes from `pnpm db:seed` only.
 
+The lead generation demo client (`demo_kitchen_studio`) is written straight into its warehouse tables by `services/worker/src/demo/leads.ts`: three campaigns, leads with no contact details, landing page visits, September to November 2026. Its 28 days from 20 October hold exactly the numbers the `lead_truth` positive scenario quotes; a test compares them.
+
 ## Demo client and data generator
 
 `mocks/fixtures/generate.ts` builds deterministic data (seeded RNG) for client **`demo_home_textiles`**: an Indian D2C home-textiles brand (bed cover sets, cushion covers, AC blankets, baby gift sets). November 2026 targets (pinned by `mocks/fixtures/generate.test.ts` and `services/worker/src/reconcile.test.ts`):
